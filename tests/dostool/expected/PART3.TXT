@@ -1,0 +1,203 @@
+-- exFAT on the whole medium
+No partition table (whole medium)
+     exFAT 1.00
+     label "USBX"
+-- an extended chain that loops
+Partition table: MBR, disk signature 00000000
+  extended partition at 1000
+  5     unknown or not formatted
+       200 KB, start 1063
+       type 06 FAT16 (logical)
+  6     unknown or not formatted
+       200 KB, start 1563
+       type 06 FAT16 (logical)
+  7     unknown or not formatted
+       200 KB, start 1563
+       type 06 FAT16 (logical)
+  8     unknown or not formatted
+       200 KB, start 1563
+       type 06 FAT16 (logical)
+  9     unknown or not formatted
+       200 KB, start 1563
+       type 06 FAT16 (logical)
+ 10     unknown or not formatted
+       200 KB, start 1563
+       type 06 FAT16 (logical)
+ 11     unknown or not formatted
+       200 KB, start 1563
+       type 06 FAT16 (logical)
+ 12     unknown or not formatted
+       200 KB, start 1563
+       type 06 FAT16 (logical)
+ 13     unknown or not formatted
+       200 KB, start 1563
+       type 06 FAT16 (logical)
+ 14     unknown or not formatted
+       200 KB, start 1563
+       type 06 FAT16 (logical)
+ 15     unknown or not formatted
+       200 KB, start 1563
+       type 06 FAT16 (logical)
+ 16     unknown or not formatted
+       200 KB, start 1563
+       type 06 FAT16 (logical)
+ 17     unknown or not formatted
+       200 KB, start 1563
+       type 06 FAT16 (logical)
+ 18     unknown or not formatted
+       200 KB, start 1563
+       type 06 FAT16 (logical)
+ 19     unknown or not formatted
+       200 KB, start 1563
+       type 06 FAT16 (logical)
+ 20     unknown or not formatted
+       200 KB, start 1563
+       type 06 FAT16 (logical)
+ 21     unknown or not formatted
+       200 KB, start 1563
+       type 06 FAT16 (logical)
+ 22     unknown or not formatted
+       200 KB, start 1563
+       type 06 FAT16 (logical)
+ 23     unknown or not formatted
+       200 KB, start 1563
+       type 06 FAT16 (logical)
+ 24     unknown or not formatted
+       200 KB, start 1563
+       type 06 FAT16 (logical)
+ 25     unknown or not formatted
+       200 KB, start 1563
+       type 06 FAT16 (logical)
+ 26     unknown or not formatted
+       200 KB, start 1563
+       type 06 FAT16 (logical)
+ 27     unknown or not formatted
+       200 KB, start 1563
+       type 06 FAT16 (logical)
+ 28     unknown or not formatted
+       200 KB, start 1563
+       type 06 FAT16 (logical)
+ 29     unknown or not formatted
+       200 KB, start 1563
+       type 06 FAT16 (logical)
+ 30     unknown or not formatted
+       200 KB, start 1563
+       type 06 FAT16 (logical)
+ 31     unknown or not formatted
+       200 KB, start 1563
+       type 06 FAT16 (logical)
+ 32     unknown or not formatted
+       200 KB, start 1563
+       type 06 FAT16 (logical)
+ 33     unknown or not formatted
+       200 KB, start 1563
+       type 06 FAT16 (logical)
+ 34     unknown or not formatted
+       200 KB, start 1563
+       type 06 FAT16 (logical)
+ 35     unknown or not formatted
+       200 KB, start 1563
+       type 06 FAT16 (logical)
+ 36     unknown or not formatted
+       200 KB, start 1563
+       type 06 FAT16 (logical)
+ 37     unknown or not formatted
+       200 KB, start 1563
+       type 06 FAT16 (logical)
+ 38     unknown or not formatted
+       200 KB, start 1563
+       type 06 FAT16 (logical)
+ 39     unknown or not formatted
+       200 KB, start 1563
+       type 06 FAT16 (logical)
+ 40     unknown or not formatted
+       200 KB, start 1563
+       type 06 FAT16 (logical)
+ 41     unknown or not formatted
+       200 KB, start 1563
+       type 06 FAT16 (logical)
+ 42     unknown or not formatted
+       200 KB, start 1563
+       type 06 FAT16 (logical)
+ 43     unknown or not formatted
+       200 KB, start 1563
+       type 06 FAT16 (logical)
+ 44     unknown or not formatted
+       200 KB, start 1563
+       type 06 FAT16 (logical)
+ 45     unknown or not formatted
+       200 KB, start 1563
+       type 06 FAT16 (logical)
+ 46     unknown or not formatted
+       200 KB, start 1563
+       type 06 FAT16 (logical)
+ 47     unknown or not formatted
+       200 KB, start 1563
+       type 06 FAT16 (logical)
+ 48     unknown or not formatted
+       200 KB, start 1563
+       type 06 FAT16 (logical)
+ 49     unknown or not formatted
+       200 KB, start 1563
+       type 06 FAT16 (logical)
+ 50     unknown or not formatted
+       200 KB, start 1563
+       type 06 FAT16 (logical)
+ 51     unknown or not formatted
+       200 KB, start 1563
+       type 06 FAT16 (logical)
+ 52     unknown or not formatted
+       200 KB, start 1563
+       type 06 FAT16 (logical)
+ 53     unknown or not formatted
+       200 KB, start 1563
+       type 06 FAT16 (logical)
+ 54     unknown or not formatted
+       200 KB, start 1563
+       type 06 FAT16 (logical)
+ 55     unknown or not formatted
+       200 KB, start 1563
+       type 06 FAT16 (logical)
+ 56     unknown or not formatted
+       200 KB, start 1563
+       type 06 FAT16 (logical)
+ 57     unknown or not formatted
+       200 KB, start 1563
+       type 06 FAT16 (logical)
+ 58     unknown or not formatted
+       200 KB, start 1563
+       type 06 FAT16 (logical)
+ 59     unknown or not formatted
+       200 KB, start 1563
+       type 06 FAT16 (logical)
+ 60     unknown or not formatted
+       200 KB, start 1563
+       type 06 FAT16 (logical)
+ 61     unknown or not formatted
+       200 KB, start 1563
+       type 06 FAT16 (logical)
+ 62     unknown or not formatted
+       200 KB, start 1563
+       type 06 FAT16 (logical)
+ 63     unknown or not formatted
+       200 KB, start 1563
+       type 06 FAT16 (logical)
+ 64     unknown or not formatted
+       200 KB, start 1563
+       type 06 FAT16 (logical)
+ 65     unknown or not formatted
+       200 KB, start 1563
+       type 06 FAT16 (logical)
+ 66     unknown or not formatted
+       200 KB, start 1563
+       type 06 FAT16 (logical)
+ 67     unknown or not formatted
+       200 KB, start 1563
+       type 06 FAT16 (logical)
+ 68     unknown or not formatted
+       200 KB, start 1563
+       type 06 FAT16 (logical)
+-- no medium
+Medium not readable
+-- not formatted
+No partition table, not formatted

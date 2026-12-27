@@ -1,0 +1,17 @@
+[windows]
+spooler=yes
+load=C:\RDCUSB\RDCUWHL.EXE
+run=
+Beep=yes
+NullPort=None
+
+[Desktop]
+Pattern=(None)
+Wallpaper=(None)
+
+[Extensions]
+txt=notepad.exe ^.txt
+
+[RdcUsbWheel]
+RdcUsbWheelLines=3
+RdcUsbWheelInvert=0

@@ -1,0 +1,24 @@
+; Windows for Workgroups 3.11 batch Setup (SETUP /H:), for the baseline guests.
+[sysinfo]
+showsysinfo=no
+[configuration]
+machine = ibm_compatible
+display = vga
+mouse = ps2mouse
+network = nonet
+keyboard = t4s0enha
+language = enu
+kblayout = nodll
+[windir]
+c:\windows
+[userinfo]
+"RDC Test"
+"RDC"
+[dontinstall]
+readmes
+games
+screensavers
+bitmaps
+[endinstall]
+configfiles = modify
+endopt = exit

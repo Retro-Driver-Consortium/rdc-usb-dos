@@ -1,0 +1,22 @@
+[boot]
+shell=progman.exe
+mouse.drv=rdcumous.drv
+sound.drv=rdcubeep.drv
+display.drv=vga.drv
+
+[drivers]
+wave=rdcusnd.drv
+midi=rdcusnd.drv
+aux=rdcusnd.drv
+
+[boot.description]
+mouse.drv=USB mouse with wheel (RDC)
+display.drv=VGA
+
+[RdcUsb]
+RdcUsbOldMouse=mouse.drv
+RdcUsbOldMouseDesc=Microsoft, or IBM PS/2
+RdcUsbOldWave=sb16.drv
+RdcUsbOldMidi=sb16.drv
+RdcUsbOldAux=sb16.drv
+RdcUsbOldSound=mmsound.drv

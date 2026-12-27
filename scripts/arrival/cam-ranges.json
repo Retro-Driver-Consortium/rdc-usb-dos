@@ -1,0 +1,942 @@
+{
+  "about": "The source-range map of the camera program's JPEG decoder (roadmap Phase 9, task 9.2): every line of WINUSB 1.4-pre's src/win/camjpeg.c and src/win/camjpeg.h, each file named by its SHA-256 in source_files, placed in src/wintools/rdcujpeg.c and rdcujpeg.h or left out with its class and place; each range pinned by the SHA-1 of its lines' LF text; the edits a destination makes beyond its ranges, each pinned and with its reason. WINUSB 1.4-pre is a snapshot, not a commit, so the files are read from a copy of it (--source-dir, else the environment variable RDCU_WINUSB14PRE) and each is held to its SHA-256 before its lines are read. Classes: A adapted into its destination. Checked by dosranges.py --map cam-ranges.json --source-dir DIR, the C files by tokens.",
+  "source_project": "WINUSB 1.4-pre, the snapshot design record 0013 names",
+  "source_files": {
+    "src/win/camjpeg.c": "1e69a9b6814fc9115424d59c528da4581275af78cb14a07add52b898a762328b",
+    "src/win/camjpeg.h": "b827d3c6280c274d4cc116b64563029f107f431397257b4973e1902dddced5a0"
+  },
+  "source_env": "RDCU_WINUSB14PRE",
+  "sources": [
+    "src/win/camjpeg.c",
+    "src/win/camjpeg.h"
+  ],
+  "destinations": [
+    "src/wintools/rdcujpeg.c",
+    "src/wintools/rdcujpeg.h"
+  ],
+  "ranges": [
+    {
+      "source": "src/win/camjpeg.c",
+      "lines": [
+        1,
+        6
+      ],
+      "sha1": "239ca203641d7234e037032f5c22426c549a55f7",
+      "what": "the head comment (replaced by this repository's)",
+      "class": "A",
+      "dest": "src/wintools/rdcujpeg.c",
+      "place": null
+    },
+    {
+      "source": "src/win/camjpeg.c",
+      "lines": [
+        7,
+        9
+      ],
+      "sha1": "aae6110d7d225cc1cd314ff617e1647aadde1cbd",
+      "what": "the headers",
+      "class": "A",
+      "dest": "src/wintools/rdcujpeg.c",
+      "place": null
+    },
+    {
+      "source": "src/win/camjpeg.c",
+      "lines": [
+        10,
+        10
+      ],
+      "sha1": "f39e5e778762db7002c473248f4b7f799b1c5127",
+      "what": "the header rdcujpeg.h",
+      "class": "A",
+      "dest": "src/wintools/rdcujpeg.c",
+      "place": null
+    },
+    {
+      "source": "src/win/camjpeg.c",
+      "lines": [
+        11,
+        50
+      ],
+      "sha1": "b8c7e40894aa19ab0323fd4f1d375a5c2a5f350a",
+      "what": "the types, the width bound, FAST, the Huffman table, a component and the decoder's state",
+      "class": "A",
+      "dest": "src/wintools/rdcujpeg.c",
+      "place": null
+    },
+    {
+      "source": "src/win/camjpeg.c",
+      "lines": [
+        51,
+        89
+      ],
+      "sha1": "efc676a0dc7a8617ba514a609930cabd98b26b70",
+      "what": "the zigzag order and the standard Huffman tables",
+      "class": "A",
+      "dest": "src/wintools/rdcujpeg.c",
+      "place": null
+    },
+    {
+      "source": "src/win/camjpeg.c",
+      "lines": [
+        90,
+        132
+      ],
+      "sha1": "4dc5ecbf35af8345309de506a60a18987b31d213",
+      "what": "the allocator and the input: bytes, 16 bits, a skip, the next marker",
+      "class": "A",
+      "dest": "src/wintools/rdcujpeg.c",
+      "place": null
+    },
+    {
+      "source": "src/win/camjpeg.c",
+      "lines": [
+        133,
+        192
+      ],
+      "sha1": "10825d913049e6e2420b426cb1c1f0efbb186d63",
+      "what": "the Huffman tables built and read",
+      "class": "A",
+      "dest": "src/wintools/rdcujpeg.c",
+      "place": null
+    },
+    {
+      "source": "src/win/camjpeg.c",
+      "lines": [
+        193,
+        286
+      ],
+      "sha1": "58dddce6857804c57b2105ad2e3a61e3651af38a",
+      "what": "the entropy decoding: the bit buffer, a Huffman code, a value, one block",
+      "class": "A",
+      "dest": "src/wintools/rdcujpeg.c",
+      "place": null
+    },
+    {
+      "source": "src/win/camjpeg.c",
+      "lines": [
+        287,
+        366
+      ],
+      "sha1": "48e2dd09c26e3f19f7f366c5085c259acc8c8547",
+      "what": "the inverse DCT",
+      "class": "A",
+      "dest": "src/wintools/rdcujpeg.c",
+      "place": null
+    },
+    {
+      "source": "src/win/camjpeg.c",
+      "lines": [
+        367,
+        388
+      ],
+      "sha1": "150afdbddafb771580dc854a0c6db4e375434765",
+      "what": "the colour conversion's tables",
+      "class": "A",
+      "dest": "src/wintools/rdcujpeg.c",
+      "place": null
+    },
+    {
+      "source": "src/win/camjpeg.c",
+      "lines": [
+        389,
+        498
+      ],
+      "sha1": "1e73b168aacace9ce104f883f9c91e32d82b56ed",
+      "what": "the frame's headers, the info and the check for Huffman tables",
+      "class": "A",
+      "dest": "src/wintools/rdcujpeg.c",
+      "place": null
+    },
+    {
+      "source": "src/win/camjpeg.c",
+      "lines": [
+        499,
+        612
+      ],
+      "sha1": "08701760e74d2039f922598b39fcac762fef367a",
+      "what": "a restart, the frame decoded a row at a time into B, G, R",
+      "class": "A",
+      "dest": "src/wintools/rdcujpeg.c",
+      "place": null
+    },
+    {
+      "source": "src/win/camjpeg.h",
+      "lines": [
+        1,
+        3
+      ],
+      "sha1": "0c9b38416617b4dd48cb7ce07a2501770bd44196",
+      "what": "the head comment and the include guard",
+      "class": "A",
+      "dest": "src/wintools/rdcujpeg.h",
+      "place": null
+    },
+    {
+      "source": "src/win/camjpeg.h",
+      "lines": [
+        4,
+        42
+      ],
+      "sha1": "6ddcc22b67a4bdfeff2e752dbd5945a9bcaa3218",
+      "what": "the frame input, the row callback, the result codes, the allocators, the entry points and the standard tables",
+      "class": "A",
+      "dest": "src/wintools/rdcujpeg.h",
+      "place": null
+    }
+  ],
+  "edits": [
+    {
+      "dest": "src/wintools/rdcujpeg.c",
+      "kind": "replace",
+      "lines": [
+        1,
+        6
+      ],
+      "sha1": "239ca203641d7234e037032f5c22426c549a55f7",
+      "source": "src/win/camjpeg.c",
+      "text": "/* rdcujpeg.c - the baseline JPEG decoder of the camera program (roadmap Phase 9): the\n   Motion-JPEG frames of a USB camera, Huffman coded 8-bit baseline or extended sequential, one\n   or three components, any sampling factor up to 4 and restart intervals; a frame without\n   Huffman tables, as cameras send them, uses the JPEG specification's standard tables. The\n   image comes out one row at a time in B, G, R, so that no frame sized buffer is needed.\n   Works in 16-bit code (int is 16 bits, all wide arithmetic in long).\n\n   Adapted from WINUSB 1.4-pre's src/win/camjpeg.c, sha256\n   1e69a9b6814fc9115424d59c528da4581275af78cb14a07add52b898a762328b, its lines placed by\n   scripts/arrival/cam-ranges.json. */",
+      "reason": "This repository's head comment, naming the file and the source's SHA-256 (roadmap Phase 9)"
+    },
+    {
+      "dest": "src/wintools/rdcujpeg.c",
+      "kind": "replace",
+      "lines": [
+        10,
+        10
+      ],
+      "sha1": "f39e5e778762db7002c473248f4b7f799b1c5127",
+      "source": "src/win/camjpeg.c",
+      "text": "#include \"rdcujpeg.h\"",
+      "reason": "This repository's file name rdcujpeg.h (D6; roadmap Phase 9)"
+    },
+    {
+      "dest": "src/wintools/rdcujpeg.h",
+      "kind": "replace",
+      "lines": [
+        1,
+        3
+      ],
+      "sha1": "0c9b38416617b4dd48cb7ce07a2501770bd44196",
+      "source": "src/win/camjpeg.h",
+      "text": "/*\n * rdcujpeg.h - the baseline JPEG decoder of the camera program (roadmap Phase 9): the\n * caller's frame in pieces (a frame in Windows global memory crosses 64K), one image row\n * at a time in B, G, R, and the standard Huffman tables for a frame that carries none.\n * From WINUSB 1.4-pre's src/win/camjpeg.h, sha256\n * b827d3c6280c274d4cc116b64563029f107f431397257b4973e1902dddced5a0, its lines placed by\n * scripts/arrival/cam-ranges.json.\n */\n#ifndef RDCUJPEG_H\n#define RDCUJPEG_H",
+      "reason": "This repository's head comment and include guard, naming the file and the source's SHA-256 (D6; roadmap Phase 9)"
+    },
+    {
+      "dest": "src/wintools/rdcujpeg.c",
+      "kind": "replace",
+      "lines": [
+        146,
+        159
+      ],
+      "sha1": "5bc895158a4cef9e4675c525f313700ec306e93f",
+      "source": "src/win/camjpeg.c",
+      "text": "    /* the code space must not be oversubscribed; check it before any lookup-table write,\n       since a code past 2^l already writes outside fast[512] (three length-1 symbols\n       reach 512, one past the table) */\n    for (l = 1; l <= 16; l++) {\n        code += counts[l - 1];\n        if (code > (1L << l)) return -1;\n        code <<= 1;\n    }\n    for (i = 0; i < (1 << FAST); i++) t->fast[i] = 0xFFFF;\n    for (l = 1, k = 0, code = 0; l <= 16; l++) {\n        int cnt = counts[l - 1];\n        t->delta[l] = k - code;\n        for (i = 0; i < cnt; i++, k++, code++) {\n            if (l <= FAST) {\n                int s = (int)(code << (FAST - l)), m = 1 << (FAST - l), j;\n                for (j = 0; j < m; j++) t->fast[s + j] = (u16)((l << 8) | t->val[k]);\n            }\n        }\n        t->maxcode[l] = cnt ? code - 1 : -1;\n        code <<= 1;\n    }",
+      "reason": "the code space is checked before any lookup-table write, since an oversubscribed DHT wrote outside fast[512] (roadmap Phase 9)"
+    },
+    {
+      "dest": "src/wintools/rdcujpeg.c",
+      "kind": "insert",
+      "at": [
+        "after",
+        46
+      ],
+      "sha1": "1e38b6db3939f1dacba041f0c1bc2dc4db7718d2",
+      "source": "src/win/camjpeg.c",
+      "text": "    int nreal;                  /* of nbits, how many came from real entropy bytes */",
+      "reason": "the decoder counts how many buffered bits are real entropy bytes, so a frame whose entropy ran out is refused (roadmap Phase 9)"
+    },
+    {
+      "dest": "src/wintools/rdcujpeg.c",
+      "kind": "replace",
+      "lines": [
+        173,
+        173
+      ],
+      "sha1": "d1e8629a928c4a6e71638a4bccf99bb7c6f1183a",
+      "source": "src/win/camjpeg.c",
+      "text": "        int b;\n        if (len < 17) return -1;        /* the table id and its 16 counts */\n        b = src ? src[pos++] : getb(in);",
+      "reason": "each Huffman table is read only within the segment's declared length (roadmap Phase 9)"
+    },
+    {
+      "dest": "src/wintools/rdcujpeg.c",
+      "kind": "insert",
+      "at": [
+        "after",
+        183
+      ],
+      "sha1": "2a9adda6eab309d96c58d0a8ff94a207ea46e653",
+      "source": "src/win/camjpeg.c",
+      "text": "        if (len < 17 + n) return -1;    /* and the n symbol bytes */",
+      "reason": "each Huffman table's symbols are read only within the segment's declared length (roadmap Phase 9)"
+    },
+    {
+      "dest": "src/wintools/rdcujpeg.c",
+      "kind": "replace",
+      "lines": [
+        198,
+        214
+      ],
+      "sha1": "e3ceb0f07bb494c7af11faea2252c5f6f554bdf4",
+      "source": "src/win/camjpeg.c",
+      "text": "        int b = 0, real = 0;\n        if (!j->marker) {\n            b = getb(j->in);\n            if (b < 0) {\n                j->eof = 1;             /* the entropy data ran out */\n            } else {\n                real = 1;\n                if (b == 0xFF) {\n                    int c = getb(j->in);\n                    while (c == 0xFF) c = getb(j->in);\n                    if (c) {\n                        if (c < 0) {\n                            j->marker = JM_CUT;     /* not an EOI: the data ran out */\n                            j->eof = 1;\n                        } else {\n                            j->marker = c;\n                        }\n                        b = 0;\n                        real = 0;       /* the marker is not data */\n                    }\n                    /* else 0xFF 0x00: a stuffed 0xFF byte, b stays data */\n                }\n            }\n        }\n        if (real) j->nreal += 8;        /* only real bytes count as available bits */\n        j->bits |= (u32)b << (24 - j->nbits);\n        j->nbits += 8;",
+      "reason": "the bit buffer counts its real bytes, so a frame whose entropy ends in padding or a marker is refused instead of being decoded from zeros, and an 0xFF the data ends on is taken as cut, not as EOI (roadmap Phase 9)"
+    },
+    {
+      "dest": "src/wintools/rdcujpeg.c",
+      "kind": "insert",
+      "at": [
+        "after",
+        225
+      ],
+      "sha1": "7a3ddb219d2b4494ff2ba3578461cf01e3e91cd6",
+      "source": "src/win/camjpeg.c",
+      "text": "        if (l < 1) return -1;           /* no code of length 0: a table never defined */\n        if (l > j->nreal) return -1;    /* the code runs past the real bits */",
+      "reason": "a Huffman code that runs past the real bits is refused, and a code of length 0 (a table never defined) too (roadmap Phase 9)"
+    },
+    {
+      "dest": "src/wintools/rdcujpeg.c",
+      "kind": "insert",
+      "at": [
+        "after",
+        227
+      ],
+      "sha1": "2b5972860b0562323e8916834576692fab7b8ada",
+      "source": "src/win/camjpeg.c",
+      "text": "        j->nreal -= l;",
+      "reason": "the real-bit count follows the buffer (roadmap Phase 9)"
+    },
+    {
+      "dest": "src/wintools/rdcujpeg.c",
+      "kind": "insert",
+      "at": [
+        "after",
+        236
+      ],
+      "sha1": "ef3f8ad90bed4872d1035e33b2cd1f33f2814762",
+      "source": "src/win/camjpeg.c",
+      "text": "        j->nreal = 0;",
+      "reason": "the real-bit count follows the buffer (roadmap Phase 9)"
+    },
+    {
+      "dest": "src/wintools/rdcujpeg.c",
+      "kind": "insert",
+      "at": [
+        "after",
+        238
+      ],
+      "sha1": "e266bf187351d458abacf0d6374d1c6659d82428",
+      "source": "src/win/camjpeg.c",
+      "text": "    if (l > j->nreal) return -1;",
+      "reason": "a Huffman code that runs past the real bits is refused (roadmap Phase 9)"
+    },
+    {
+      "dest": "src/wintools/rdcujpeg.c",
+      "kind": "insert",
+      "at": [
+        "after",
+        240
+      ],
+      "sha1": "98a906d3c0f61da16c58189fc7a2c206b2a436c9",
+      "source": "src/win/camjpeg.c",
+      "text": "    j->nreal -= l;",
+      "reason": "the real-bit count follows the buffer (roadmap Phase 9)"
+    },
+    {
+      "dest": "src/wintools/rdcujpeg.c",
+      "kind": "insert",
+      "at": [
+        "after",
+        248
+      ],
+      "sha1": "a996bcc199d34421eb67b64ebe164041494c0b05",
+      "source": "src/win/camjpeg.c",
+      "text": "    if (n > j->nreal) {                 /* fewer real bits than the value takes */\n        j->eof = 1;\n        return 0;\n    }",
+      "reason": "a value that runs past the real bits is refused (roadmap Phase 9)"
+    },
+    {
+      "dest": "src/wintools/rdcujpeg.c",
+      "kind": "insert",
+      "at": [
+        "after",
+        251
+      ],
+      "sha1": "616ee4dfb98d1388c53a036a3639ba3bbe64b9e7",
+      "source": "src/win/camjpeg.c",
+      "text": "    j->nreal -= n;",
+      "reason": "the real-bit count follows the buffer (roadmap Phase 9)"
+    },
+    {
+      "dest": "src/wintools/rdcujpeg.c",
+      "kind": "insert",
+      "at": [
+        "after",
+        266
+      ],
+      "sha1": "91ebdeb4f572cf5d9b1000c6a67390bd439f86ad",
+      "source": "src/win/camjpeg.c",
+      "text": "    if (j->eof) return -1;",
+      "reason": "a block whose entropy ran out is refused (roadmap Phase 9)"
+    },
+    {
+      "dest": "src/wintools/rdcujpeg.c",
+      "kind": "insert",
+      "at": [
+        "after",
+        280
+      ],
+      "sha1": "bc862b61bb65198c7995f1f4d33acd44092c4951",
+      "source": "src/win/camjpeg.c",
+      "text": "        if (j->eof) return -1;",
+      "reason": "a block whose entropy ran out is refused (roadmap Phase 9)"
+    },
+    {
+      "dest": "src/wintools/rdcujpeg.c",
+      "kind": "insert",
+      "at": [
+        "after",
+        503
+      ],
+      "sha1": "c289a40fa159a8983b8f543b49f8e80bfd1d6a7d",
+      "source": "src/win/camjpeg.c",
+      "text": "    j->nreal = 0;",
+      "reason": "the real-bit count follows the buffer (roadmap Phase 9)"
+    },
+    {
+      "dest": "src/wintools/rdcujpeg.c",
+      "kind": "insert",
+      "at": [
+        "after",
+        410
+      ],
+      "sha1": "86af6ca148abd5b792c4d0ff9d842d5e84f26da0",
+      "source": "src/win/camjpeg.c",
+      "text": "                if (pq > 1 || (b & 15) > 3) return JPG_BAD;     /* no such table */\n                if (len < 1 + (pq ? 128 : 64)) return JPG_BAD;",
+      "reason": "a quantization table is read only within the segment's declared length, its precision is 8 or 16 bits, and a table number above 3 is refused, not masked (roadmap Phase 9)"
+    },
+    {
+      "dest": "src/wintools/rdcujpeg.c",
+      "kind": "replace",
+      "lines": [
+        411,
+        411
+      ],
+      "sha1": "f38a648ef7c70feac65c693c3bea6227eb29d86e",
+      "source": "src/win/camjpeg.c",
+      "text": "                for (i = 0; i < 64; i++) {\n                    long v = pq ? get16(in) : getb(in);\n                    if (v <= 0) return JPG_BAD;                 /* a quantizer is 1 or more */\n                    j->q[tq][i] = (u16)v;\n                }\n                j->qused[tq] = 1;",
+      "reason": "a truncated table byte or a quantizer of 0 is refused, a 16-bit quantizer read as long, and the table is marked defined (roadmap Phase 9)"
+    },
+    {
+      "dest": "src/wintools/rdcujpeg.c",
+      "kind": "insert",
+      "at": [
+        "after",
+        419
+      ],
+      "sha1": "6b68f03ef2ae833b97f6aa23b4a795993aa2856c",
+      "source": "src/win/camjpeg.c",
+      "text": "            if (len != 2) return JPG_BAD;               /* exactly Ri (T.81 B.2.4.4) */",
+      "reason": "the restart interval's segment is exactly as long as Ri (roadmap Phase 9)"
+    },
+    {
+      "dest": "src/wintools/rdcujpeg.c",
+      "kind": "insert",
+      "at": [
+        "after",
+        420
+      ],
+      "sha1": "86510cdfceb659efb62e270f1c3e8b77c23b9fb7",
+      "source": "src/win/camjpeg.c",
+      "text": "            if (j->ri < 0) return JPG_BAD;",
+      "reason": "a truncated restart interval is refused (roadmap Phase 9)"
+    },
+    {
+      "dest": "src/wintools/rdcujpeg.c",
+      "kind": "insert",
+      "at": [
+        "after",
+        423
+      ],
+      "sha1": "f9cf68d2c1f897ed8d6f452d656f430ab0ee95e9",
+      "source": "src/win/camjpeg.c",
+      "text": "            if (len < 6) return JPG_BAD;",
+      "reason": "the frame's fixed fields are read only within the segment's declared length (roadmap Phase 9)"
+    },
+    {
+      "dest": "src/wintools/rdcujpeg.c",
+      "kind": "insert",
+      "at": [
+        "after",
+        427
+      ],
+      "sha1": "26adcad261ac62ea7734547ba609a97d07eebae8",
+      "source": "src/win/camjpeg.c",
+      "text": "            if (fh < 0 || fw < 0 || j->nc < 0) return JPG_BAD;",
+      "reason": "a truncated frame header is refused, its height and width read as long (roadmap Phase 9)"
+    },
+    {
+      "dest": "src/wintools/rdcujpeg.c",
+      "kind": "insert",
+      "at": [
+        "after",
+        429
+      ],
+      "sha1": "ab1f258ee0a5c7fc1d70b65dc6c4328a92c09cdb",
+      "source": "src/win/camjpeg.c",
+      "text": "            if (len != 6 + 3 * j->nc) return JPG_BAD;",
+      "reason": "the frame's segment is exactly as long as its fixed fields and its components' (roadmap Phase 9)"
+    },
+    {
+      "dest": "src/wintools/rdcujpeg.c",
+      "kind": "replace",
+      "lines": [
+        433,
+        433
+      ],
+      "sha1": "f4ace3709ca095d99f6fb2fbf2ff67ee20a3992e",
+      "source": "src/win/camjpeg.c",
+      "text": "                int hv, k;",
+      "reason": "the component id is checked against those before it (roadmap Phase 9)"
+    },
+    {
+      "dest": "src/wintools/rdcujpeg.c",
+      "kind": "replace",
+      "lines": [
+        434,
+        436
+      ],
+      "sha1": "fa3eac9203ee83d065b4d6caf2a4547776eb210c",
+      "source": "src/win/camjpeg.c",
+      "text": "                c->id = getb(in);\n                hv = getb(in);\n                c->tq = getb(in);\n                if (c->id < 0 || hv < 0 || c->tq < 0) return JPG_BAD;\n                if (c->tq > 3) return JPG_BAD;                  /* no such table */",
+      "reason": "a truncated component is refused, its id and table are read whole, and a quantization table number above 3 is refused, not masked (roadmap Phase 9)"
+    },
+    {
+      "dest": "src/wintools/rdcujpeg.c",
+      "kind": "insert",
+      "at": [
+        "after",
+        439
+      ],
+      "sha1": "432eac2e1f0a9bdd48715a5cb992b995a4709019",
+      "source": "src/win/camjpeg.c",
+      "text": "                for (k = 0; k < i; k++)\n                    if (j->c[k].id == c->id) return JPG_BAD;   /* a repeated component id */",
+      "reason": "a frame that names a component twice is refused (roadmap Phase 9)"
+    },
+    {
+      "dest": "src/wintools/rdcujpeg.c",
+      "kind": "insert",
+      "at": [
+        "after",
+        449
+      ],
+      "sha1": "f65e3619a627d0920d97b5c5d387b0619ec8bad1",
+      "source": "src/win/camjpeg.c",
+      "text": "            if (len < 1) return JPG_BAD;",
+      "reason": "the scan's components are read only within the segment's declared length (roadmap Phase 9)"
+    },
+    {
+      "dest": "src/wintools/rdcujpeg.c",
+      "kind": "insert",
+      "at": [
+        "after",
+        451
+      ],
+      "sha1": "738d0bbbdaaa1807ad28e03f4ade16ee3594e5f7",
+      "source": "src/win/camjpeg.c",
+      "text": "            /* exactly Ns, two bytes a component, Ss, Se and Ah/Al (T.81 B.2.3) */\n            if (len != 1 + 2 * j->ns + 3) return JPG_BAD;",
+      "reason": "the scan's segment is exactly as long as its components and its three fixed bytes (roadmap Phase 9)"
+    },
+    {
+      "dest": "src/wintools/rdcujpeg.c",
+      "kind": "replace",
+      "lines": [
+        453,
+        453
+      ],
+      "sha1": "5dc1621738c460bb49c869376d6d678df1faffe2",
+      "source": "src/win/camjpeg.c",
+      "text": "                int id = getb(in), t = getb(in), k, m;\n                if (id < 0 || t < 0) return JPG_BAD;",
+      "reason": "a truncated scan component is refused (roadmap Phase 9)"
+    },
+    {
+      "dest": "src/wintools/rdcujpeg.c",
+      "kind": "insert",
+      "at": [
+        "after",
+        455
+      ],
+      "sha1": "9fea3932dc244b0190d9a11e82f726f8dc08e0f3",
+      "source": "src/win/camjpeg.c",
+      "text": "                for (m = 0; m < i; m++)\n                    if (j->sc[m] == k) return JPG_BAD;   /* a component named twice */\n                if ((t >> 4) > 3 || (t & 15) > 3) return JPG_BAD;     /* no such table */",
+      "reason": "a scan that names a component twice, or a Huffman table that does not exist, is refused (roadmap Phase 9)"
+    },
+    {
+      "dest": "src/wintools/rdcujpeg.c",
+      "kind": "replace",
+      "lines": [
+        585,
+        601
+      ],
+      "sha1": "abc031ce390ef93d23887381b31501976c76dc64",
+      "source": "src/win/camjpeg.c",
+      "text": "                /* proportional sample coordinates, x * h / hmax rather than\n                   x / (hmax / h): integer division of the factor (3 into 4) would\n                   read past the end of a chroma row */\n                for (x = 0; x < j->w; x += xs, o += 3) {\n                    int yy = py[x * cy->h / j->hmax];\n                    int u = pb[x * cb->h / j->hmax];\n                    int v = pr[x * cr->h / j->hmax];\n                    o[0] = CL(yy + cbb[u]);\n                    o[1] = CL(yy + cbg[u] + crg[v]);\n                    o[2] = CL(yy + crr[v]);\n                }",
+      "reason": "chroma samples are taken by proportional coordinates, so a sampling factor that does not divide the maximum cannot read past a chroma row (roadmap Phase 9)"
+    },
+    {
+      "dest": "src/wintools/rdcujpeg.c",
+      "kind": "insert",
+      "at": [
+        "after",
+        569
+      ],
+      "sha1": "94331a3c21bb6ef44ee0e9bfe3742fd9f5f9a359",
+      "source": "src/win/camjpeg.c",
+      "text": "        if (r) break;               /* a failed row is not emitted */",
+      "reason": "a failed frame emits no rows (roadmap Phase 9)"
+    },
+    {
+      "source": "src/win/camjpeg.c",
+      "dest": "src/wintools/rdcujpeg.c",
+      "kind": "insert",
+      "at": [
+        "after",
+        606
+      ],
+      "sha1": "e266bf187351d458abacf0d6374d1c6659d82428",
+      "text": "    if (r == JPG_OK && end_of_image(j)) r = JPG_BAD;",
+      "reason": "a malformed frame refused (roadmap Phase 9): the Huffman tables a scan names exist and are defined, a code of length 0 refused; SOF, SOS and DRI exactly as long as their fields; a scan's Ss, Se and Ah/Al those of a sequential scan; and after the last block a real EOI, an 0xFF the data ends on taken as cut, not as EOI"
+    },
+    {
+      "source": "src/win/camjpeg.c",
+      "dest": "src/wintools/rdcujpeg.c",
+      "kind": "insert",
+      "at": [
+        "after",
+        512
+      ],
+      "sha1": "253a3f491f72166519e664f6d02777c4c8a5a0e8",
+      "text": "}\n\n/* after the last MCU: no whole byte of entropy data left over, and a real EOI\n   next (fill bytes 0xFF before it allowed); 0 or -1 */\nstatic int end_of_image(struct jdec *j)\n{\n    int b;\n    if (j->eof || j->nreal >= 8) return -1;\n    if (j->marker) return j->marker == 0xD9 ? 0 : -1;\n    b = getb(j->in);\n    if (b != 0xFF) return -1;\n    do b = getb(j->in); while (b == 0xFF);\n    return b == 0xD9 ? 0 : -1;",
+      "reason": "a malformed frame refused (roadmap Phase 9): the Huffman tables a scan names exist and are defined, a code of length 0 refused; SOF, SOS and DRI exactly as long as their fields; a scan's Ss, Se and Ah/Al those of a sequential scan; and after the last block a real EOI, an 0xFF the data ends on taken as cut, not as EOI"
+    },
+    {
+      "source": "src/win/camjpeg.c",
+      "dest": "src/wintools/rdcujpeg.c",
+      "kind": "insert",
+      "at": [
+        "after",
+        462
+      ],
+      "sha1": "2009f0d29733f89e56b0f25dec9d853848bda109",
+      "text": "            /* every table the scan names defined, by a DHT or by the standard ones */\n            for (i = 0; i < j->ns; i++) {\n                struct comp *c = &j->c[j->sc[i]];\n                if (!j->hd[c->td].used || !j->ha[c->ta].used) return JPG_BAD;\n                if (!j->qused[c->tq]) return JPG_BAD;\n            }",
+      "reason": "every Huffman table a scan names is defined, by a DHT or by the standard tables, and every component's quantization table by a DQT, before the scan is decoded (roadmap Phase 9)"
+    },
+    {
+      "source": "src/win/camjpeg.c",
+      "dest": "src/wintools/rdcujpeg.c",
+      "kind": "replace",
+      "lines": [
+        460,
+        460
+      ],
+      "sha1": "cd34080662757d968969cb44f3c1d80dffd73d48",
+      "text": "            {\n                int ss = getb(in), se = getb(in), a = getb(in);\n                if (ss < 0 || se < 0 || a < 0) return JPG_BAD;\n                if (ss != 0 || se != 63 || a != 0) return JPG_BAD;   /* sequential: 0, 63, 0 */\n            }",
+      "reason": "a malformed frame refused (roadmap Phase 9): the Huffman tables a scan names exist and are defined, a code of length 0 refused; SOF, SOS and DRI exactly as long as their fields; a scan's Ss, Se and Ah/Al those of a sequential scan; and after the last block a real EOI, an 0xFF the data ends on taken as cut, not as EOI"
+    },
+    {
+      "source": "src/win/camjpeg.c",
+      "dest": "src/wintools/rdcujpeg.c",
+      "kind": "replace",
+      "lines": [
+        457,
+        458
+      ],
+      "sha1": "48b1493635ce8d211e7bdbb50f204f205af7cce2",
+      "text": "                j->c[k].td = t >> 4;\n                j->c[k].ta = t & 15;",
+      "reason": "a malformed frame refused (roadmap Phase 9): the Huffman tables a scan names exist and are defined, a code of length 0 refused; SOF, SOS and DRI exactly as long as their fields; a scan's Ss, Se and Ah/Al those of a sequential scan; and after the last block a real EOI, an 0xFF the data ends on taken as cut, not as EOI"
+    },
+    {
+      "source": "src/win/camjpeg.c",
+      "dest": "src/wintools/rdcujpeg.c",
+      "kind": "delete",
+      "lines": [
+        421,
+        421
+      ],
+      "sha1": "230e175bb816d1bd1b74f8b58ddb1f16e8315486",
+      "reason": "a malformed frame refused (roadmap Phase 9): the Huffman tables a scan names exist and are defined, a code of length 0 refused; SOF, SOS and DRI exactly as long as their fields; a scan's Ss, Se and Ah/Al those of a sequential scan; and after the last block a real EOI, an 0xFF the data ends on taken as cut, not as EOI"
+    },
+    {
+      "source": "src/win/camjpeg.c",
+      "dest": "src/wintools/rdcujpeg.c",
+      "kind": "insert",
+      "at": [
+        "after",
+        21
+      ],
+      "sha1": "04e9de13c1f63d77aaefcbf7b3b1f5f9a486a141",
+      "text": "#define JM_CUT      0x100       /* an 0xFF with nothing after it: a cut marker, not EOI */",
+      "reason": "a malformed frame refused (roadmap Phase 9): the Huffman tables a scan names exist and are defined, a code of length 0 refused; SOF, SOS and DRI exactly as long as their fields; a scan's Ss, Se and Ah/Al those of a sequential scan; and after the last block a real EOI, an 0xFF the data ends on taken as cut, not as EOI"
+    },
+    {
+      "source": "src/win/camjpeg.c",
+      "dest": "src/wintools/rdcujpeg.c",
+      "kind": "replace",
+      "lines": [
+        505,
+        505
+      ],
+      "sha1": "dadc5f0bfc96968242b69fabd7138b4a178b10b8",
+      "text": "        int m = getb(j->in);\n        if (m != 0xFF) return -1;\n        do m = getb(j->in); while (m == 0xFF);",
+      "reason": "a malformed frame refused (roadmap Phase 9): a component's quantization table defined by a DQT before the scan; and a restart interval ending at its last byte, no whole data byte left over and the marker next, no data skipped to find it"
+    },
+    {
+      "source": "src/win/camjpeg.c",
+      "dest": "src/wintools/rdcujpeg.c",
+      "kind": "insert",
+      "at": [
+        "after",
+        501
+      ],
+      "sha1": "9a7c3cd07388a079cb3d19e0327281fed9f03da2",
+      "text": "    /* the interval ends at its last byte: no whole byte of entropy data left over, and\n       the marker next (fill bytes 0xFF before it allowed), no data skipped to find it */\n    if (j->eof || j->nreal >= 8) return -1;",
+      "reason": "a malformed frame refused (roadmap Phase 9): a component's quantization table defined by a DQT before the scan; and a restart interval ending at its last byte, no whole data byte left over and the marker next, no data skipped to find it"
+    },
+    {
+      "source": "src/win/camjpeg.c",
+      "dest": "src/wintools/rdcujpeg.c",
+      "kind": "insert",
+      "at": [
+        "after",
+        40
+      ],
+      "sha1": "0ebf410f0ff3659630994239d75d7ec19169010b",
+      "text": "    u8 qused[4];                /* the quantization tables a DQT defined */",
+      "reason": "a malformed frame refused (roadmap Phase 9): a component's quantization table defined by a DQT before the scan; and a restart interval ending at its last byte, no whole data byte left over and the marker next, no data skipped to find it"
+    },
+    {
+      "source": "src/win/camjpeg.c",
+      "dest": "src/wintools/rdcujpeg.c",
+      "kind": "replace",
+      "lines": [
+        519,
+        519
+      ],
+      "sha1": "0af29eaf5c77eceb1458bc9d9377118fcfd1ece1",
+      "text": "    int sof, r, i, mx, my, n, rows;\n    long todo;",
+      "reason": "16-bit and damaged-data arithmetic (roadmap Phase 9): the 16-bit fields read as long, 0 to 65535 also where int is 16 bits (segment lengths, the restart interval, the frame's size, a 16-bit quantizer), a frame taller than 8,192 rows not taken; and each dequantized coefficient held within -2048 to 2047, a DC prediction outside it refused, so that the inverse DCT's long arithmetic cannot overflow"
+    },
+    {
+      "source": "src/win/camjpeg.c",
+      "dest": "src/wintools/rdcujpeg.c",
+      "kind": "replace",
+      "lines": [
+        486,
+        486
+      ],
+      "sha1": "24d5f7210c48869bea89c59cc6c9669c8245270c",
+      "text": "    int m;\n    long len;",
+      "reason": "16-bit and damaged-data arithmetic (roadmap Phase 9): the 16-bit fields read as long, 0 to 65535 also where int is 16 bits (segment lengths, the restart interval, the frame's size, a 16-bit quantizer), a frame taller than 8,192 rows not taken; and each dequantized coefficient held within -2048 to 2047, a DC prediction outside it refused, so that the inverse DCT's long arithmetic cannot overflow"
+    },
+    {
+      "source": "src/win/camjpeg.c",
+      "dest": "src/wintools/rdcujpeg.c",
+      "kind": "replace",
+      "lines": [
+        429,
+        429
+      ],
+      "sha1": "ab1f258ee0a5c7fc1d70b65dc6c4328a92c09cdb",
+      "text": "            if (fw <= 0 || fh <= 0 || fw > MAXW || fh > MAXH) return JPG_UNSUP;\n            j->h = (int)fh;\n            j->w = (int)fw;",
+      "reason": "16-bit and damaged-data arithmetic (roadmap Phase 9): the 16-bit fields read as long, 0 to 65535 also where int is 16 bits (segment lengths, the restart interval, the frame's size, a 16-bit quantizer), a frame taller than 8,192 rows not taken; and each dequantized coefficient held within -2048 to 2047, a DC prediction outside it refused, so that the inverse DCT's long arithmetic cannot overflow"
+    },
+    {
+      "source": "src/win/camjpeg.c",
+      "dest": "src/wintools/rdcujpeg.c",
+      "kind": "replace",
+      "lines": [
+        425,
+        426
+      ],
+      "sha1": "bd304104f78256bbf94f80c27ad3fda9adbafebd",
+      "text": "            fh = get16(in);\n            fw = get16(in);",
+      "reason": "16-bit and damaged-data arithmetic (roadmap Phase 9): the 16-bit fields read as long, 0 to 65535 also where int is 16 bits (segment lengths, the restart interval, the frame's size, a 16-bit quantizer), a frame taller than 8,192 rows not taken; and each dequantized coefficient held within -2048 to 2047, a DC prediction outside it refused, so that the inverse DCT's long arithmetic cannot overflow"
+    },
+    {
+      "source": "src/win/camjpeg.c",
+      "dest": "src/wintools/rdcujpeg.c",
+      "kind": "replace",
+      "lines": [
+        394,
+        394
+      ],
+      "sha1": "6c54aac2bea470239860fd23daf921b87fade547",
+      "text": "    int m, i, have_dht = 0;\n    long len, fh, fw;                   /* 0 to 65535 in a 16-bit build too */",
+      "reason": "16-bit and damaged-data arithmetic (roadmap Phase 9): the 16-bit fields read as long, 0 to 65535 also where int is 16 bits (segment lengths, the restart interval, the frame's size, a 16-bit quantizer), a frame taller than 8,192 rows not taken; and each dequantized coefficient held within -2048 to 2047, a DC prediction outside it refused, so that the inverse DCT's long arithmetic cannot overflow"
+    },
+    {
+      "source": "src/win/camjpeg.c",
+      "dest": "src/wintools/rdcujpeg.c",
+      "kind": "replace",
+      "lines": [
+        280,
+        280
+      ],
+      "sha1": "bc862b61bb65198c7995f1f4d33acd44092c4951",
+      "text": "        b[dezig[k]] = coef((long)receive(j, s) * q[k]);",
+      "reason": "16-bit and damaged-data arithmetic (roadmap Phase 9): the 16-bit fields read as long, 0 to 65535 also where int is 16 bits (segment lengths, the restart interval, the frame's size, a 16-bit quantizer), a frame taller than 8,192 rows not taken; and each dequantized coefficient held within -2048 to 2047, a DC prediction outside it refused, so that the inverse DCT's long arithmetic cannot overflow"
+    },
+    {
+      "source": "src/win/camjpeg.c",
+      "dest": "src/wintools/rdcujpeg.c",
+      "kind": "replace",
+      "lines": [
+        267,
+        267
+      ],
+      "sha1": "e1a8243361f9880796b37ab2a162fd207ae19c25",
+      "text": "    if (c->dc + r < -2048 || c->dc + r > 2047) return -1;  /* an 8-bit image's DC is 11 bits */\n    c->dc += r;\n    b[0] = coef((long)c->dc * q[0]);",
+      "reason": "16-bit and damaged-data arithmetic (roadmap Phase 9): the 16-bit fields read as long, 0 to 65535 also where int is 16 bits (segment lengths, the restart interval, the frame's size, a 16-bit quantizer), a frame taller than 8,192 rows not taken; and each dequantized coefficient held within -2048 to 2047, a DC prediction outside it refused, so that the inverse DCT's long arithmetic cannot overflow"
+    },
+    {
+      "source": "src/win/camjpeg.c",
+      "dest": "src/wintools/rdcujpeg.c",
+      "kind": "replace",
+      "lines": [
+        266,
+        266
+      ],
+      "sha1": "91ebdeb4f572cf5d9b1000c6a67390bd439f86ad",
+      "text": "    r = receive(j, s);",
+      "reason": "16-bit and damaged-data arithmetic (roadmap Phase 9): the 16-bit fields read as long, 0 to 65535 also where int is 16 bits (segment lengths, the restart interval, the frame's size, a 16-bit quantizer), a frame taller than 8,192 rows not taken; and each dequantized coefficient held within -2048 to 2047, a DC prediction outside it refused, so that the inverse DCT's long arithmetic cannot overflow"
+    },
+    {
+      "source": "src/win/camjpeg.c",
+      "dest": "src/wintools/rdcujpeg.c",
+      "kind": "insert",
+      "at": [
+        "after",
+        255
+      ],
+      "sha1": "da39a3ee5e6b4b0d3255bfef95601890afd80709",
+      "text": "/* a dequantized coefficient held within -2048 to 2047: an 8-bit image's own lie within it\n   (its forward DCT gives at most 1024 in magnitude, and a quantizer that leaves a\n   coefficient not 0 is at most twice it), and with every input so bounded no\n   sum or product of idct() passes a 32-bit long (the largest is about 1.9e9), whatever a\n   damaged frame's coefficients and quantizers */\nstatic short coef(long v)\n{\n    return (short)(v < -2048 ? -2048 : v > 2047 ? 2047 : v);\n}\n",
+      "reason": "16-bit and damaged-data arithmetic (roadmap Phase 9): the 16-bit fields read as long, 0 to 65535 also where int is 16 bits (segment lengths, the restart interval, the frame's size, a 16-bit quantizer), a frame taller than 8,192 rows not taken; and each dequantized coefficient held within -2048 to 2047, a DC prediction outside it refused, so that the inverse DCT's long arithmetic cannot overflow"
+    },
+    {
+      "source": "src/win/camjpeg.c",
+      "dest": "src/wintools/rdcujpeg.c",
+      "kind": "replace",
+      "lines": [
+        165,
+        165
+      ],
+      "sha1": "c331aa56b43a382ca5aa2e65429794155953d888",
+      "text": "static int read_dht(struct jdec *j, struct jin *in, const u8 *src, long len)",
+      "reason": "16-bit and damaged-data arithmetic (roadmap Phase 9): the 16-bit fields read as long, 0 to 65535 also where int is 16 bits (segment lengths, the restart interval, the frame's size, a 16-bit quantizer), a frame taller than 8,192 rows not taken; and each dequantized coefficient held within -2048 to 2047, a DC prediction outside it refused, so that the inverse DCT's long arithmetic cannot overflow"
+    },
+    {
+      "source": "src/win/camjpeg.c",
+      "dest": "src/wintools/rdcujpeg.c",
+      "kind": "replace",
+      "lines": [
+        110,
+        110
+      ],
+      "sha1": "b8fe7d11c0e408ff7f102212f57efff8d32f4963",
+      "text": "    return ((long)a << 8) | b;          /* 0 to 65535 in a 16-bit build too */",
+      "reason": "16-bit and damaged-data arithmetic (roadmap Phase 9): the 16-bit fields read as long, 0 to 65535 also where int is 16 bits (segment lengths, the restart interval, the frame's size, a 16-bit quantizer), a frame taller than 8,192 rows not taken; and each dequantized coefficient held within -2048 to 2047, a DC prediction outside it refused, so that the inverse DCT's long arithmetic cannot overflow"
+    },
+    {
+      "source": "src/win/camjpeg.c",
+      "dest": "src/wintools/rdcujpeg.c",
+      "kind": "replace",
+      "lines": [
+        106,
+        106
+      ],
+      "sha1": "74af0e4e0ea3816247d4bb5584672105f8c437ae",
+      "text": "static long get16(struct jin *in)",
+      "reason": "16-bit and damaged-data arithmetic (roadmap Phase 9): the 16-bit fields read as long, 0 to 65535 also where int is 16 bits (segment lengths, the restart interval, the frame's size, a 16-bit quantizer), a frame taller than 8,192 rows not taken; and each dequantized coefficient held within -2048 to 2047, a DC prediction outside it refused, so that the inverse DCT's long arithmetic cannot overflow"
+    },
+    {
+      "source": "src/win/camjpeg.c",
+      "dest": "src/wintools/rdcujpeg.c",
+      "kind": "replace",
+      "lines": [
+        43,
+        43
+      ],
+      "sha1": "3cadac8b610e164e9496a1ef3b88750121f29d22",
+      "text": "    int nc, w, h, hmax, vmax, mcux, mcuy;\n    long ri;                    /* the restart interval, 0 to 65535 */",
+      "reason": "16-bit and damaged-data arithmetic (roadmap Phase 9): the 16-bit fields read as long, 0 to 65535 also where int is 16 bits (segment lengths, the restart interval, the frame's size, a 16-bit quantizer), a frame taller than 8,192 rows not taken; and each dequantized coefficient held within -2048 to 2047, a DC prediction outside it refused, so that the inverse DCT's long arithmetic cannot overflow"
+    },
+    {
+      "source": "src/win/camjpeg.c",
+      "dest": "src/wintools/rdcujpeg.c",
+      "kind": "insert",
+      "at": [
+        "after",
+        20
+      ],
+      "sha1": "4796badfcd601bee0643738471d6ee0356747ab7",
+      "text": "#define MAXH        8192        /* the rows' numbers stay well within a 16-bit int */",
+      "reason": "16-bit and damaged-data arithmetic (roadmap Phase 9): the 16-bit fields read as long, 0 to 65535 also where int is 16 bits (segment lengths, the restart interval, the frame's size, a 16-bit quantizer), a frame taller than 8,192 rows not taken; and each dequantized coefficient held within -2048 to 2047, a DC prediction outside it refused, so that the inverse DCT's long arithmetic cannot overflow"
+    },
+    {
+      "source": "src/win/camjpeg.c",
+      "dest": "src/wintools/rdcujpeg.c",
+      "kind": "insert",
+      "at": [
+        "after",
+        442
+      ],
+      "sha1": "d38402132f640ed5e22cb205d342229af4dcd534",
+      "text": "            /* one component: its scan is one block an MCU in raster order whatever its\n               sampling factors say (T.81 A.2.2) */\n            if (j->nc == 1)\n                j->c[0].h = j->c[0].v = j->hmax = j->vmax = 1;",
+      "reason": "a frame of one component decoded as one block an MCU in raster order whatever its sampling factors say (T.81 A.2.2; roadmap Phase 9)"
+    },
+    {
+      "dest": "src/wintools/rdcujpeg.h",
+      "kind": "insert",
+      "at": [
+        "after",
+        20
+      ],
+      "sha1": "142baf4190dd10d8344e8f71f83685b9352edeb0",
+      "source": "src/win/camjpeg.h",
+      "text": "    int wantw, wanth;           /* the image's size the caller's rows hold (0: any) */",
+      "reason": "a JPEG frame's image is checked against the size the caller's rows are laid out for, before any row is made (roadmap Phase 9)"
+    },
+    {
+      "dest": "src/wintools/rdcujpeg.h",
+      "kind": "insert",
+      "at": [
+        "after",
+        31
+      ],
+      "sha1": "d663796497d927790909ccf28e0e08b93e7650a5",
+      "source": "src/win/camjpeg.h",
+      "text": "#define JPG_SIZE        4       /* the image is another size than the caller's rows hold */",
+      "reason": "a JPEG frame's image is checked against the size the caller's rows are laid out for, before any row is made (roadmap Phase 9)"
+    },
+    {
+      "dest": "src/wintools/rdcujpeg.c",
+      "kind": "insert",
+      "at": [
+        "after",
+        526
+      ],
+      "sha1": "9fce9ed6a3f9607718c7d28cfdf5f946d56c2e8f",
+      "source": "src/win/camjpeg.c",
+      "text": "    /* a caller whose sinks are laid out for its own image would read or write past a\n       row of another size: that frame is refused before any row is made */\n    if (in->wantw && (j->w != in->wantw || j->h != in->wanth)) {\n        r = JPG_SIZE;\n        goto out;\n    }",
+      "reason": "a JPEG frame's image is checked against the size the caller's rows are laid out for, before any row is made (roadmap Phase 9)"
+    }
+  ],
+  "written_new": [
+    {
+      "file": "src/dostools/rdcucamf.c",
+      "reason": "the DOS camera tool's frame files, written here from WINUSB 1.4-pre's src/win/wincam.c as read, no line taken (roadmap Phase 9, task 9.3; questions 849 to 851)"
+    },
+    {
+      "file": "src/dostools/rdcucamf.h",
+      "reason": "the frame files' interface, written here (roadmap Phase 9, task 9.3)"
+    }
+  ]
+}

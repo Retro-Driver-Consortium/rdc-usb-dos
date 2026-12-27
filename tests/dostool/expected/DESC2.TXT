@@ -1,0 +1,105 @@
+-- UAS drive with streams
+Configuration descriptor
+  wTotalLength         121
+  bNumInterfaces       1
+  bConfigurationValue  1
+  iConfiguration       0
+  bmAttributes         0x80 (bus-powered)
+  bMaxPower            112 (units of 2 mA, 8 mA at SuperSpeed)
+  0000: 09 02 79 00 01 01 00 80 70
+Interface descriptor
+  bInterfaceNumber     0
+  bAlternateSetting    0
+  bNumEndpoints        2
+  bInterfaceClass      0x08 (Mass Storage)
+  bInterfaceSubClass   0x06
+  bInterfaceProtocol   0x50
+  iInterface           0
+  0000: 09 04 00 00 02 08 06 50 00
+Endpoint descriptor
+  bEndpointAddress     0x81 (IN 1)
+  bmAttributes         0x02 (Bulk)
+  wMaxPacketSize       0x0400 (1024 bytes)
+  bInterval            0
+  0000: 07 05 81 02 00 04 00
+SuperSpeed endpoint companion descriptor
+  bMaxBurst            15
+  bmAttributes         0x00 (no streams)
+  wBytesPerInterval    0
+  0000: 06 30 0F 00 00 00
+Endpoint descriptor
+  bEndpointAddress     0x02 (OUT 2)
+  bmAttributes         0x02 (Bulk)
+  wMaxPacketSize       0x0400 (1024 bytes)
+  bInterval            0
+  0000: 07 05 02 02 00 04 00
+SuperSpeed endpoint companion descriptor
+  bMaxBurst            15
+  bmAttributes         0x00 (no streams)
+  wBytesPerInterval    0
+  0000: 06 30 0F 00 00 00
+Interface descriptor
+  bInterfaceNumber     0
+  bAlternateSetting    1
+  bNumEndpoints        4
+  bInterfaceClass      0x08 (Mass Storage)
+  bInterfaceSubClass   0x06
+  bInterfaceProtocol   0x62
+  iInterface           0
+  0000: 09 04 00 01 04 08 06 62 00
+Endpoint descriptor
+  bEndpointAddress     0x01 (OUT 1)
+  bmAttributes         0x02 (Bulk)
+  wMaxPacketSize       0x0400 (1024 bytes)
+  bInterval            0
+  0000: 07 05 01 02 00 04 00
+SuperSpeed endpoint companion descriptor
+  bMaxBurst            0
+  bmAttributes         0x00 (no streams)
+  wBytesPerInterval    0
+  0000: 06 30 00 00 00 00
+Pipe usage descriptor (UAS)
+  bPipeID              1 (command)
+  0000: 04 24 01 00
+Endpoint descriptor
+  bEndpointAddress     0x82 (IN 2)
+  bmAttributes         0x02 (Bulk)
+  wMaxPacketSize       0x0400 (1024 bytes)
+  bInterval            0
+  0000: 07 05 82 02 00 04 00
+SuperSpeed endpoint companion descriptor
+  bMaxBurst            15
+  bmAttributes         0x05 (MaxStreams 5: 32 streams)
+  wBytesPerInterval    0
+  0000: 06 30 0F 05 00 00
+Pipe usage descriptor (UAS)
+  bPipeID              2 (status)
+  0000: 04 24 02 00
+Endpoint descriptor
+  bEndpointAddress     0x83 (IN 3)
+  bmAttributes         0x02 (Bulk)
+  wMaxPacketSize       0x0400 (1024 bytes)
+  bInterval            0
+  0000: 07 05 83 02 00 04 00
+SuperSpeed endpoint companion descriptor
+  bMaxBurst            15
+  bmAttributes         0x05 (MaxStreams 5: 32 streams)
+  wBytesPerInterval    0
+  0000: 06 30 0F 05 00 00
+Pipe usage descriptor (UAS)
+  bPipeID              3 (data-in)
+  0000: 04 24 03 00
+Endpoint descriptor
+  bEndpointAddress     0x04 (OUT 4)
+  bmAttributes         0x02 (Bulk)
+  wMaxPacketSize       0x0400 (1024 bytes)
+  bInterval            0
+  0000: 07 05 04 02 00 04 00
+SuperSpeed endpoint companion descriptor
+  bMaxBurst            15
+  bmAttributes         0x05 (MaxStreams 5: 32 streams)
+  wBytesPerInterval    0
+  0000: 06 30 0F 05 00 00
+Pipe usage descriptor (UAS)
+  bPipeID              4 (data-out)
+  0000: 04 24 04 00

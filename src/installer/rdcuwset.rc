@@ -1,0 +1,70 @@
+/* rdcuwset.rc - the dialogs of SETUP.EXE. Each must fit a screen of 640 by 350, where 8 units
+   are 14 lines: at most 185 units high with the caption. With the large system font on 640 by
+   480, where 4 units are about 10 pixels across, at most 250 units wide. All texts are DRAFT but
+   the parts' boxes and the line above them. */
+#include <windows.h>
+#include "rdcuwset.h"
+
+1 ICON setup.ico
+
+DLG_MAIN DIALOG 2, 2, 250, 176
+STYLE DS_MODALFRAME | WS_POPUP | WS_VISIBLE | WS_CAPTION | WS_SYSMENU
+BEGIN
+    LTEXT "", ID_NOW, 4, 5, 242, 8, SS_NOPREFIX
+    LTEXT "&Folder:", -1, 4, 19, 40, 8
+    EDITTEXT ID_DIR, 46, 17, 160, 12, ES_UPPERCASE | ES_AUTOHSCROLL
+    LTEXT "&Windows to set up:", -1, 4, 34, 242, 8
+    LISTBOX ID_WINS, 4, 43, 242, 32, LBS_MULTIPLESEL | LBS_NOTIFY | WS_BORDER | WS_VSCROLL | WS_TABSTOP
+    CONTROL "&Mouse and sound, if you start Windows with WIN /S or WIN /R", ID_STD, "BUTTON", BS_AUTOCHECKBOX | WS_CHILD | WS_VISIBLE | WS_TABSTOP, 2, 76, 246, 10
+    LTEXT "This replaces Windows' own mouse and sound drivers.", ID_STDHINT, 14, 86, 232, 8
+    CONTROL "&Serial and printer ports, if you start Windows with WIN /S or WIN /R", ID_COMM, "BUTTON", BS_AUTOCHECKBOX | WS_CHILD | WS_VISIBLE | WS_TABSTOP, 2, 96, 246, 10
+    CONTROL "&Load the driver in MS-DOS mode", ID_DOS, "BUTTON", BS_AUTOCHECKBOX | WS_CHILD | WS_VISIBLE | WS_TABSTOP, 2, 107, 246, 10
+    LTEXT "When Windows 95 or 98 starts, its own USB drivers take over.", ID_DOSHINT, 14, 117, 232, 8
+    LTEXT "", ID_NOTE, 4, 138, 242, 17
+    DEFPUSHBUTTON "&Install...", IDOK, 40, 158, 50, 14
+    PUSHBUTTON "&Remove...", ID_REMOVE, 100, 158, 50, 14
+    PUSHBUTTON "Cancel", IDCANCEL, 160, 158, 50, 14
+END
+
+DLG_SUMMARY DIALOG 2, 2, 250, 176
+STYLE DS_MODALFRAME | WS_POPUP | WS_VISIBLE | WS_CAPTION | WS_SYSMENU
+BEGIN
+    LTEXT "", ID_TEXT, 4, 4, 242, 150, SS_NOPREFIX
+    DEFPUSHBUTTON "", IDOK, 65, 158, 50, 14
+    PUSHBUTTON "&Back", IDCANCEL, 135, 158, 50, 14
+END
+
+DLG_REMOVE DIALOG 2, 12, 250, 116
+STYLE DS_MODALFRAME | WS_POPUP | WS_VISIBLE | WS_CAPTION | WS_SYSMENU
+BEGIN
+    CONTROL "Remove &everything", ID_ALL, "BUTTON", BS_AUTORADIOBUTTON | WS_CHILD | WS_VISIBLE | WS_GROUP | WS_TABSTOP, 6, 6, 238, 10
+    CONTROL "Remove only from this &Windows:", ID_ONE, "BUTTON", BS_AUTORADIOBUTTON | WS_CHILD | WS_VISIBLE, 6, 18, 238, 10
+    LISTBOX ID_WINS, 18, 30, 200, 34, LBS_NOTIFY | WS_BORDER | WS_VSCROLL | WS_TABSTOP | WS_GROUP
+    CONTROL "&Keep the files", ID_KEEP, "BUTTON", BS_AUTOCHECKBOX | WS_CHILD | WS_VISIBLE | WS_GROUP | WS_TABSTOP, 6, 68, 238, 10
+    DEFPUSHBUTTON "&Next", IDOK, 65, 96, 50, 14, WS_GROUP
+    PUSHBUTTON "&Back", IDCANCEL, 135, 96, 50, 14
+END
+
+DLG_PARTS DIALOG 14, 12, 220, 112
+STYLE DS_MODALFRAME | WS_POPUP | WS_VISIBLE | WS_CAPTION | WS_SYSMENU
+BEGIN
+    LTEXT "Keyboards, mice, disks and CD drives are always loaded.", -1, 6, 5, 208, 17
+    CONTROL "&Serial ports", ID_PART, "BUTTON", BS_AUTOCHECKBOX | WS_CHILD | WS_VISIBLE | WS_TABSTOP, 6, 24, 208, 10
+    CONTROL "Sound and &MIDI", ID_PART + 1, "BUTTON", BS_AUTOCHECKBOX | WS_CHILD | WS_VISIBLE | WS_TABSTOP, 6, 34, 208, 10
+    CONTROL "&Cameras", ID_PART + 2, "BUTTON", BS_AUTOCHECKBOX | WS_CHILD | WS_VISIBLE | WS_TABSTOP, 6, 44, 208, 10
+    CONTROL "&Thunderbolt and USB4", ID_PART + 3, "BUTTON", BS_AUTOCHECKBOX | WS_CHILD | WS_VISIBLE | WS_TABSTOP, 6, 54, 208, 10
+    CONTROL "&USB transfers by other programs", ID_PART + 4, "BUTTON", BS_AUTOCHECKBOX | WS_CHILD | WS_VISIBLE | WS_TABSTOP, 6, 64, 208, 10
+    CONTROL "Bluetooth for &Windows", ID_PART + 5, "BUTTON", BS_AUTOCHECKBOX | WS_CHILD | WS_VISIBLE | WS_TABSTOP, 6, 74, 208, 10
+    DEFPUSHBUTTON "&Next", IDOK, 50, 93, 50, 14
+    PUSHBUTTON "&Back", IDCANCEL, 120, 93, 50, 14
+END
+
+DLG_COMMAND DIALOG 2, 12, 250, 120
+STYLE DS_MODALFRAME | WS_POPUP | WS_VISIBLE | WS_CAPTION | WS_SYSMENU
+BEGIN
+    LTEXT "", ID_TEXT, 4, 4, 242, 42, SS_NOPREFIX
+    EDITTEXT ID_LINE, 4, 50, 242, 12, ES_READONLY | ES_AUTOHSCROLL
+    LTEXT "", ID_NOTE, 4, 66, 242, 30, SS_NOPREFIX
+    DEFPUSHBUTTON "OK", IDOK, 65, 100, 50, 14
+    PUSHBUTTON "Cancel", IDCANCEL, 135, 100, 50, 14
+END

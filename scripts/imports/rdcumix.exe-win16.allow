@@ -1,0 +1,52 @@
+# The import list of RDCUMIX.EXE, the sound mixer of RDCUDOS.SYS (design record
+# 0035, section 6), an NE program (roadmap task 0.13, question 17), read by
+# scripts/check-imports.py. Drafted with `check-imports.py --report` from the image
+# the build makes: it uses exactly these 43 rows. A DRAFT for the maintainers: which
+# of these each system provides is not read here.
+# Each row an import, MODULE!#ordinal; the name is the one Open Watcom 2's import
+# library (lib286/win) gives that ordinal, or the link's own import line.
+
+GDI!#1          all   SETBKCOLOR (windows.lib)
+GDI!#66         all   CREATESOLIDBRUSH (windows.lib)
+GDI!#69         all   DELETEOBJECT (windows.lib)
+GDI!#87         all   GETSTOCKOBJECT (windows.lib)
+KERNEL!#129     all   WRITEPRIVATEPROFILESTRING (windows.lib): the mixer settings kept in SYSTEM.INI
+KERNEL!#132     all   GETWINFLAGS (windows.lib)
+KERNEL!#15      all   GLOBALALLOC (windows.lib)
+KERNEL!#16      all   GLOBALREALLOC (windows.lib)
+KERNEL!#17      all   GLOBALFREE (windows.lib)
+KERNEL!#18      all   GLOBALLOCK (windows.lib)
+KERNEL!#184     all   GLOBALDOSALLOC (windows.lib)
+KERNEL!#185     all   GLOBALDOSFREE (windows.lib)
+KERNEL!#21      all   GLOBALHANDLE (windows.lib)
+KERNEL!#3       all   GETVERSION (windows.lib)
+KERNEL!#30      all   WAITEVENT (windows.lib)
+KERNEL!#49      all   GETMODULEFILENAME (windows.lib)
+KERNEL!#5       all   LOCALALLOC (windows.lib)
+KERNEL!#7       all   LOCALFREE (windows.lib)
+KERNEL!#88      all   LSTRCPY (windows.lib)
+KERNEL!#91      all   INITTASK (windows.lib)
+USER!#1         all   MESSAGEBOX (windows.lib)
+USER!#10        all   SETTIMER (windows.lib)
+USER!#107       all   DEFWINDOWPROC (windows.lib)
+USER!#108       all   GETMESSAGE (windows.lib)
+USER!#111       all   SENDMESSAGE (windows.lib)
+USER!#113       all   TRANSLATEMESSAGE (windows.lib)
+USER!#114       all   DISPATCHMESSAGE (windows.lib)
+USER!#12        all   KILLTIMER (windows.lib)
+USER!#124       all   UPDATEWINDOW (windows.lib)
+USER!#13        all   GETTICKCOUNT (windows.lib)
+USER!#173       all   LOADCURSOR (windows.lib)
+USER!#174       all   LOADICON (windows.lib)
+USER!#180       all   GETSYSCOLOR (windows.lib)
+USER!#34        all   ENABLEWINDOW (windows.lib)
+USER!#37        all   SETWINDOWTEXT (windows.lib)
+USER!#41        all   CREATEWINDOW (windows.lib)
+USER!#42        all   SHOWWINDOW (windows.lib)
+USER!#430       all   LSTRCMP (windows.lib)
+USER!#5         all   INITAPP (windows.lib)
+USER!#57        all   REGISTERCLASS (windows.lib)
+USER!#6         all   POSTQUITMESSAGE (windows.lib)
+USER!#62        all   SETSCROLLPOS (windows.lib)
+USER!#64        all   SETSCROLLRANGE (windows.lib)
+USER!#90        all   ISDIALOGMESSAGE (windows.lib)

@@ -1,0 +1,426 @@
+{
+  "about": "WINUSB 1.2 VxD entry ranges for design record 0010, section 19.6.1. Source lines are read from the pinned arrival of candidate/winusb. Check with dosranges.py --map enh-ranges.json check.",
+  "source_project": "WINUSB 1.2",
+  "source_commit": "6b6284869694bbf6d574f54a5964b99030aa0581",
+  "sources": [
+    "candidate/winusb/vxd/vxdent.asm"
+  ],
+  "destinations": [
+    "src/win386/rdcuent.asm"
+  ],
+  "ranges": [
+    {
+      "source": "candidate/winusb/vxd/vxdent.asm",
+      "lines": [
+        1,
+        2
+      ],
+      "sha1": "a67a78aa37afb8a954b5d75e6c24416ef66e4d4f",
+      "what": "Identify the adapted entry and its range map",
+      "class": "A",
+      "dest": "src/win386/rdcuent.asm",
+      "place": null
+    },
+    {
+      "source": "candidate/winusb/vxd/vxdent.asm",
+      "lines": [
+        3,
+        4
+      ],
+      "sha1": "fd3ccfa880690066ffc2702fa98b53c5f08a0424",
+      "what": "32-bit assembly mode",
+      "class": "A",
+      "dest": "src/win386/rdcuent.asm",
+      "place": null
+    },
+    {
+      "source": "candidate/winusb/vxd/vxdent.asm",
+      "lines": [
+        5,
+        12
+      ],
+      "sha1": "f486723e172e7c637782e58475d9cad1f2c38804",
+      "what": "Upstream service table include and package selection",
+      "class": "later",
+      "dest": null,
+      "place": "Outside the first enhanced-mode skeleton"
+    },
+    {
+      "source": "candidate/winusb/vxd/vxdent.asm",
+      "lines": [
+        13,
+        20
+      ],
+      "sha1": "9baac01d7d0098d6ce0998179ef03a67a0b4f97c",
+      "what": "Service call encoding and locked segments",
+      "class": "A",
+      "dest": "src/win386/rdcuent.asm",
+      "place": null
+    },
+    {
+      "source": "candidate/winusb/vxd/vxdent.asm",
+      "lines": [
+        21,
+        21
+      ],
+      "sha1": "cc8858757fabbe2c9a0cb99f7f197a3820a2484d",
+      "what": "Call this driver's shared C dispatch",
+      "class": "A",
+      "dest": "src/win386/rdcuent.asm",
+      "place": null
+    },
+    {
+      "source": "candidate/winusb/vxd/vxdent.asm",
+      "lines": [
+        22,
+        37
+      ],
+      "sha1": "fbe84a86c7365e9399db5e72bac666ea9d7530eb",
+      "what": "API and device callback imports",
+      "class": "later",
+      "dest": null,
+      "place": "Outside the first enhanced-mode skeleton"
+    },
+    {
+      "source": "candidate/winusb/vxd/vxdent.asm",
+      "lines": [
+        38,
+        41
+      ],
+      "sha1": "b94b9e40b3370be10f40321414bc2804010adf5f",
+      "what": "Static DDB export with this driver's identity",
+      "class": "A",
+      "dest": "src/win386/rdcuent.asm",
+      "place": null
+    },
+    {
+      "source": "candidate/winusb/vxd/vxdent.asm",
+      "lines": [
+        42,
+        44
+      ],
+      "sha1": "a48fdea2701d3a9856bd31678e4ae3919454ffbf",
+      "what": "Conditional SDK version",
+      "class": "later",
+      "dest": null,
+      "place": "Outside the first enhanced-mode skeleton"
+    },
+    {
+      "source": "candidate/winusb/vxd/vxdent.asm",
+      "lines": [
+        45,
+        45
+      ],
+      "sha1": "1a62f5f20c957355fd24a9b0b0dac39cd2c3547b",
+      "what": "Static VxD SDK stamp",
+      "class": "A",
+      "dest": "src/win386/rdcuent.asm",
+      "place": null
+    },
+    {
+      "source": "candidate/winusb/vxd/vxdent.asm",
+      "lines": [
+        46,
+        54
+      ],
+      "sha1": "3d3024cb0fac5cb7e086d865b796b9b7d1245f01",
+      "what": "Use device id 6D40h and initial driver version 0.1",
+      "class": "A",
+      "dest": "src/win386/rdcuent.asm",
+      "place": null
+    },
+    {
+      "source": "candidate/winusb/vxd/vxdent.asm",
+      "lines": [
+        55,
+        55
+      ],
+      "sha1": "0067f9df1c4ab7c1fb7cff77a7ea1c68de8d0472",
+      "what": "Initial DDB flags",
+      "class": "A",
+      "dest": "src/win386/rdcuent.asm",
+      "place": null
+    },
+    {
+      "source": "candidate/winusb/vxd/vxdent.asm",
+      "lines": [
+        56,
+        71
+      ],
+      "sha1": "00783312888fabd9da64b6bbef1c556efa2306f7",
+      "what": "Use the decided DDB name and undefined init order",
+      "class": "A",
+      "dest": "src/win386/rdcuent.asm",
+      "place": null
+    },
+    {
+      "source": "candidate/winusb/vxd/vxdent.asm",
+      "lines": [
+        72,
+        72
+      ],
+      "sha1": "bfbf37ae76b46049014356acf133f0de5728bd34",
+      "what": "Control entry pointer",
+      "class": "A",
+      "dest": "src/win386/rdcuent.asm",
+      "place": null
+    },
+    {
+      "source": "candidate/winusb/vxd/vxdent.asm",
+      "lines": [
+        73,
+        74
+      ],
+      "sha1": "0a7f8012ed54535576e66cd1f383227ef2521f1e",
+      "what": "Use the protected-mode mouse entry from the input slice and leave the V86 entry empty",
+      "class": "A",
+      "dest": "src/win386/rdcuent.asm",
+      "place": null
+    },
+    {
+      "source": "candidate/winusb/vxd/vxdent.asm",
+      "lines": [
+        75,
+        76
+      ],
+      "sha1": "240dce1169b5b41172041c58eabcd441b6fa3da9",
+      "what": "API CS:IP placeholders and reference field",
+      "class": "A",
+      "dest": "src/win386/rdcuent.asm",
+      "place": null
+    },
+    {
+      "source": "candidate/winusb/vxd/vxdent.asm",
+      "lines": [
+        77,
+        82
+      ],
+      "sha1": "41788af758f2a66ffc4dcb9aaedf72638893f0e6",
+      "what": "Defer the service table",
+      "class": "A",
+      "dest": "src/win386/rdcuent.asm",
+      "place": null
+    },
+    {
+      "source": "candidate/winusb/vxd/vxdent.asm",
+      "lines": [
+        83,
+        86
+      ],
+      "sha1": "f16ec5a68fe495c0e7315134cbf478e912b4c6e4",
+      "what": "Reserved DDB tail in WINUSB's static image",
+      "class": "A",
+      "dest": "src/win386/rdcuent.asm",
+      "place": null
+    },
+    {
+      "source": "candidate/winusb/vxd/vxdent.asm",
+      "lines": [
+        87,
+        140
+      ],
+      "sha1": "a50ff3f48df3353c238ee1f45caa49b9285f9206",
+      "what": "Bridge, service table and upstream BSS handling",
+      "class": "later",
+      "dest": null,
+      "place": "Outside the first enhanced-mode skeleton"
+    },
+    {
+      "source": "candidate/winusb/vxd/vxdent.asm",
+      "lines": [
+        141,
+        145
+      ],
+      "sha1": "3d862c9481fa365e2516391baa50c85133827f4b",
+      "what": "Control entry and register preservation",
+      "class": "A",
+      "dest": "src/win386/rdcuent.asm",
+      "place": null
+    },
+    {
+      "source": "candidate/winusb/vxd/vxdent.asm",
+      "lines": [
+        146,
+        165
+      ],
+      "sha1": "c59458b64e570a42c1611725b312433554120153",
+      "what": "Pass only the message and return success after dispatch",
+      "class": "A",
+      "dest": "src/win386/rdcuent.asm",
+      "place": null
+    },
+    {
+      "source": "candidate/winusb/vxd/vxdent.asm",
+      "lines": [
+        166,
+        462
+      ],
+      "sha1": "272c5be09a564cca0d7371f929e9ce4d8091ad91",
+      "what": "API, timing, interrupt and other service wrappers",
+      "class": "later",
+      "dest": null,
+      "place": "Outside the first enhanced-mode skeleton"
+    },
+    {
+      "source": "candidate/winusb/vxd/vxdent.asm",
+      "lines": [
+        463,
+        472
+      ],
+      "sha1": "93f0feff51798e03049745e488ec460b8a56abd0",
+      "what": "Get_VMM_Version wrapper with an inline service ordinal",
+      "class": "A",
+      "dest": "src/win386/rdcuent.asm",
+      "place": null
+    },
+    {
+      "source": "candidate/winusb/vxd/vxdent.asm",
+      "lines": [
+        473,
+        1376
+      ],
+      "sha1": "8b3c50ca614e5467d0b54b0daca189b0d0bd3af0",
+      "what": "Remaining service wrappers and device-specific entries",
+      "class": "later",
+      "dest": null,
+      "place": "Outside the first enhanced-mode skeleton"
+    }
+  ],
+  "edits": [
+    {
+      "source": "candidate/winusb/vxd/vxdent.asm",
+      "dest": "src/win386/rdcuent.asm",
+      "kind": "replace",
+      "lines": [
+        1,
+        2
+      ],
+      "sha1": "a67a78aa37afb8a954b5d75e6c24416ef66e4d4f",
+      "reason": "Identify the adapted entry and its range map",
+      "text": "; rdcuent.asm - the static enhanced-mode VxD entry and VMM version wrapper.\n; Adapted from WINUSB 1.2's vxdent.asm by scripts/arrival/enh-ranges.json."
+    },
+    {
+      "source": "candidate/winusb/vxd/vxdent.asm",
+      "dest": "src/win386/rdcuent.asm",
+      "lines": [
+        13,
+        20
+      ],
+      "sha1": "9baac01d7d0098d6ce0998179ef03a67a0b4f97c",
+      "kind": "replace",
+      "reason": "Use writable locked data and add the diagnostic-only marker call. Declare the mouse handler for design record 0010's input slice.",
+      "text": "%macro VMMCALL 1\n        int 20h\n        dd %1\n%endmacro\n\n%ifdef RDCU_VXD_TRACE\nextern _rdcu_vxd_trace\n%endif\n%macro trace 1\n%ifdef RDCU_VXD_TRACE\n        push dword %1\n        call _rdcu_vxd_trace\n        lea esp, [esp+4]\n%endif\n%endmacro\n\nsegment _LTEXT public class=CODE use32 align=16\n; NASM frames an external near call from the segment current at its declaration: declared\n; under _LDATA, the call to the dispatch got a relocation against the data object that\n; Windows 3.x did not resolve at Sys_Critical_Init (the black screen of the readings).\nextern _rdcu_vxd_control\nextern RDCU_BSS_END\nextern _rdcu_mouse_pm_api\nsegment _LDATA public class=DATA use32 align=16"
+    },
+    {
+      "source": "candidate/winusb/vxd/vxdent.asm",
+      "dest": "src/win386/rdcuent.asm",
+      "kind": "replace",
+      "lines": [
+        21,
+        21
+      ],
+      "sha1": "cc8858757fabbe2c9a0cb99f7f197a3820a2484d",
+      "reason": "Call the shared C dispatch and declare the BSS bounds",
+      "text": "\nsegment _BSS public class=BSS use32 align=4\ngroup DGROUP _LDATA _BSS\nglobal RDCU_BSS_FIRST\nRDCU_BSS_FIRST:\n        resd 1"
+    },
+    {
+      "source": "candidate/winusb/vxd/vxdent.asm",
+      "dest": "src/win386/rdcuent.asm",
+      "kind": "replace",
+      "lines": [
+        38,
+        41
+      ],
+      "sha1": "b94b9e40b3370be10f40321414bc2804010adf5f",
+      "reason": "Static DDB export with this driver's identity",
+      "text": "segment _LDATA\nglobal RDCU_DDB\nRDCU_DDB:\n        dd 0                    ; next"
+    },
+    {
+      "source": "candidate/winusb/vxd/vxdent.asm",
+      "dest": "src/win386/rdcuent.asm",
+      "kind": "replace",
+      "lines": [
+        46,
+        54
+      ],
+      "sha1": "3d3024cb0fac5cb7e086d865b796b9b7d1245f01",
+      "reason": "Use device id 6D40h and initial driver version 0.1",
+      "text": "        dw 6D40h                ; device id\n        db 0, 1                 ; driver version"
+    },
+    {
+      "source": "candidate/winusb/vxd/vxdent.asm",
+      "dest": "src/win386/rdcuent.asm",
+      "kind": "replace",
+      "lines": [
+        56,
+        71
+      ],
+      "sha1": "00783312888fabd9da64b6bbef1c556efa2306f7",
+      "reason": "Use the decided DDB name and undefined init order",
+      "text": "        db 'RDCUENH '           ; DDB name\n        dd 80000000h            ; Undefined_Init_Order"
+    },
+    {
+      "source": "candidate/winusb/vxd/vxdent.asm",
+      "dest": "src/win386/rdcuent.asm",
+      "kind": "replace",
+      "lines": [
+        73,
+        74
+      ],
+      "sha1": "0a7f8012ed54535576e66cd1f383227ef2521f1e",
+      "reason": "Publish the protected-mode mouse entry for design record 0010's input slice and leave the V86 entry empty.",
+      "text": "        dd 0, Mouse_PM_API      ; V86/PM API procedures"
+    },
+    {
+      "source": "candidate/winusb/vxd/vxdent.asm",
+      "dest": "src/win386/rdcuent.asm",
+      "kind": "replace",
+      "lines": [
+        77,
+        82
+      ],
+      "sha1": "41788af758f2a66ffc4dcb9aaedf72638893f0e6",
+      "reason": "Defer the service table",
+      "text": "        dd 0, 0                 ; service table and count"
+    },
+    {
+      "source": "candidate/winusb/vxd/vxdent.asm",
+      "dest": "src/win386/rdcuent.asm",
+      "kind": "insert",
+      "at": [
+        "after",
+        86
+      ],
+      "sha1": "e6696506f8f9454c3f5ddf5aeebb72232c253bdd",
+      "reason": "Embed the package ID and contract version from design record 0010's build slice.",
+      "text": "%ifdef RDCU_CONTRACT\n%include \"rdcupin.inc\"\n        db RDCU_PIN_BYTES\n        dd RDCU_CONTRACT\n%endif"
+    },
+    {
+      "source": "candidate/winusb/vxd/vxdent.asm",
+      "dest": "src/win386/rdcuent.asm",
+      "kind": "replace",
+      "lines": [
+        146,
+        165
+      ],
+      "sha1": "c59458b64e570a42c1611725b312433554120153",
+      "reason": "Clear BSS before dispatch with EDX and bracket startup dispatch in diagnostic builds",
+      "text": "        test eax, eax           ; Sys_Critical_Init\n        jnz .dispatch\n        trace 'S'\n        mov ecx, RDCU_BSS_FIRST wrt DGROUP\n        mov edi, RDCU_BSS_END wrt DGROUP\n        add edi, 4\n        trace 'B'\n.clear:\n        mov dword [ecx], eax\n        add ecx, 4\n        cmp ecx, edi\n        jb .clear\n        trace 'b'\n.dispatch:\n        push edx\n        push eax\n        trace 'p'\n%ifdef RDCU_VXD_TRACE\n.call_gate:\n        ; Keep the near call and its fixup in both diagnostic images.\n%ifidn RDCU_VXD_SKIPC, 1\n        jmp short .after_call\n%else\n        jmp short .call_c\n%endif\n.call_c:\n%endif\n        call _rdcu_vxd_control\n%ifdef RDCU_VXD_TRACE\n.after_call:\n        cmp dword [esp], 0\n        jne .returned\n        ; Distinguish the skip without another loader fixup.\n        call .read_gate\n.read_gate:\n        pop ecx\n        cmp byte [cs:ecx+.call_gate+1-.read_gate], 0\n        jne .skipped\n        trace 'c'\n        jmp short .returned\n.skipped:\n        trace 'k'\n.returned:\n%endif\n        add esp, 8\n        trace 'r'\n        popad\n        clc\n        ret"
+    },
+    {
+      "source": "candidate/winusb/vxd/vxdent.asm",
+      "dest": "src/win386/rdcuent.asm",
+      "kind": "replace",
+      "lines": [
+        463,
+        472
+      ],
+      "sha1": "93f0feff51798e03049745e488ec460b8a56abd0",
+      "reason": "Get_VMM_Version wrapper with an inline service ordinal. Add the protected-mode mouse wrapper for design record 0010's input slice.",
+      "text": "; u32 vmm_version(void): 0300h Windows 3.0, 030Ah Windows 3.1\nglobal _rdcu_vmm_version\n_rdcu_vmm_version:\n        push ecx\n        push esi\n        VMMCALL 00010000h\n        movzx eax, ax\n        pop esi\n        pop ecx\n        ret\n\nglobal Mouse_PM_API\nMouse_PM_API:\n        pushfd\n        pushad\n        cld\n        VMMCALL 00010003h        ; Get_Sys_VM_Handle\n        xor eax, eax\n        cmp ebx, [esp+16]        ; calling VM saved by PUSHAD\n        sete al\n        push dword [esp+8]       ; client frame in saved EBP\n        push eax\n        call _rdcu_mouse_pm_api\n        add esp, 8\n        popad\n        popfd\n        ret"
+    }
+  ],
+  "written_new": [],
+  "upstream_commit": "931b07fed072d1234be0c9c70c0760d43a746722",
+  "source_repo": "."
+}

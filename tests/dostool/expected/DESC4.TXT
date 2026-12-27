@@ -1,0 +1,62 @@
+-- a configuration, 1 byte after its last descriptor
+Configuration descriptor
+  wTotalLength         10
+  bNumInterfaces       1
+  bConfigurationValue  1
+  iConfiguration       0
+  bmAttributes         0x80 (bus-powered)
+  bMaxPower            250 (units of 2 mA, 8 mA at SuperSpeed)
+  0000: 09 02 0A 00 01 01 00 80 FA
+1 bytes at offset 9: too short for a descriptor
+  0000: AB
+-- a configuration, a length of 1 after a good descriptor
+Configuration descriptor
+  wTotalLength         12
+  bNumInterfaces       1
+  bConfigurationValue  1
+  iConfiguration       0
+  bmAttributes         0x80 (bus-powered)
+  bMaxPower            250 (units of 2 mA, 8 mA at SuperSpeed)
+  0000: 09 02 0C 00 01 01 00 80 FA
+Malformed descriptor at offset 9 (length 1)
+  0000: 01 05 81
+-- a BOS, 1 byte after its last capability
+BOS descriptor
+  wTotalLength         13
+  bNumDeviceCaps       3
+  0000: 05 0F 0D 00 03
+USB 2.0 extension capability
+  bmAttributes         0x00000002 (LPM)
+  0000: 07 10 02 02 00 00 00
+1 bytes at offset 12: too short for a descriptor
+  0000: CD
+-- a BOS, 2 bytes after its last capability
+BOS descriptor
+  wTotalLength         14
+  bNumDeviceCaps       3
+  0000: 05 0F 0E 00 03
+USB 2.0 extension capability
+  bmAttributes         0x00000002 (LPM)
+  0000: 07 10 02 02 00 00 00
+2 bytes at offset 12: too short for a descriptor
+  0000: CD EF
+-- a BOS, a length of 1 after a good capability
+BOS descriptor
+  wTotalLength         16
+  bNumDeviceCaps       3
+  0000: 05 0F 10 00 03
+USB 2.0 extension capability
+  bmAttributes         0x00000002 (LPM)
+  0000: 07 10 02 02 00 00 00
+Malformed capability at offset 12 (length 1)
+  0000: 01 10 02 00
+-- a BOS, a length past the end
+BOS descriptor
+  wTotalLength         16
+  bNumDeviceCaps       3
+  0000: 05 0F 10 00 03
+USB 2.0 extension capability
+  bmAttributes         0x00000002 (LPM)
+  0000: 07 10 02 02 00 00 00
+Malformed capability at offset 12 (length 9)
+  0000: 09 10 02 00

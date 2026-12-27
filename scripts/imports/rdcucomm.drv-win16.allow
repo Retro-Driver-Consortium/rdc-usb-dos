@@ -1,0 +1,13 @@
+# RDCUCOMM.DRV, design record 0016, step 7e. Read from the linked NE.
+# The KERNEL names are those of windows.lib and the retail KERNEL export
+# table. SYSTEM's explicit ordinal imports are in src/comm/rdcucomm.lnk.
+
+KERNEL!#3       all   GETVERSION
+KERNEL!#47      all   GETMODULEHANDLE (USER is resolved on first notification request)
+KERNEL!#50      all   GETPROCADDRESS
+KERNEL!#127     all   GETPRIVATEPROFILEINT
+KERNEL!#128     all   GETPRIVATEPROFILESTRING
+KERNEL!#132     all   GETWINFLAGS
+KERNEL!#193     all   __0040H (BIOS data selector in protected mode)
+SYSTEM!#2       all   CREATESYSTEMTIMER
+SYSTEM!#3       all   KILLSYSTEMTIMER

@@ -1,0 +1,13 @@
+; OEMSETUP.INF - RDCUMOUS.DRV for Windows Setup on Windows 3.0 and 3.1: WINUSB 1.2's
+; src/inf/OEMSETUP.INF, commit 931b07f (design record 0006, section 11)
+; Windows Setup -> Mouse -> "Other mouse (requires disk from OEM manufacturer)"
+
+[data]
+Version = "3.1"
+
+[disks]
+1 =. ,"Retro Driver Consortium USB driver disk",disk1
+
+[pointing.device]
+;profile  = mouse driver,    Mouse description,                       VMD
+rdcumous  = 1:rdcumous.drv, "USB + PS/2 mouse with wheel (RDC)",      x:*vmd

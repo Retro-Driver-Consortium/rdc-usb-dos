@@ -1,0 +1,7 @@
+[windows]
+load=nwpopup.exe clock.exe C:\RDCUSB\RDCUWHL.EXE
+run=
+
+[RdcUsbWheel]
+RdcUsbWheelLines=5
+RdcUsbWheelInvert=0

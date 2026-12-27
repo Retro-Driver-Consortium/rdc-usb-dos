@@ -1,0 +1,1834 @@
+{
+  "about": "The source-range map of the loader that starts DOS from a USB disk (design record 0017, Phase 15): every line of WINUSB 1.4-pre's src/dos/wubootbs.asm, src/dos/wuboot.asm and src/dos/wubootin.asm, each file named by its SHA-256 in source_files, placed once, in a destination under src/boot or left out with its class and place; each range pinned by the SHA-1 of its lines' LF text; the edits a destination makes beyond its ranges, each pinned and with its reason. WINUSB 1.4-pre is a snapshot, not a commit, so the files are read from a copy of it (--source-dir, else the environment variable RDCU_WINUSB14PRE) and each is held to its SHA-256 before its lines are read. Classes: A adapted into its destination; later kept for the step of record 0017, section 10, its place names; replaced a part record 0017 takes from this repository's DOS shell or writes new. Checked by dosranges.py --map boot-ranges.json, the NASM files line by line.",
+  "source_project": "WINUSB 1.4-pre, the snapshot design record 0013 names",
+  "source_files": {
+    "src/dos/wubootbs.asm": "278e439ee585f341b11ece168ab2a1fe20d254ac5ef87783b8ff0eff27ed6350",
+    "src/dos/wuboot.asm": "1607262f6a4dd2c62afa17e43e7aab3c7ec2c0e06186f96459724875ab2ac6b3",
+    "src/dos/wubootin.asm": "16d20144c102c5db795561cc8e3df91ca3363afd0bcfe96b7a138e34d3952991"
+  },
+  "source_env": "RDCU_WINUSB14PRE",
+  "sources": [
+    "src/dos/wubootbs.asm",
+    "src/dos/wuboot.asm",
+    "src/dos/wubootin.asm"
+  ],
+  "destinations": [
+    "src/boot/rdcubs.asm",
+    "src/boot/rdcuboot.asm",
+    "src/boot/rdcubfat.inc"
+  ],
+  "ranges": [
+    {
+      "source": "src/dos/wubootbs.asm",
+      "lines": [
+        1,
+        230
+      ],
+      "sha1": "56344abecab0d1d94ced43d84ef278e7c25d4098",
+      "what": "the boot sector whole: its head, the BPB, the reads of the root directory and the FAT, the file's clusters, the start, readsec",
+      "class": "A",
+      "dest": "src/boot/rdcubs.asm",
+      "place": null
+    },
+    {
+      "source": "src/dos/wuboot.asm",
+      "lines": [
+        1,
+        29
+      ],
+      "sha1": "65297676c6f94cf2c16b6ebef344f33fcd348535",
+      "what": "the head comment (replaced by this repository's), bits 16 and org 0",
+      "class": "A",
+      "dest": "src/boot/rdcuboot.asm",
+      "place": null
+    },
+    {
+      "source": "src/dos/wuboot.asm",
+      "lines": [
+        30,
+        36
+      ],
+      "sha1": "74fef8d2337a0774147b715d2522a8ecbba45f52",
+      "what": "the constants of WINUSB's core: its control block, options, functions and selectors (lines 30 to 36)",
+      "class": "replaced",
+      "dest": null,
+      "place": "record 0017, section 2: the core's constants this repository's (rdcutest.h, rdcuent.asm), not WINUSB's control block (D28); its options' bits and its selectors that are the same are kept"
+    },
+    {
+      "source": "src/dos/wuboot.asm",
+      "lines": [
+        37,
+        41
+      ],
+      "sha1": "f2ccda841e2b3a326ce7a831f36b24c162dbd5cd",
+      "what": "the constants of WINUSB's core: its control block, options, functions and selectors (lines 37 to 41)",
+      "class": "A",
+      "dest": "src/boot/rdcuboot.asm",
+      "place": null
+    },
+    {
+      "source": "src/dos/wuboot.asm",
+      "lines": [
+        42,
+        42
+      ],
+      "sha1": "302c4aabed31fa7092c54f9d7e48699479c02ee2",
+      "what": "the constants of WINUSB's core: its control block, options, functions and selectors (lines 42 to 42)",
+      "class": "replaced",
+      "dest": null,
+      "place": "record 0017, section 2: the core's constants this repository's (rdcutest.h, rdcuent.asm), not WINUSB's control block (D28); its options' bits and its selectors that are the same are kept"
+    },
+    {
+      "source": "src/dos/wuboot.asm",
+      "lines": [
+        43,
+        46
+      ],
+      "sha1": "1fa84407a5a86458d7e3197e6ea4515b5d1b5096",
+      "what": "the constants of WINUSB's core: its control block, options, functions and selectors (lines 43 to 46)",
+      "class": "A",
+      "dest": "src/boot/rdcuboot.asm",
+      "place": null
+    },
+    {
+      "source": "src/dos/wuboot.asm",
+      "lines": [
+        47,
+        77
+      ],
+      "sha1": "0595b9b7702a25517173c9faae559cd015520de9",
+      "what": "the constants of WINUSB's core: its control block, options, functions and selectors (lines 47 to 77)",
+      "class": "replaced",
+      "dest": null,
+      "place": "record 0017, section 2: the core's constants this repository's (rdcutest.h, rdcuent.asm), not WINUSB's control block (D28); its options' bits and its selectors that are the same are kept"
+    },
+    {
+      "source": "src/dos/wuboot.asm",
+      "lines": [
+        78,
+        82
+      ],
+      "sha1": "052be497e9b35d752d88a3978cf53883f8dcc3ab",
+      "what": "the constants of WINUSB's core: its control block, options, functions and selectors (lines 78 to 82)",
+      "class": "A",
+      "dest": "src/boot/rdcuboot.asm",
+      "place": null
+    },
+    {
+      "source": "src/dos/wuboot.asm",
+      "lines": [
+        83,
+        83
+      ],
+      "sha1": "da39a3ee5e6b4b0d3255bfef95601890afd80709",
+      "what": "the constants of WINUSB's core: its control block, options, functions and selectors (lines 83 to 83)",
+      "class": "replaced",
+      "dest": null,
+      "place": "record 0017, section 2: the core's constants this repository's (rdcutest.h, rdcuent.asm), not WINUSB's control block (D28); its options' bits and its selectors that are the same are kept"
+    },
+    {
+      "source": "src/dos/wuboot.asm",
+      "lines": [
+        84,
+        118
+      ],
+      "sha1": "0662664eaad1a2a4e89dc8c5798f50f1d8eb2e6d",
+      "what": "CORE_POOL, LINK_BASE, the buffers' segments and MAXE; init_entry's start: the segments, the stack, the drive, the BPB copied, the banner",
+      "class": "A",
+      "dest": "src/boot/rdcuboot.asm",
+      "place": null
+    },
+    {
+      "source": "src/dos/wuboot.asm",
+      "lines": [
+        119,
+        143
+      ],
+      "sha1": "333ee931d234956ae4be7ad1a0a0a60aec0b29e1",
+      "what": "init_entry: the refusal of a processor without a time stamp counter",
+      "class": "replaced",
+      "dest": null,
+      "place": "record 0017, section 10.3: the counter found by CPUID alone, as RDCUDOS.SYS finds it, a processor without one served by the PIT clock (questions 421 and 751; B7)"
+    },
+    {
+      "source": "src/dos/wuboot.asm",
+      "lines": [
+        144,
+        169
+      ],
+      "sha1": "20744521a123dc5cf0ec13abc6c345a866791760",
+      "what": "init_entry: the move to the top of conventional memory",
+      "class": "A",
+      "dest": "src/boot/rdcuboot.asm",
+      "place": null
+    },
+    {
+      "source": "src/dos/wuboot.asm",
+      "lines": [
+        170,
+        176
+      ],
+      "sha1": "969f24b03fc089315103ca52be522239eb143ec3",
+      "what": "init_entry: the copy's linear address for the mode switch",
+      "class": "A",
+      "dest": "src/boot/rdcuboot.asm",
+      "place": null
+    },
+    {
+      "source": "src/dos/wuboot.asm",
+      "lines": [
+        177,
+        178
+      ],
+      "sha1": "6e1aaae89ad406d786b1508f34f4b0b2cf60788d",
+      "what": "init_entry: INT 13h's vector kept",
+      "class": "replaced",
+      "dest": null,
+      "place": "record 0017, section 10.4: INT 13h's vector is read where it is hooked (lines 222 and 223), once the image has run"
+    },
+    {
+      "source": "src/dos/wuboot.asm",
+      "lines": [
+        179,
+        182
+      ],
+      "sha1": "f8eb3ede909aef862b40a250838b4ed59195745f",
+      "what": "init_entry: INT 15h's vector kept",
+      "class": "A",
+      "dest": "src/boot/rdcuboot.asm",
+      "place": null
+    },
+    {
+      "source": "src/dos/wuboot.asm",
+      "lines": [
+        183,
+        184
+      ],
+      "sha1": "44c638fe28890e909c4fc4dd80e80157d2a7dec4",
+      "what": "init_entry: disk_init",
+      "class": "A",
+      "dest": "src/boot/rdcuboot.asm",
+      "place": null
+    },
+    {
+      "source": "src/dos/wuboot.asm",
+      "lines": [
+        185,
+        185
+      ],
+      "sha1": "67fbf2b17042c793bc285bdb48b8e8086b73ccfd",
+      "what": "init_entry: read_cfg",
+      "class": "A",
+      "dest": "src/boot/rdcuboot.asm",
+      "place": null
+    },
+    {
+      "source": "src/dos/wuboot.asm",
+      "lines": [
+        186,
+        189
+      ],
+      "sha1": "894127d3e377b10315dbd5fab86734c2fe9f285b",
+      "what": "init_entry: mem_scan and load_core",
+      "class": "A",
+      "dest": "src/boot/rdcuboot.asm",
+      "place": null
+    },
+    {
+      "source": "src/dos/wuboot.asm",
+      "lines": [
+        190,
+        206
+      ],
+      "sha1": "f6c03e84957f717c6c8c84370d0f996af86ef836",
+      "what": "init_entry: setup_pm, setup_cb, the core's start, find_disk",
+      "class": "A",
+      "dest": "src/boot/rdcuboot.asm",
+      "place": null
+    },
+    {
+      "source": "src/dos/wuboot.asm",
+      "lines": [
+        207,
+        208
+      ],
+      "sha1": "239013ecfade646c2b60241503a46fad94f312df",
+      "what": "init_entry: the flag of WINUSB's recovery (replaced), disk_geom",
+      "class": "A",
+      "dest": "src/boot/rdcuboot.asm",
+      "place": null
+    },
+    {
+      "source": "src/dos/wuboot.asm",
+      "lines": [
+        209,
+        221
+      ],
+      "sha1": "a85e884f294b88e37ca20f15b2a984f195edb541",
+      "what": "init_entry: hide_mem, the lines before the start, the vectors' segment",
+      "class": "A",
+      "dest": "src/boot/rdcuboot.asm",
+      "place": null
+    },
+    {
+      "source": "src/dos/wuboot.asm",
+      "lines": [
+        222,
+        223
+      ],
+      "sha1": "6e1aaae89ad406d786b1508f34f4b0b2cf60788d",
+      "what": "init_entry: INT 13h's vector kept",
+      "class": "A",
+      "dest": "src/boot/rdcuboot.asm",
+      "place": null
+    },
+    {
+      "source": "src/dos/wuboot.asm",
+      "lines": [
+        224,
+        225
+      ],
+      "sha1": "e5b580e4e1271e0bd9e11abb788f06619258e344",
+      "what": "init_entry: INT 15h's vector kept",
+      "class": "A",
+      "dest": "src/boot/rdcuboot.asm",
+      "place": null
+    },
+    {
+      "source": "src/dos/wuboot.asm",
+      "lines": [
+        226,
+        227
+      ],
+      "sha1": "e583ec0832abd5f59b2a5e0a38068954d01277da",
+      "what": "init_entry: INT 13h hooked (the service passes every call on until a disk is served, step 4)",
+      "class": "A",
+      "dest": "src/boot/rdcuboot.asm",
+      "place": null
+    },
+    {
+      "source": "src/dos/wuboot.asm",
+      "lines": [
+        228,
+        234
+      ],
+      "sha1": "e765117ed0cfa80ff58fb0711c0ba45eb8e2f20c",
+      "what": "init_entry: /NOHIDE, INT 15h hooked, 40:13h lowered",
+      "class": "A",
+      "dest": "src/boot/rdcuboot.asm",
+      "place": null
+    },
+    {
+      "source": "src/dos/wuboot.asm",
+      "lines": [
+        235,
+        237
+      ],
+      "sha1": "9455b396aa1b726d4f210e16925fcfefc17d5cc3",
+      "what": "init_entry: the BIOS's hard disks counted (the count made one more replaced by record 0017, section 10.4.1's numbers)",
+      "class": "A",
+      "dest": "src/boot/rdcuboot.asm",
+      "place": null
+    },
+    {
+      "source": "src/dos/wuboot.asm",
+      "lines": [
+        238,
+        307
+      ],
+      "sha1": "8b7eabef93033cf7937ed79a00ada0e5426419fb",
+      "what": "init_entry: the first sector at 0:7C00h and the jump; fatal, print, putc, print_dec",
+      "class": "A",
+      "dest": "src/boot/rdcuboot.asm",
+      "place": null
+    },
+    {
+      "source": "src/dos/wuboot.asm",
+      "lines": [
+        308,
+        382
+      ],
+      "sha1": "7d99758cac2ef386c624f11625cf9130721e6c37",
+      "what": "is386, tsc_probe and its trap",
+      "class": "replaced",
+      "dest": null,
+      "place": "record 0017, section 10.3: the counter found by CPUID alone, as RDCUDOS.SYS finds it (question 751); a 386 is the boot sector's already (section 10.1)"
+    },
+    {
+      "source": "src/dos/wuboot.asm",
+      "lines": [
+        383,
+        716
+      ],
+      "sha1": "639f73947866e62bf0c6ce22a6105eacc2ce0281",
+      "what": "the boot file system: bootdrv, the BPB's copy and the reader's variables, disk_init, bios_read, fat_next, find_file, file_read",
+      "class": "A",
+      "dest": "src/boot/rdcubfat.inc",
+      "place": null
+    },
+    {
+      "source": "src/dos/wuboot.asm",
+      "lines": [
+        717,
+        730
+      ],
+      "sha1": "604a65541b4158973a4546f2a24f164930451521",
+      "what": "WUBOOT.CFG: its comment and its name",
+      "class": "A",
+      "dest": "src/boot/rdcuboot.asm",
+      "place": null
+    },
+    {
+      "source": "src/dos/wuboot.asm",
+      "lines": [
+        731,
+        731
+      ],
+      "sha1": "8c23ac9f575b6e6fc7531644c68bd3c138effbe4",
+      "what": "the core's name",
+      "class": "A",
+      "dest": "src/boot/rdcuboot.asm",
+      "place": null
+    },
+    {
+      "source": "src/dos/wuboot.asm",
+      "lines": [
+        732,
+        883
+      ],
+      "sha1": "2c9310937299a475402a382f2de233681e9b8866",
+      "what": "WUBOOT.CFG: the options' values and table, read_cfg, cfg_num and the options",
+      "class": "A",
+      "dest": "src/boot/rdcuboot.asm",
+      "place": null
+    },
+    {
+      "source": "src/dos/wuboot.asm",
+      "lines": [
+        884,
+        974
+      ],
+      "sha1": "78c1e27e101acc89f9161e3119f4c01baa1c7b0b",
+      "what": "mem_scan: E820h, E801h, 88h; the core's sizes kept",
+      "class": "A",
+      "dest": "src/boot/rdcuboot.asm",
+      "place": null
+    },
+    {
+      "source": "src/dos/wuboot.asm",
+      "lines": [
+        975,
+        1016
+      ],
+      "sha1": "39290b3d3023dcda7e406ee9b6fd2993490fadc2",
+      "what": "load_core: the core's header read and checked",
+      "class": "replaced",
+      "dest": null,
+      "place": "record 0017, section 10.3: core_size reads and checks the header as RDCUDOS.SYS's load_core does (rdculd.inc; record 0002, sections 4.14 and 4.38) and for the mode 2 the image serves (question 750)"
+    },
+    {
+      "source": "src/dos/wuboot.asm",
+      "lines": [
+        1017,
+        1029
+      ],
+      "sha1": "3f3bd7ba52aca663516644e3a4e12165e3d5ee3d",
+      "what": "load_core: the block below the end of the extended memory, 64 KB aligned, at 2 MB or above",
+      "class": "A",
+      "dest": "src/boot/rdcuboot.asm",
+      "place": null
+    },
+    {
+      "source": "src/dos/wuboot.asm",
+      "lines": [
+        1030,
+        1157
+      ],
+      "sha1": "f96e71e03b5c50eba09df68afb1d7cb09343d0fd",
+      "what": "load_core: the image moved into the block, its BSS zeroed, its lines; hmove, set_desc, the page tables",
+      "class": "A",
+      "dest": "src/boot/rdcuboot.asm",
+      "place": null
+    },
+    {
+      "source": "src/dos/wuboot.asm",
+      "lines": [
+        1158,
+        1268
+      ],
+      "sha1": "cd9bbcb76abd8c64ba8a27f7ee494f1c1f55813e",
+      "what": "setup_pm: the descriptors, the exception gates and the page tables",
+      "class": "A",
+      "dest": "src/boot/rdcuboot.asm",
+      "place": null
+    },
+    {
+      "source": "src/dos/wuboot.asm",
+      "lines": [
+        1269,
+        1315
+      ],
+      "sha1": "4ed4eb509d9267b9a693ec64a155cf01e1bacfb6",
+      "what": "setup_cb, params, apireq and the wait's variables",
+      "class": "replaced",
+      "dest": null,
+      "place": "record 0017, section 10.3: this repository's init entry's parameters, mode 2 (rdcutest.h, struct rdcu_params), not WINUSB's control block (D28)"
+    },
+    {
+      "source": "src/dos/wuboot.asm",
+      "lines": [
+        1316,
+        1413
+      ],
+      "sha1": "fe80ea917814961cd9a10b4174df2266c24a8b3f",
+      "what": "find_disk",
+      "class": "replaced",
+      "dest": null,
+      "place": "record 0017, section 10.3: the image chooses the disk in mode 2 (rdcubm.c, boot_pick), the loader's boot loop calling it (question 749)"
+    },
+    {
+      "source": "src/dos/wuboot.asm",
+      "lines": [
+        1414,
+        1495
+      ],
+      "sha1": "a7d199a9062d6cc80aeb54b0fef1304c4d3572d7",
+      "what": "read_mbr, disk_geom: the disk's first sector through the INT 13h service, the geometry (section 5)",
+      "class": "A",
+      "dest": "src/boot/rdcuboot.asm",
+      "place": null
+    },
+    {
+      "source": "src/dos/wuboot.asm",
+      "lines": [
+        1496,
+        1538
+      ],
+      "sha1": "fdbba5d41d605073cf603f7cd626988dec9cdc23",
+      "what": "hide_mem: INT 15h 88h and E801h lowered, the two ranges of the E820h map",
+      "class": "A",
+      "dest": "src/boot/rdcuboot.asm",
+      "place": null
+    },
+    {
+      "source": "src/dos/wuboot.asm",
+      "lines": [
+        1539,
+        1640
+      ],
+      "sha1": "2ab5d56eb97a99d3793b0032e29e7059ed061f6c",
+      "what": "e820_split and e820_pack",
+      "class": "replaced",
+      "dest": null,
+      "place": "record 0017, section 10.2: e820_split written new for B15 (every usable entry the hidden range overlaps, ends in 64 bits); it makes no empty entry, so no e820_pack"
+    },
+    {
+      "source": "src/dos/wuboot.asm",
+      "lines": [
+        1641,
+        1659
+      ],
+      "sha1": "28195aa5b29f8acb3b4fe5506e06a93d6c637318",
+      "what": "the messages",
+      "class": "replaced",
+      "dest": null,
+      "place": "record 0017, sections 10.2 and 10.3: this repository's lines, drafts (question 425)"
+    },
+    {
+      "source": "src/dos/wuboot.asm",
+      "lines": [
+        1660,
+        1666
+      ],
+      "sha1": "72b4973bca4b662d68d408336ff29a32a6cc1c16",
+      "what": "the resident part's start",
+      "class": "A",
+      "dest": "src/boot/rdcuboot.asm",
+      "place": null
+    },
+    {
+      "source": "src/dos/wuboot.asm",
+      "lines": [
+        1667,
+        1667
+      ],
+      "sha1": "b4e7383dd836be92a5aa939a5e43f91dba3dbc21",
+      "what": "INT 13h's old vector",
+      "class": "A",
+      "dest": "src/boot/rdcuboot.asm",
+      "place": null
+    },
+    {
+      "source": "src/dos/wuboot.asm",
+      "lines": [
+        1668,
+        1668
+      ],
+      "sha1": "e16bade24a76d5bb2c1e3b55a0f0a1153ee9df3a",
+      "what": "INT 15h's old vector",
+      "class": "A",
+      "dest": "src/boot/rdcuboot.asm",
+      "place": null
+    },
+    {
+      "source": "src/dos/wuboot.asm",
+      "lines": [
+        1669,
+        1688
+      ],
+      "sha1": "9717af614fe3edf8223833ab11497d3b8947df20",
+      "what": "the resident part's variables of the core's call and the mode switch",
+      "class": "A",
+      "dest": "src/boot/rdcuboot.asm",
+      "place": null
+    },
+    {
+      "source": "src/dos/wuboot.asm",
+      "lines": [
+        1689,
+        1690
+      ],
+      "sha1": "a81419f0ad53856823a58b237889f04dc6161f32",
+      "what": "40:13h now and before",
+      "class": "A",
+      "dest": "src/boot/rdcuboot.asm",
+      "place": null
+    },
+    {
+      "source": "src/dos/wuboot.asm",
+      "lines": [
+        1691,
+        1696
+      ],
+      "sha1": "b40b327490d295198d1a755c7a707ab2787558d0",
+      "what": "the BIOS's hard disks and the USB disk's index (0, the image's BIOS disk 0), sectors and geometry",
+      "class": "A",
+      "dest": "src/boot/rdcuboot.asm",
+      "place": null
+    },
+    {
+      "source": "src/dos/wuboot.asm",
+      "lines": [
+        1697,
+        1701
+      ],
+      "sha1": "8fde5c6e971471e71659bd6d2644c37fd9ffa628",
+      "what": "the answers of 88h and E801h, the number of E820h entries",
+      "class": "A",
+      "dest": "src/boot/rdcuboot.asm",
+      "place": null
+    },
+    {
+      "source": "src/dos/wuboot.asm",
+      "lines": [
+        1702,
+        1717
+      ],
+      "sha1": "6b40932c6896d4b98d2c079c95d4a02a80f0cde3",
+      "what": "the mode switch's targets, GDT, IDT and TSS",
+      "class": "A",
+      "dest": "src/boot/rdcuboot.asm",
+      "place": null
+    },
+    {
+      "source": "src/dos/wuboot.asm",
+      "lines": [
+        1718,
+        1719
+      ],
+      "sha1": "c8b8f4a389bccda164ddd67b4632138e2eaf32f5",
+      "what": "the E820h table",
+      "class": "A",
+      "dest": "src/boot/rdcuboot.asm",
+      "place": null
+    },
+    {
+      "source": "src/dos/wuboot.asm",
+      "lines": [
+        1720,
+        1722
+      ],
+      "sha1": "2661b8325bb081b453f62524752654f38f03a2af",
+      "what": "the first sector's copy and a sector's buffer (deleted: not used)",
+      "class": "A",
+      "dest": "src/boot/rdcuboot.asm",
+      "place": null
+    },
+    {
+      "source": "src/dos/wuboot.asm",
+      "lines": [
+        1723,
+        1724
+      ],
+      "sha1": "1456e406a072f0f81056436db4db73931fd6d523",
+      "what": "WINUSB's control block",
+      "class": "replaced",
+      "dest": null,
+      "place": "record 0017, section 3: in mode 2 the image keeps its own control block (rdcustor.c); the loader has none (D28)"
+    },
+    {
+      "source": "src/dos/wuboot.asm",
+      "lines": [
+        1725,
+        1979
+      ],
+      "sha1": "fbe470b1839fb6d39bbc6bee26b06b8f394fd0d8",
+      "what": "callcore, the return to real mode, A20, the 32-bit entry and its exceptions",
+      "class": "A",
+      "dest": "src/boot/rdcuboot.asm",
+      "place": null
+    },
+    {
+      "source": "src/dos/wuboot.asm",
+      "lines": [
+        1980,
+        1989
+      ],
+      "sha1": "452ddc5d6da03990a219746a76f3ad73948aafd9",
+      "what": "the INT 13h service's variables",
+      "class": "replaced",
+      "dest": null,
+      "place": "record 0017, sections 5, 6 and 8: rdcui13.inc's service with the nested call refused (B2), with step 4"
+    },
+    {
+      "source": "src/dos/wuboot.asm",
+      "lines": [
+        1990,
+        2451
+      ],
+      "sha1": "9776a51bc08439fb67c7bde9e332fb8334383bbb",
+      "what": "int13, i13xfer, i13io, usb_recover, mbr_reread",
+      "class": "replaced",
+      "dest": null,
+      "place": "record 0017, sections 5, 6 and 8: rdcui13.inc's service with the nested call refused (B2), the BIOS's disks as section 6 numbers them (B3), the hand-over (question 419) in place of WINUSB's recovery, with steps 4 and 5"
+    },
+    {
+      "source": "src/dos/wuboot.asm",
+      "lines": [
+        2452,
+        2542
+      ],
+      "sha1": "f7bbce6f5b1a276632a9c59d919308a473153a42",
+      "what": "int15 and the resident part's end",
+      "class": "A",
+      "dest": "src/boot/rdcuboot.asm",
+      "place": null
+    },
+    {
+      "source": "src/dos/wubootin.asm",
+      "lines": [
+        1,
+        352
+      ],
+      "sha1": "21b64a6bbb5da03355c6ed252f93b0ffbd1f8dce",
+      "what": "WUBOOT.COM, the maker: the boot sector written around the drive's BPB through INT 26h, the files copied",
+      "class": "replaced",
+      "dest": null,
+      "place": "record 0017, section 9 and question 423: RDCUMKB.EXE written new in C, the files first, the old sector kept, every write asked for, an undo (B4)"
+    }
+  ],
+  "edits": [
+    {
+      "dest": "src/boot/rdcubs.asm",
+      "kind": "replace",
+      "lines": [
+        1,
+        9
+      ],
+      "reason": "this repository's head comment (design record 0017, section 10.1)",
+      "sha1": "b05f0f07f83c4705961830c50d4e58444f298992",
+      "source": "src/dos/wubootbs.asm",
+      "text": "; rdcubs.asm - the boot sector of a FAT12 or FAT16 floppy or partition that starts\n; RDCUBOOT.BIN, the loader of design record 0017 (Phase 15): it reads that file from the root\n; directory to 0800:0000 and runs it with DL the drive it was started from, the disk's BPB\n; left at 0:7C0Bh for the loader. A 386 at least. From WINUSB 1.4-pre's src/dos/wubootbs.asm,\n; its lines placed by scripts/arrival/boot-ranges.json, with record 0017's edits B5, B9 and\n; B13 (section 10.1).\n;\n; Build: nasm -f bin -o RDCUBS.BIN rdcubs.asm"
+    },
+    {
+      "dest": "src/boot/rdcubs.asm",
+      "kind": "replace",
+      "lines": [
+        27,
+        27
+      ],
+      "reason": "B13, the names: this repository's file names, RDCUBOOT.BIN for the loader the boot sector starts and RDCUBOOT for the labels a disk made by the build carries (drafts, question 425) (design record 0017, section 10.1)",
+      "sha1": "9b7883053f8f0bb8b0124be4215d6df306791494",
+      "source": "src/dos/wubootbs.asm",
+      "text": "bpb_oem         db 'RDCUBOOT'"
+    },
+    {
+      "dest": "src/boot/rdcubs.asm",
+      "kind": "replace",
+      "lines": [
+        44,
+        44
+      ],
+      "reason": "B13, the names: this repository's file names, RDCUBOOT.BIN for the loader the boot sector starts and RDCUBOOT for the labels a disk made by the build carries (drafts, question 425) (design record 0017, section 10.1)",
+      "sha1": "cfa54a5dba0ba8a521e3b44cf915d0e16557c5c2",
+      "source": "src/dos/wubootbs.asm",
+      "text": "                db 'RDCUBOOT   '"
+    },
+    {
+      "dest": "src/boot/rdcubs.asm",
+      "kind": "replace",
+      "lines": [
+        49,
+        56
+      ],
+      "reason": "B5's room: the interrupts not cleared around the stack's change, since a 386, which the sector needs, takes no interrupt between MOV SS and the instruction after it (Intel's 386 Programmer's Reference Manual, MOV); one byte, for B5 (design record 0017, section 10.1)",
+      "sha1": "946e30149641df51a7ec3366b5c0280c6018b53b",
+      "source": "src/dos/wubootbs.asm",
+      "text": "start:  xor ax, ax\n        mov ds, ax\n        mov es, ax\n        mov bp, 7C00h\n        mov ss, ax                      ; no interrupt before the next instruction (a 386)\n        lea sp, [bp-16]\n        sti"
+    },
+    {
+      "dest": "src/boot/rdcubs.asm",
+      "kind": "replace",
+      "lines": [
+        110,
+        119
+      ],
+      "reason": "B5: no file, or a read that fails four times, shows its line, waits for a key and gives the start to the BIOS's next device by INT 18h, as the loader's own failures do (WINUSB stops in a loop of hlt); the line shown by its length, not to a zero byte, and BX made 0 for page 0, so that the edit fits the sector's 510 bytes (design record 0017, sections 1.1 and 10.1)",
+      "sha1": "70ec31a9fb88319131442dd8a2b5dbeda85b3093",
+      "source": "src/dos/wubootbs.asm",
+      "text": "nofile: mov si, msg_err\n        mov cx, msg_len\n        xor bx, bx                      ; page 0\n.l:     lodsb\n        mov ah, 0Eh\n        int 10h\n        loop .l\n        xor ax, ax                      ; a key, then the BIOS's next device\n        int 16h\n        int 18h"
+    },
+    {
+      "dest": "src/boot/rdcubs.asm",
+      "kind": "replace",
+      "lines": [
+        125,
+        125
+      ],
+      "reason": "B9: an empty file, whose first cluster is 0, or a chain that reaches a free cluster, is refused as no file; WINUSB ran what memory held at 0800:0000 (design record 0017, sections 1.1 and 10.1)",
+      "sha1": "e83a3d7034111927b7229388632a5ca5380dc4ab",
+      "source": "src/dos/wubootbs.asm",
+      "text": "        jb nofile                       ; empty, or a free cluster in the chain"
+    },
+    {
+      "dest": "src/boot/rdcubs.asm",
+      "kind": "replace",
+      "lines": [
+        226,
+        227
+      ],
+      "reason": "B13, the names: this repository's file names, RDCUBOOT.BIN for the loader the boot sector starts and RDCUBOOT for the labels a disk made by the build carries (drafts, question 425) (design record 0017, section 10.1)",
+      "sha1": "cd26e0686154d3d68e7d292ecef933c9c13a470a",
+      "source": "src/dos/wubootbs.asm",
+      "text": "fname           db 'RDCUBOOTBIN'\nmsg_err         db 'No RDCUBOOT.BIN'\nmsg_len         equ $ - msg_err"
+    },
+    {
+      "at": [
+        "before",
+        383
+      ],
+      "dest": "src/boot/rdcubfat.inc",
+      "kind": "insert",
+      "reason": "this repository's head comment: the loader's FAT reader as an include, the segments FATSEG and DIRSEG and the caller's part named (design record 0017, section 10.1)",
+      "sha1": "dcc219290dc1f3463fbee72d390a187609b8aba1",
+      "source": "src/dos/wuboot.asm",
+      "text": "; rdcubfat.inc - the FAT12 and FAT16 reader of RDCUBOOT.BIN, the loader of design record 0017\n; (Phase 15): the BPB the boot sector left at 0:7C0Bh copied to bpb by the caller with the drive\n; in bootdrv, then disk_init, find_file and file_read through INT 13h, by EDD packets where the\n; BIOS has them. The includer gives FATSEG (two sectors) and DIRSEG (one sector), each at a\n; segment of its own below 640 KB, and file_read's buffer at ES:0 within one 64 KB of physical\n; memory. Real mode, a 386. From WINUSB 1.4-pre's src/dos/wuboot.asm, its lines placed by\n; scripts/arrival/boot-ranges.json, with record 0017's edits B10 to B12, B14, B21 and B22\n; (section 10.1). A chain that leaves the volume or does not end at the file's size sets fat_bad."
+    },
+    {
+      "at": [
+        "after",
+        414
+      ],
+      "dest": "src/boot/rdcubfat.inc",
+      "kind": "insert",
+      "reason": "B12: a BPB of other than 512-byte sectors, or of no sectors in a cluster, is refused with CF set: every sector count of the reader takes 512 bytes, and 0 divides by zero (design record 0017, sections 1.1 and 10.1)",
+      "sha1": "213160dd70e9ff7292b68c8fd101ce1cdca6ed64",
+      "source": "src/dos/wuboot.asm",
+      "text": "        cmp word [b_bps], 512           ; the sector size every count here takes\n        jne .bad\n        cmp byte [b_spc], 0\n        je .bad"
+    },
+    {
+      "dest": "src/boot/rdcubfat.inc",
+      "kind": "replace",
+      "lines": [
+        453,
+        453
+      ],
+      "reason": "B12: a BPB of other than 512-byte sectors, or of no sectors in a cluster, is refused with CF set: every sector count of the reader takes 512 bytes, and 0 divides by zero (design record 0017, sections 1.1 and 10.1)",
+      "sha1": "29a2882ed24ae63896ecbf88fbe1a853f67e4145",
+      "source": "src/dos/wuboot.asm",
+      "text": "        clc\n        ret\n.bad:   stc\n        ret"
+    },
+    {
+      "dest": "src/boot/rdcubfat.inc",
+      "kind": "replace",
+      "lines": [
+        523,
+        527
+      ],
+      "reason": "B14: the count kept across the reset that follows a failed read; WINUSB put the drive's number in DL, the count's low byte, so that each try after the first asked for 0 sectors on drive 00h or 128 on drive 80h, in CHS and EDD alike, and a read that fails once failed four times (design record 0017, sections 1.1 and 10.1)",
+      "sha1": "08bb24062c46f422234d4a8d4aca4e6d200e5743",
+      "source": "src/dos/wuboot.asm",
+      "text": "        push ax\n        push dx                         ; the count: the reset's drive number goes in DL\n        xor ah, ah\n        mov dl, [bootdrv]\n        int 13h\n        pop dx\n        pop ax"
+    },
+    {
+      "dest": "src/boot/rdcubfat.inc",
+      "kind": "replace",
+      "lines": [
+        655,
+        655
+      ],
+      "reason": "B10: a chain that ends before the file's size is read, or a FAT sector that cannot be read (fat_next's 0), is a read error with CF set; WINUSB returned the file short with CF clear, and load_core started a core cut short (design record 0017, sections 1.1 and 10.1); with B21, a damaged FAT's line",
+      "sha1": "f5c9bbc323d9721d09a2590accf4fcbbbf3e695e",
+      "source": "src/dos/wuboot.asm",
+      "text": "        jb .bad                         ; the chain ended before the size (B10), or no cluster"
+    },
+    {
+      "at": [
+        "after",
+        412
+      ],
+      "dest": "src/boot/rdcubfat.inc",
+      "kind": "insert",
+      "reason": "B21: a cluster number outside the volume (below 2, or past its last cluster, the count of clusters by the BPB plus 1, at most 0FFF6h) is refused with a line of its own, the boot disk's FAT damaged; WINUSB read the sectors such a number points at, past the volume too (design record 0017, sections 1.1 and 10.1); B22: a chain must end at an end mark where the file's size is read, so that one that loops is refused with the same line; WINUSB read a loop until the size was reached and answered CF clear (design record 0017, sections 1.1 and 10.1)",
+      "sha1": "452119cca7fd8c5411b46cfd6da5267169e0117d",
+      "source": "src/dos/wuboot.asm",
+      "text": "lastclus        dd 0                    ; the volume's last cluster by its BPB (B21)\nfat_bad         db 0                    ; 1: file_read refused a chain (B21, B22)\nmsg_badfat      db \"the boot disk's FAT is damaged\", 0  ; a draft (question 425)"
+    },
+    {
+      "dest": "src/boot/rdcubfat.inc",
+      "kind": "replace",
+      "lines": [
+        443,
+        443
+      ],
+      "reason": "B21: a cluster number outside the volume (below 2, or past its last cluster, the count of clusters by the BPB plus 1, at most 0FFF6h) is refused with a line of its own, the boot disk's FAT damaged; WINUSB read the sectors such a number points at, past the volume too (design record 0017, sections 1.1 and 10.1)",
+      "sha1": "c9362355863f2c53a1ba88f436485e7527f8cada",
+      "source": "src/dos/wuboot.asm",
+      "text": "        sub ebx, eax\n        jbe .bad                        ; no data area (B21)"
+    },
+    {
+      "at": [
+        "after",
+        447
+      ],
+      "dest": "src/boot/rdcubfat.inc",
+      "kind": "insert",
+      "reason": "B21: a cluster number outside the volume (below 2, or past its last cluster, the count of clusters by the BPB plus 1, at most 0FFF6h) is refused with a line of its own, the boot disk's FAT damaged; WINUSB read the sectors such a number points at, past the volume too (design record 0017, sections 1.1 and 10.1)",
+      "sha1": "c0d030f96bf0d79209731d6466e7eadd17d0e9e8",
+      "source": "src/dos/wuboot.asm",
+      "text": "        test eax, eax                   ; fewer sectors than a cluster (B21)\n        jz .bad\n        mov edx, eax                    ; clusters 2 to the count + 1 (B21)\n        inc edx\n        cmp edx, 0FFF6h                 ; 0FFF7h and above are marks, never a cluster\n        jbe .last\n        mov edx, 0FFF6h\n.last:  mov [lastclus], edx"
+    },
+    {
+      "dest": "src/boot/rdcubfat.inc",
+      "kind": "replace",
+      "lines": [
+        576,
+        576
+      ],
+      "reason": "B21: a FAT sector that cannot be read is told from the chain's end and from a damaged entry, so that it stays a read error (design record 0017, section 10.1)",
+      "sha1": "1cb411e1f4253f76295bde6d4a675b3e60aa6d80",
+      "source": "src/dos/wuboot.asm",
+      "text": "        mov eax, 0FFFFFFFFh"
+    },
+    {
+      "dest": "src/boot/rdcubfat.inc",
+      "kind": "replace",
+      "lines": [
+        589,
+        592
+      ],
+      "reason": "B21: a cluster number outside the volume (below 2, or past its last cluster, the count of clusters by the BPB plus 1, at most 0FFF6h) is refused with a line of its own, the boot disk's FAT damaged; WINUSB read the sectors such a number points at, past the volume too (design record 0017, sections 1.1 and 10.1); B11: the bad cluster's mark (0FF7h, 0FFF7h) lies past every volume's last cluster, so that it is refused with the rest",
+      "sha1": "a19a2b7e601bd939b92cddc37cec46dd9dc298f4",
+      "source": "src/dos/wuboot.asm",
+      "text": "        xor eax, eax\n        jmp .x\n.ok:    cmp eax, 2                      ; 0 (free) and 1 are no cluster\n        jb .out\n        cmp eax, [lastclus]             ; past the volume: the bad cluster's mark too (B11)\n        jbe .x\n.out:   mov eax, 1"
+    },
+    {
+      "dest": "src/boot/rdcubfat.inc",
+      "kind": "replace",
+      "lines": [
+        652,
+        652
+      ],
+      "reason": "B22: a chain must end at an end mark where the file's size is read, so that one that loops is refused with the same line; WINUSB read a loop until the size was reached and answered CF clear (design record 0017, sections 1.1 and 10.1)",
+      "sha1": "d05447e8f4fb3ed77860fdfb8d6a4b2d08b44d6b",
+      "source": "src/dos/wuboot.asm",
+      "text": "        je .end"
+    },
+    {
+      "at": [
+        "after",
+        655
+      ],
+      "dest": "src/boot/rdcubfat.inc",
+      "kind": "insert",
+      "reason": "B21: a cluster number outside the volume (below 2, or past its last cluster, the count of clusters by the BPB plus 1, at most 0FFF6h) is refused with a line of its own, the boot disk's FAT damaged; WINUSB read the sectors such a number points at, past the volume too (design record 0017, sections 1.1 and 10.1)",
+      "sha1": "f5c9bbc323d9721d09a2590accf4fcbbbf3e695e",
+      "source": "src/dos/wuboot.asm",
+      "text": "        cmp eax, [lastclus]\n        ja .past"
+    },
+    {
+      "at": [
+        "before",
+        707
+      ],
+      "dest": "src/boot/rdcubfat.inc",
+      "kind": "insert",
+      "reason": "B21: a cluster number outside the volume (below 2, or past its last cluster, the count of clusters by the BPB plus 1, at most 0FFF6h) is refused with a line of its own, the boot disk's FAT damaged; WINUSB read the sectors such a number points at, past the volume too (design record 0017, sections 1.1 and 10.1); B22: a chain must end at an end mark where the file's size is read, so that one that loops is refused with the same line; WINUSB read a loop until the size was reached and answered CF clear (design record 0017, sections 1.1 and 10.1)",
+      "sha1": "2b49782976644520571e6d750103eb91e66ce730",
+      "source": "src/dos/wuboot.asm",
+      "text": ".end:   mov eax, [f_clus]               ; the size read: the chain ends here, at an end mark;\n        test eax, eax                   ; one that loops has none (B22)\n        jz .done\n.past:  cmp eax, 0FFFFFFFFh             ; a FAT sector not read\n        je .err\n.bad:   mov byte [fat_bad], 1\n        jmp .err"
+    },
+    {
+      "dest": "src/boot/rdcuboot.asm",
+      "kind": "replace",
+      "lines": [
+        258,
+        258
+      ],
+      "reason": "B21, B22: the damaged FAT's line in place of the read error's where the reader refused the chain, for every caller of file_read (design record 0017, section 10.1)",
+      "sha1": "9fbd35963cb3813871bfe3cd1631ac6732719358",
+      "source": "src/dos/wuboot.asm",
+      "text": "; SI = message: shown, then wait for a key and boot the next device (INT 18h). A read of the\n; boot disk that failed because the FAT reader refused the chain says so instead (B21, B22),\n; whichever caller of file_read gave the read error's line.\nfatal:  cmp si, msg_ioerr\n        jne .say\n        cmp byte [cs:fat_bad], 0\n        je .say\n        mov si, msg_badfat\n.say:   call print"
+    },
+    {
+      "dest": "src/boot/rdcuboot.asm",
+      "kind": "replace",
+      "lines": [
+        1,
+        26
+      ],
+      "reason": "this repository's head comment (design record 0017, section 10.2 and 10.3)",
+      "sha1": "0abbdd2fe8a59d042d40ea61941cad5e0e6f5988",
+      "source": "src/dos/wuboot.asm",
+      "text": "; rdcuboot.asm - RDCUBOOT.BIN, the loader of design record 0017 (Phase 15), as its steps 2\n; and 3 build it (sections 10.2 and 10.3). Started by src/boot/rdcubs.asm at 0800:0000 with DL\n; its drive and the disk's BPB at 0:7C0Bh, with no DOS and no XMS driver, it checks that it\n; was read whole (its length in its header, the CRC-32 of the rest in its last four bytes,\n; which scripts/bootcrc.py writes), moves itself below the top of conventional memory, reads\n; the BPB and RDCUBOOT.CFG, scans the BIOS's memory map (E820h, else E801h, else 88h), takes a\n; block at the top of the extended memory that starts at 1 MB, sized from RDCUCORE.BIN's\n; header, moves the image into it by INT 15h 87h with its page tables (the core window's two,\n; design record 0042, section 3.3), and starts it as\n; RDCUDOS.SYS does in real mode, with rdcu_params.mode 2: the image waits for the USB disk\n; and makes it drive 80h of its INT 13h map (step 3). The loader then serves that disk\n; through INT 13h as drive 80h, the controllers kept running and the image called back to\n; back for each request, the BIOS's hard disks one number up, the block and the resident part\n; hidden through INT 15h and 40:13h, and starts its first sector (step 4); RDCUDOS.SYS asks it\n; through INT 13h to stop and, where its INIT fails, to start again (step 5). A 386, real\n; mode. From WINUSB 1.4-pre's src/dos/wuboot.asm, its lines placed by\n; scripts/arrival/boot-ranges.json, with record 0017's edits B13 and B15 to B19; the lines\n; that are not WINUSB's are written new (sections 10.2 to 10.5).\n;\n; Memory while it runs: the boot sector's stack below 7C00h, this file at 8000h until it moves\n; itself below the top of conventional memory; at 20000h-3FFFFh the reader's buffers, a page\n; table being built, the image's lines and a part of the image on its way to the block.\n;\n; Build: nasm -f bin -I src/boot/ -I src/dos/ -DRDCU_CONTRACT=n -o RDCUBOOT.BIN rdcuboot.asm\n;        python scripts/bootcrc.py RDCUBOOT.BIN"
+    },
+    {
+      "dest": "src/boot/rdcuboot.asm",
+      "kind": "replace",
+      "lines": [
+        92,
+        92
+      ],
+      "reason": "B17: the table of the E820h map of 64 entries, the BIOS's at most 60 of them, the rest for the splits; WINUSB kept 36 and stopped reading the map there with no word, so that the next system saw the map without the rest (design record 0017, section 10.2)",
+      "sha1": "da86ac1ef336ef0effabfad47bdc4a0e5578bfca",
+      "source": "src/dos/wuboot.asm",
+      "text": "MAXE            equ 64              ; E820h entries kept: the BIOS's at most MAXE - 4 (B17)"
+    },
+    {
+      "at": [
+        "after",
+        92
+      ],
+      "dest": "src/boot/rdcuboot.asm",
+      "kind": "insert",
+      "reason": "the constants this repository's loader adds: the image's number of entries for rdculd.inc's check, the top of the extended memory it takes, below 4 GB (B15); and for step 3 the buffer of the image's lines, the core window, the image's entries, the timer entry's arguments and results, the counter's flag, the real-time clock's switch, mode 2 and the header's word of the modes, and the core contract's version the build gives (design record 0017, section 10.3); CORE_WINDOW 8 MB, two page tables, since design record 0042, section 3.3; Record 0016, section 13.7: the loader and image must agree on the init parameter layout",
+      "sha1": "da86ac1ef336ef0effabfad47bdc4a0e5578bfca",
+      "source": "src/dos/wuboot.asm",
+      "text": "RDCU_NENT       equ 4               ; the image's entries, as rdcudos.asm has them\nEXT_TOP         equ 0FFFFF000h      ; the end of the extended memory taken at most: below 4 GB (B15)\nSUMSEG          equ 2300h           ; the image's lines of its start (rdcutest.h, text_lin)\nSUM_MAX         equ 2048\nCORE_WINDOW     equ 800000h         ; the core window, two page tables (record 0002, section 4.14; design record 0042, section 3.3)\n; the image's entries and the timer entry's arguments and results (rdcutest.h, rdcuent.asm)\nRDCU_E_INIT     equ 0\nRDCU_E_TIMER    equ 2\nRDCU_TA_HOOK    equ 0\nRDCU_TA_BOOT    equ 1\nRDCU_TA_I13     equ 3\nRDCU_TA_STOP    equ 5\nRDCU_TA_START   equ 6\nRDCU_TR_BOOTED  equ 4\nRDCU_TR_NOUSB   equ 8\nRDCU_TR_STOPPED equ 16\nRDCU_PF_TSC     equ 2\nRDCU_SW_NORTCCHK equ 1\nRDCU_MODE_BOOT  equ 2\nRDCU_PARAMS_MAGIC equ 32504452h    ; the init parameters' mark (rdcutest.h)\nRDCU_HDR_MODES  equ 4D440000h       ; the header's +48: 'MD', and bit n for mode n (rdcutest.h)\nRDCU_HAND_MAGIC equ 444E4852h       ; 'RHND': struct rdcu_hand (rdcutest.h; record 0017, section 10.5)\nRDCU_HAND_AH    equ 0F7h            ; INT 13h's function of the hand-over, DL 80h (question 787)\nRDCU_HAND_SIG   equ 55434452h       ; 'RDCU' in EBX: asked by RDCUDOS.SYS\nRDCU_HAND_ANS   equ 544F4F42h       ; 'BOOT' in EBX: answered by this loader\nRDCU_HAND_VER   equ 0001h\nRDCU_HAND_MAX   equ 16              ; the controllers each list holds\nRDCU_TA_BIOS    equ 4               ; a BIOS disk's sector in bios_in (record 0017, section 10.4.1)\nRDCU_TO_OUT     equ 1               ; struct rdcu_hand's bios: taken out of the numbers\nRDCU_TO_NOTREADY equ 2              ; kept, answered \"not ready\"\nBD_MAX          equ 8               ; the BIOS's hard disks read and numbered, at most (section 6)\nBD_SECS         equ 8               ; the sectors read of one, at most (the image names four)\n%ifndef RDCU_CONTRACT\n%error RDCU_CONTRACT (the core contract's version) is not defined: build with scripts\\build.ps1\n%endif"
+    },
+    {
+      "at": [
+        "after",
+        96
+      ],
+      "dest": "src/boot/rdcuboot.asm",
+      "kind": "insert",
+      "reason": "question 723: the first sector of the file holds the header, its length, and the check of the CRC-32 in the file's last four bytes, with its line, so that a file loaded short or wrong stops before anything past that sector is used (questions 679 and 723; design record 0017, section 10.2)",
+      "sha1": "3984b32a8f4de3d450fb7357ae9100239852398d",
+      "source": "src/dos/wuboot.asm",
+      "text": "; ---------------------------------------------------------------------------\n; the first sector: the header and the check that the file was read whole, their code and\n; data in the file's first 512 bytes, so that the check runs on a file loaded short\n; (questions 679 and 723)\n        jmp short init_entry\nhdr_magic       db 'RDCUBOOT'\nhdr_len         dw file_end - $$        ; the file's length; its last four bytes the CRC-32\n                                        ; of the bytes before them (scripts/bootcrc.py)\nmsg_short       db 'RDCUBOOT.BIN was not read whole', 13, 10\nmsg_short_len   equ $ - msg_short\n\n; CF clear where the CRC-32 of the bytes hdr_len covers, less the last four, is the value in\n; those four. DX kept.\nselfchk:\n        push dx\n        mov dx, [hdr_len]\n        cmp dx, 512 + 4\n        jb .bad\n        sub dx, 4\n        xor si, si\n        mov eax, 0FFFFFFFFh\n.b:     xor al, [si]\n        mov cx, 8\n.bit:   shr eax, 1\n        jnc .nx\n        xor eax, 0EDB88320h\n.nx:    loop .bit\n        inc si\n        cmp si, dx\n        jb .b\n        not eax\n        cmp eax, [si]\n        je .ok\n.bad:   pop dx\n        stc\n        ret\n.ok:    pop dx\n        clc\n        ret\n"
+    },
+    {
+      "at": [
+        "after",
+        105
+      ],
+      "dest": "src/boot/rdcuboot.asm",
+      "kind": "insert",
+      "reason": "question 723: the check made before anything of the file past its first sector is used; on a failure the line by its length, a key and the BIOS's next device, as the boot sector's own failure (design record 0017, section 10.2)",
+      "sha1": "7933fc9a874eb0bf7715d8a68082df378c791aa9",
+      "source": "src/dos/wuboot.asm",
+      "text": "        call selfchk                    ; before anything of the file is used (question 723)\n        jnc .whole\n        mov si, msg_short               ; the line by its length, as the boot sector shows its own\n        mov cx, msg_short_len\n        xor bx, bx\n.sl:    lodsb\n        mov ah, 0Eh\n        int 10h\n        loop .sl\n        xor ax, ax                      ; a key, then the BIOS's next device\n        int 16h\n        int 18h\n.whole: xor ax, ax                      ; 0 for the BPB's copy below, as WINUSB has it"
+    },
+    {
+      "at": [
+        "after",
+        118
+      ],
+      "dest": "src/boot/rdcuboot.asm",
+      "kind": "insert",
+      "reason": "question 751: the time stamp counter found by CPUID alone, as RDCUDOS.SYS finds it, in place of WINUSB's refusal of a processor without one (B7): such a processor is served by the PIT clock, the IRQ0s counted (question 421) (design record 0017, section 10.3)",
+      "sha1": "c5e44d768ff757e043a0805ed426c5a6edb226fa",
+      "source": "src/dos/wuboot.asm",
+      "text": "        ; the time stamp counter by CPUID alone, as RDCUDOS.SYS finds it (question 751); a\n        ; processor without one is served by the PIT clock, its IRQ0s counted (question 421)\n        pushfd\n        pop eax\n        mov ecx, eax\n        xor eax, 200000h\n        push eax\n        popfd\n        pushfd\n        pop eax\n        push ecx\n        popfd\n        xor eax, ecx\n        test eax, 200000h\n        jz .notsc\n        mov eax, 1\n        cpuid\n        test dl, 10h\n        jz .notsc\n        mov byte [have_tsc], 1\n.notsc:"
+    },
+    {
+      "at": [
+        "after",
+        118
+      ],
+      "dest": "src/boot/rdcuboot.asm",
+      "kind": "insert",
+      "reason": "question 724: a second start of the loader, its resident part where INT 15h points, is refused, so that the memory is not taken and hidden twice (design record 0017, section 10.2)",
+      "sha1": "c5e44d768ff757e043a0805ed426c5a6edb226fa",
+      "source": "src/dos/wuboot.asm",
+      "text": "        ; a second start of this loader with its resident part in place, its mark where\n        ; INT 15h points: refused, so that the memory is not taken twice (question 724)\n        xor ax, ax\n        mov es, ax\n        mov es, [es:15h*4+2]\n        mov si, res_sig\n        mov di, si\n        mov cx, 8\n        repe cmpsb\n        jne .fresh\n        mov si, msg_again\n        jmp fatal\n.fresh:"
+    },
+    {
+      "dest": "src/boot/rdcuboot.asm",
+      "kind": "replace",
+      "lines": [
+        184,
+        184
+      ],
+      "reason": "question 676: a BPB the reader refuses (B12) stops the loader with its line; WINUSB's disk_init had no failure (design record 0017, section 10.2)",
+      "sha1": "9e7d38c2eee00957d7dec114d9b11b2736c23607",
+      "source": "src/dos/wuboot.asm",
+      "text": "        call disk_init                  ; a BPB the reader cannot read: refused (question 676)\n        mov si, msg_bpb\n        jc fatal"
+    },
+    {
+      "dest": "src/boot/rdcuboot.asm",
+      "kind": "replace",
+      "lines": [
+        188,
+        189
+      ],
+      "reason": "questions 728, 750 and 752: the image's header read and checked, the block taken, the image moved into it, and the memory to hide made ready before the image runs, so that every way out after it keeps the block hidden (design record 0017, section 10.3)",
+      "sha1": "293b1037003807a83843374c05d719e0ab100b59",
+      "source": "src/dos/wuboot.asm",
+      "text": "        call core_size                  ; the image's header read and checked (questions 728 and 750)\n        jc fatal\n        call take_block\n        jc fatal\n        call load_image                 ; the image moved into the block (step 3)\n        jc fatal\n        push cs\n        pop es\n        call hide_mem                   ; the memory to hide made ready before the image runs:\n        mov si, msg_split               ; once it has run, it is hidden on every way out\n        jc fatal                        ; (question 752)"
+    },
+    {
+      "dest": "src/boot/rdcuboot.asm",
+      "kind": "replace",
+      "lines": [
+        190,
+        190
+      ],
+      "reason": "a page table INT 15h 87h did not move (pt_bad): the loader stops with its line before the image runs; WINUSB went on into paging (design record 0017, section 10.3)",
+      "sha1": "18f092b37b00843db1bbc1efc3e35fe4c0ceced6",
+      "source": "src/dos/wuboot.asm",
+      "text": "        call setup_pm\n        mov si, msg_move                ; a page table not moved: stopped before the image runs\n        cmp byte [pt_bad], 0\n        jne fatal"
+    },
+    {
+      "dest": "src/boot/rdcuboot.asm",
+      "kind": "replace",
+      "lines": [
+        191,
+        191
+      ],
+      "reason": "this repository's init entry's parameters, mode 2 (rdcutest.h, struct rdcu_params), in place of WINUSB's control block (D28) (design record 0017, section 10.3)",
+      "sha1": "2a9651bfe69e5898ecc712653090a86a1772fbcc",
+      "source": "src/dos/wuboot.asm",
+      "text": "        call boot_params                ; the init entry's parameters, mode 2 (step 3)"
+    },
+    {
+      "dest": "src/boot/rdcuboot.asm",
+      "kind": "replace",
+      "lines": [
+        196,
+        196
+      ],
+      "reason": "this repository's entry number, RDCU_E_INIT, in place of WINUSB's FN_INIT (design record 0017, section 10.3)",
+      "sha1": "f41895e01f8a80aa6a152de5b7dcfa949a653d55",
+      "source": "src/dos/wuboot.asm",
+      "text": "        mov eax, RDCU_E_INIT"
+    },
+    {
+      "dest": "src/boot/rdcuboot.asm",
+      "kind": "replace",
+      "lines": [
+        202,
+        203
+      ],
+      "reason": "INT 08h given back before the refusal, where boot_params hooked it (question 421) (design record 0017, section 10.3)",
+      "sha1": "74bca9135d9329e5951e0bdefd67a29641fbe403",
+      "source": "src/dos/wuboot.asm",
+      "text": "        call unhook08\n        mov si, msg_initfail\n        jmp fatal"
+    },
+    {
+      "dest": "src/boot/rdcuboot.asm",
+      "kind": "replace",
+      "lines": [
+        205,
+        206
+      ],
+      "reason": "questions 748 and 749: the image's boot loop, in which it chooses the disk, in place of WINUSB's find_disk; then the controllers stopped and handed back to the BIOS until step 4 serves the disk, and INT 08h given back (design record 0017, section 10.3)",
+      "sha1": "cf8503e89dc87974dcf58d4429ba9d8f6af53b3c",
+      "source": "src/dos/wuboot.asm",
+      "text": "        call bios_scan                  ; the BIOS's hard disks read for the take-out (section 10.4.1)\n        call usb_boot                   ; the image's wait for the disk, its lines (step 3)\n        call usb_serve                  ; served through INT 13h (step 4), else stopped (question 748)"
+    },
+    {
+      "dest": "src/boot/rdcuboot.asm",
+      "kind": "replace",
+      "lines": [
+        209,
+        218
+      ],
+      "reason": "the lines shown before the start: the block kept (drafts, question 425); the memory hidden whatever the image found, once it has run (question 752) (design record 0017, section 10.3)",
+      "sha1": "276da1e68015b806ad9ec5cb0d7698e785606e7c",
+      "source": "src/dos/wuboot.asm",
+      "text": ".hide:  ; the memory hidden and the resident part kept once the image has run, whatever it\n        ; found (question 752): INT 13h, INT 15h and the BIOS data area\n        mov si, msg_kept\n        call print\n        mov eax, [ext_end]\n        sub eax, [cbase]\n        shr eax, 10\n        call print_dec\n        mov si, msg_kept2\n        call print\n        mov eax, [cbase]\n        shr eax, 10\n        call print_dec\n        mov si, msg_kept3\n        call print"
+    },
+    {
+      "at": [
+        "after",
+        307
+      ],
+      "dest": "src/boot/rdcuboot.asm",
+      "kind": "insert",
+      "reason": "the reader of section 10.1 (rdcubfat.inc), and RDCUDOS.SYS's check of the image's header (rdculd.inc, record 0002, section 4.38), included (design record 0017, section 10.2)",
+      "sha1": "29a2882ed24ae63896ecbf88fbe1a853f67e4145",
+      "source": "src/dos/wuboot.asm",
+      "text": "\n; ---------------------------------------------------------------------------\n; the boot file system (record 0017, section 10.1), and the check of the image's header that\n; RDCUDOS.SYS makes (rdculd.inc; record 0002, section 4.38)\n%include \"rdcubfat.inc\"\n%define RDCU_LD_HDR_ONLY\n%include \"rdculd.inc\"\n"
+    },
+    {
+      "dest": "src/boot/rdcuboot.asm",
+      "kind": "replace",
+      "lines": [
+        719,
+        719
+      ],
+      "reason": "B13, the names: RDCUBOOT.CFG, a draft (question 425) (design record 0017, section 10.3)",
+      "sha1": "d2e05cbb0923ab1dfd098ee24ea4adc2c7535024",
+      "source": "src/dos/wuboot.asm",
+      "text": "; RDCUBOOT.CFG (optional; its name a draft, question 425): options, as on WINUSB.SYS's command\n; line where they exist"
+    },
+    {
+      "dest": "src/boot/rdcuboot.asm",
+      "kind": "replace",
+      "lines": [
+        727,
+        728
+      ],
+      "reason": "WINUSB's note on NT, whose manual is not this repository's, left out (design record 0017, section 10.3)",
+      "sha1": "091a71d11480a2739bdd2cb5b4eb8c1a3dc6a69e",
+      "source": "src/dos/wuboot.asm",
+      "text": ";   /NOHIDE   INT 15h is not hooked: the next system sees the core's memory as free"
+    },
+    {
+      "dest": "src/boot/rdcuboot.asm",
+      "kind": "replace",
+      "lines": [
+        730,
+        730
+      ],
+      "reason": "B13, the names: RDCUBOOT.CFG, a draft (question 425) (design record 0017, section 10.3)",
+      "sha1": "8ed4b40478f3dde6d3526c367e59c78c2cd52ec6",
+      "source": "src/dos/wuboot.asm",
+      "text": "n_cfg           db 'RDCUBOOTCFG'"
+    },
+    {
+      "dest": "src/boot/rdcuboot.asm",
+      "kind": "replace",
+      "lines": [
+        731,
+        731
+      ],
+      "reason": "B13, the names: this repository's file names, RDCUCORE.BIN for the image (design record 0017, sections 1.1 and 10.2)",
+      "sha1": "8c23ac9f575b6e6fc7531644c68bd3c138effbe4",
+      "source": "src/dos/wuboot.asm",
+      "text": "n_core          db 'RDCUCOREBIN'"
+    },
+    {
+      "dest": "src/boot/rdcuboot.asm",
+      "kind": "replace",
+      "lines": [
+        735,
+        736
+      ],
+      "reason": "the options of this repository's bits (rdcutest.h): no keyboard or mouse class, which the image sets in mode 2 as well; WINUSB's OPT_USB, OPT_POLL, OPT_NOI2C and its second word of options are not carried (D28) (design record 0017, section 10.3)",
+      "sha1": "44988a7b06d0d3ddf02b917b0e411c0de1fae397",
+      "source": "src/dos/wuboot.asm",
+      "text": "cfg_opts        dd OPT_NOHID | OPT_NOKBC        ; no keyboard or mouse class (record 0017, section 3)"
+    },
+    {
+      "dest": "src/boot/rdcuboot.asm",
+      "kind": "replace",
+      "lines": [
+        771,
+        771
+      ],
+      "reason": "the file's end marked by a 16-bit address, the count being 4,096 at most here, the same byte as WINUSB's 32-bit address; the host test's interpreter runs no 32-bit address (design record 0017, section 10.3)",
+      "sha1": "b9f5644a2f579a07f0be04472cfdf78676d5554c",
+      "source": "src/dos/wuboot.asm",
+      "text": ".n:     mov di, cx                      ; at most 4,096: a 16-bit address\n        mov byte [es:di], 0"
+    },
+    {
+      "dest": "src/boot/rdcuboot.asm",
+      "kind": "replace",
+      "lines": [
+        904,
+        904
+      ],
+      "reason": "B17: a map longer than the table is refused with its line; WINUSB stopped reading it there with no word (design record 0017, section 10.2)",
+      "sha1": "54950eb4c4e6f155b06d5357255b3480ec559b8e",
+      "source": "src/dos/wuboot.asm",
+      "text": "        jae .many                       ; more than the table keeps: refused (B17)"
+    },
+    {
+      "dest": "src/boot/rdcuboot.asm",
+      "kind": "replace",
+      "lines": [
+        923,
+        933
+      ],
+      "reason": "B15: the usable entry that holds 1 MB taken where it ends at or past 4 GB (to EXT_TOP), and the usable entries that follow it without a gap added; WINUSB skipped such an entry, and took one entry alone, so that a map given in parts left too little (design record 0017, section 10.2)",
+      "sha1": "cba66ad28b66b6e889965f1b824da544fd0a635b",
+      "source": "src/dos/wuboot.asm",
+      "text": "        mov eax, [si]\n        cmp eax, 100000h\n        ja .fn\n        call e820_end                   ; its end, EXT_TOP at or past that (B15)\n        cmp eax, 100000h\n        jbe .fn\n        mov [ext_end], eax\n        call ext_join                   ; and each usable entry that follows it (B15)\n        jmp .have"
+    },
+    {
+      "dest": "src/boot/rdcuboot.asm",
+      "kind": "replace",
+      "lines": [
+        937,
+        938
+      ],
+      "reason": "B16: a map with entries but none usable at 1 MB is refused; WINUSB went on by E801h and 88h and left INT 15h E820h to the BIOS, which then showed the block free (design record 0017, section 10.2)",
+      "sha1": "50b379871479c4abde64bd098eb47ea3cc15d886",
+      "source": "src/dos/wuboot.asm",
+      "text": ".noe820:\n        cmp word [e820n], 0             ; a map with no usable memory at 1 MB: refused (B16)\n        jne .nomap"
+    },
+    {
+      "dest": "src/boot/rdcuboot.asm",
+      "kind": "replace",
+      "lines": [
+        953,
+        953
+      ],
+      "reason": "B15: an end by E801h at or past 4 GB taken as EXT_TOP; WINUSB's sum wrapped (design record 0017, section 10.2)",
+      "sha1": "fb506c723ee4869a8c9b5e3dcdcc464c99308a7d",
+      "source": "src/dos/wuboot.asm",
+      "text": "        add eax, ebx\n        jnc .lo\n        mov eax, EXT_TOP                ; at or past 4 GB (B15)"
+    },
+    {
+      "dest": "src/boot/rdcuboot.asm",
+      "kind": "replace",
+      "lines": [
+        957,
+        957
+      ],
+      "reason": "B16: 88h answered with CF set, the last of the three calls, counts as no extended memory, so that the loader refuses the machine; WINUSB took AX as the failed call left it (design record 0017, section 10.2)",
+      "sha1": "e789dcef2b270fe8b2b3df1e56216b37b2312ec6",
+      "source": "src/dos/wuboot.asm",
+      "text": "        int 15h\n        jnc .k88\n        xor ax, ax                      ; no answer: no extended memory (B16)\n.k88:"
+    },
+    {
+      "at": [
+        "after",
+        964
+      ],
+      "dest": "src/boot/rdcuboot.asm",
+      "kind": "insert",
+      "reason": "B15 to B17: mem_scan's refusals with their lines, the end of an entry in 64 bits, and the entries that follow without a gap (design record 0017, section 10.2)",
+      "sha1": "29a2882ed24ae63896ecbf88fbe1a853f67e4145",
+      "source": "src/dos/wuboot.asm",
+      "text": ".many:  mov si, msg_many\n        stc\n        ret\n.nomap: mov si, msg_nomap\n        stc\n        ret\n\n; SI = an E820h entry that begins below 4 GB -> EAX = its end, EXT_TOP where it ends at or past\n; that (B15)\ne820_end:\n        push edx\n        mov eax, [si]\n        mov edx, [si+12]\n        add eax, [si+8]\n        adc edx, 0\n        jnz .top\n        cmp eax, EXT_TOP\n        jbe .x\n.top:   mov eax, EXT_TOP\n.x:     pop edx\n        ret\n\n; ext_end carried to the end of each usable entry that begins where it ends, so that a map\n; the BIOS gives in parts is taken whole (B15)\next_join:\n        pushad\n.again: mov ebx, [ext_end]\n        cmp ebx, EXT_TOP\n        jae .x\n        mov cx, [e820n]\n        mov si, e820t\n.f:     jcxz .x\n        cmp dword [si+16], 1\n        jne .n\n        cmp dword [si+4], 0\n        jne .n\n        cmp [si], ebx\n        jne .n\n        call e820_end\n        cmp eax, ebx\n        jbe .n                          ; an empty entry\n        mov [ext_end], eax\n        jmp .again\n.n:     add si, 20\n        dec cx\n        jmp .f\n.x:     popad\n        ret"
+    },
+    {
+      "dest": "src/boot/rdcuboot.asm",
+      "kind": "replace",
+      "lines": [
+        966,
+        968
+      ],
+      "reason": "this repository's comment on the sizes kept (design record 0017, section 10.2)",
+      "sha1": "78341b02c16ff62f2d08b21c550c395fcedc6d2f",
+      "source": "src/dos/wuboot.asm",
+      "text": "; ---------------------------------------------------------------------------\n; RDCUCORE.BIN's sizes, for the block: tables (16 KB), image, BSS and stack, pool"
+    },
+    {
+      "at": [
+        "after",
+        974
+      ],
+      "dest": "src/boot/rdcuboot.asm",
+      "kind": "insert",
+      "reason": "questions 728 and 750: RDCUCORE.BIN's header read and checked as RDCUDOS.SYS's load_core checks it (rdculd.inc, record 0002, section 4.38; the contract's version and the core window, section 4.14) and for the mode 2 it must serve; its sizes, entries and stack kept, its first part left for load_image (design record 0017, section 10.3); Record 0016, section 13.7: refuse a core with a different parameter mark",
+      "sha1": "da39a3ee5e6b4b0d3255bfef95601890afd80709",
+      "source": "src/dos/wuboot.asm",
+      "text": "\n; RDCUCORE.BIN's header, its first 64 bytes, checked as RDCUDOS.SYS's load_core checks it: the\n; magic, the link base, the number of entries and the header's addresses held to one another\n; (rdculd.inc; record 0002, section 4.38), the core contract's version and the core window\n; (record 0002, section 4.14); and the mode 2 the image must serve (question 750). The sizes,\n; the entries and the stack kept (question 728); the first part read stays in BUFSEG for\n; load_image. CF set: SI = the line.\nn_coremark      equ 49434452h                   ; 'RDCI', the image's magic (rdcudos.asm)\nchunk           dd 0                            ; the first part's bytes, in BUFSEG\ncore_size:\n        mov si, n_core\n        call find_file\n        jnc .found\n        mov si, msg_nocore\n        stc\n        ret\n.found: push BUFSEG\n        pop es\n        call file_read\n        push cs\n        pop es\n        jc .ioerr\n        mov [chunk], ecx\n        cmp ecx, 64\n        jb .bad\n        push ds\n        push BUFSEG\n        pop ds\n        xor bx, bx\n        cmp dword [bx], n_coremark\n        jne .bad1\n        cmp dword [bx+4], LINK_BASE\n        jne .bad1\n        cmp dword [bx+36], RDCU_NENT\n        jne .bad1\n        call rdcu_hdr_sane\n        jc .bad1\n        cmp dword [bx+44], RDCU_CONTRACT\n        jne .ver\n        mov eax, [bx+48]\n        and eax, 0FFFF0000h | (1 << RDCU_MODE_BOOT)\n        cmp eax, RDCU_HDR_MODES | (1 << RDCU_MODE_BOOT)\n        jne .mode\n        cmp dword [bx+52], RDCU_PARAMS_MAGIC\n        jne .bad1\n        mov eax, [bx+8]\n        sub eax, LINK_BASE\n        mov [cs:filesize], eax\n        mov eax, [bx+12]\n        sub eax, LINK_BASE\n        mov [cs:imgtotal], eax\n        mov eax, [bx+32]\n        mov [cs:img_stack], eax\n        mov si, 16                      ; +16 to +28: the entries\n        mov di, img_entry\n        mov cx, RDCU_NENT\n        rep movsd\n        pop ds\n        mov eax, [imgtotal]             ; the tables, the image and the pool in the window\n        add eax, 4000h + 0FFFh\n        and eax, 0FFFFF000h\n        add eax, CORE_POOL\n        cmp eax, CORE_WINDOW\n        ja .big\n        clc\n        ret\n.ver:   pop ds\n        mov si, msg_corever\n        stc\n        ret\n.mode:  pop ds\n        mov si, msg_mode\n        stc\n        ret\n.big:   mov si, msg_window\n        stc\n        ret\n.bad1:  pop ds\n.bad:   mov si, msg_badcore\n        stc\n        ret\n.ioerr: mov si, msg_ioerr\n        stc\n        ret\n"
+    },
+    {
+      "at": [
+        "after",
+        974
+      ],
+      "dest": "src/boot/rdcuboot.asm",
+      "kind": "insert",
+      "reason": "the block's lines of WINUSB's load_core as a function of their own, take_block, since the image is moved by step 3 (design record 0017, section 10.2)",
+      "sha1": "da39a3ee5e6b4b0d3255bfef95601890afd80709",
+      "source": "src/dos/wuboot.asm",
+      "text": "; the block for the image, from imgtotal and ext_end: cbase. CF set: SI = the line.\ntake_block:"
+    },
+    {
+      "at": [
+        "after",
+        1029
+      ],
+      "dest": "src/boot/rdcuboot.asm",
+      "kind": "insert",
+      "reason": "take_block's end and its line (design record 0017, section 10.2)",
+      "sha1": "04d9de35b9cf410f595f03c201e8b0ae3302c70e",
+      "source": "src/dos/wuboot.asm",
+      "text": "        clc\n        ret\n.nomem: mov si, msg_himem\n        stc\n        ret\n"
+    },
+    {
+      "at": [
+        "after",
+        1029
+      ],
+      "dest": "src/boot/rdcuboot.asm",
+      "kind": "insert",
+      "reason": "load_image's frame around WINUSB's lines of load_core: its line, the count of the bytes read, the first part from core_size (design record 0017, section 10.3)",
+      "sha1": "04d9de35b9cf410f595f03c201e8b0ae3302c70e",
+      "source": "src/dos/wuboot.asm",
+      "text": "\n; the image moved into the block after its tables, by WINUSB's lines below, from the first\n; part core_size left in BUFSEG; the bytes read counted and held to the header's length, so\n; that a file longer or shorter than its header says is refused as RDCUDOS.SYS refuses it\n; (record 0002, section 4.38); then its BSS and stack zeroed. CF set: SI = the line.\nld_got          dd 0\nload_image:\n        mov si, msg_load\n        call print\n        mov dword [ld_got], 0\n        mov ecx, [chunk]\n        mov edx, [cbase]"
+    },
+    {
+      "at": [
+        "after",
+        1034
+      ],
+      "dest": "src/boot/rdcuboot.asm",
+      "kind": "insert",
+      "reason": "the file held to its header's length (record 0002, section 4.38; issue 0014): a part past it refused before it is moved (design record 0017, section 10.3)",
+      "sha1": "f32e9aa7b19e38b2203e4222721c45b8be65a863",
+      "source": "src/dos/wuboot.asm",
+      "text": "        add [ld_got], ecx               ; the bytes read, held to the header's length\n        mov eax, [ld_got]\n        cmp eax, [filesize]\n        ja .bad"
+    },
+    {
+      "dest": "src/boot/rdcuboot.asm",
+      "kind": "replace",
+      "lines": [
+        1049,
+        1049
+      ],
+      "reason": "the file held to its header's length (record 0002, section 4.38; issue 0014): a file shorter than its header says refused (design record 0017, section 10.3)",
+      "sha1": "346ad4392dff691d6c2bdbd8d10c9918b2f2f632",
+      "source": "src/dos/wuboot.asm",
+      "text": ".eof:   mov eax, [ld_got]               ; a file shorter than its header says: refused\n        cmp eax, [filesize]\n        jne .bad\n        ; bss and stack: zeros"
+    },
+    {
+      "dest": "src/boot/rdcuboot.asm",
+      "kind": "replace",
+      "lines": [
+        1137,
+        1137
+      ],
+      "reason": "a page table INT 15h 87h did not move: its mark, pt_bad, which the loader reads once setup_pm has ended (design record 0017, section 10.3)",
+      "sha1": "8842b2125f3de2906a02b2a5be353126082873ef",
+      "source": "src/dos/wuboot.asm",
+      "text": "pt_bad          db 0\npt_out:"
+    },
+    {
+      "dest": "src/boot/rdcuboot.asm",
+      "kind": "replace",
+      "lines": [
+        1143,
+        1144
+      ],
+      "reason": "a page table INT 15h 87h did not move: pt_bad set; WINUSB went on into paging with the table missing (design record 0017, section 10.3)",
+      "sha1": "4d354d7096fe171e640159fcaceed148187a7105",
+      "source": "src/dos/wuboot.asm",
+      "text": "        call hmove\n        jnc .ok\n        mov byte [pt_bad], 1            ; INT 15h 87h failed: seen once setup_pm has ended\n.ok:    pop ecx"
+    },
+    {
+      "at": [
+        "after",
+        1268
+      ],
+      "dest": "src/boot/rdcuboot.asm",
+      "kind": "insert",
+      "reason": "questions 421, 748 and 749: the init entry's parameters of mode 2 and INT 08h without a counter, the boot loop in which the image chooses the disk, and the controllers' stop; written new in place of WINUSB's setup_cb, params and find_disk (design record 0017, section 10.3); with steps 4 and 5, the request block and the hand-over's block in the parameters, and usb_serve in place of the stop at the boot loop's end, which moves to the resident part (design record 0017, sections 10.4 and 10.5); with them the mark and the three parameters of the mixer settings file, 0 in mode 2 (record 0035, section 5); Record 0016, section 13.7: the loader passes no INT 14h area or request slot",
+      "sha1": "da39a3ee5e6b4b0d3255bfef95601890afd80709",
+      "source": "src/dos/wuboot.asm",
+      "text": "\n; ---------------------------------------------------------------------------\n; the image's start (design record 0017, section 10.3): written new here, in place of\n; WINUSB's control block, its call of the core's interface for the disks and its wait\n\n; The init entry's parameters (rdcutest.h, struct rdcu_params), mode 2: what RDCUDOS.SYS's\n; rdcu_params gives (rdcuinit.inc) that a loader with no DOS has; INT 08h hooked on a\n; processor with no counter, to count the IRQ0s for the PIT clock and pass them on\n; (question 421), and nothing else hooked.\nhave_tsc        db 0\nboot_params:\n        mov eax, [drv_lin]\n        add eax, st_block\n        mov [p_shell_lin], eax\n        mov eax, [coresize]\n        add eax, 80000000h\n        mov [p_pool_lin], eax\n        mov eax, [cbase]\n        add eax, [coresize]\n        mov [p_pool_phys], eax\n        xor eax, eax\n        cmp byte [have_tsc], 0\n        je .f\n        mov al, RDCU_PF_TSC\n.f:     mov [p_flags], eax\n        mov eax, [drv_lin]\n        add eax, i13disk\n        mov [p_i13map_lin], eax\n        mov eax, [drv_lin]              ; the INT 13h service's request block (step 4)\n        add eax, i13rq\n        mov [p_req_i13_lin], eax\n        mov eax, [drv_lin]              ; the hand-over's block (step 5)\n        add eax, hand\n        mov [p_hand_lin], eax\n        mov eax, [drv_lin]              ; the BIOS's hard disks' sectors (section 10.4.1)\n        add eax, bios_in\n        mov [p_bios_lin], eax\n        mov eax, [cfg_opts]\n        mov [p_opts], eax\n        movzx eax, byte [cfg_disk]\n        mov [p_boot_disk], eax\n        movzx eax, word [cfg_wait]\n        mov [p_boot_wait], eax\n        pushad                          ; the PCI BIOS's last bus and mechanism (INT 1Ah B101h)\n        push es\n        mov ax, 0B101h\n        xor edi, edi\n        int 1Ah\n        jc .nopci\n        test ah, ah\n        jnz .nopci\n        cmp edx, 20494350h              ; 'PCI '\n        jne .nopci\n        movzx ecx, cl\n        mov [p_pci_last], ecx\n        movzx eax, al\n        mov [p_pci_mech], eax\n.nopci: pop es\n        popad\n        push es\n        push SUMSEG\n        pop es\n        mov byte [es:0], 0              ; no lines until the image writes them\n        cmp byte [have_tsc], 0\n        jne .x\n        xor ax, ax\n        mov es, ax\n        cli\n        mov eax, [es:8*4]\n        mov [old08], eax\n        mov word [es:8*4], int08\n        mov [es:8*4+2], cs\n        mov byte [hooked08], 1\n        sti\n.x:     pop es\n        ret\n\n; INT 08h given back, where boot_params hooked it and it is still this loader's\nunhook08:\n        cmp byte [hooked08], 0\n        je .x\n        push es\n        xor ax, ax\n        mov es, ax\n        cli\n        cmp word [es:8*4], int08\n        jne .y\n        mov ax, cs\n        cmp [es:8*4+2], ax\n        jne .y\n        mov eax, [old08]\n        mov [es:8*4], eax\n        mov byte [hooked08], 0\n.y:     sti\n        pop es\n.x:     ret\n\n; the parameters (rdcutest.h, struct rdcu_params, with its two fields of mode 2 and the\n; hand-over's block at the end)\nparams:\np_pool_lin      dd 0\np_pool_phys     dd 0\np_pool_size     dd CORE_POOL\np_shell_lin     dd 0            ; st_block, linear\np_mode          dd RDCU_MODE_BOOT\np_flags         dd 0\np_text_lin      dd SUMSEG << 4  ; the image's lines of its start\np_text_size     dd SUM_MAX\np_pci_last      dd 0FFFFFFFFh   ; the last PCI bus by the PCI BIOS; FFFFFFFFh without one\np_pci_mech      dd 0\np_cb_lin        dd 0            ; none: in mode 2 the image keeps its own (rdcustor.c)\np_req_dos_lin   dd 0            ; no DOS\np_req_i13_lin   dd 0            ; i13rq, linear: the INT 13h service's request block (step 4)\np_i13map_lin    dd 0            ; i13disk, linear: drive 80h the disk the image chose\np_bios_lin      dd 0            ; bios_in, linear: the BIOS's hard disks read for the take-out (section 10.4.1)\np_kq_lin        dd 0            ; no keyboard controller\np_mspeed        dd 0\np_opts          dd 0            ; RDCUBOOT.CFG's switches\np_opts2         dd 0            ; none: the second table's switches are RDCUDOS.SYS's (record 0034, section 6)\np_own           dd RDCU_SW_NORTCCHK     ; the real-time clock's cross-check off (record 0017, section 3)\np_api_lin       dd 0            ; no interface\np_hcsw_lin      dd 0\np_irq_lin       dd 0\np_boot_disk     dd 0            ; /DISK:n\np_boot_wait     dd 0            ; /WAIT:s\np_hand_lin      dd 0            ; hand, linear: struct rdcu_hand (step 5)\np_params_magic  dd RDCU_PARAMS_MAGIC            ; 'RDP2': the parameters' mark (rdcutest.h, RDCU_PARAMS_MAGIC; record 0035, section 5)\np_set_lin       dd 0            ; no settings file in mode 2 (record 0035, section 5)\np_set_len       dd 0\np_set_path_lin  dd 0\np_ser_area_lin  dd 0            ; there is no DOS INT 14h handler in mode 2\np_req_ser_lin   dd 0\n\n; The boot loop, as RDCUDOS.SYS's (rdcuinit.inc, rdcu_usbboot; record 0002, section 4.3): the\n; timer entry called back to back, interrupts on between the calls, until the image says its\n; boot wait is over (the disk chosen, or its wait passed: rdcustor.c) or that USB is not\n; started; bounded by the BIOS tick at /WAIT:s and BOOT_MORE seconds more. Then the image's\n; lines, and disk_ok set where drive 80h of its INT 13h map is a disk (rdcubm.c, boot_pick).\nBOOT_MORE       equ 30\ndisk_ok         db 0            ; 1 chosen by the image; 2 its first sector read with the boot\n                                ; signature, served (step 4); 3 chosen and not so read\nusb_boot:\n        push es\n        push 40h\n        pop es\n        movzx eax, word [cfg_wait]\n        add eax, BOOT_MORE\n        imul eax, eax, 18               ; BIOS ticks, about 18.2 a second\n        call tick_start\n.l:     mov eax, RDCU_E_TIMER\n        mov ebx, RDCU_TA_BOOT\n        call callcore\n        cmp eax, -1\n        je .n\n        test eax, RDCU_TR_BOOTED | RDCU_TR_NOUSB\n        jnz .done\n.n:     sti\n        mov cx, 64\n.w:     loop .w                         ; interrupts taken here\n        call tick_past\n        jb .l\n        pop es\n        mov si, msg_settle\n        call print\n        ret\n.done:  pop es\n        push ds\n        push SUMSEG\n        pop ds\n        mov byte [SUM_MAX - 1], 0\n        xor si, si\n        call print\n        pop ds\n        cmp byte [i13disk], 0\n        je .x\n        mov byte [disk_ok], 1\n.x:     ret\n\n; Step 4 (record 0017, section 10.4): the disk the image chose served where its first sector\n; is read through the INT 13h service with the boot signature (its sectors from the hand-over's\n; block, which the image's mode 2 writes, rdcustor.c), the controllers kept running for it;\n; else, or with no disk, the controllers stopped and handed back (question 748), the stop's\n; line shown, and INT 08h given back.\nusb_serve:\n        cmp byte [disk_ok], 1\n        jne .stop\n        mov eax, [hand_secs]\n        mov [dsecs], eax\n        mov eax, [hand_secs+4]\n        mov [dsecs+4], eax\n        movzx eax, word [cfg_wait]      ; the bound of a start again (step 5), as usb_boot's\n        add eax, BOOT_MORE\n        imul eax, eax, 18\n        mov [wait_ticks], eax\n        call read_mbr\n        jc .bad\n        cmp word [mbrcache+510], 0AA55h\n        jne .bad\n        mov byte [disk_ok], 2\n        ret\n.bad:   mov byte [disk_ok], 3\n.stop:  call usb_stop\n        mov si, msg_stopped\n        test al, al\n        jz .said\n        mov si, msg_nostop\n.said:  call print\n        call unhook08\n        ret\n\n; ---------------------------------------------------------------------------\n; Section 10.4.1 (record 0017, section 6; questions 422 and 797): the BIOS's hard disks read\n; through the BIOS before the image takes the controllers, as RDCUDOS.SYS reads them at INIT\n; (rdcuinit.inc, rdcu_biosdisks): each of the first BD_MAX that 40:75h counts, its geometry\n; (08h), its sector count (48h with 30 bytes) and EDD 3.0 device path (48h with 66 bytes,\n; asked apart), and the sectors the image names one after the other (rdcubm.c, next_sector),\n; each read by CHS with the BIOS's own geometry (question 801) into mbrcache and handed to the\n; image by the timer entry with RDCU_TA_BIOS, which runs no worker. The image then decides at\n; its boot wait's end which are taken out (rdcubm.c, boot_takeout) and says so in hand_bios.\n; Written new (D43).\nbios_scan:\n        pushad\n        push es\n        mov eax, [drv_lin]\n        add eax, mbrcache\n        mov [bi_buf], eax\n        push 40h\n        pop es\n        movzx cx, byte [es:75h]         ; 40:75h, the BIOS's count of hard disks\n        cmp cx, BD_MAX\n        jbe .n\n        mov cx, BD_MAX\n.n:     mov byte [bd_k], 0\n        test cx, cx\n        jz .x\n.disk:  push cx\n        movzx eax, byte [bd_k]\n        mov [bi_drive], eax\n        xor eax, eax\n        mov [bi_chs], eax\n        mov [bi_secs], eax\n        mov [bi_secs+4], eax\n        mov [bd_spt], al\n        push cs\n        pop es\n        mov di, bi_edd                  ; no device path unless the BIOS gives one\n        mov cx, 17\n        cld\n        rep stosd\n        mov dl, [bd_k]                  ; the geometry: cylinders, heads, sectors\n        add dl, 80h\n        mov ah, 08h\n        int 13h\n        push cs\n        pop es\n        jc .nogeo\n        mov al, cl\n        and al, 3Fh\n        jz .nogeo\n        mov [bd_spt], al\n        movzx eax, dh\n        inc eax\n        mov [bd_heads], eax\n        movzx eax, cl\n        shl eax, 2\n        mov al, ch                      ; bits 9-8 from CL 7-6\n        and eax, 3FFh\n        inc eax\n        mov [bd_cyls], eax\n        imul eax, [bd_heads]\n        movzx edx, byte [bd_spt]\n        imul eax, edx\n        mov [bi_chs], eax\n.nogeo: mov dl, [bd_k]                  ; the extensions: the sector count, then the path\n        add dl, 80h\n        mov ah, 41h\n        mov bx, 55AAh\n        int 13h\n        jc .noedd\n        cmp bx, 0AA55h\n        jne .noedd\n        test cx, 1\n        jz .noedd\n        mov word [bd_eddbuf], 30\n        mov si, bd_eddbuf\n        mov dl, [bd_k]\n        add dl, 80h\n        mov ah, 48h\n        int 13h\n        jc .noedd\n        mov eax, [bd_eddbuf+16]\n        mov [bi_secs], eax\n        mov eax, [bd_eddbuf+20]\n        mov [bi_secs+4], eax\n        mov word [bi_edd], 66           ; asked apart, so that a BIOS refusing 66 bytes keeps the\n        mov si, bi_edd                  ; count above (record 0002, section 4.34)\n        mov dl, [bd_k]\n        add dl, 80h\n        mov ah, 48h\n        int 13h\n        jnc .noedd\n        mov word [bi_edd], 0            ; refused: no device path\n.noedd: mov dword [bi_lba], 0           ; the sectors, as the image names them\n        mov byte [bd_n], 0\n.sec:   call bd_read\n        mov eax, RDCU_E_TIMER\n        mov ebx, RDCU_TA_BIOS\n        call callcore\n        cmp eax, -1\n        je .next\n        inc byte [bd_n]\n        cmp byte [bd_n], BD_SECS\n        jae .next\n        mov eax, [bi_next]\n        cmp eax, 0FFFFFFFFh\n        je .next\n        mov [bi_lba], eax\n        jmp .sec\n.next:  inc byte [bd_k]\n        pop cx\n        dec cx\n        jnz .disk\n.x:     pop es\n        popad\n        ret\n\n; sector bi_lba of BIOS disk 80h + bd_k into mbrcache by INT 13h 02h with the BIOS's geometry,\n; three tries with a reset between them; bi_ok 1 where it was read, else 0, and so where the\n; BIOS gave no geometry or the sector is past it\nbd_read:\n        pushad\n        push es\n        mov dword [bi_ok], 0\n        movzx ecx, byte [bd_spt]\n        test ecx, ecx\n        jz .x\n        mov eax, [bi_lba]\n        xor edx, edx\n        div ecx\n        inc dx\n        mov di, dx                      ; the sector, from 1\n        xor edx, edx\n        div dword [bd_heads]            ; EAX the cylinder, DL the head\n        cmp eax, [bd_cyls]\n        jae .x\n        mov dh, dl\n        mov ch, al\n        mov cl, ah\n        shl cl, 6\n        mov ax, di\n        or cl, al\n        mov dl, [bd_k]\n        add dl, 80h\n        mov si, 3\n.try:   push cs\n        pop es\n        mov bx, mbrcache\n        mov ax, 0201h\n        push cx\n        push dx\n        int 13h\n        pop dx\n        pop cx\n        jnc .ok\n        xor ah, ah\n        push dx\n        int 13h\n        pop dx\n        dec si\n        jnz .try\n        jmp .x\n.ok:    mov dword [bi_ok], 1\n.x:     pop es\n        popad\n        ret\n\n; The BIOS's hard disks kept, numbered from 81h without a gap (record 0017, section 6; question\n; 422): dmap's entry j the BIOS's own number of drive 81h + j, or 0 where that disk is answered\n; \"not ready\" (ambiguous, question 799); a disk the image took out (hand_bios RDCU_TO_OUT) has\n; no number, nor one past the BD_MAX-th; nkept the numbers given. An image that wrote no\n; outcome leaves every disk kept, each one number up, as WINUSB has them.\nbios_number:\n        pusha\n        xor bx, bx\n        xor di, di\n        movzx cx, byte [nbioshd]\n        cmp cx, BD_MAX\n        jbe .l0\n        mov cx, BD_MAX\n.l0:    jcxz .x\n.l:     mov al, [hand_bios+bx]\n        cmp al, RDCU_TO_OUT\n        je .n\n        mov ah, bl\n        add ah, 80h\n        cmp al, RDCU_TO_NOTREADY\n        jne .k\n        xor ah, ah\n.k:     mov [dmap+di], ah\n        inc di\n.n:     inc bx\n        loop .l\n.x:     mov ax, di\n        mov [nkept], al\n        popa\n        ret\n\n; struct rdcu_biosin (rdcutest.h), as rdcuinit.inc's bios_in: one sector of a BIOS hard disk\n; for the image's RDCU_TA_BIOS, with the disk's count, geometry and device path\n                align 4\nbios_in:\nbi_drive        dd 0            ; the BIOS disk, 0 for 80h\nbi_lba          dd 0\nbi_buf          dd 0            ; mbrcache, linear\nbi_ok           dd 0\nbi_next         dd 0            ; the image's: the next sector to read, FFFFFFFFh none\nbi_secs         dd 0, 0         ; the BIOS's count (48h), 0 unknown\nbi_chs          dd 0            ; cylinders times heads times sectors (08h)\nbi_edd          times 68 db 0   ; 48h asked for 66 bytes; its size word 0 where refused or not asked\nbd_heads        dd 0\nbd_cyls         dd 0\nbd_k            db 0\nbd_spt          db 0\nbd_n            db 0\nbd_eddbuf       times 30 db 0\n"
+    },
+    {
+      "dest": "src/boot/rdcuboot.asm",
+      "kind": "replace",
+      "lines": [
+        1532,
+        1532
+      ],
+      "reason": "B15: hide_mem stops where the table is full (design record 0017, section 10.2)",
+      "sha1": "7fdb0239d489f5d7e58be89fd18589208e154ea7",
+      "source": "src/dos/wuboot.asm",
+      "text": "        call e820_split\n        jc .x"
+    },
+    {
+      "dest": "src/boot/rdcuboot.asm",
+      "kind": "replace",
+      "lines": [
+        1537,
+        1538
+      ],
+      "reason": "B15: hide_mem stops where the table is full (design record 0017, section 10.2)",
+      "sha1": "7c9003485bf1c4cb49a248776a03c913b5345f2d",
+      "source": "src/dos/wuboot.asm",
+      "text": "        call e820_split\n.x:     ret"
+    },
+    {
+      "at": [
+        "after",
+        1538
+      ],
+      "dest": "src/boot/rdcuboot.asm",
+      "kind": "insert",
+      "reason": "B15: e820_split written new: every usable entry the hidden range overlaps split, its end in 64 bits, no empty entry made; then the lines, drafts (question 425) (design record 0017, section 10.2 and 10.3); next_disk gone with step 4",
+      "sha1": "29a2882ed24ae63896ecbf88fbe1a853f67e4145",
+      "source": "src/dos/wuboot.asm",
+      "text": "\n; [hs, he) made reserved in each usable entry below 4 GB that it overlaps (B15): such an entry\n; becomes, in its place, [base, hs) usable where it begins below hs, the overlap reserved, and\n; [he, end) usable where it ends past he; ends are taken in 64 bits. CF set: the table is full.\ns_end           dd 0, 0\ne820_split:\n        mov si, e820t\n.l:     mov ax, [e820n]\n        mov dx, 20\n        mul dx\n        add ax, e820t\n        cmp si, ax\n        jae .x                          ; (CF clear)\n        cmp dword [si+16], 1\n        jne .n\n        cmp dword [si+4], 0\n        jne .n\n        mov eax, [si]\n        cmp eax, [he]\n        jae .n                          ; begins at or past he\n        mov edx, [si+12]\n        add eax, [si+8]\n        adc edx, 0                      ; EDX:EAX = its end\n        mov [s_end], eax\n        mov [s_end+4], edx\n        test edx, edx\n        jnz .ov\n        cmp eax, [hs]\n        jbe .n                          ; ends at or below hs\n.ov:    mov eax, [si]\n        cmp eax, [hs]\n        jae .mid\n        call e820_dup                   ; [base, hs) stays usable here\n        jc .x\n        mov eax, [hs]\n        sub eax, [si]\n        mov [si+8], eax\n        mov dword [si+12], 0\n        add si, 20\n        mov eax, [hs]\n        mov [si], eax                   ; the copy begins at hs\n.mid:   cmp dword [s_end+4], 0\n        jne .aft\n        mov eax, [s_end]\n        cmp eax, [he]\n        jbe .res\n.aft:   call e820_dup                   ; [he, end) usable after this one\n        jc .x\n        mov eax, [he]\n        mov [si+20], eax\n        mov dword [si+24], 0\n        mov eax, [s_end]\n        mov edx, [s_end+4]\n        sub eax, [he]\n        sbb edx, 0\n        mov [si+28], eax\n        mov [si+32], edx\n        mov eax, [he]\n        mov [s_end], eax\n        mov dword [s_end+4], 0\n.res:   mov eax, [s_end]                ; this one reserved, up to its end or he\n        mov edx, [s_end+4]\n        sub eax, [si]\n        sbb edx, 0\n        mov [si+8], eax\n        mov [si+12], edx\n        mov dword [si+16], 2\n.n:     add si, 20\n        jmp .l\n.x:     ret\n\n; a copy of the E820h entry at SI put after it, those after it moved up one; CF set: the\n; table is full\ne820_dup:\n        pusha\n        push es\n        push ds\n        pop es\n        mov ax, [e820n]\n        cmp ax, MAXE\n        jae .full\n        mov dx, 20\n        mul dx\n        add ax, e820t                   ; the table's end\n        mov cx, ax\n        sub cx, si                      ; the bytes from this entry on\n        mov di, ax\n        add di, 19\n        mov si, ax\n        dec si\n        std\n        rep movsb\n        cld\n        inc word [e820n]\n        pop es\n        popa\n        clc\n        ret\n.full:  pop es\n        popa\n        stc\n        ret\n\n; the lines, drafts (question 425)\nmsg_banner      db 'RDC USB Boot 0.1.0.0 - starts DOS from a USB disk the BIOS cannot start', 10, 0\nmsg_again       db 'RDCUBOOT is already in memory', 0\nmsg_lowmem      db 'not enough conventional memory', 0\nmsg_bpb         db \"the boot disk's BPB is not one RDCUBOOT can read\", 0\nmsg_nocore      db 'RDCUCORE.BIN not found on the boot disk', 0\nmsg_badcore     db 'RDCUCORE.BIN is not an image of this package', 0\nmsg_ioerr       db 'read error on the boot disk', 0\nmsg_himem       db 'not enough extended memory for the USB core', 0\nmsg_many        db 'the BIOS memory map has more entries than RDCUBOOT keeps', 0\nmsg_nomap       db 'the BIOS memory map shows no memory at 1 MB', 0\nmsg_split       db 'the memory map cannot be changed', 0\nmsg_kept        db 'extended memory kept: ', 0\nmsg_kept2       db ' KB at ', 0\nmsg_kept3       db ' KB', 10, 0\nmsg_corever     db 'RDCUCORE.BIN is built for another version of the USB core', 0\nmsg_mode        db 'RDCUCORE.BIN cannot be started by RDCUBOOT', 0\nmsg_window      db 'RDCUCORE.BIN and its pool do not fit the core window', 0\nmsg_load        db 'loading RDCUCORE.BIN', 0\nmsg_move        db 'extended memory copy (INT 15h AH=87h) failed', 0\nmsg_crlf        db 10, 0\nmsg_start       db 'starting the USB controllers', 10, 0\nmsg_initfail    db 'the USB core did not start', 0\nmsg_settle      db 'the USB core did not end its wait for the disk in time', 10, 0\nmsg_stopped     db 'the USB core stopped', 10, 0\nmsg_nostop      db 'the USB core did not say that the controllers stopped', 10, 0\nmsg_nodisk      db 'no USB disk to start', 0\nmsg_nosig       db \"the USB disk's first sector could not be read as a start sector\", 0\nmsg_serve       db \"starting the USB disk as drive 80h; the BIOS's other hard disks from 81h\", 10, 0\nmsg_fatal       db 10, 'RDCUBOOT stopped. Press a key to start from the next device.', 10, 0\n"
+    },
+    {
+      "at": [
+        "after",
+        1666
+      ],
+      "dest": "src/boot/rdcuboot.asm",
+      "kind": "insert",
+      "reason": "question 724: the resident part's mark, which a second start looks for (design record 0017, section 10.2)",
+      "sha1": "da39a3ee5e6b4b0d3255bfef95601890afd80709",
+      "source": "src/dos/wuboot.asm",
+      "text": "res_sig         db 'RDCUBOOT'      ; what a second start looks for where INT 15h points (question 724)"
+    },
+    {
+      "dest": "src/boot/rdcuboot.asm",
+      "kind": "replace",
+      "lines": [
+        1671,
+        1672
+      ],
+      "reason": "this repository's image's four entries and its stack top from its header, in place of WINUSB's table of 12 functions and its stack word (rdcuent.asm) (design record 0017, section 10.3)",
+      "sha1": "982445cac9fc205a9a9d03738ba79fea2e7cbfe1",
+      "source": "src/dos/wuboot.asm",
+      "text": "img_entry       times RDCU_NENT dd 0    ; the image's entries (rdcuent.asm)\nimg_stack       dd 0"
+    },
+    {
+      "at": [
+        "after",
+        1719
+      ],
+      "dest": "src/boot/rdcuboot.asm",
+      "kind": "insert",
+      "reason": "question 421 and step 3: the shell's statistics the image is given (struct rdcu_shell), the INT 13h map whose drive 80h it sets, and INT 08h's count of IRQ0s, resident for step 4 (design record 0017, section 10.3); and, for steps 4 and 5, the INT 13h service, its request run, the hand-over's call and block, the stop and the start again, and the count of BIOS ticks moved here from the init part (design record 0017, sections 10.4 and 10.5)",
+      "sha1": "8676dc0a3f7cff0db3c1bafa6066cb6116e658c0",
+      "source": "src/dos/wuboot.asm",
+      "text": "\n; the shell's statistics the image reads and writes (rdcutest.h, struct rdcu_shell, as\n; rdcures.inc's st_block), the INT 13h map whose drive 80h the image sets (as rdcui13.inc's\n; i13disk), and the count of IRQ0s for the PIT clock on a processor with no counter\n; (question 421)\n                align 4\nst_block:       times 38 dd 0\ni13disk:        times 8 db 0\nold08           dd 0\nhooked08        db 0\nint08:\n        inc dword [cs:st_block+100]     ; struct rdcu_shell's irq0, first (record 0002, section 4.4)\n        jmp far [cs:old08]\n\n; ---------------------------------------------------------------------------\n; Step 4 (design record 0017, section 10.4): INT 13h. Drive 80h is the disk the image chose,\n; its BIOS disk 0, served through the request block i13rq as RDCUDOS.SYS serves a BIOS disk\n; (rdcui13.inc: the calls of record 0002, section 4.5, a nested call refused, the request run\n; to its end by back-to-back calls of the timer entry with interrupts on between them), the\n; geometry WINUSB 1.4-pre's (disk_geom). The BIOS's hard disks are numbered through dmap\n; (section 10.4.1; questions 422, 799 and 800): 81h to 80h + nkept go to the BIOS under its own\n; number, or are answered \"not ready\"; the numbers past them up to 80h + nbioshd are no disk;\n; every other call to the BIOS unchanged. Until a disk is served (serving 0) every call passes. Step 5 (section 10.5): function\n; RDCU_HAND_AH with EBX RDCU_HAND_SIG and DL 80h is the hand-over's (hand13). Written new\n; (D43), in rdcui13.inc's shape.\nserving         db 0            ; 0 nothing served; 1 drive 80h served; 2 stopped for RDCUDOS.SYS;\n                                ; 3 not found again after a start again: \"not ready\"\ni13busy         db 0            ; a call is being served\nnkept           db 0            ; the BIOS's hard disks numbered, from 81h (section 10.4.1)\ndmap            times BD_MAX db 0       ; drive 81h + j: the BIOS's number, 0 \"not ready\"\ni13stat         db 0\ni13wr           db 0\ni13left         dw 0\n                align 4\ni13lba          dd 0, 0\ni13rq           dd 0, 0         ; struct rdcu_req (rdcutest.h): the state, the request's linear address\ni13req          times 28 db 0   ; struct i13req (rdcurw.c)\nwait_ticks      dd 0            ; a start again's bound, in BIOS ticks\nboot_dl         dd 0            ; a wait's bound, in BIOS ticks\ntick_last       dd 0\ntick_n          dd 0\n; struct rdcu_hand (rdcutest.h): what the image of either side says of the controllers at\n; its stop, and the disk the image's mode 2 chose (question 788)\n                align 4\nhand            dd RDCU_HAND_MAGIC\nhand_nin        dd 0            ; the controllers given to the image to leave off at a start\nhand_in         times RDCU_HAND_MAX dw 0\nhand_nout       dd 0            ; those it left off, written at its stop\nhand_out        times RDCU_HAND_MAX dw 0\nhand_secs       dd 0, 0         ; the disk's sectors of 512 bytes\nhand_key        dd 0            ; its identity (the storage core's)\nhand_nbios      dd 0            ; the BIOS's hard disks the image was given (section 10.4.1)\nhand_bios       times BD_MAX db 0       ; each one's RDCU_TO_, written by the image\n\nint13:\n        cmp dl, 80h\n        jb .pass\n        cmp byte [cs:serving], 0\n        je .pass\n        cmp dl, 80h\n        jne .num\n        cmp ah, RDCU_HAND_AH\n        jne .ours\n        cmp ebx, RDCU_HAND_SIG\n        je hand13\n        jmp .ours\n.pass:  jmp far [cs:old13]\n        ; a hard disk number past 80h; frame: [bp+2] IP [bp+4] CS [bp+6] flags, [bp-2] the\n        ; caller's DX, [bp-4] its AX, then BX\n.num:   push bp\n        mov bp, sp\n        push dx\n        push ax\n        push bx\n        movzx bx, dl\n        sub bl, 81h\n        cmp bl, [cs:nkept]\n        jb .kept\n        cmp bl, [cs:nbioshd]            ; past those kept up to the BIOS's own count: no disk,\n        jb .nodisk                      ; as a BIOS answers one it does not have (question 800)\n        pop bx\n        pop ax\n        pop dx\n        pop bp\n        jmp .pass                       ; every other number to the BIOS unchanged\n.nodisk:\n        mov ah, 01h\n        jmp .refuse\n.kept:  mov bl, [cs:dmap+bx]\n        test bl, bl\n        jnz .moved\n        mov ah, 0AAh                    ; ambiguous: not ready (question 799)\n.refuse:\n        pop bx\n        mov al, [bp-4]\n        mov dx, [bp-2]\n        or byte [bp+6], 1\n        add sp, 4\n        pop bp\n        iret\n        ; a BIOS hard disk kept: its own number for the BIOS (section 10.4.1)\n.moved: mov dl, bl\n        pop bx\n        pushf\n        call far [cs:old13]\n        push ax\n        pushf\n        pop ax\n        mov [bp+6], al                  ; the BIOS's CF, ZF and the other low flags; IF kept\n        pop ax\n        cmp byte [bp-3], 15h            ; DX: the sector count's low word\n        je .mx\n        cmp byte [bp-3], 08h            ; DL: the hard disks, the USB disk one of them, counted\n        jne .mdl                        ; from those numbered (nkept): a BIOS may answer from\n        test byte [bp+6], 1             ; 40:75h, or count the disks taken out\n        jnz .mdl\n        mov dl, [cs:nkept]\n        inc dl\n        jmp .mx\n.mdl:   mov dl, [bp-2]                  ; the caller's number back\n.mx:    add sp, 4\n        pop bp\n        iret\n        ; frame: [bp+2] IP [bp+4] CS [bp+6] flags, [bp-2] DS [bp-4] ES, PUSHAD below:\n        ; EAX bp-8 (AL bp-8, AH bp-7), ECX bp-12, EDX bp-16, EBX bp-20, ESI bp-32, EDI bp-36\n.ours:  push bp\n        mov bp, sp\n        push ds\n        push es\n        pushad\n        sti\n        cmp byte [cs:serving], 1\n        jne .nested                     ; stopped for RDCUDOS.SYS, or lost: not ready\n        cmp byte [cs:i13busy], 0\n        jne .nested\n        mov byte [cs:i13busy], 1\n        cmp ah, 02h\n        je .chs\n        cmp ah, 03h\n        je .chs\n        cmp ah, 42h\n        je .ext\n        cmp ah, 43h\n        je .ext\n        cmp ah, 08h\n        je .geom\n        cmp ah, 15h\n        je .type\n        cmp ah, 41h\n        je .edd\n        cmp ah, 48h\n        je .params\n        cmp ah, 01h\n        je .status\n        mov di, okfns\n        mov cx, okfns_n\n.f:     cmp ah, [cs:di]\n        je .ok\n        inc di\n        loop .f\n        mov al, 01h                     ; invalid function\n        jmp .err\n.status:\n        mov al, [cs:i13stat]\n        test al, al\n        jnz .err\n.ok:    xor al, al\n.err:   ; AL = status\n        mov [cs:i13stat], al\n        mov [bp-7], al                  ; AH of the caller\n        and word [bp+6], 0FFFEh\n        test al, al\n        jz .ret\n        or word [bp+6], 1\n.ret:   mov byte [cs:i13busy], 0\n.nret:  popad\n        pop es\n        pop ds\n        pop bp\n        iret\n.nested:\n        mov byte [bp-7], 0AAh           ; AH: drive not ready\n        or word [bp+6], 1\n        jmp .nret\n\n        ; CHS: AL sectors, CH cylinder low, CL bits 7-6 cylinder high and 5-0 sector, DH head\n.chs:   mov byte [cs:i13wr], 0\n        cmp ah, 03h\n        jne .chs1\n        mov byte [cs:i13wr], 1\n.chs1:  movzx ax, al\n        mov [cs:i13left], ax\n        movzx eax, cl\n        shl eax, 2\n        mov al, ch                      ; EAX = cylinder (bits 9-8 from CL 7-6)\n        and eax, 3FFh\n        movzx ebx, byte [cs:gheads]\n        mul ebx                         ; * heads\n        movzx ebx, byte [bp-15]         ; DH of the caller\n        add eax, ebx\n        movzx ebx, byte [cs:gspt]\n        mul ebx                         ; * sectors per track\n        movzx ebx, byte [bp-12]         ; CL\n        and bl, 3Fh\n        jz .badsec\n        dec ebx\n        add eax, ebx\n        mov [cs:i13lba], eax\n        mov dword [cs:i13lba+4], 0\n        mov es, [bp-4]\n        mov di, [bp-20]                 ; BX of the caller\n        call i13xfer\n        mov [bp-8], cl                  ; AL: sectors done\n        mov al, ah\n        jmp .err\n.badsec:\n        mov al, 04h\n        jmp .err\n\n        ; extended: DS:SI packet (count word +2, buffer +4, LBA qword +8)\n.ext:   mov byte [cs:i13wr], 0\n        cmp ah, 43h\n        jne .ext1\n        mov byte [cs:i13wr], 1\n.ext1:  mov ds, [bp-2]\n        mov bx, [bp-32]                 ; SI of the caller\n        cmp dword [bx+4], 0FFFFFFFFh    ; 64-bit flat buffer: not supported\n        je .inval\n        mov ax, [bx+2]\n        mov [cs:i13left], ax\n        mov eax, [bx+8]\n        mov [cs:i13lba], eax\n        mov eax, [bx+12]\n        mov [cs:i13lba+4], eax\n        les di, [bx+4]\n        push bx\n        call i13xfer\n        pop bx\n        mov ds, [bp-2]\n        mov [bx+2], cx\n        mov al, ah\n        jmp .err\n.inval: mov al, 01h\n        jmp .err\n\n        ; the geometry of section 5 (AH=08h), the hard disks counted with the USB disk\n.geom:  mov cx, [cs:gcyls]\n        dec cx\n        xchg cl, ch\n        ror cl, 2\n        and cl, 0C0h\n        or cl, [cs:gspt]\n        mov [bp-12], cx                 ; CX\n        mov dh, [cs:gheads]\n        dec dh\n        mov dl, [cs:nkept]\n        inc dl\n        mov [bp-16], dx                 ; DX\n        mov byte [bp-20], 0             ; BL\n        mov byte [bp-8], 0              ; AL\n        jmp .ok\n\n.type:  mov eax, [cs:dsecs]\n        cmp dword [cs:dsecs+4], 0\n        je .t32\n        or eax, -1\n.t32:   mov [bp-16], ax                 ; CX:DX sectors\n        shr eax, 16\n        mov [bp-12], ax\n        mov byte [cs:i13stat], 0\n        mov byte [bp-7], 03h            ; AH = 3: fixed disk\n        and word [bp+6], 0FFFEh\n        jmp .ret\n\n.edd:   cmp word [bp-20], 55AAh\n        jne .inval\n        mov word [bp-20], 0AA55h        ; BX\n        mov word [bp-12], 0001h         ; CX: packet functions\n        mov byte [cs:i13stat], 0\n        mov byte [bp-7], 21h            ; AH: EDD 1.1\n        and word [bp+6], 0FFFEh\n        jmp .ret\n\n        ; 26 bytes, no device path (question 792)\n.params:\n        mov ds, [bp-2]\n        mov bx, [bp-32]                 ; DS:SI result buffer\n        cmp word [bx], 26\n        jb .inval\n        mov word [bx], 26\n        mov word [bx+2], 0\n        movzx eax, word [cs:gcyls]\n        mov [bx+4], eax\n        movzx eax, byte [cs:gheads]\n        mov [bx+8], eax\n        movzx eax, byte [cs:gspt]\n        mov [bx+12], eax\n        mov eax, [cs:dsecs]\n        mov [bx+16], eax\n        mov eax, [cs:dsecs+4]\n        mov [bx+20], eax\n        mov word [bx+24], 512\n        jmp .ok\n\nokfns           db 00h, 04h, 09h, 0Ch, 0Dh, 10h, 11h, 14h, 44h, 47h\nokfns_n         equ $ - okfns\n\n; i13left sectors at i13lba to or from ES:DI, the disk usbdisk (the image's BIOS disk 0): AH 0\n; or a BIOS status, CX the sectors done. As rdcui13.inc's i13xfer, at most 127 sectors a\n; request.\ni13xfer:\n        push ebx\n        push edx\n        push esi\n        push edi\n        push es\n        call vcpi_fresh                 ; V86 mode: the buffer as the server maps it now (question 935)\n        xor cx, cx\n.lp:    cmp word [cs:i13left], 0\n        je .done\n        mov ax, di                      ; ES:DI normalized: the image reads at most 64K - 16\n        shr ax, 4\n        mov bx, es\n        add bx, ax\n        mov es, bx\n        and di, 0Fh\n        movzx eax, byte [cs:usbdisk]\n        cmp byte [cs:i13wr], 0\n        je .rd\n        or eax, 80000000h\n.rd:    mov word [cs:i13req], 0024h     ; WINUSB's raw transfer, as rdcui13.inc asks it\n        mov word [cs:i13req+2], 0FFFFh\n        mov [cs:i13req+4], eax\n        mov eax, [cs:i13lba]\n        mov [cs:i13req+8], eax\n        mov eax, [cs:i13lba+4]\n        mov [cs:i13req+12], eax\n        movzx eax, word [cs:i13left]\n        cmp eax, 127\n        jbe .n\n        mov eax, 127\n.n:     shl eax, 9\n        mov [cs:i13req+16], eax         ; bytes\n        mov dword [cs:i13req+20], 0\n        mov ax, es\n        shl eax, 16\n        mov ax, di\n        mov [cs:i13req+24], eax         ; the buffer, segment:offset\n        call i13api\n        cmp word [cs:i13req+2], 0\n        jne .ioerr\n        mov eax, [cs:i13req+20]         ; bytes done\n        shr eax, 9\n        jz .ioerr\n        add cx, ax\n        sub [cs:i13left], ax\n        add [cs:i13lba], eax\n        adc dword [cs:i13lba+4], 0\n        shl ax, 5                       ; paragraphs\n        mov bx, es\n        add bx, ax\n        mov es, bx\n        jmp .lp\n.done:  xor ah, ah\n        jmp .x\n.ioerr: mov ah, [cs:i13req+2]           ; the image's BIOS status: 04h, CCh, 80h or AAh\n        test ah, ah\n        jnz .x\n        mov ah, 04h                     ; sector not found / read error\n        cmp byte [cs:i13wr], 0\n        je .x\n        mov ah, 0CCh                    ; write fault\n.x:     pop es\n        pop edi\n        pop esi\n        pop edx\n        pop ebx\n        ret\n\n; the request i13req run to its end: the timer entry with RDCU_TA_I13 back to back,\n; interrupts on between the calls, as rdcures.inc's rdcu_req_run; a call refused (callcore's\n; -1: outside real mode, section 7) answers \"not ready\"\ni13api:\n        pushad\n        mov eax, [cs:drv_lin]\n        add eax, i13req\n        mov [cs:i13rq+4], eax\n        mov dword [cs:i13rq], 1         ; RDCU_RQ_NEW\n.l:     mov eax, RDCU_E_TIMER\n        mov ebx, RDCU_TA_I13\n        call callcore\n        cmp eax, -1\n        je .nr\n        cmp dword [cs:i13rq], 3         ; RDCU_RQ_DONE\n        je .x\n        sti\n        mov cx, 32\n.w:     loop .w\n        jmp .l\n.nr:    mov word [cs:i13req+2], 0AAh\n.x:     mov dword [cs:i13rq], 0         ; RDCU_RQ_FREE\n        popad\n        ret\n\n; ---------------------------------------------------------------------------\n; Step 5 (design record 0017, section 10.5): the hand-over to RDCUDOS.SYS (question 787).\n; INT 13h, AH RDCU_HAND_AH, DL 80h, EBX RDCU_HAND_SIG; EBX RDCU_HAND_ANS on return, and\n;   AL 0  asked: CF clear, CX RDCU_HAND_VER, ES:DI the block hand, AL the state (serving)\n;   AL 1  stop: the controllers stopped and handed back by the image (usb_stop), its list of\n;         those left off in hand_out; from then on drive 80h answers \"not ready\" and the\n;         numbers stay moved. CF clear, AL 0 the stop said, 1 not said within its bound\n;         (already stopped: AL 0, nothing done)\n;   AL 2  start again, after RDCUDOS.SYS wrote into hand_in every controller to leave off:\n;         the image's start, then the disk waited for until it reads again (usb_restart):\n;         CF clear, drive 80h served again; CF set, AH AAh, not found again within\n;         wait_ticks: drive 80h \"not ready\" for the rest of the run (question 791)\n; any other call of the function: CF set, AH 01h. A call while another is served: AH AAh.\nhand13: push bp\n        mov bp, sp\n        push ds\n        push es\n        pushad\n        sti\n        mov dword [bp-20], RDCU_HAND_ANS        ; EBX\n        cmp byte [cs:i13busy], 0\n        jne .busy\n        mov byte [cs:i13busy], 1\n        cmp al, 0\n        je .ask\n        cmp al, 1\n        je .stop\n        cmp al, 2\n        je .start\n        mov ah, 01h\n        jmp .no\n.ask:   mov word [bp-12], RDCU_HAND_VER         ; CX\n        mov [bp-4], cs                          ; ES\n        mov word [bp-36], hand                  ; DI\n        mov al, [cs:serving]\n        mov [bp-8], al                          ; AL\n        jmp .yes\n.stop:  mov byte [bp-8], 0\n        cmp byte [cs:serving], 1\n        jne .yes\n        call usb_stop\n        mov [bp-8], al\n        mov byte [cs:serving], 2\n        jmp .yes\n.start: mov ah, 01h\n        cmp byte [cs:serving], 2\n        jne .no\n        call usb_restart\n        mov ah, 0AAh\n        jc .lost\n        mov byte [cs:serving], 1\n        mov byte [cs:i13stat], 0\n        mov byte [bp-8], 0\n        jmp .yes\n.lost:  mov byte [cs:serving], 3\n.no:    mov [bp-7], ah\n        or word [bp+6], 1\n        jmp .end\n.yes:   mov byte [bp-7], 0\n        and word [bp+6], 0FFFEh\n.end:   mov byte [cs:i13busy], 0\n.x:     popad\n        pop es\n        pop ds\n        pop bp\n        iret\n.busy:  mov byte [bp-7], 0AAh\n        or word [bp+6], 1\n        jmp .x\n\n; The controllers stopped and handed back to the BIOS (question 748; step 5's stop), as\n; RDCUDOS.SYS stops them before an APM suspend (record 0002, sections 4.15 and 4.35): the\n; timer entry with RDCU_TA_STOP back to back until the image says they are stopped (or fenced\n; at the stop's bound) or that USB was not started; bounded by the BIOS tick, STOP_TICKS.\n; AL 0 said, 1 not said within the bound.\nSTOP_TICKS      equ 182\nusb_stop:\n        push es\n        push 40h\n        pop es\n        mov eax, STOP_TICKS\n        call tick_start\n.l:     mov eax, RDCU_E_TIMER\n        mov ebx, RDCU_TA_STOP\n        call callcore\n        cmp eax, -1\n        je .n\n        test eax, RDCU_TR_STOPPED | RDCU_TR_NOUSB\n        jnz .done\n.n:     sti\n        mov cx, 64\n.w:     loop .w\n        call tick_past\n        jb .l\n        pop es\n        mov al, 1\n        ret\n.done:  pop es\n        xor al, al\n        ret\n\n; A start again (step 5): the timer entry with RDCU_TA_START, the image reading hand_in for\n; the controllers to leave off (rdcuusb.c); then its calls back to back until drive 80h's\n; first sector is read through the service again, the disk found by its identity (rdcubm.c,\n; question 791), bounded by wait_ticks. CF clear once read.\nusb_restart:\n        push es\n        push 40h\n        pop es\n        mov eax, RDCU_E_TIMER\n        mov ebx, RDCU_TA_START\n        call callcore\n        cmp eax, -1\n        je .lost\n        mov eax, [cs:wait_ticks]\n        call tick_start\n.l:     mov eax, RDCU_E_TIMER\n        mov ebx, RDCU_TA_HOOK\n        call callcore\n        cmp eax, -1\n        je .lost\n        mov byte [cs:i13wr], 0\n        mov dword [cs:i13lba], 0\n        mov dword [cs:i13lba+4], 0\n        mov word [cs:i13left], 1\n        push es\n        push cs\n        pop es\n        mov di, mbrcache\n        call i13xfer\n        pop es\n        test ah, ah\n        jz .ok\n        sti\n        mov cx, 64\n.w:     loop .w\n        call tick_past\n        jb .l\n.lost:  pop es\n        stc\n        ret\n.ok:    pop es\n        clc\n        ret\n\n; The BIOS ticks a wait has taken, counted from the changes of 40:6Ch, so that midnight,\n; where the BIOS sets that count back to 0, leaves the wait bounded: tick_start with EAX the\n; bound in ticks and ES 40h; then tick_past adds the ticks since its last reading (one where\n; the count went back) and gives CF while fewer than the bound have passed. EDX changed.\ntick_start:\n        mov [cs:boot_dl], eax\n        mov eax, [es:6Ch]\n        mov [cs:tick_last], eax\n        mov dword [cs:tick_n], 0\n        ret\ntick_past:\n        mov eax, [es:6Ch]\n        mov edx, eax\n        sub eax, [cs:tick_last]\n        jae .a\n        mov eax, 1                      ; the count set back to 0 at midnight\n.a:     mov [cs:tick_last], edx\n        add [cs:tick_n], eax\n        mov eax, [cs:tick_n]\n        cmp eax, [cs:boot_dl]\n        ret\n"
+    },
+    {
+      "dest": "src/boot/rdcuboot.asm",
+      "kind": "replace",
+      "lines": [
+        1889,
+        1889
+      ],
+      "reason": "this repository's image's stack top (rdcuent.asm), as rdcudos.asm's pm32 (design record 0017, section 10.3)",
+      "sha1": "a4590d0136b5ea12e232ca3eeee118778533346c",
+      "source": "src/dos/wuboot.asm",
+      "text": "        mov esp, [ebp+img_stack]"
+    },
+    {
+      "dest": "src/boot/rdcuboot.asm",
+      "kind": "replace",
+      "lines": [
+        1893,
+        1893
+      ],
+      "reason": "this repository's image's entries, indexed by RDCU_E_, as rdcudos.asm's pm32 (design record 0017, section 10.3)",
+      "sha1": "9729df2736c6c59939f54636824e1042246908d3",
+      "source": "src/dos/wuboot.asm",
+      "text": "        call [ebp+img_entry+eax*4]"
+    },
+    {
+      "dest": "src/boot/rdcuboot.asm",
+      "kind": "replace",
+      "lines": [
+        1977,
+        1977
+      ],
+      "reason": "B13, the names (design record 0017, section 10.3)",
+      "sha1": "2f18cc1c74c16f8417a9cb089ed0df7fbb183490",
+      "source": "src/dos/wuboot.asm",
+      "text": "exc_text        db 'RDCUBOOT.BIN: CORE EXCEPTION (vector, error/EIP, ..., CR2): ', 0"
+    },
+    {
+      "at": [
+        "after",
+        2454
+      ],
+      "dest": "src/boot/rdcuboot.asm",
+      "kind": "insert",
+      "reason": "B19: INT 15h E881h, DA88h and 8Ah, other calls that give the memory's size, answered as not supported, so that a caller goes on by E820h, E801h or 88h, which are hidden; WINUSB passed them to the BIOS, which showed the block free (design record 0017, section 10.2)",
+      "sha1": "bb37e4a145ad84e3d54626371f7a3c8f5a29c13e",
+      "source": "src/dos/wuboot.asm",
+      "text": "        cmp ax, 0E881h                  ; the size calls not hidden here: not supported (B19)\n        je .e820f\n        cmp ax, 0DA88h\n        je .e820f\n        cmp ah, 8Ah\n        je .e820f"
+    },
+    {
+      "dest": "src/boot/rdcuboot.asm",
+      "kind": "replace",
+      "lines": [
+        2502,
+        2506
+      ],
+      "reason": "B18: E801h's answer lowered in BX and in DX each where the block is at 16 MB or above; WINUSB lowered DX only with BX, so that a BIOS that answers in CX and DX (AX and BX 0) showed the block free in DX (design record 0017, section 10.2)",
+      "sha1": "8600f444ea1531ccb275accdec00830fc6089cbe",
+      "source": "src/dos/wuboot.asm",
+      "text": "        cmp bx, [cs:new801bx]           ; BX and DX each, for the form in CX and DX too (B18)\n        jbe .m1d\n        mov bx, [cs:new801bx]\n.m1d:   cmp dx, [cs:new801bx]\n        jbe .ok\n        mov dx, [cs:new801bx]\n        jmp .ok"
+    },
+    {
+      "at": [
+        "after",
+        2542
+      ],
+      "dest": "src/boot/rdcuboot.asm",
+      "kind": "insert",
+      "reason": "question 723: the CRC-32 the build writes, the file's end for hdr_len, and NASM's checks that the first sector's check fits it and the length fits a word (design record 0017, section 10.2)",
+      "sha1": "3291b3f0fb6e968a9a0cbda668e23afc5c62dbf7",
+      "source": "src/dos/wuboot.asm",
+      "text": "\n; the file's last four bytes: the CRC-32 of the bytes before them, written by\n; scripts/bootcrc.py (question 723)\nfile_crc        dd 0\nfile_end:\n        times -((init_entry.whole - $$) > 512) db 0     ; the check within the first sector\n        times -((file_end - $$) > 0FFFFh) db 0          ; hdr_len a word"
+    },
+    {
+      "dest": "src/boot/rdcuboot.asm",
+      "kind": "replace",
+      "lines": [
+        207,
+        207
+      ],
+      "reason": "step 4: the geometry of a disk served (section 5); WINUSB's recovery is not carried, the hand-over of section 8 (step 5) in its place (design record 0017, section 10.4)",
+      "sha1": "e355ef0f9b908c0c701be06ddd683b07c82eb4b8",
+      "source": "src/dos/wuboot.asm",
+      "text": "        cmp byte [disk_ok], 2           ; a disk served: its geometry (section 5)\n        jne .hide"
+    },
+    {
+      "at": [
+        "before",
+        235
+      ],
+      "dest": "src/boot/rdcuboot.asm",
+      "kind": "insert",
+      "reason": "step 4: the BIOS's hard disks one number up only where the disk is served (record 0017, section 10.4; question 789)",
+      "sha1": "c410e7963b72392c8f7bf80f5e189324e12a8213",
+      "source": "src/dos/wuboot.asm",
+      "text": "        cmp byte [disk_ok], 2           ; the BIOS's hard disks one number up while the disk is\n        jne .nomove                     ; served (record 0017, section 10.4; question 789)"
+    },
+    {
+      "dest": "src/boot/rdcuboot.asm",
+      "kind": "replace",
+      "lines": [
+        238,
+        238
+      ],
+      "reason": "step 4: with no USB disk, or none served, the loader stops, the memory hidden; else the disk served is drive 80h and its first sector, read through the service, is started (record 0017, section 10.4; questions 752 and 789)",
+      "sha1": "b51e393b608b588b86cd2f12d21c458ccdc4f471",
+      "source": "src/dos/wuboot.asm",
+      "text": "        mov byte [serving], 1\n.nomove:\n        sti\n        mov si, msg_nodisk              ; no USB disk: stopped, the memory hidden (question 752)\n        cmp byte [disk_ok], 0\n        je fatal\n        mov si, msg_nosig               ; its first sector not read, or no start sector\n        cmp byte [disk_ok], 2\n        jne fatal\n        mov si, msg_serve\n        call print\n        cli\n        ; the first sector of the USB disk at 0:7C00h, DL = 80h (ES is 0 here)"
+    },
+    {
+      "dest": "src/boot/rdcuboot.asm",
+      "kind": "delete",
+      "lines": [
+        1722,
+        1722
+      ],
+      "reason": "step 4: no second sector's buffer is used (record 0017, section 10.4)",
+      "sha1": "3c6f0abcffe8d4edcb8f60002dd986ce17d3f2d8",
+      "source": "src/dos/wuboot.asm"
+    },
+    {
+      "dest": "src/boot/rdcuboot.asm",
+      "kind": "replace",
+      "lines": [
+        237,
+        237
+      ],
+      "reason": "section 6's take-out: the BIOS's hard disks the image took out have no number, those kept are numbered from 81h without a gap, and 40:75h is their count and the USB disk's; WINUSB counted every disk one more (B3) (design record 0017, section 10.4.1; question 422)",
+      "sha1": "625bc4349afc5f096194a46ae46fecabeaf897cf",
+      "source": "src/dos/wuboot.asm",
+      "text": "        call bios_number                ; those kept numbered from 81h (record 0017, section 10.4.1)\n        mov al, [nkept]\n        inc al\n        mov [es:475h], al"
+    },
+    {
+      "at": [
+        "after",
+        82
+      ],
+      "dest": "src/boot/rdcuboot.asm",
+      "kind": "insert",
+      "reason": "task 15.6: the selector of the VCPI server's three descriptors, as RDCUDOS.SYS has it (design record 0017, section 7)",
+      "sha1": "79cf841b8ca7c2e4f634ada01d92f77da13c2e8f",
+      "source": "src/dos/wuboot.asm",
+      "text": "SEL_VCPI        equ 30h             ; the VCPI server's three descriptors (record 0017, section 7)"
+    },
+    {
+      "at": [
+        "after",
+        149
+      ],
+      "dest": "src/boot/rdcuboot.asm",
+      "kind": "insert",
+      "reason": "task 15.6: a 4 KB aligned page at the top of conventional memory for a VCPI server's page table 0, the resident part below it, both hidden (design record 0017, section 7; question 929)",
+      "sha1": "a98168454bb40b8011fd1fc232c85a310673a3f9",
+      "source": "src/dos/wuboot.asm",
+      "text": "        sub ax, 4                       ; the page for a VCPI server's page table 0 (record 0017,\n        and ax, 0FFFCh                  ; section 7): 4 KB aligned, at the top, the resident part\n        push ax                         ; below it (task 15.6)\n        shl ax, 6\n        mov [vpt_seg], ax\n        pop ax"
+    },
+    {
+      "at": [
+        "after",
+        1193
+      ],
+      "dest": "src/boot/rdcuboot.asm",
+      "kind": "insert",
+      "reason": "task 15.6: the VCPI switch's structure filled as RDCUDOS.SYS's setup_pm fills its own: the entry, the GDT and the IDT (design record 0017, section 7)",
+      "sha1": "8d0edcb6362e9e0b094f24832b1ffb7bc234b301",
+      "source": "src/dos/wuboot.asm",
+      "text": "        ; the VCPI switch's structure (record 0017, section 7), as RDCUDOS.SYS's setup_pm fills\n        ; its own: the same GDT, IDT and entry; CR3 below, with the page directory\n        mov [vsw_eip], eax\n        mov eax, [drv_lin]\n        add eax, gdtr\n        mov [vsw_gdtr], eax\n        mov eax, [drv_lin]\n        add eax, pm_idtr\n        mov [vsw_idtr], eax\n        mov eax, [drv_lin]\n        add eax, vcpi_sw\n        mov [vcpi_sw_lin], eax"
+    },
+    {
+      "at": [
+        "after",
+        1211
+      ],
+      "dest": "src/boot/rdcuboot.asm",
+      "kind": "insert",
+      "reason": "task 15.6: the VCPI switch's CR3, the page directory in the block (design record 0017, section 7)",
+      "sha1": "70984e5e7fe0714ae70b9847b86587195c204f13",
+      "source": "src/dos/wuboot.asm",
+      "text": "        mov [vsw_cr3], eax"
+    },
+    {
+      "at": [
+        "after",
+        1705
+      ],
+      "dest": "src/boot/rdcuboot.asm",
+      "kind": "insert",
+      "reason": "task 15.6: the resident variables of the VCPI switch, its structure and the frame's stack, as RDCUDOS.SYS has them (design record 0017, section 7)",
+      "sha1": "3e85f0a74f6b53e9aa455293882e66b25ed5fe6b",
+      "source": "src/dos/wuboot.asm",
+      "text": "; V86 mode under a VCPI server (record 0017, section 7; task 15.6): the server's page table 0 in\n; the page at vpt_seg, taken at the first call made in V86 mode (vcpi_ready), and the switch\n; RDCUDOS.SYS makes (rdcudos.asm, callcore's .vcpi and pm32's .vback)\nmode_vcpi       db 0            ; this call entered protected mode through the server\nvcpi_st         db 0            ; 1: the server's page table 0 and entry taken, the page directory's\n                                ; first entry pointing at it\npd_ok           db 0            ; pd_real's answer: 1 the table of real mode put back, A20 as found\n                                ; first entry pointing at it\npd_srv          db 0            ; 1: the page directory's first entry points at the page, whatever\n                                ; first entry pointing at it\nvpt_seg         dw 0            ; the page's segment, 4 KB aligned, just above the resident part\npde0            dd 0            ; the page directory's first entry, written by INT 15h 87h\nvcpi_pmentry    dd 0            ; the server's entry (DE01h), through its first descriptor\n                dw SEL_VCPI\nvcpi_sw_lin     dd 0\n                align 4\nvcpi_sw:                        ; the switch's structure (VCPI DE0Ch from V86 mode)\nvsw_cr3         dd 0\nvsw_gdtr        dd 0\nvsw_idtr        dd 0\nvsw_ldtr        dw 0\nvsw_tr          dw SEL_TSS\nvsw_eip         dd 0\nvsw_cs          dw SEL_CODE32\nvstack:         times 64 db 0   ; the frame back to V86 mode: the server reads it after it has\nvstack_top:                     ; loaded its own CR3, so it is in conventional memory"
+    },
+    {
+      "dest": "src/boot/rdcuboot.asm",
+      "kind": "replace",
+      "lines": [
+        1708,
+        1708
+      ],
+      "reason": "task 15.6: three more descriptors in the GDT, the VCPI server's, which DE01h writes (design record 0017, section 7)",
+      "sha1": "b8782f0da2bfaea8845f3780c406267ef2b445e4",
+      "source": "src/dos/wuboot.asm",
+      "text": "gdt:            times 9 dq 0"
+    },
+    {
+      "dest": "src/boot/rdcuboot.asm",
+      "kind": "replace",
+      "lines": [
+        1737,
+        1737
+      ],
+      "reason": "task 15.6: in V86 mode the call goes through a VCPI server (vcpi_ready, cc_vcpi) where WINUSB refused it (B6); in real mode through the raw switch, now the near procedure cc_raw so that both ways return through callcore (design record 0017, section 7; question 930)",
+      "sha1": "b50cad0c0c4998b8c9812f89ec70ae82a3777933",
+      "source": "src/dos/wuboot.asm",
+      "text": "        jnz .v86\n        call pd_real                    ; the table of real mode first (question 932)\n        jc .busy\n        call cc_raw\n        popf\n        ret\n.v86:   call vcpi_ready\n        jc .busy\n        call cc_vcpi\n        popf\n        ret\n.busy:  popf\n        mov eax, -1\n        ret\n\n; real mode: the raw switch with paging (WINUSB's), back through rm16, rm_real and common_ret\ncc_raw:"
+    },
+    {
+      "dest": "src/boot/rdcuboot.asm",
+      "kind": "delete",
+      "lines": [
+        1766,
+        1768
+      ],
+      "reason": "task 15.6: the refusal moves into callcore's dispatch before cc_raw (design record 0017, section 7)",
+      "sha1": "6e24b40524cb6dbc62f2b01645d6fedadca5b7db",
+      "source": "src/dos/wuboot.asm"
+    },
+    {
+      "dest": "src/boot/rdcuboot.asm",
+      "kind": "delete",
+      "lines": [
+        1800,
+        1800
+      ],
+      "reason": "task 15.6: the flags are given back by callcore, so common_ret returns without them (design record 0017, section 7)",
+      "sha1": "a48f884c957ee0d0e4c2ee0202bd7a03902e518f",
+      "source": "src/dos/wuboot.asm"
+    },
+    {
+      "at": [
+        "after",
+        1801
+      ],
+      "dest": "src/boot/rdcuboot.asm",
+      "kind": "insert",
+      "reason": "task 15.6: the VCPI switch and its way back (cc_vcpi, vcpi_ret), the server's page table 0 taken at the first call in V86 mode (vcpi_ready) and the resident INT 15h 87h move (rmove), written new (D43) after RDCUDOS.SYS's (design record 0017, section 7; questions 930 to 933)",
+      "sha1": "29a2882ed24ae63896ecbf88fbe1a853f67e4145",
+      "source": "src/dos/wuboot.asm",
+      "text": "; ---------------------------------------------------------------------------\n; V86 mode (design record 0017, section 7; task 15.6). Written new here (D43), the switch and\n; its way back as RDCUDOS.SYS makes them (rdcudos.asm, callcore's .vcpi, vcpi_ret, setup_pm's\n; page table 0), so that EMM386, JEMM386 or QEMM may stand before RDCUDOS.SYS in CONFIG.SYS.\n\n; the switch through the server: VCPI DE0Ch with the structure vcpi_sw; back at vcpi_ret in V86\n; mode from the frame pm32 builds\ncc_vcpi:\n        mov byte [cs:busy], 1\n        push ds\n        push es\n        push fs\n        push gs\n        pushad\n        mov [cs:call_fn], eax\n        mov [cs:call_arg], ebx\n        mov [cs:save_ss], ss\n        mov [cs:save_sp], sp\n        mov [cs:save_esp], esp\n        mov byte [cs:mode_vcpi], 1\n        and byte [cs:gdt+SEL_TSS+5], 0FDh       ; the TSS not busy: the switch loads TR with it\n        mov esi, [cs:vcpi_sw_lin]\n        mov ax, 0DE0Ch\n        int 67h\n        ; reached only where the server did not switch: nothing kept, asked again (question 933)\n        mov byte [cs:mode_vcpi], 0\n        mov byte [cs:vcpi_st], 0\n        mov dword [cs:call_ret], -1\n        jmp common_ret\nvcpi_ret:                       ; back in V86 mode\n        mov ax, cs\n        mov ds, ax\n        mov ss, [save_ss]\n        mov esp, [save_esp]\n        jmp common_ret\n\n; At the first call made in V86 mode: the server asked (DE00h), its page table 0 and its three\n; descriptors taken (vcpi_take), the page's physical address (DE06h) written into the page\n; directory's first entry by INT 15h 87h, which the server answers in V86 mode (the directory\n; is in the block, above 1 MB). Then kept while DOS stays in V86 mode; a call in real mode puts\n; the table of real mode back first (pd_real, question 932). CF set: no INT 67h, no VCPI server,\n; or a call refused; nothing kept, and the next call in V86 mode asks again (question 933).\nvcpi_ready:\n        cmp byte [cs:vcpi_st], 0\n        je .ask\n        clc\n        ret\n.ask:   push ds\n        push es\n        pushad\n        xor ax, ax\n        mov es, ax\n        cmp dword [es:67h*4], 0\n        je .no\n        mov ax, 0DE00h\n        int 67h\n        test ah, ah\n        jnz .no\n        call vcpi_take\n        jc .no\n        mov cx, [cs:vpt_seg]\n        shr cx, 8                       ; the page's number\n        mov ax, 0DE06h\n        int 67h\n        test ah, ah\n        jnz .no\n        and edx, 0FFFFF000h\n        or edx, 7\n        mov [cs:pde0], edx\n        mov esi, [cs:drv_lin]\n        add esi, pde0\n        mov edi, [cs:pd_phys]\n        mov cx, 2\n        call rmove\n        jc .no\n        mov byte [cs:pd_srv], 1\n        mov byte [cs:vcpi_st], 1\n        popad\n        pop es\n        pop ds\n        clc\n        ret\n.no:    popad\n        pop es\n        pop ds\n        stc\n        ret\n\n; The server's page table 0 into the page at vpt_seg and its three descriptors into the GDT at\n; SEL_VCPI (DE01h), the page cleared first so that what the server does not fill is not\n; present, and the HMA's pages mapped as they are. CF set: refused.\nvcpi_take:\n        push ds\n        push es\n        pushad\n        cld\n        mov es, [cs:vpt_seg]\n        xor di, di\n        xor eax, eax\n        mov cx, 1024\n        rep stosd\n        push cs\n        pop ds\n        xor di, di\n        mov si, gdt+SEL_VCPI\n        mov ax, 0DE01h\n        int 67h\n        test ah, ah\n        jnz .no\n        mov [cs:vcpi_pmentry], ebx\n        ; the HMA (100000h-10FFFFh) as it is: a server emulating A20 by paging may have it\n        ; wrapped to 0-FFFFh at this moment, and DOS=HIGH keeps its buffers there\n        ; (as RDCUDOS.SYS's setup_pm)\n        mov di, 256 * 4\n        mov eax, 100000h\n        mov cx, 16\n.hma:   mov edx, [es:di]\n        and edx, 0FFFh\n        or edx, eax\n        or edx, 7\n        mov [es:di], edx\n        add eax, 1000h\n        add di, 4\n        loop .hma\n        popad\n        pop es\n        pop ds\n        clc\n        ret\n.no:    popad\n        pop es\n        pop ds\n        stc\n        ret\n\n; A call in real mode with the page directory's first entry still at the page (a memory manager\n; turned off or unloaded, or a table taken again and refused): the table of real mode, the\n; block's page table 0 one to one, put back by INT 15h 87h before the raw switch, and A20 on\n; again where it was on and the BIOS's move left it off; nothing of the server kept, so that a\n; later call in V86 mode asks afresh (question 932). A20 is turned on again on both ways out,\n; the move refused too. CF set: the move refused (pd_srv kept), or A20 not on again; the call\n; is refused.\npd_real:\n        cmp byte [cs:pd_srv], 0\n        jne .put\n        clc\n        ret\n.put:   pushad\n        call a20_check\n        pushf                           ; CF clear: A20 on before the move\n        mov eax, [cs:pd_phys]\n        add eax, 1007h\n        mov [cs:pde0], eax\n        mov esi, [cs:drv_lin]\n        add esi, pde0\n        mov edi, [cs:pd_phys]\n        mov cx, 2\n        mov byte [cs:pd_ok], 0\n        call rmove\n        jc .a20\n        mov byte [cs:pd_srv], 0\n        mov byte [cs:vcpi_st], 0\n        mov byte [cs:pd_ok], 1\n.a20:   popf\n        jc .x\n        call a20_check\n        jnc .x\n        call a20_enable                 ; cc_raw's own a20_enable then finds it on and leaves it\n        jnc .x\n        mov byte [cs:pd_ok], 0\n.x:     popad\n        cmp byte [cs:pd_ok], 1          ; CF set where it is 0\n        ret\n\n; At each transfer of INT 13h made in V86 mode once the server's table is kept: the table taken\n; again, so that a buffer in the EMS page frame, or anywhere the server maps afresh, is reached\n; at the pages mapped now (question 935). Refused: not kept, and the next call asks again.\nvcpi_fresh:\n        cmp byte [cs:vcpi_st], 0\n        je .x\n        push ax\n        smsw ax\n        test al, 1\n        pop ax\n        jz .x\n        call vcpi_take\n        jnc .x\n        mov byte [cs:vcpi_st], 0\n.x:     ret\n\n; ESI = source, EDI = destination (linear), CX = words: INT 15h AH=87h, as hmove, for the\n; resident part. CF set: refused.\nrmv_gdt:        times 16 db 0\nrmv_src:        dw 0FFFFh, 0\n                db 0, 93h, 0, 0\nrmv_dst:        dw 0FFFFh, 0\n                db 0, 93h, 0, 0\n                times 16 db 0\nrmove:\n        push es\n        pushad\n        mov [cs:rmv_src+2], si\n        mov eax, esi\n        shr eax, 16\n        mov [cs:rmv_src+4], al\n        mov [cs:rmv_src+7], ah\n        mov [cs:rmv_dst+2], di\n        mov eax, edi\n        shr eax, 16\n        mov [cs:rmv_dst+4], al\n        mov [cs:rmv_dst+7], ah\n        push cs\n        pop es\n        mov si, rmv_gdt\n        mov ah, 87h\n        int 15h\n        jc .x\n        test ah, ah\n        jz .x\n        stc\n.x:     popad\n        pop es\n        ret"
+    },
+    {
+      "at": [
+        "after",
+        1896
+      ],
+      "dest": "src/boot/rdcuboot.asm",
+      "kind": "insert",
+      "reason": "task 15.6: a call entered through the VCPI server goes back through it (design record 0017, section 7)",
+      "sha1": "dad963d4a4bd9d70c7d455337b2f921f1c399eef",
+      "source": "src/dos/wuboot.asm",
+      "text": "        cmp byte [ebp+mode_vcpi], 0     ; entered through the VCPI server: back through it\n        jne .vback"
+    },
+    {
+      "at": [
+        "after",
+        1897
+      ],
+      "dest": "src/boot/rdcuboot.asm",
+      "kind": "insert",
+      "reason": "task 15.6: the way back to V86 mode through the VCPI server, its frame in conventional memory, as RDCUDOS.SYS's pm32 builds it (design record 0017, section 7)",
+      "sha1": "93d8b447c7a2ef5a0d2122f7b3a40f79531a26ee",
+      "source": "src/dos/wuboot.asm",
+      "text": ".vback:                         ; (record 0017, section 7; as RDCUDOS.SYS's pm32)\n        mov byte [ebp+mode_vcpi], 0\n        ; the VCPI server reloads its own CR3 before reading the frame:\n        ; the frame must live in conventional memory\n        lea esp, [ebp+vstack_top]\n        movzx eax, word [ebp+rm_seg]\n        movzx ecx, word [ebp+save_ss]\n        mov edx, [ebp+save_esp]\n        push eax                ; GS\n        push eax                ; FS\n        push eax                ; DS\n        push eax                ; ES\n        push ecx                ; SS\n        push edx                ; ESP\n        push dword 00023002h    ; EFLAGS (VM, IOPL3)\n        push eax                ; CS\n        push dword vcpi_ret     ; EIP\n        mov ax, 0DE0Ch\n        call far dword [ebp+vcpi_pmentry]"
+    },
+    {
+      "dest": "src/boot/rdcuboot.asm",
+      "kind": "replace",
+      "lines": [
+        84,
+        84
+      ],
+      "reason": "The pool RDCUDOS.SYS gives its image by default, 3,840 KB, from the host model of the allocations (tests/dos-host/poolsplit.py; design record 0042, section 3.3, question 1081; before it 3,072 KB, design record 0037, step 3), in place of WINUSB 1.4-pre's 1,536 KB",
+      "sha1": "52ab98a81f579c95609213ab40957f475d6f89f5",
+      "source": "src/dos/wuboot.asm",
+      "text": "CORE_POOL       equ 3840 * 1024     ; RDCUDOS.SYS's default (design record 0042, section 3.3)"
+    },
+    {
+      "at": [
+        "after",
+        1022
+      ],
+      "dest": "src/boot/rdcuboot.asm",
+      "kind": "insert",
+      "reason": "The block 4 KB longer for the core window's second page table, after the pool (design record 0042, section 3.3, question 1081)",
+      "sha1": "061a7e65696abcc61e9d4d12f1261183a1760e0a",
+      "source": "src/dos/wuboot.asm",
+      "text": "        add eax, 1000h                  ; the core window's second page table, after the pool"
+    },
+    {
+      "at": [
+        "after",
+        1245
+      ],
+      "dest": "src/boot/rdcuboot.asm",
+      "kind": "insert",
+      "reason": "The core window's second page table, for the pages past its first 4 MB, after the pool in the block, outside the window, as RDCUDOS.SYS's setup_pm fills its own (design record 0042, section 3.3, question 1081; new assembly, D43)",
+      "sha1": "be6b5256ad54c2a81a3a977a61f729c01087f00f",
+      "source": "src/dos/wuboot.asm",
+      "text": "        ; the core window's second page table (design record 0042, section 3.3), as RDCUDOS.SYS's\n        ; setup_pm fills its own: the pages past the first 4 MB, from 80400000h, the block's from\n        ; cbase + 400000h on; the table after the pool, outside the window, so that the image,\n        ; the MMIO table and the pool keep their addresses; empty where they fit 4 MB. core_size\n        ; has held them to CORE_WINDOW, 8 MB, so the count is 1,024 at most.\n        call pt_clear\n        mov edx, [coresize]\n        add edx, CORE_POOL\n        shr edx, 12\n        sub edx, 1024\n        jbe .w2d\n        cmp edx, 1024\n        jbe .w2l\n        mov edx, 1024\n.w2l:   push es\n        push PTSEG\n        pop es\n        mov eax, [cbase]\n        add eax, 400000h + 3\n        mov cx, dx\n        xor di, di\n.w2:    stosd\n        add eax, 1000h\n        loop .w2\n        pop es\n.w2d:   mov edi, [coresize]\n        add edi, CORE_POOL\n        call pt_out"
+    },
+    {
+      "at": [
+        "after",
+        1260
+      ],
+      "dest": "src/boot/rdcuboot.asm",
+      "kind": "insert",
+      "reason": "The page directory's entry 513, 80400000h, to the core window's second page table (design record 0042, section 3.3, question 1081; new assembly, D43)",
+      "sha1": "d56be562125e66d751a965167468d22596c340df",
+      "source": "src/dos/wuboot.asm",
+      "text": "        mov eax, [cbase]                ; 80400000h: the second table, after the pool\n        add eax, [coresize]\n        add eax, CORE_POOL + 3\n        mov [es:513*4], eax"
+    }
+  ],
+  "written_new": []
+}

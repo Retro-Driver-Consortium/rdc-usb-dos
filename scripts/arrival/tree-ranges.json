@@ -1,0 +1,1063 @@
+{
+  "about": "The source-range map of the DOS tool's lines of rdc-usb-windows' USB Tree (design record 0012, section 2.2, question 186 (b)): every line of rdc-usb-windows' src/tree/rdcu_tr_core.h, src/tree/rdcu_tr_core.c and tests/host/test_tr.c at the commit, which stand as they arrived there from xHCI98 3.6.0.0 (commit 044021d0178de83f8c6b0818bc3aa1ecc10cc2f5; xhcitr/tr_core.h, xhcitr/tr_core.c and test/test_tr.c, rdc-usb-windows' src/tree/ARRIVAL.tsv), placed once, in src/dostools/rdcudesc.h, src/dostools/rdcudesc.c or tests/dostool/trvec.c or left out with its class and place; each range pinned by the SHA-1 of its lines' LF text; the edits a destination makes beyond its ranges, each pinned and with its reason (record 0012's D1 and D2 among them). Line numbers are rdc-usb-windows' at the commit. Classes: A adapted into its destination; tree the USB Tree's own, not taken. A destination's ranges are in the order the destination holds them. Checked by dosranges.py --map scripts/arrival/tree-ranges.json, by C tokens. Their licence basis: docs/legal-provenance.md, xHCI98's author's confirmation.",
+  "source_commit": "40662f90ce93e2f685693f11215dd194d6b276e1",
+  "source_project": "rdc-usb-windows, the sibling repository (its development branch), whose src/tree is xHCI98 3.6.0.0's USB Tree",
+  "source_repo": "../rdc-usb-windows",
+  "sources": [
+    "src/tree/rdcu_tr_core.h",
+    "src/tree/rdcu_tr_core.c",
+    "tests/host/test_tr.c"
+  ],
+  "destinations": [
+    "src/dostools/rdcudesc.h",
+    "src/dostools/rdcudesc.c",
+    "tests/dostool/trvec.c"
+  ],
+  "ranges": [
+    {
+      "source": "src/tree/rdcu_tr_core.h",
+      "lines": [
+        1,
+        25
+      ],
+      "sha1": "0f7230195d9e45a38fc33878df7b6d78d5fe3c9b",
+      "what": "not taken",
+      "class": "tree",
+      "dest": null,
+      "place": "rdc-usb-windows' USB Tree: its other declarations, which read Windows or are not taken (design record 0012, section 2.2)"
+    },
+    {
+      "source": "src/tree/rdcu_tr_core.h",
+      "lines": [
+        26,
+        26
+      ],
+      "sha1": "be81e76c435ac6c51272311c69e80e4084a60d41",
+      "what": "TR_U32",
+      "class": "A",
+      "dest": "src/dostools/rdcudesc.h",
+      "place": null
+    },
+    {
+      "source": "src/tree/rdcu_tr_core.h",
+      "lines": [
+        27,
+        37
+      ],
+      "sha1": "ce08d4e03f564521c98b43dfe08b582f9f94f214",
+      "what": "not taken",
+      "class": "tree",
+      "dest": null,
+      "place": "rdc-usb-windows' USB Tree: its other declarations, which read Windows or are not taken (design record 0012, section 2.2)"
+    },
+    {
+      "source": "src/tree/rdcu_tr_core.h",
+      "lines": [
+        38,
+        56
+      ],
+      "sha1": "6fb5b8ed8e3f785c608e88786e87a15f6eaf386d",
+      "what": "the bounded text",
+      "class": "A",
+      "dest": "src/dostools/rdcudesc.h",
+      "place": null
+    },
+    {
+      "source": "src/tree/rdcu_tr_core.h",
+      "lines": [
+        57,
+        61
+      ],
+      "sha1": "cbd596159fcdb7b14b8efd5e5765b4f23a0d8065",
+      "what": "not taken",
+      "class": "tree",
+      "dest": null,
+      "place": "rdc-usb-windows' USB Tree: its other declarations, which read Windows or are not taken (design record 0012, section 2.2)"
+    },
+    {
+      "source": "src/tree/rdcu_tr_core.h",
+      "lines": [
+        62,
+        64
+      ],
+      "sha1": "2e6c582afdf7b49ceafe9d80b406db6433b416b4",
+      "what": "tr_printf",
+      "class": "A",
+      "dest": "src/dostools/rdcudesc.h",
+      "place": null
+    },
+    {
+      "source": "src/tree/rdcu_tr_core.h",
+      "lines": [
+        65,
+        68
+      ],
+      "sha1": "4ce2659a0fe873de844e26bfc6a947bc4626e650",
+      "what": "not taken",
+      "class": "tree",
+      "dest": null,
+      "place": "rdc-usb-windows' USB Tree: its other declarations, which read Windows or are not taken (design record 0012, section 2.2)"
+    },
+    {
+      "source": "src/tree/rdcu_tr_core.h",
+      "lines": [
+        69,
+        70
+      ],
+      "sha1": "bd300aea928382a2797c64e778c46a54ee39210c",
+      "what": "tr_hex",
+      "class": "A",
+      "dest": "src/dostools/rdcudesc.h",
+      "place": null
+    },
+    {
+      "source": "src/tree/rdcu_tr_core.h",
+      "lines": [
+        71,
+        218
+      ],
+      "sha1": "d27e850adf6202b2a67ffc3fd99aba6de9ecbb07",
+      "what": "not taken",
+      "class": "tree",
+      "dest": null,
+      "place": "rdc-usb-windows' USB Tree: its other declarations, which read Windows or are not taken (design record 0012, section 2.2)"
+    },
+    {
+      "source": "src/tree/rdcu_tr_core.h",
+      "lines": [
+        219,
+        228
+      ],
+      "sha1": "9a8b0265087b4da95362a299e59f8fc93aeec6ef",
+      "what": "the descriptor decoders",
+      "class": "A",
+      "dest": "src/dostools/rdcudesc.h",
+      "place": null
+    },
+    {
+      "source": "src/tree/rdcu_tr_core.h",
+      "lines": [
+        229,
+        1865
+      ],
+      "sha1": "7cd0675dcb7272c524f7adffb7db3eaceae9a573",
+      "what": "not taken",
+      "class": "tree",
+      "dest": null,
+      "place": "rdc-usb-windows' USB Tree: its other declarations, which read Windows or are not taken (design record 0012, section 2.2)"
+    },
+    {
+      "source": "src/tree/rdcu_tr_core.c",
+      "lines": [
+        1,
+        34
+      ],
+      "sha1": "9c1d24e1b804523ba984c5161294deb109ba445d",
+      "what": "not taken",
+      "class": "tree",
+      "dest": null,
+      "place": "rdc-usb-windows' USB Tree: its other functions, which read Windows or are not taken (tr_put_box, tr_sprintf, tr_dec_hub, tr_dec_string; design record 0012, section 2.2)"
+    },
+    {
+      "source": "src/tree/rdcu_tr_core.c",
+      "lines": [
+        35,
+        104
+      ],
+      "sha1": "1f1e06300b3cb411824c451da3227ab1b6d3034f",
+      "what": "tr_text_init, tr_ch, tr_text_mark_cut, tr_put",
+      "class": "A",
+      "dest": "src/dostools/rdcudesc.c",
+      "place": null
+    },
+    {
+      "source": "src/tree/rdcu_tr_core.c",
+      "lines": [
+        105,
+        112
+      ],
+      "sha1": "0b09756bcad85d4aca5663bd3e7d3394153ba1da",
+      "what": "not taken",
+      "class": "tree",
+      "dest": null,
+      "place": "rdc-usb-windows' USB Tree: its other functions, which read Windows or are not taken (tr_put_box, tr_sprintf, tr_dec_hub, tr_dec_string; design record 0012, section 2.2)"
+    },
+    {
+      "source": "src/tree/rdcu_tr_core.c",
+      "lines": [
+        113,
+        245
+      ],
+      "sha1": "ec0761f46cb833fba7b685a62f528312ff1f909a",
+      "what": "tr_num, tr_vprintf, tr_printf",
+      "class": "A",
+      "dest": "src/dostools/rdcudesc.c",
+      "place": null
+    },
+    {
+      "source": "src/tree/rdcu_tr_core.c",
+      "lines": [
+        246,
+        257
+      ],
+      "sha1": "68a616c76d9c6164406d8bcebeb54345c9fc4df0",
+      "what": "not taken",
+      "class": "tree",
+      "dest": null,
+      "place": "rdc-usb-windows' USB Tree: its other functions, which read Windows or are not taken (tr_put_box, tr_sprintf, tr_dec_hub, tr_dec_string; design record 0012, section 2.2)"
+    },
+    {
+      "source": "src/tree/rdcu_tr_core.c",
+      "lines": [
+        258,
+        274
+      ],
+      "sha1": "c2a101aab928de78695a72d4186e5ba21c98d9ec",
+      "what": "tr_hex",
+      "class": "A",
+      "dest": "src/dostools/rdcudesc.c",
+      "place": null
+    },
+    {
+      "source": "src/tree/rdcu_tr_core.c",
+      "lines": [
+        275,
+        320
+      ],
+      "sha1": "ff584a598b143a4e8f5620619ea1c5c36fbcb7a8",
+      "what": "not taken",
+      "class": "tree",
+      "dest": null,
+      "place": "rdc-usb-windows' USB Tree: its other functions, which read Windows or are not taken (tr_put_box, tr_sprintf, tr_dec_hub, tr_dec_string; design record 0012, section 2.2)"
+    },
+    {
+      "source": "src/tree/rdcu_tr_core.c",
+      "lines": [
+        321,
+        330
+      ],
+      "sha1": "bc1d0e26da0e3639ebccca1a0cdb63f90b92df80",
+      "what": "tr_w16, tr_d32",
+      "class": "A",
+      "dest": "src/dostools/rdcudesc.c",
+      "place": null
+    },
+    {
+      "source": "src/tree/rdcu_tr_core.c",
+      "lines": [
+        331,
+        464
+      ],
+      "sha1": "b879d90610b94888816958c6e68b4742980201fd",
+      "what": "not taken",
+      "class": "tree",
+      "dest": null,
+      "place": "rdc-usb-windows' USB Tree: its other functions, which read Windows or are not taken (tr_put_box, tr_sprintf, tr_dec_hub, tr_dec_string; design record 0012, section 2.2)"
+    },
+    {
+      "source": "src/tree/rdcu_tr_core.c",
+      "lines": [
+        465,
+        866
+      ],
+      "sha1": "e8eccdad27aa4badb212122831ec09b0fe189001",
+      "what": "tr_class_name to tr_dec_bos: the descriptor decoders",
+      "class": "A",
+      "dest": "src/dostools/rdcudesc.c",
+      "place": null
+    },
+    {
+      "source": "src/tree/rdcu_tr_core.c",
+      "lines": [
+        867,
+        6109
+      ],
+      "sha1": "43d3798079405a2489043c451fd177d9cf19b723",
+      "what": "not taken",
+      "class": "tree",
+      "dest": null,
+      "place": "rdc-usb-windows' USB Tree: its other functions, which read Windows or are not taken (tr_put_box, tr_sprintf, tr_dec_hub, tr_dec_string; design record 0012, section 2.2)"
+    },
+    {
+      "source": "tests/host/test_tr.c",
+      "lines": [
+        1,
+        13
+      ],
+      "sha1": "e752f2acec20ff5e7d064ad191a67d4e755a76ec",
+      "what": "not taken",
+      "class": "tree",
+      "dest": null,
+      "place": "rdc-usb-windows' host vectors of the Tree's other functions (tr_config_power, tr_bos_ssp_text, tr_dec_hub, tr_dec_string and the rest), not taken (design record 0012, section 2.2)"
+    },
+    {
+      "source": "tests/host/test_tr.c",
+      "lines": [
+        14,
+        17
+      ],
+      "sha1": "8864de5dd811b1c92a716bf4373a3ba1409bc105",
+      "what": "includes",
+      "class": "A",
+      "dest": "tests/dostool/trvec.c",
+      "place": null
+    },
+    {
+      "source": "tests/host/test_tr.c",
+      "lines": [
+        18,
+        21
+      ],
+      "sha1": "64645c780b6557f0221b9c1384b3043c0806492c",
+      "what": "not taken",
+      "class": "tree",
+      "dest": null,
+      "place": "rdc-usb-windows' host vectors of the Tree's other functions (tr_config_power, tr_bos_ssp_text, tr_dec_hub, tr_dec_string and the rest), not taken (design record 0012, section 2.2)"
+    },
+    {
+      "source": "tests/host/test_tr.c",
+      "lines": [
+        22,
+        22
+      ],
+      "sha1": "334abe75446d0815f60ee12576a68f574a046097",
+      "what": "the harness",
+      "class": "A",
+      "dest": "tests/dostool/trvec.c",
+      "place": null
+    },
+    {
+      "source": "tests/host/test_tr.c",
+      "lines": [
+        23,
+        28
+      ],
+      "sha1": "83154480fddd972119c33f1dbde6e554c71a98d3",
+      "what": "not taken",
+      "class": "tree",
+      "dest": null,
+      "place": "rdc-usb-windows' host vectors of the Tree's other functions (tr_config_power, tr_bos_ssp_text, tr_dec_hub, tr_dec_string and the rest), not taken (design record 0012, section 2.2)"
+    },
+    {
+      "source": "tests/host/test_tr.c",
+      "lines": [
+        29,
+        29
+      ],
+      "sha1": "791b730565c096f60a3bab7900ade6a8ecc1cd19",
+      "what": "the text buffer",
+      "class": "A",
+      "dest": "tests/dostool/trvec.c",
+      "place": null
+    },
+    {
+      "source": "tests/host/test_tr.c",
+      "lines": [
+        30,
+        43
+      ],
+      "sha1": "005fad541da5e78b76e28de8bd9dc96d2ab6bfe5",
+      "what": "not taken",
+      "class": "tree",
+      "dest": null,
+      "place": "rdc-usb-windows' host vectors of the Tree's other functions (tr_config_power, tr_bos_ssp_text, tr_dec_hub, tr_dec_string and the rest), not taken (design record 0012, section 2.2)"
+    },
+    {
+      "source": "tests/host/test_tr.c",
+      "lines": [
+        44,
+        48
+      ],
+      "sha1": "576b1c1f9389792d76f6f33c91896d4a0262f088",
+      "what": "has",
+      "class": "A",
+      "dest": "tests/dostool/trvec.c",
+      "place": null
+    },
+    {
+      "source": "tests/host/test_tr.c",
+      "lines": [
+        49,
+        274
+      ],
+      "sha1": "66aaf4fe49fe165a40a1c0e47f28138189470b03",
+      "what": "not taken",
+      "class": "tree",
+      "dest": null,
+      "place": "rdc-usb-windows' host vectors of the Tree's other functions (tr_config_power, tr_bos_ssp_text, tr_dec_hub, tr_dec_string and the rest), not taken (design record 0012, section 2.2)"
+    },
+    {
+      "source": "tests/host/test_tr.c",
+      "lines": [
+        275,
+        301
+      ],
+      "sha1": "689577a261c183f2dcaa4f2b18a812ca867e161f",
+      "what": "the device and configuration vectors",
+      "class": "A",
+      "dest": "tests/dostool/trvec.c",
+      "place": null
+    },
+    {
+      "source": "tests/host/test_tr.c",
+      "lines": [
+        302,
+        303
+      ],
+      "sha1": "e6dc21f26c2f6350132ee929cfd6dba808b91096",
+      "what": "not taken",
+      "class": "tree",
+      "dest": null,
+      "place": "rdc-usb-windows' host vectors of the Tree's other functions (tr_config_power, tr_bos_ssp_text, tr_dec_hub, tr_dec_string and the rest), not taken (design record 0012, section 2.2)"
+    },
+    {
+      "source": "tests/host/test_tr.c",
+      "lines": [
+        304,
+        397
+      ],
+      "sha1": "5d279c22cfe39e2af163e0d010f4c7da577f7e96",
+      "what": "test_device_config",
+      "class": "A",
+      "dest": "tests/dostool/trvec.c",
+      "place": null
+    },
+    {
+      "source": "tests/host/test_tr.c",
+      "lines": [
+        398,
+        413
+      ],
+      "sha1": "bdbfa72d1c8bca1dea58f29580bf502aaacf35ee",
+      "what": "not taken",
+      "class": "tree",
+      "dest": null,
+      "place": "rdc-usb-windows' host vectors of the Tree's other functions (tr_config_power, tr_bos_ssp_text, tr_dec_hub, tr_dec_string and the rest), not taken (design record 0012, section 2.2)"
+    },
+    {
+      "source": "tests/host/test_tr.c",
+      "lines": [
+        414,
+        433
+      ],
+      "sha1": "608c660fbf19e45344b19f09dd8e00854f0d4362",
+      "what": "tr_class_name, the BOS vector",
+      "class": "A",
+      "dest": "tests/dostool/trvec.c",
+      "place": null
+    },
+    {
+      "source": "tests/host/test_tr.c",
+      "lines": [
+        434,
+        434
+      ],
+      "sha1": "4a3e184fa525c9a2a3aef054e924ba35eefb1351",
+      "what": "not taken",
+      "class": "tree",
+      "dest": null,
+      "place": "rdc-usb-windows' host vectors of the Tree's other functions (tr_config_power, tr_bos_ssp_text, tr_dec_hub, tr_dec_string and the rest), not taken (design record 0012, section 2.2)"
+    },
+    {
+      "source": "tests/host/test_tr.c",
+      "lines": [
+        435,
+        456
+      ],
+      "sha1": "e458f789b3623cb792169f19f0d0502f9353025c",
+      "what": "test_bos_hub_string: the BOS",
+      "class": "A",
+      "dest": "tests/dostool/trvec.c",
+      "place": null
+    },
+    {
+      "source": "tests/host/test_tr.c",
+      "lines": [
+        457,
+        460
+      ],
+      "sha1": "da807bd9a606a81c821e658bb7d40a3a682382ff",
+      "what": "not taken",
+      "class": "tree",
+      "dest": null,
+      "place": "rdc-usb-windows' host vectors of the Tree's other functions (tr_config_power, tr_bos_ssp_text, tr_dec_hub, tr_dec_string and the rest), not taken (design record 0012, section 2.2)"
+    },
+    {
+      "source": "tests/host/test_tr.c",
+      "lines": [
+        461,
+        467
+      ],
+      "sha1": "0c866d2024c9ee73d0e5b2ff76ae0245f5846cd2",
+      "what": "too few attributes",
+      "class": "A",
+      "dest": "tests/dostool/trvec.c",
+      "place": null
+    },
+    {
+      "source": "tests/host/test_tr.c",
+      "lines": [
+        468,
+        482
+      ],
+      "sha1": "116303cefec0e7fef5c26785ef82b8b445f80f12",
+      "what": "not taken",
+      "class": "tree",
+      "dest": null,
+      "place": "rdc-usb-windows' host vectors of the Tree's other functions (tr_config_power, tr_bos_ssp_text, tr_dec_hub, tr_dec_string and the rest), not taken (design record 0012, section 2.2)"
+    },
+    {
+      "source": "tests/host/test_tr.c",
+      "lines": [
+        483,
+        500
+      ],
+      "sha1": "f70c65e08993cfb547d38e2824a339fb84e59981",
+      "what": "a length of 0, truncated",
+      "class": "A",
+      "dest": "tests/dostool/trvec.c",
+      "place": null
+    },
+    {
+      "source": "tests/host/test_tr.c",
+      "lines": [
+        501,
+        501
+      ],
+      "sha1": "ab61ba46a44f3f4d032b4709825013add1c96794",
+      "what": "not taken",
+      "class": "tree",
+      "dest": null,
+      "place": "rdc-usb-windows' host vectors of the Tree's other functions (tr_config_power, tr_bos_ssp_text, tr_dec_hub, tr_dec_string and the rest), not taken (design record 0012, section 2.2)"
+    },
+    {
+      "source": "tests/host/test_tr.c",
+      "lines": [
+        502,
+        505
+      ],
+      "sha1": "2d467c8fd7a20538119c5c062b359aff3cba3d0e",
+      "what": "short",
+      "class": "A",
+      "dest": "tests/dostool/trvec.c",
+      "place": null
+    },
+    {
+      "source": "tests/host/test_tr.c",
+      "lines": [
+        506,
+        506
+      ],
+      "sha1": "0459f458c901985f6631d4ee6535c9fcea410bbd",
+      "what": "not taken",
+      "class": "tree",
+      "dest": null,
+      "place": "rdc-usb-windows' host vectors of the Tree's other functions (tr_config_power, tr_bos_ssp_text, tr_dec_hub, tr_dec_string and the rest), not taken (design record 0012, section 2.2)"
+    },
+    {
+      "source": "tests/host/test_tr.c",
+      "lines": [
+        507,
+        509
+      ],
+      "sha1": "406cd09a01aa7be42c707d013d1a171e0a624fce",
+      "what": "wrong type",
+      "class": "A",
+      "dest": "tests/dostool/trvec.c",
+      "place": null
+    },
+    {
+      "source": "tests/host/test_tr.c",
+      "lines": [
+        510,
+        577
+      ],
+      "sha1": "11350374e1fe175df9646436b70e562bce8cfa60",
+      "what": "not taken",
+      "class": "tree",
+      "dest": null,
+      "place": "rdc-usb-windows' host vectors of the Tree's other functions (tr_config_power, tr_bos_ssp_text, tr_dec_hub, tr_dec_string and the rest), not taken (design record 0012, section 2.2)"
+    },
+    {
+      "source": "tests/host/test_tr.c",
+      "lines": [
+        578,
+        578
+      ],
+      "sha1": "c2b7df6201fdd3362399091f0a29550df3505b6a",
+      "what": "the end",
+      "class": "A",
+      "dest": "tests/dostool/trvec.c",
+      "place": null
+    },
+    {
+      "source": "tests/host/test_tr.c",
+      "lines": [
+        579,
+        1984
+      ],
+      "sha1": "749988756d54602b32fef1e4eb99e709a18abacb",
+      "what": "not taken",
+      "class": "tree",
+      "dest": null,
+      "place": "rdc-usb-windows' host vectors of the Tree's other functions (tr_config_power, tr_bos_ssp_text, tr_dec_hub, tr_dec_string and the rest), not taken (design record 0012, section 2.2)"
+    },
+    {
+      "source": "tests/host/test_tr.c",
+      "lines": [
+        1985,
+        1988
+      ],
+      "sha1": "b35329057175a45632b58732b5cb5f4edef5b862",
+      "what": "test_desc_lengths",
+      "class": "A",
+      "dest": "tests/dostool/trvec.c",
+      "place": null
+    },
+    {
+      "source": "tests/host/test_tr.c",
+      "lines": [
+        1989,
+        1989
+      ],
+      "sha1": "62815d27e02bf9bbbec8e6e4bf166e172e1bf249",
+      "what": "not taken",
+      "class": "tree",
+      "dest": null,
+      "place": "rdc-usb-windows' host vectors of the Tree's other functions (tr_config_power, tr_bos_ssp_text, tr_dec_hub, tr_dec_string and the rest), not taken (design record 0012, section 2.2)"
+    },
+    {
+      "source": "tests/host/test_tr.c",
+      "lines": [
+        1990,
+        1990
+      ],
+      "sha1": "6cd370d7d4a9478a0bb63b00c17cf32c95f8f4a9",
+      "what": "its buffer",
+      "class": "A",
+      "dest": "tests/dostool/trvec.c",
+      "place": null
+    },
+    {
+      "source": "tests/host/test_tr.c",
+      "lines": [
+        1991,
+        1991
+      ],
+      "sha1": "9061fa791a6a906f5546dad7f39721a7bddf0a31",
+      "what": "not taken",
+      "class": "tree",
+      "dest": null,
+      "place": "rdc-usb-windows' host vectors of the Tree's other functions (tr_config_power, tr_bos_ssp_text, tr_dec_hub, tr_dec_string and the rest), not taken (design record 0012, section 2.2)"
+    },
+    {
+      "source": "tests/host/test_tr.c",
+      "lines": [
+        1992,
+        1996
+      ],
+      "sha1": "162d30d552fdce7583629e36fe91808099449b30",
+      "what": "a BOS of bLength 255",
+      "class": "A",
+      "dest": "tests/dostool/trvec.c",
+      "place": null
+    },
+    {
+      "source": "tests/host/test_tr.c",
+      "lines": [
+        1997,
+        1998
+      ],
+      "sha1": "fa6f3f1b8805e09c67d869d80b55aec9a305c347",
+      "what": "not taken",
+      "class": "tree",
+      "dest": null,
+      "place": "rdc-usb-windows' host vectors of the Tree's other functions (tr_config_power, tr_bos_ssp_text, tr_dec_hub, tr_dec_string and the rest), not taken (design record 0012, section 2.2)"
+    },
+    {
+      "source": "tests/host/test_tr.c",
+      "lines": [
+        1999,
+        2002
+      ],
+      "sha1": "5398883c4e4b80ce343c07c2fe9a840b4cacddc1",
+      "what": "a configuration of bLength 200",
+      "class": "A",
+      "dest": "tests/dostool/trvec.c",
+      "place": null
+    },
+    {
+      "source": "tests/host/test_tr.c",
+      "lines": [
+        2003,
+        2003
+      ],
+      "sha1": "2505fd940476758c03c408f290484836335254f0",
+      "what": "not taken",
+      "class": "tree",
+      "dest": null,
+      "place": "rdc-usb-windows' host vectors of the Tree's other functions (tr_config_power, tr_bos_ssp_text, tr_dec_hub, tr_dec_string and the rest), not taken (design record 0012, section 2.2)"
+    },
+    {
+      "source": "tests/host/test_tr.c",
+      "lines": [
+        2004,
+        2006
+      ],
+      "sha1": "014f66be38d939f2e2cca2cdb5ed46bbd6cf0e64",
+      "what": "a device of bLength 255",
+      "class": "A",
+      "dest": "tests/dostool/trvec.c",
+      "place": null
+    },
+    {
+      "source": "tests/host/test_tr.c",
+      "lines": [
+        2007,
+        2012
+      ],
+      "sha1": "9607a6af04e96eb5636cfe2e8863863c16e31dad",
+      "what": "not taken",
+      "class": "tree",
+      "dest": null,
+      "place": "rdc-usb-windows' host vectors of the Tree's other functions (tr_config_power, tr_bos_ssp_text, tr_dec_hub, tr_dec_string and the rest), not taken (design record 0012, section 2.2)"
+    },
+    {
+      "source": "tests/host/test_tr.c",
+      "lines": [
+        2013,
+        2017
+      ],
+      "sha1": "719f5cfc7ecec2012e7ca2ebb06d2f5ee4141b19",
+      "what": "its check",
+      "class": "A",
+      "dest": "tests/dostool/trvec.c",
+      "place": null
+    },
+    {
+      "source": "tests/host/test_tr.c",
+      "lines": [
+        2018,
+        2020
+      ],
+      "sha1": "650cf318e26a1adad0a3cadce21c88df38df97cd",
+      "what": "not taken",
+      "class": "tree",
+      "dest": null,
+      "place": "rdc-usb-windows' host vectors of the Tree's other functions (tr_config_power, tr_bos_ssp_text, tr_dec_hub, tr_dec_string and the rest), not taken (design record 0012, section 2.2)"
+    },
+    {
+      "source": "tests/host/test_tr.c",
+      "lines": [
+        2021,
+        2021
+      ],
+      "sha1": "c2b7df6201fdd3362399091f0a29550df3505b6a",
+      "what": "the end",
+      "class": "A",
+      "dest": "tests/dostool/trvec.c",
+      "place": null
+    },
+    {
+      "source": "tests/host/test_tr.c",
+      "lines": [
+        2022,
+        6885
+      ],
+      "sha1": "ad65f1862d6216ecd0845d9aefd8b6abfbff30c0",
+      "what": "not taken",
+      "class": "tree",
+      "dest": null,
+      "place": "rdc-usb-windows' host vectors of the Tree's other functions (tr_config_power, tr_bos_ssp_text, tr_dec_hub, tr_dec_string and the rest), not taken (design record 0012, section 2.2)"
+    }
+  ],
+  "edits": [
+    {
+      "kind": "insert",
+      "dest": "src/dostools/rdcudesc.h",
+      "source": "src/tree/rdcu_tr_core.h",
+      "at": [
+        "before",
+        26
+      ],
+      "sha1": "be81e76c435ac6c51272311c69e80e4084a60d41",
+      "text": "/*\n * rdcudesc.h - a USB device's descriptors decoded field by field, with their bytes,\n * for the DOS tool's /D (design record 0012, section 2.2, question 186 (b)). From\n * rdc-usb-windows' src/tree/rdcu_tr_core.h (commit 40662f9), which is xHCI98 3.6.0.0's\n * xhcitr/tr_core.h (commit 044021d), its lines placed by scripts/arrival/tree-ranges.json.\n * C89; 16-bit in RDCUTRDO.EXE (large model: every pointer far), 32-bit in the host test.\n */\n#ifndef RDCUDESC_H\n#define RDCUDESC_H\n\n#include <stddef.h>\n",
+      "reason": "The includes of rdc-usb-windows' other headers left out; this repository's guard and header names, and <stddef.h> for size_t and NULL (design record 0012, section 2.2)"
+    },
+    {
+      "kind": "insert",
+      "dest": "src/dostools/rdcudesc.h",
+      "source": "src/tree/rdcu_tr_core.h",
+      "at": [
+        "after",
+        26
+      ],
+      "sha1": "be81e76c435ac6c51272311c69e80e4084a60d41",
+      "text": "",
+      "reason": "The includes of rdc-usb-windows' other headers left out; this repository's guard and header names, and <stddef.h> for size_t and NULL (design record 0012, section 2.2)"
+    },
+    {
+      "kind": "insert",
+      "dest": "src/dostools/rdcudesc.h",
+      "source": "src/tree/rdcu_tr_core.h",
+      "at": [
+        "after",
+        44
+      ],
+      "sha1": "fedbeef1cea54171a09a7d1e5095caaea1870cf4",
+      "text": "    /* Record 0012, D1: where set, the text so far is handed to Sink (at its last line\n     * break where it has one) when the next character would not fit, and the buffer\n     * starts again: nothing is cut and Overflow stays clear. NULL by tr_text_init. */\n    void (*Sink)(void *ctx, const char *s, size_t n);\n    void *SinkCtx;",
+      "reason": "D1, no output lost: the text streamed. TR_TEXT gets a sink and its context, NULL by default; where the next character would not fit and a sink is set, the text so far is handed to it at its last line break and the buffer starts again, Overflow set only where no sink is set; tr_text_flush hands on what is left (design record 0012, section 2.2)"
+    },
+    {
+      "kind": "insert",
+      "dest": "src/dostools/rdcudesc.h",
+      "source": "src/tree/rdcu_tr_core.h",
+      "at": [
+        "after",
+        48
+      ],
+      "sha1": "7202e9f5d1bee237c840dec7da8a38d4a2161196",
+      "text": "/* The text still held handed to the sink, and the buffer emptied; nothing where no\n * sink is set (record 0012, D1). */\nvoid tr_text_flush(TR_TEXT *t);",
+      "reason": "D1, no output lost: the text streamed. TR_TEXT gets a sink and its context, NULL by default; where the next character would not fit and a sink is set, the text so far is handed to it at its last line break and the buffer starts again, Overflow set only where no sink is set; tr_text_flush hands on what is left (design record 0012, section 2.2)"
+    },
+    {
+      "kind": "insert",
+      "dest": "src/dostools/rdcudesc.h",
+      "source": "src/tree/rdcu_tr_core.h",
+      "at": [
+        "after",
+        56
+      ],
+      "sha1": "f8c16eadc68622923fe4c74ed42ddc0fbe25e568",
+      "text": "",
+      "reason": "A blank line between two kept ranges, where a line not taken stood (design record 0012, section 2.2)"
+    },
+    {
+      "kind": "insert",
+      "dest": "src/dostools/rdcudesc.h",
+      "source": "src/tree/rdcu_tr_core.h",
+      "at": [
+        "after",
+        64
+      ],
+      "sha1": "4db0d63cb83911e8d0d8ad73a4e5ece6eabe732c",
+      "text": "",
+      "reason": "A blank line between two kept ranges, where a line not taken stood (design record 0012, section 2.2)"
+    },
+    {
+      "kind": "insert",
+      "dest": "src/dostools/rdcudesc.h",
+      "source": "src/tree/rdcu_tr_core.h",
+      "at": [
+        "after",
+        70
+      ],
+      "sha1": "57fd91cccb81d934bae42d053c2141c97d4bafc4",
+      "text": "",
+      "reason": "A blank line between two kept ranges, where a line not taken stood (design record 0012, section 2.2)"
+    },
+    {
+      "kind": "insert",
+      "dest": "src/dostools/rdcudesc.h",
+      "source": "src/tree/rdcu_tr_core.h",
+      "at": [
+        "after",
+        228
+      ],
+      "sha1": "e0c62d74561a051c6dd9a0eb35213dbb2b4b37f1",
+      "text": "\n#endif",
+      "reason": "The includes of rdc-usb-windows' other headers left out; this repository's guard and header names, and <stddef.h> for size_t and NULL (design record 0012, section 2.2)"
+    },
+    {
+      "kind": "insert",
+      "dest": "src/dostools/rdcudesc.c",
+      "source": "src/tree/rdcu_tr_core.c",
+      "at": [
+        "before",
+        35
+      ],
+      "sha1": "a68918759a782712518590dece910cea8a708281",
+      "text": "/*\n * rdcudesc.c - a USB device's descriptors decoded field by field, with their bytes,\n * and the bounded text they are written into, for the DOS tool's /D (design record\n * 0012, section 2.2, question 186 (b)). From rdc-usb-windows' src/tree/rdcu_tr_core.c\n * (commit 40662f9), which is xHCI98 3.6.0.0's xhcitr/tr_core.c (commit 044021d), its\n * lines placed by scripts/arrival/tree-ranges.json, with record 0012's edits D1 (the\n * text streamed to a sink, never cut where one is set) and D2 (no trailing bytes of a\n * configuration or a BOS left unlisted). No operating system call; C89.\n */\n\n#include <stdarg.h>\n#include <string.h>\n#include \"rdcudesc.h\"\n",
+      "reason": "The includes of rdc-usb-windows' other headers left out; this repository's guard and header names, and <stddef.h> for size_t and NULL (design record 0012, section 2.2)"
+    },
+    {
+      "kind": "insert",
+      "dest": "src/dostools/rdcudesc.c",
+      "source": "src/tree/rdcu_tr_core.c",
+      "at": [
+        "after",
+        40
+      ],
+      "sha1": "36bff7b1075b48f38c054e6d403c008b6e91db75",
+      "text": "    t->Sink = NULL;\n    t->SinkCtx = NULL;",
+      "reason": "D1, no output lost: the text streamed. TR_TEXT gets a sink and its context, NULL by default; where the next character would not fit and a sink is set, the text so far is handed to it at its last line break and the buffer starts again, Overflow set only where no sink is set; tr_text_flush hands on what is left (design record 0012, section 2.2)"
+    },
+    {
+      "kind": "insert",
+      "dest": "src/dostools/rdcudesc.c",
+      "source": "src/tree/rdcu_tr_core.c",
+      "at": [
+        "after",
+        42
+      ],
+      "sha1": "6448536cff3b64ef92a2569e78ca8ea223d661fc",
+      "text": "    }\n}\n\n/* Record 0012, D1: the text so far handed to the sink, up to its last line break\n * where it has one, and the rest moved to the buffer's start; 0 where nothing could\n * be handed on (no sink, or nothing held). */\nstatic int tr_drain(TR_TEXT *t)\n{\n    size_t k;\n\n    if (t->Sink == NULL || t->Len == 0) {\n        return 0;\n    }\n    for (k = t->Len; k > 0 && t->Buf[k - 1] != '\\n'; k--) {\n    }\n    if (k == 0) {\n        k = t->Len;\n    }\n    t->Sink(t->SinkCtx, t->Buf, k);\n    memmove(t->Buf, t->Buf + k, t->Len - k);\n    t->Len -= k;\n    t->Buf[t->Len] = '\\0';\n    return 1;\n}\n\nvoid tr_text_flush(TR_TEXT *t)\n{\n    if (t->Sink != NULL && t->Len > 0) {\n        t->Sink(t->SinkCtx, t->Buf, t->Len);\n        t->Len = 0;\n        t->Buf[0] = '\\0';",
+      "reason": "D1, no output lost: the text streamed. TR_TEXT gets a sink and its context, NULL by default; where the next character would not fit and a sink is set, the text so far is handed to it at its last line break and the buffer starts again, Overflow set only where no sink is set; tr_text_flush hands on what is left (design record 0012, section 2.2)"
+    },
+    {
+      "kind": "replace",
+      "dest": "src/dostools/rdcudesc.c",
+      "source": "src/tree/rdcu_tr_core.c",
+      "lines": [
+        55,
+        57
+      ],
+      "sha1": "09fc0ab6b4c09e08fa739dc3d79ba455e580fdb1",
+      "text": "        while (t->Len + 2 >= t->Cap) {\n            if (!tr_drain(t)) {\n                t->Overflow = 1;\n                return;\n            }",
+      "reason": "D1, no output lost: the text streamed. TR_TEXT gets a sink and its context, NULL by default; where the next character would not fit and a sink is set, the text so far is handed to it at its last line break and the buffer starts again, Overflow set only where no sink is set; tr_text_flush hands on what is left (design record 0012, section 2.2)"
+    },
+    {
+      "kind": "replace",
+      "dest": "src/dostools/rdcudesc.c",
+      "source": "src/tree/rdcu_tr_core.c",
+      "lines": [
+        60,
+        62
+      ],
+      "sha1": "ad318d91ee7c75656908bce4979ba284a233426f",
+      "text": "    } else {\n        while (t->Len + 1 >= t->Cap) {\n            if (!tr_drain(t)) {\n                t->Overflow = 1;\n                return;\n            }\n        }",
+      "reason": "D1, no output lost: the text streamed. TR_TEXT gets a sink and its context, NULL by default; where the next character would not fit and a sink is set, the text so far is handed to it at its last line break and the buffer starts again, Overflow set only where no sink is set; tr_text_flush hands on what is left (design record 0012, section 2.2)"
+    },
+    {
+      "kind": "insert",
+      "dest": "src/dostools/rdcudesc.c",
+      "source": "src/tree/rdcu_tr_core.c",
+      "at": [
+        "after",
+        104
+      ],
+      "sha1": "c2b7df6201fdd3362399091f0a29550df3505b6a",
+      "text": "",
+      "reason": "A blank line between two kept ranges, where a line not taken stood (design record 0012, section 2.2)"
+    },
+    {
+      "kind": "insert",
+      "dest": "src/dostools/rdcudesc.c",
+      "source": "src/tree/rdcu_tr_core.c",
+      "at": [
+        "after",
+        245
+      ],
+      "sha1": "c2b7df6201fdd3362399091f0a29550df3505b6a",
+      "text": "",
+      "reason": "A blank line between two kept ranges, where a line not taken stood (design record 0012, section 2.2)"
+    },
+    {
+      "kind": "insert",
+      "dest": "src/dostools/rdcudesc.c",
+      "source": "src/tree/rdcu_tr_core.c",
+      "at": [
+        "after",
+        274
+      ],
+      "sha1": "c2b7df6201fdd3362399091f0a29550df3505b6a",
+      "text": "",
+      "reason": "A blank line between two kept ranges, where a line not taken stood (design record 0012, section 2.2)"
+    },
+    {
+      "kind": "insert",
+      "dest": "src/dostools/rdcudesc.c",
+      "source": "src/tree/rdcu_tr_core.c",
+      "at": [
+        "after",
+        330
+      ],
+      "sha1": "c2b7df6201fdd3362399091f0a29550df3505b6a",
+      "text": "",
+      "reason": "A blank line between two kept ranges, where a line not taken stood (design record 0012, section 2.2)"
+    },
+    {
+      "kind": "insert",
+      "dest": "src/dostools/rdcudesc.c",
+      "source": "src/tree/rdcu_tr_core.c",
+      "at": [
+        "after",
+        769
+      ],
+      "sha1": "e266bf187351d458abacf0d6374d1c6659d82428",
+      "text": "    /* Record 0012, D2: the bytes the loop did not list, from where it stopped */\n    if (o < total) {\n        if (o + 2 > total) {\n            tr_printf(t, \"%u bytes at offset %u: too short for a descriptor\\n\",\n                      (unsigned int)(total - o), (unsigned int)o);\n        }\n        tr_hex(t, d + o, total - o, 2);\n    }",
+      "reason": "D2, no trailing bytes lost: after the loop, however it ended, the bytes from where it stopped to the end of what was read are listed, after a line naming the offset and the count where the loop ran out, or after the existing message where it broke at a malformed length (design record 0012, section 2.2)"
+    },
+    {
+      "kind": "insert",
+      "dest": "src/dostools/rdcudesc.c",
+      "source": "src/tree/rdcu_tr_core.c",
+      "at": [
+        "after",
+        865
+      ],
+      "sha1": "e266bf187351d458abacf0d6374d1c6659d82428",
+      "text": "    /* Record 0012, D2: the bytes the loop did not list, from where it stopped */\n    if (o < total) {\n        if (o + 3 > total) {\n            tr_printf(t, \"%u bytes at offset %u: too short for a descriptor\\n\",\n                      (unsigned int)(total - o), (unsigned int)o);\n        }\n        tr_hex(t, d + o, total - o, 2);\n    }",
+      "reason": "D2, no trailing bytes lost: after the loop, however it ended, the bytes from where it stopped to the end of what was read are listed, after a line naming the offset and the count where the loop ran out, or after the existing message where it broke at a malformed length (design record 0012, section 2.2)"
+    },
+    {
+      "kind": "insert",
+      "dest": "tests/dostool/trvec.c",
+      "source": "tests/host/test_tr.c",
+      "at": [
+        "before",
+        14
+      ],
+      "sha1": "d42248803e602b7ee4448ae8d372f0f95421205f",
+      "text": "/*\n * trvec.c - rdc-usb-windows' host vectors of the descriptor decoders, run against\n * src/dostools/rdcudesc.c by the DOS tool's host test (design record 0012, sections 2.2\n * and 11): the checks of test_device_config, test_bos_hub_string and test_desc_lengths\n * that call tr_dec_device, tr_dec_config, tr_dec_bos and tr_class_name. From\n * rdc-usb-windows' tests/host/test_tr.c (commit 40662f9), which is xHCI98 3.6.0.0's\n * test/test_tr.c (commit 044021d), its lines placed by scripts/arrival/tree-ranges.json;\n * the checks of the functions not taken (tr_config_power, tr_bos_ssp_text, tr_dec_hub,\n * tr_dec_string) left out. Test code, not a driver of this project.\n */\n",
+      "reason": "The vectors' includes: rdc-usb-windows' other headers and its harness left out, the decoders' header rdcudesc.h and the host test's harness tthar.h (design record 0012, sections 2.2 and 11)"
+    },
+    {
+      "kind": "replace",
+      "dest": "tests/dostool/trvec.c",
+      "source": "tests/host/test_tr.c",
+      "lines": [
+        17,
+        17
+      ],
+      "sha1": "bc2fd2d48e46f557009ed1a94fa349da51b9e0a0",
+      "text": "#include \"rdcudesc.h\"\n#include \"tthar.h\"\n",
+      "reason": "The vectors' includes: rdc-usb-windows' other headers and its harness left out, the decoders' header rdcudesc.h and the host test's harness tthar.h (design record 0012, sections 2.2 and 11)"
+    },
+    {
+      "kind": "delete",
+      "dest": "tests/dostool/trvec.c",
+      "source": "tests/host/test_tr.c",
+      "lines": [
+        22,
+        22
+      ],
+      "sha1": "334abe75446d0815f60ee12576a68f574a046097",
+      "reason": "The vectors' includes: rdc-usb-windows' other headers and its harness left out, the decoders' header rdcudesc.h and the host test's harness tthar.h (design record 0012, sections 2.2 and 11)"
+    },
+    {
+      "kind": "insert",
+      "dest": "tests/dostool/trvec.c",
+      "source": "tests/host/test_tr.c",
+      "at": [
+        "after",
+        578
+      ],
+      "sha1": "c2b7df6201fdd3362399091f0a29550df3505b6a",
+      "text": "\n/* A descriptor whose own length claims more than the bytes read: refused, never\n * dumped past the buffer. */",
+      "reason": "The vectors' includes: rdc-usb-windows' other headers and its harness left out, the decoders' header rdcudesc.h and the host test's harness tthar.h (design record 0012, sections 2.2 and 11)"
+    },
+    {
+      "kind": "insert",
+      "dest": "tests/dostool/trvec.c",
+      "source": "tests/host/test_tr.c",
+      "at": [
+        "after",
+        2021
+      ],
+      "sha1": "c2b7df6201fdd3362399091f0a29550df3505b6a",
+      "text": "\n/* the vectors run, their checks counted by tthar.h's harness */\nvoid trvec_run(void)\n{\n    test_device_config();\n    test_bos_hub_string();\n    test_desc_lengths();\n}",
+      "reason": "The arrived checks run by the host test through trvec_run (design record 0012, section 11)"
+    }
+  ]
+}

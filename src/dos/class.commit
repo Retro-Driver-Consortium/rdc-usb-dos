@@ -1,0 +1,36 @@
+# The commit of rdc-usb-function-drivers checked for src/basic/storage,
+# src/basic/uas, src/basic/hid, src/basic/cdrom, src/include, src/common,
+# src/class/serial, src/manufacturer/serial and the sound and MIDI cores
+# (src/class/audio and src/class/midi), and src/class/video.
+# See design record 0002, sections 4.5, 4.29 and 4.44; design record 0003;
+# design record 0011, section 9, question 184; design record 0046, section 2; and
+# design record 0035, step S2p.
+# For now the builds use a sibling checkout, as src/dos/core.commit has it for
+# rdc-usb-core. The commit is at or after that
+# repository's layout split (its record 0011), which put the three cores in
+# src/basic; and at or after its class batch that carried the glues on rdc-usb-core's
+# host contract (its record 0008, sections 18 and 19), which the image on the
+# contract links (design record 0002, section 4.47.3).
+#
+# Both builds read `git -C <class> rev-parse HEAD` and stop when it is not the
+# commit below, unless those folders at HEAD are that commit's.
+# Both builds warn about working tree changes in those folders. The build reads
+# the working tree for the files it compiles.
+#
+# The adapter and glues are built from this repository's src/adapt since
+# design record 0040. The commit is on rdc-usb-function-drivers' main:
+# one squash commit whose tree is that of the
+# development head DOS release 1 was built and checked against. It
+# carries the audio line (audio engine, sound bridge consumer, USB MIDI and removal
+# fixes, its record 0105), the video core (design record 0036, step C3; its records
+# 0106 and 0113) and the video core's host-set isochronous transfer limit,
+# RDCUVD_HOSTCFG.XferMax (its record 0106, question 1452), which the DOS camera glue
+# sets to RDCU_CAM_XFER_MAX (design record 0036); the HID reset's wait bounded at
+# 2000 ms of requested sleep, its stale holders and the contract's ownership clauses
+# (its record 0114); the serial core's bulk reads of one packet and the bridges'
+# port layouts, whose AcChipFindPorts takes the product ID (design record 0002,
+# section 4.51); a HID poll that finds no memory tried again after a second, not
+# after 10 ms; and the mass storage identity a hash of the whole serial number
+# string, with its host checks (design record 0002).
+# One line that is not a comment: the full commit.
+794c9f3dd88abeaecf84aa40c0bced7cd1b793f2

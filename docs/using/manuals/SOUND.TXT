@@ -1,0 +1,25 @@
+Sound
+-----
+
+Where USB audio and MIDI devices work is in the table of INSTALL.TXT, "The
+systems".
+
+In DOS, run RDCUATST from the installation folder to list the sound
+devices; RDCUATST /? shows its commands for playing, recording, MIDI and
+the mixer. A change made with RDCUATST MIX is saved in RDCUAUD.VOL.
+
+In Windows, set up the sound drivers with SETUP.EXE or RDCUINS /STD. If
+you also start that installation in 386 enhanced mode, leave /STD off and
+choose the Sound and MIDI part.
+RDCUMIX.EXE sets the volumes and saves them in RDCUSND.VOL, or in
+SYSTEM.INI while Windows runs in 386 enhanced mode.
+
+Programs that play MIDI through the MIDI Mapper, Media Player among them,
+need it set up once, because Setup does not do this. With the USB MIDI
+device connected, open MIDI Mapper in Control Panel, choose Setups, pick a
+setup or make one with New, and choose Edit. If Windows asks to create
+MIDIMAP.CFG, or says that a device is not installed, answer Yes. On each
+channel's line, choose your device in Port Name (RDC and its name; a long
+name is cut off) and see that Active is marked. Choose OK and answer Yes to
+save. Leave that setup selected and close the MIDI Mapper with Close
+(Windows 3.0: OK).

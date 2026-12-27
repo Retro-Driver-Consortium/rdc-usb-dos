@@ -1,0 +1,49 @@
+# RDCUCMT.EXE, Windows 3.x COMM comparison program (design record 0016, step 7f).
+# The Open Watcom Windows startup, Win16 file I/O and USER calls.
+# EnableCommNotification and the optional COMM entries are resolved at run time.
+
+KERNEL!#3      all   GETVERSION
+KERNEL!#15     all   GLOBALALLOC
+KERNEL!#17     all   GLOBALFREE
+KERNEL!#18     all   GLOBALLOCK
+KERNEL!#19     all   GLOBALUNLOCK
+KERNEL!#29     all   YIELD
+KERNEL!#30     all   WAITEVENT
+KERNEL!#47     all   GETMODULEHANDLE
+KERNEL!#49     all   GETMODULEFILENAME
+KERNEL!#50     all   GETPROCADDRESS
+KERNEL!#81     all   _LCLOSE
+KERNEL!#82     all   _LREAD
+KERNEL!#83     all   _LCREAT
+KERNEL!#85     all   _LOPEN
+KERNEL!#86     all   _LWRITE
+KERNEL!#91     all   INITTASK
+KERNEL!#132    all   GETWINFLAGS
+KERNEL!#166    all   WINEXEC
+USER!#1        all   MESSAGEBOX
+USER!#5        all   INITAPP
+USER!#15       all   GETCURRENTTIME
+USER!#41       all   CREATEWINDOW
+USER!#53       all   DESTROYWINDOW
+USER!#57       all   REGISTERCLASS
+USER!#107      all   DEFWINDOWPROC
+USER!#109      all   PEEKMESSAGE
+USER!#114      all   DISPATCHMESSAGE
+USER!#200      all   OPENCOMM
+USER!#201      all   SETCOMMSTATE
+USER!#202      all   GETCOMMSTATE
+USER!#203      all   GETCOMMERROR
+USER!#204      all   READCOMM
+USER!#205      all   WRITECOMM
+USER!#206      all   TRANSMITCOMMCHAR
+USER!#207      all   CLOSECOMM
+USER!#208      all   SETCOMMEVENTMASK
+USER!#209      all   GETCOMMEVENTMASK
+USER!#210      all   SETCOMMBREAK
+USER!#211      all   CLEARCOMMBREAK
+USER!#212      all   UNGETCOMMCHAR
+USER!#213      all   BUILDCOMMDCB
+USER!#214      all   ESCAPECOMMFUNCTION
+USER!#215      all   FLUSHCOMM
+USER!#420      all   _wsprintf
+USER!#471      all   LSTRCMPI

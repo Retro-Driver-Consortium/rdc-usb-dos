@@ -1,0 +1,30 @@
+Drive letters (first D:)
+  D:  fixed  disk0 part 1  start 63  31 MB  type 06  "STICK      "
+  E:  slot   empty
+  F:  slot   disk1 part 0  start 2048  200 MB  type 0C  "NO NAME    " read-only
+Drive letters (first Z:)
+  Z:  fixed  disk0 part 1  start 63  31 MB  type 06  "STICK      "
+Drive letters (first E:)
+retlen 40000 of 32768: 24, note 3
+(units: the answer's length is past the buffer; read up to it)
+(units: more than this tool shows; the first 24 shown)
+30 units: 24, note 2
+(units: more than this tool shows; the first 24 shown)
+2 disks and 50 bytes: 2, note 4
+(disks: the answer ends inside an entry; read up to the last whole one)
+30 disks: 24, note 2
+(disks: more than this tool shows; the first 24 shown)
+Disks managed by the driver
+  disk0  ?     QEMU QEMU HARDDISK 0              31 MB   512-byte sectors
+         serial 1-0000:00:01.2-1
+         read 0 / written 0 sectors, 0 errors, drives D:
+  disk1  ?     QEMU QEMU HARDDISK 1              62 MB   512-byte sectors  (also BIOS disk)
+         read 100 / written 0 sectors, 0 errors, drives E:
+  disk2  ?     QEMU QEMU HARDDISK 2              94 MB   512-byte sectors  (no medium)
+         read 200 / written 0 sectors, 0 errors, drives F:
+  disk3  USB   QEMU QEMU HARDDISK 3            1000 MB  4096-byte sectors
+         read 300 / written 0 sectors, 0 errors
+  disk4  ?     QEMU QEMU HARDDISK 4         2097308 MB   512-byte sectors
+         read 400 / written 0 sectors, 0 errors
+  disk5  ?     QEMU QEMU HARDDISK 5             188 MB   512-byte sectors
+         read 500 / written 0 sectors, 0 errors, drives G: H: I: J: K: L: M: N: O: P:

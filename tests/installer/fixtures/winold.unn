@@ -1,0 +1,3 @@
+[windows]
+load=nwpopup.exe clock.exe
+run=

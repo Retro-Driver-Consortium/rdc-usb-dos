@@ -1,0 +1,24 @@
+boot E:, the driver's, its device, no BIOS map             boot
+boot E:, the driver's, another device, no BIOS map         pass
+boot D: through the BIOS, masks known, its device          boot
+boot D: through the BIOS, masks known, another BIOS disk   pass
+boot D: through the BIOS, masks known, a stick             pass
+boot C: from 80h, masks known                              pass
+boot Z:, in no mask, masks known                           pass
+FreeDOS's flag clear: a served BIOS disk                   maybe
+FreeDOS's flag clear: the other served BIOS disk           maybe
+FreeDOS's flag clear: a stick that is not one              pass
+an older minor's 72 bytes: a served BIOS disk              maybe
+an older minor's 72 bytes: a stick                         pass
+108 bytes under minor 2: a served BIOS disk                maybe
+3305h failed: a stick with the driver's letter             noboot
+3305h failed: any device                                   noboot
+3305h past Z:                                              noboot
+BIOS map failed, boot not the driver's: a stick            nomap
+BIOS map of 7 bytes, short of disk[]: a stick              nomap
+BIOS map of 8 bytes: disk[] only, a served BIOS disk       maybe
+pass: 
+boot: it holds the drive DOS started from
+noboot: the drive DOS started from is not known (INT 21h 3305h failed)
+nomap: the boot disk could not be told apart (RDCU_FN_BIOSMAP failed)
+maybe: it is a BIOS disk, and DOS's drives on the BIOS disks are not known

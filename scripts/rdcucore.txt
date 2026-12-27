@@ -1,0 +1,6 @@
+# DOS contract source patterns in link order (design record 0010).
+src/common/*.c
+src/uhci/hcuhci.c
+src/ohci/hcohci.c
+src/ehci/hcehci.c
+src/xhci/*.c

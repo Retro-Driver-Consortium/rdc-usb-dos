@@ -1,0 +1,25 @@
+# The import list of WINSOUND.DRV, the Windows 3.1 sound driver of the candidate, an NE module
+# (roadmap task 0.13, question 17), read by scripts/check-imports.py. Drafted with `check-imports.py --report` from the image
+# scripts/build.ps1 builds from candidate/winusb with WINUSB_SRC set: it uses exactly
+# these 17 rows. A DRAFT for the maintainers: which of these each system provides is
+# not read here.
+# Each row an import, MODULE!#ordinal; the name is the one Open Watcom 2's import
+# library (lib286/win) gives that ordinal, or the link's own import line.
+
+KERNEL!#128     all   GETPRIVATEPROFILESTRING (windows.lib)
+KERNEL!#129     all   WRITEPRIVATEPROFILESTRING (windows.lib)
+KERNEL!#132     all   GETWINFLAGS (windows.lib)
+KERNEL!#184     all   GLOBALDOSALLOC (windows.lib)
+KERNEL!#185     all   GLOBALDOSFREE (windows.lib)
+KERNEL!#191     all   GLOBALPAGELOCK (windows.lib)
+KERNEL!#192     all   GLOBALPAGEUNLOCK (windows.lib)
+KERNEL!#47      all   GETMODULEHANDLE (windows.lib)
+KERNEL!#50      all   GETPROCADDRESS (windows.lib)
+KERNEL!#90      all   LSTRLEN (windows.lib)
+MMSYSTEM!#31    all   DRIVERCALLBACK (mmsystem.lib)
+MMSYSTEM!#602   all   TIMESETEVENT (mmsystem.lib)
+MMSYSTEM!#603   all   TIMEKILLEVENT (mmsystem.lib)
+MMSYSTEM!#605   all   TIMEBEGINPERIOD (mmsystem.lib)
+MMSYSTEM!#606   all   TIMEENDPERIOD (mmsystem.lib)
+USER!#420       all   _WSPRINTF (windows.lib)
+USER!#430       all   LSTRCMP (windows.lib)

@@ -1,0 +1,176 @@
+-- info, state 0
+RDCUDOS 0.1.0.0
+  Interface version     0.3
+  Core contract         1.4
+  rdc-usb-core          101112131415161718191a1b1c1d1e1f20212223
+  rdc-usb-class-drivers a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3
+  State                 serving
+  Switches              /NOHID /NOXHCI /D /NORTCCHK /MULTITT
+  Controllers           2 served, 1 not running
+  USB devices           5, of them 1 keyboard(s) and 2 pointing device(s)
+  Disks                 2, drive letters 4 from D:, CD drives 1
+  Memory pool           1205 KB free, up 98 s
+-- info, state 1
+RDCUDOS 0.1.0.0
+  Interface version     0.3
+  Core contract         1.4
+  rdc-usb-core          101112131415161718191a1b1c1d1e1f20212223
+  rdc-usb-class-drivers a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3
+  State                 the USB controllers are with Windows
+  Switches              /NOHID /NOXHCI /D /NORTCCHK /MULTITT
+  Controllers           2 served, 1 not running
+  USB devices           5, of them 1 keyboard(s) and 2 pointing device(s)
+  Disks                 2, drive letters 4 from D:, CD drives 1
+  Memory pool           1205 KB free, up 98 s
+-- info, state 2
+RDCUDOS 0.1.0.0
+  Interface version     0.3
+  Core contract         1.4
+  rdc-usb-core          101112131415161718191a1b1c1d1e1f20212223
+  rdc-usb-class-drivers a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3
+  State                 standing aside under a memory manager started after it
+  Switches              /NOHID /NOXHCI /D /NORTCCHK /MULTITT
+  Controllers           2 served, 1 not running
+  USB devices           5, of them 1 keyboard(s) and 2 pointing device(s)
+  Disks                 2, drive letters 4 from D:, CD drives 1
+  Memory pool           1205 KB free, up 98 s
+-- info, state 3
+RDCUDOS 0.1.0.0
+  Interface version     0.3
+  Core contract         1.4
+  rdc-usb-core          101112131415161718191a1b1c1d1e1f20212223
+  rdc-usb-class-drivers a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3
+  State                 no USB controller served
+  Switches              /NOHID /NOXHCI /D /NORTCCHK /MULTITT
+  Controllers           2 served, 1 not running
+  USB devices           5, of them 1 keyboard(s) and 2 pointing device(s)
+  Disks                 2, drive letters 4 from D:, CD drives 1
+  Memory pool           1205 KB free, up 98 s
+-- info, state 4
+RDCUDOS 0.1.0.0
+  Interface version     0.3
+  Core contract         1.4
+  rdc-usb-core          101112131415161718191a1b1c1d1e1f20212223
+  rdc-usb-class-drivers a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3
+  State                 state not known
+  Switches              /NOHID /NOXHCI /D /NORTCCHK /MULTITT
+  Controllers           2 served, 1 not running
+  USB devices           5, of them 1 keyboard(s) and 2 pointing device(s)
+  Disks                 2, drive letters 4 from D:, CD drives 1
+  Memory pool           1205 KB free, up 98 s
+-- info of interface 0.1, no switches, no build string
+(no build string)
+  Interface version     0.3
+  Core contract         1.4
+  rdc-usb-core          101112131415161718191a1b1c1d1e1f20212223
+  rdc-usb-class-drivers a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3
+  State                 serving
+  Switches              none
+  Controllers           2 served, 1 not running
+  USB devices           5, of them 1 keyboard(s) and 2 pointing device(s)
+  Disks                 2, drive letters 4 from D:
+  Memory pool           1205 KB free, up 98 s
+-- info answered short
+The driver's status was answered short (60 bytes).
+-- controllers, each state and one not known
+USB controllers on PCI
+  UHCI 8086:7020 at 00:03.0, IRQ 9, 2 ports, served
+       registers FEBF0000
+  OHCI 8086:7021 at 01:03.1, IRQ 10, 3 ports, left by a switch
+       registers FEBF1000, companion of controller 3
+  EHCI 8086:7022 at 02:03.2, IRQ 11, 4 ports, left to another driver
+       registers FEBF2000
+  xHCI 8086:7023 at 03:03.3, polled, 5 ports, left to the BIOS
+       registers FEBF3000
+  UHCI 8086:7024 at 04:03.4, IRQ 10, 6 ports, registers above 4 GB, not served
+       registers 00000010FEBF4000
+  OHCI 8086:7025 at 05:03.5, IRQ 11, 7 ports, failed
+       registers FEBF5000
+  EHCI 8086:7026 at 06:03.6, polled, 8 ports, kept off
+       registers FEBF6000
+  xHCI 8086:7027 at 07:03.7, polled, not taken
+       registers FEBF7000
+  UHCI 8086:7028 at 08:03.0, IRQ 15, 10 ports, stopped
+       registers FEBF8000
+  OHCI 8086:7029 at 09:03.1, IRQ 9, 11 ports, state not known
+       registers FEBF9000
+-- no controller
+USB controllers on PCI
+  none
+-- controllers left, each why
+USB controllers on PCI
+  UHCI 8086:2930 at 00:1D.0, polled, left by a switch
+       registers FEBF0000
+  OHCI 8086:2931 at 00:1D.1, polled, left by a switch (/NOHC)
+       registers FEBF0100
+  EHCI 8086:2932 at 00:1D.2, polled, left by a switch (not named by /HC)
+       registers FEBF0200
+  xHCI 8086:2933 at 00:1D.3, polled, left by a switch
+       registers FEBF0300
+  UHCI 8086:2934 at 00:1D.4, polled, left by a switch (/HC or /NOHC cannot be read)
+       registers FEBF0400
+  OHCI 8086:2935 at 00:1D.5, polled, left by a switch (/NOMSC, the BIOS's USB disk)
+       registers FEBF0500
+  EHCI 8086:2936 at 00:1D.6, polled, left by a switch (/NOEHCI)
+       registers FEBF0600
+  xHCI 8086:2937 at 00:1D.7, polled, left by a switch
+       registers FEBF0700
+  UHCI 8086:2938 at 00:1D.0, polled, left to another driver
+       registers FEBF0800
+  OHCI 8086:2939 at 00:1D.1, polled, left to another driver
+       registers FEBF0900
+  EHCI 8086:293A at 00:1D.2, polled, served
+       registers FEBF0A00
+  xHCI 8086:293B at 00:1D.3, polled, left to the BIOS
+       registers FEBF0B00
+  UHCI 8086:293C at 00:1D.4, polled, left by a switch (/NOUHCI)
+       registers FEBF0C00
+  OHCI 8086:293D at 00:1D.5, polled, left by a switch (/NOOHCI)
+       registers FEBF0D00, companion of controller 15
+  EHCI 8086:293E at 00:1D.6, polled, left by a switch (/NOEHCI)
+       registers FEBF0E00
+  xHCI 8086:293F at 00:1D.7, polled, left by a switch (/NOXHCI)
+       registers FEBF0F00
+-- BIOS disks, the masks known
+BIOS disks this driver serves
+  81h  disk0, 31 MB, DOS drives D: E:
+  82h  disk2, 2097152 MB, DOS drives none
+-- the flag clear (FreeDOS)
+BIOS disks this driver serves
+  81h  disk0, 31 MB
+  82h  disk2, 2097152 MB
+  (the DOS drives mounted from them are not known)
+-- interface 0.2's answer of 72 bytes
+BIOS disks this driver serves
+  81h  disk0, 31 MB
+  82h  disk2, 2097152 MB
+  (the DOS drives mounted from them are not known)
+-- no BIOS disk served
+BIOS disks this driver serves
+  none
+-- input devices
+USB input devices: 1 keyboard(s), 2 pointing device(s)
+  [  1] keyboard 
+  [  4] mouse 
+  [  7] keyboard tablet 
+  Pointer speed:  150 percent
+  Lock keys:      Scroll Lock off, Num Lock on, Caps Lock off
+  Wheel:          taken by a program (INT 33h or the wheel helper)
+  Pointer read by: the INT 33h provider
+  /NOKBC given: nothing is sent through the keyboard controller
+-- input devices, answered up to the second device
+USB input devices: 1 keyboard(s), 2 pointing device(s)
+  [  1] keyboard 
+  [  4] mouse 
+  Pointer speed:  150 percent
+  Lock keys:      Scroll Lock off, Num Lock on, Caps Lock off
+  Wheel:          taken by a program (INT 33h or the wheel helper)
+  Pointer read by: the INT 33h provider
+  /NOKBC given: nothing is sent through the keyboard controller
+-- input, none, answered short
+USB input devices: 0 keyboard(s), 0 pointing device(s)
+  Pointer speed:  0 percent
+  Lock keys:      Scroll Lock off, Num Lock off, Caps Lock off
+  Wheel:          sent as cursor keys
+  Pointer read by: nothing yet
+The input devices were answered short (4 bytes).

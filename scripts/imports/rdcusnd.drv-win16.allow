@@ -1,0 +1,27 @@
+# The import list of RDCUSND.DRV, the Windows 3.1 and Windows 3.0 with the Multimedia
+# Extensions sound driver of standard mode (design record 0035, section 6, step S5), an NE
+# module (roadmap task 0.13, question 17), read by scripts/check-imports.py. Drafted from
+# the list of WINUSB's WINSOUND.DRV (winsound.drv-win16.allow) less LSTRCMP and the profile
+# writes its SYSTEM.INI volumes used (GETPRIVATEPROFILESTRING reads the mixer's saved settings),
+# plus SYSTEM's clock in place of MMSYSTEM's timeGetTime; the built image's own list is to be
+# read with `check-imports.py --report` and this one replaced.
+# A DRAFT for the maintainers: which of these each system provides is not read here.
+# Each row an import, MODULE!#ordinal; the name is the one Open Watcom 2's import
+# library (lib286/win) gives that ordinal, or the link's own import line.
+
+KERNEL!#128     all   GETPRIVATEPROFILESTRING (windows.lib): the mixer settings kept in SYSTEM.INI
+KERNEL!#132     all   GETWINFLAGS (windows.lib)
+KERNEL!#184     all   GLOBALDOSALLOC (windows.lib)
+KERNEL!#185     all   GLOBALDOSFREE (windows.lib)
+KERNEL!#191     all   GLOBALPAGELOCK (windows.lib)
+KERNEL!#192     all   GLOBALPAGEUNLOCK (windows.lib)
+KERNEL!#47      all   GETMODULEHANDLE (windows.lib)
+KERNEL!#50      all   GETPROCADDRESS (windows.lib)
+KERNEL!#90      all   LSTRLEN (windows.lib)
+SYSTEM!#6       all   GETSYSTEMMSECCOUNT, imported by name and ordinal in the link (scripts/build.ps1, RDCUSND.DRV)
+MMSYSTEM!#31    all   DRIVERCALLBACK (mmsystem.lib)
+MMSYSTEM!#602   all   TIMESETEVENT (mmsystem.lib)
+MMSYSTEM!#603   all   TIMEKILLEVENT (mmsystem.lib)
+MMSYSTEM!#605   all   TIMEBEGINPERIOD (mmsystem.lib)
+MMSYSTEM!#606   all   TIMEENDPERIOD (mmsystem.lib)
+USER!#420       all   _WSPRINTF (windows.lib)

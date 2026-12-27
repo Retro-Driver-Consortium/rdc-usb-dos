@@ -1,0 +1,96 @@
+-- SuperSpeedPlus BOS
+BOS descriptor
+  wTotalLength         42
+  bNumDeviceCaps       3
+  0000: 05 0F 2A 00 03
+USB 2.0 extension capability
+  bmAttributes         0x00000002 (LPM)
+  0000: 07 10 02 02 00 00 00
+SuperSpeed capability
+  bmAttributes         0x00
+  wSpeedsSupported     0x000E (full high 5 Gbit/s)
+  bFunctionalitySupport 1
+  bU1DevExitLat        10 us
+  wU2DevExitLat        2047 us
+  0000: 0A 10 03 00 0E 00 01 0A FF 07
+SuperSpeedPlus capability
+  bmAttributes         0x00000001 (2 sublink speed attributes)
+  wFunctionalitySupport 0x1100 (minimum id 0, rx lanes 1, tx lanes 1)
+    sublink speed id 0: 10 Gbit/s, symmetric, SuperSpeedPlus
+    sublink speed id 0: 10 Gbit/s, symmetric (transmit), SuperSpeedPlus
+  0000: 14 10 0A 00 01 00 00 00 00 11 00 00 30 40 0A 00
+  0010: B0 40 0A 00
+-- interface associations
+Configuration descriptor
+  wTotalLength         25
+  bNumInterfaces       2
+  bConfigurationValue  1
+  iConfiguration       0
+  bmAttributes         0x80 (bus-powered)
+  bMaxPower            50 (units of 2 mA, 8 mA at SuperSpeed)
+  0000: 09 02 19 00 02 01 00 80 32
+Interface association descriptor
+  bFirstInterface      0
+  bInterfaceCount      2
+  bFunctionClass       0x0E (Video)
+  bFunctionSubClass    0x03
+  bFunctionProtocol    0x00
+  iFunction            5
+  0000: 08 0B 00 02 0E 03 00 05
+Interface association descriptor
+  bFirstInterface      2
+  bInterfaceCount      2
+  bFunctionClass       0x01 (Audio)
+  bFunctionSubClass    0x00
+  bFunctionProtocol    0x20
+  iFunction            0
+  0000: 08 0B 02 02 01 00 20 00
+-- a length of 0
+Configuration descriptor
+  wTotalLength         12
+  bNumInterfaces       1
+  bConfigurationValue  1
+  iConfiguration       0
+  bmAttributes         0x80 (bus-powered)
+  bMaxPower            250 (units of 2 mA, 8 mA at SuperSpeed)
+  0000: 09 02 0C 00 01 01 00 80 FA
+Malformed descriptor at offset 9 (length 0)
+  0000: 00 04 00
+-- a length of 2
+Configuration descriptor
+  wTotalLength         12
+  bNumInterfaces       1
+  bConfigurationValue  1
+  iConfiguration       0
+  bmAttributes         0x80 (bus-powered)
+  bMaxPower            250 (units of 2 mA, 8 mA at SuperSpeed)
+  0000: 09 02 0C 00 01 01 00 80 FA
+Descriptor of type 0x44
+  0000: 02 44
+1 bytes at offset 11: too short for a descriptor
+  0000: 00
+-- a length past the end
+Configuration descriptor
+  wTotalLength         12
+  bNumInterfaces       1
+  bConfigurationValue  1
+  iConfiguration       0
+  bmAttributes         0x80 (bus-powered)
+  bMaxPower            250 (units of 2 mA, 8 mA at SuperSpeed)
+  0000: 09 02 0C 00 01 01 00 80 FA
+Malformed descriptor at offset 9 (length 9)
+  0000: 09 44 00
+-- a companion after no endpoint
+Configuration descriptor
+  wTotalLength         15
+  bNumInterfaces       1
+  bConfigurationValue  1
+  iConfiguration       0
+  bmAttributes         0x80 (bus-powered)
+  bMaxPower            250 (units of 2 mA, 8 mA at SuperSpeed)
+  0000: 09 02 0F 00 01 01 00 80 FA
+SuperSpeed endpoint companion descriptor
+  bMaxBurst            3
+  bmAttributes         0x05 (not after an endpoint)
+  wBytesPerInterval    1024
+  0000: 06 30 03 05 00 04

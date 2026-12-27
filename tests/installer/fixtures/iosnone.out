@@ -1,0 +1,5 @@
+[SafeList]
+RDCUDOS.SYS	; RDC USB DOS driver: gives the USB controllers to Windows at its start
+[Other]
+RDCUDOS.SYS
+x=1

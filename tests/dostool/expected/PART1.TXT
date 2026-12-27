@@ -1,0 +1,25 @@
+-- MBR: FAT12, FAT16, FAT32 and three logical drives; D: and E: the driver's
+Partition table: MBR, disk signature 12345678
+  1     FAT12, 3961 clusters of 512 bytes
+       label "FLOPPY"
+       1 MB, start 63
+       type 01 FAT12, active
+  2  D: FAT16, 24941 clusters of 2 KB
+       label "SIXTEEN"
+       48 MB, start 4096
+       type 06 FAT16
+  3     FAT32, 249496 clusters of 4 KB
+       label "THIRTYTWO"
+       976 MB, start 110000
+       type 0C FAT32 (LBA)
+  extended partition at 2200000
+  5     FAT16, 24941 clusters of 2 KB
+       43 MB, start 2200063
+       type 06 FAT16 (logical)
+  6  E: FAT16, 24941 clusters of 2 KB
+       label "LOGICAL2"
+       43 MB, start 2300063
+       type 06 FAT16 (logical)
+  7     FAT16, 24941 clusters of 2 KB
+       43 MB, start 2400063
+       type 06 FAT16 (logical)

@@ -1,0 +1,56 @@
+# Windows 3.1x enhanced link (record 0010, sections 19.6.2, 20.2, 21 and 22).
+VXD!0001.0000 all VMM Get_VMM_Version
+VXD!0001.0003 all VMM Get_Sys_VM_Handle
+VXD!0001.0005 all VMM Validate_VM_Handle, before a forwarded disk request is answered (record 0010, section 21)
+VXD!0001.000B all VMM Allocate_V86_Call_Back, the entry of the forwarded disk requests
+VXD!0001.000E all VMM Schedule_Global_Event
+VXD!0001.0012 all VMM Cancel_Global_Event
+VXD!0001.001F all VMM Begin_Critical_Section, around one forwarded request
+VXD!0001.0020 all VMM End_Critical_Section, its end
+VXD!0001.003C all VMM Set_Global_Time_Out
+VXD!0001.003E all VMM Cancel_Time_Out
+VXD!0001.003F all VMM Get_System_Time
+VXD!0001.0053 all VMM _PageAllocate
+VXD!0001.0055 all VMM _PageFree
+VXD!0001.005A all VMM _GetFreePageCount
+VXD!0001.0063 all VMM _LinPageLock, a ring a program keeps (record 0010, section 23)
+VXD!0001.0064 all VMM _LinPageUnLock
+VXD!0001.006C all VMM _MapPhysToLinear
+VXD!0001.0014 all VMM Call_Priority_VM_Event, the System VM mouse callback (record 0010, section 22.10)
+VXD!0001.0015 all VMM Cancel_Priority_VM_Event, its cancellation at exit
+VXD!0001.0048 all VMM Simulate_Far_Call, the callback's far call
+VXD!0001.004A all VMM Simulate_Far_Ret, the forwarded call's return
+VXD!0001.0083 all VMM Begin_Nest_Exec, the callback's nested execution
+VXD!0001.0085 all VMM Resume_Exec, the callback run
+VXD!0001.0086 all VMM End_Nest_Exec, the nest ended
+VXD!0001.0089 all VMM Set_V86_Exec_Mode, an event entered in V86 restored
+VXD!0001.008A all VMM Set_PM_Exec_Mode, an event entered in V86 switched first
+VXD!0001.008D all VMM Save_Client_State, the frame saved before the nest
+VXD!0001.008E all VMM Restore_Client_State, the frame restored after it
+VXD!0003.0001 all VPICD VPICD_Virtualize_IRQ, a USB controller's exclusive line under /IRQ (record 0010, section 22.11)
+VXD!0003.0004 all VPICD VPICD_Phys_EOI, the end of each of its interrupts
+VXD!0003.0008 all VPICD VPICD_Physically_Mask, the line closed before the start, at a limit and at the stop
+VXD!0003.0009 all VPICD VPICD_Physically_Unmask, the line open once its controllers started
+VXD!0003.000B all VPICD VPICD_Get_IRQ_Complete_Status
+VXD!0005.0007 all VTD VTD_Get_Real_Time, Windows 3.1x
+VXD!000C.0002 all VMD VMD_Get_Mouse_Owner, the mouse focus for the DOS mailbox
+VXD!000D.0007 all VKD VKD_Force_Keys, the keyboard's set-1 bytes
+VXD!000D.0008 all VKD VKD_Get_Kbd_Owner, the focus VM for the lock lights
+# False matches in the pinned controller objects (record 0010, section 22): SCAN unit, proof bytes, reason.
+VXD!028B.138B all SCAN usbxfer 80CD208B138B02 UsbClearHalt_: 80 CD 20 is OR CH,20h; 8B 13 and 8B 02 are MOVs.
+VXD!5488.6A09 all SCAN rdcuauct 83CD2009EA88542418 RdcuUacCtlSetup_: 83 CD 20 is OR EBP,20h; 09 EA is OR EDX,EBP; 88 54 24 18 is MOV [ESP+18h],DL.
+VXD!7C83.7FF9 all SCAN xhci_poller E8CD20F9FF837C242C00 HcdPollPortsBusy_: E8 CD 20 F9 FF is CALL RdcuSvcStageUnlock_, backward; 83 7C 24 2C 00 is CMP DWORD [ESP+2Ch],0.
+VXD!81C7.7FFC all SCAN xhci_xferio E8CD20FCFFC781D473030000000000 E8 CD 20 FC FF is CALL rel32; C7 81 begins MOV.
+VXD!C389.7FF6 all SCAN xhci_staging E8CD20F6FF89C3 XhciStageDrain_: E8 CD 20 F6 FF is CALL RdcuSvcStageLock_, backward; 89 C3 is MOV EBX,EAX.
+VXD!C289.7FFE all SCAN usbxfer E8CD20FEFF89C2 E8 CD 20 FE FF is CALL rel32; 89 C2 is MOV EDX,EAX.
+VXD!D189.0000 all SCAN rdcublk E8CD20000089D1 E8 CD 20 00 00 is CALL rel32; 89 D1 is MOV ECX,EDX.
+VXD!F089.0000 all SCAN rdcudev E8CD20000089F0 UsbXferHold_: E8 CD 20 00 00 is CALL RdcuKeptHold_, 20CDh ahead; 89 F0 is MOV EAX,ESI.
+VXD!0001.0001 all VMM Get_Cur_VM_Handle, the exit flush of DOS caches
+VXD!0001.0041 all VMM Hook_V86_Int_Chain, INT 24h during the exit flush
+VXD!0001.0082 all VMM Begin_Nest_V86_Exec, the exit flush
+VXD!0001.0084 all VMM Exec_Int, the exit flush
+VXD!0015.0004 all DOSMGR DOSMGR_Get_IndosPtr, the exit flush asks whether DOS may be called
+VXD!0015.0008 all DOSMGR DOSMGR_Get_DOS_Crit_Status, the same
+VXD!0001.003B all VMM Get_Next_VM_Handle, every machine's file tables before a removal (record 0010, section 24.4)
+VXD!0001.00B3 all VMM Get_Profile_String, PagingDrive= for a removal's refusal
+VXD!0001.00B6 all VMM Get_Exec_Path, the Windows drive for a removal's refusal

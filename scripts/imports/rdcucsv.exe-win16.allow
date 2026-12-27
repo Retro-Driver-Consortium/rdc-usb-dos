@@ -1,0 +1,8 @@
+# Win16 task startup and module discovery (design record 0016, section 14.5).
+KERNEL!#3      all   GETVERSION
+KERNEL!#30     all   WAITEVENT
+KERNEL!#47     all   GETMODULEHANDLE
+KERNEL!#49     all   GETMODULEFILENAME
+KERNEL!#50     all   GETPROCADDRESS
+KERNEL!#91     all   INITTASK
+USER!#5        all   INITAPP

@@ -1,0 +1,9 @@
+# The admission gate of the enhanced-mode images (design record 0010, section 20.9).
+# One row per image: its file name, the VMM version its link targets, its state and
+# the roadmap reading tasks that must all be ticked before the state may be open.
+# Production admission stays closed under question 1127 until those readings are
+# accepted. scripts/rdcu-package.py --gate and --release check this file against
+# docs/roadmap.md and the built out folder; Setup installs no image whose row is closed.
+
+RDCUENH.386  030A  open    7.2-R 7.3-R 7.4-R 7.5-R 7.6-R 7.9-R
+RDCUW30.386  0300  open    7.2-R 7.3-R 7.4-R 7.5-R 7.6-R 7.9-R 7.13-R

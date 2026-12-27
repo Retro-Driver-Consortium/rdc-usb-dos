@@ -1,0 +1,24 @@
+# RDCUTIM.EXE, COMM timing probe (design record 0016, section 14.13).
+KERNEL!#3       all   GETVERSION
+KERNEL!#30      all   WAITEVENT
+KERNEL!#49      all   GETMODULEFILENAME
+KERNEL!#81      all   _LCLOSE
+KERNEL!#83      all   _LCREAT
+KERNEL!#86      all   _LWRITE
+KERNEL!#90      all   LSTRLEN
+KERNEL!#91      all   INITTASK
+KERNEL!#132     all   GETWINFLAGS
+SYSTEM!#2       all   CREATESYSTEMTIMER
+SYSTEM!#3       all   KILLSYSTEMTIMER
+USER!#5         all   INITAPP
+USER!#7         all   EXITWINDOWS
+USER!#10        all   SETTIMER
+USER!#12        all   KILLTIMER
+USER!#41        all   CREATEWINDOW
+USER!#53        all   DESTROYWINDOW
+USER!#57        all   REGISTERCLASS
+USER!#107       all   DEFWINDOWPROC
+USER!#109       all   PEEKMESSAGE
+USER!#110       all   POSTMESSAGE
+USER!#114       all   DISPATCHMESSAGE
+USER!#420       all   _WSPRINTF

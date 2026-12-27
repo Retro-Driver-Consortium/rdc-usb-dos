@@ -1,0 +1,95 @@
+{
+  "about": "WINUSB 1.4-pre's files that Phases 8, 9 and 14 adapt, brought in as they stand as the second unadapted candidate, candidate/winusb-1.4-pre, the snapshot's src tree kept as it is: nothing renamed, split or restructured, and nothing changed on arrival. The snapshot is not a git checkout and has no commit, so each source file is pinned by its SHA-256 in source_files, and its manifest row holds the same value; the snapshot's files are ASCII with CRLF and the copies are byte for byte. Not in it: the rest of the snapshot, its files that name GPL-2.0-only among them (design record 0013, section 8), its icons and cursors and its bin folder. The files here are for Phases 8, 9 and 14; candidate/winusb-1.4-pre/README.md gives the reason for each, and the files of Phase 15 arrive by their own map.",
+  "source_project": "WINUSB 1.4-pre, the snapshot design record 0013 names",
+  "source_env": "RDCU_WINUSB14PRE",
+  "dest": "candidate/winusb-1.4-pre",
+  "manifest": "candidate/winusb-1.4-pre/ARRIVAL.tsv",
+  "source_files": {
+    "src/dos/winstor.asm": "277f5414891a80828c2f5430ae0524eff49812cc96e7d9c799bc9e37f302cf9b",
+    "src/inc/winapi.h": "28db0eb19e2bf4cb089ca10a32725788eddf7e0dd5b628b8870965f6605bf870",
+    "src/tools/audtest.c": "25ff43a2e43934aec5d423cfa0d53e2c18e87728b9bd060dd27ddcd3932667b7",
+    "src/tools/wininfo.c": "a4f8e8e43070da4fbb11eb0b264df4b8aff9ad0e42072ea2817ae3d5c5ca05aa",
+    "src/win/camjpeg.c": "1e69a9b6814fc9115424d59c528da4581275af78cb14a07add52b898a762328b",
+    "src/win/camjpeg.h": "b827d3c6280c274d4cc116b64563029f107f431397257b4973e1902dddced5a0",
+    "src/win/winbeep.c": "b95c03f0e1dd801932887768e1669f14b2f08ff710db33a974057bdce27f28c2",
+    "src/win/wincam.c": "e6535b8fad94543d4742aee381d266d7fae98b3dcc11f26f4d1ebd9142110303",
+    "src/win/wincam.rc": "fb1f6740aa853457962d61d3b9c7beb38698348cc301080bd3dbcbf22a3d53d3",
+    "src/win/wincomm.c": "3b950dae51e8b60d28136a89f990b917973c475eb5d631e8f5b07808a97d8787",
+    "src/win/winmix.c": "3e47954fbd58218709195fb451f43c15cdfd584ec9952d4fe02cb42e531fffbe",
+    "src/win/winmix.rc": "8cd281df814f196c5c8a82933965cf11862f34c5592fe797bf28ffa705c32489",
+    "src/win/winsndlb.asm": "ab4d5915449751ab385c01aa7578f3d14e0568deb843d9a494337287548e5fbb",
+    "src/win/winsound.c": "bf5f05695c7503ea2ba17345d048ad7c1889856c3ec964d2f1fca47bfd7620af"
+  },
+  "files": [
+    {
+      "source": "src/dos/winstor.asm",
+      "dest": "dos/winstor.asm",
+      "record": "record 0001, section 2.2 (proposed): src/dos; Phase 14, task 14.3 (its serial ports and INT 14h)"
+    },
+    {
+      "source": "src/inc/winapi.h",
+      "dest": "inc/winapi.h",
+      "record": "record 0001, section 2.2 (proposed): src/include; Phases 8, 9 and 14 (the interface's function codes and structures)"
+    },
+    {
+      "source": "src/tools/audtest.c",
+      "dest": "tools/audtest.c",
+      "record": "record 0001, section 2.2 (proposed): src/dostools; Phase 8, task 8.7 (the sound test program; record 0035, step S4b, scripts/arrival/atst-ranges.json, src/dostools/rdcuatst.c and rdcuatc.c)"
+    },
+    {
+      "source": "src/tools/wininfo.c",
+      "dest": "tools/wininfo.c",
+      "record": "record 0012, sections 2 to 9 (the DOS tool); Phase 14, task 14.8"
+    },
+    {
+      "source": "src/win/camjpeg.c",
+      "dest": "win/camjpeg.c",
+      "record": "record 0001, section 2.2 (proposed): src/wintools; Phase 9, task 9.2 (the camera program)"
+    },
+    {
+      "source": "src/win/camjpeg.h",
+      "dest": "win/camjpeg.h",
+      "record": "record 0001, section 2.2 (proposed): src/wintools; Phase 9, task 9.2 (the camera program)"
+    },
+    {
+      "source": "src/win/winbeep.c",
+      "dest": "win/winbeep.c",
+      "record": "record 0001, section 2.2 (proposed): src/sound; Phase 8, task 8.6 (the beep driver)"
+    },
+    {
+      "source": "src/win/wincam.c",
+      "dest": "win/wincam.c",
+      "record": "record 0001, section 2.2 (proposed): src/wintools; Phase 9, task 9.2 (the camera program)"
+    },
+    {
+      "source": "src/win/wincam.rc",
+      "dest": "win/wincam.rc",
+      "record": "record 0001, section 2.2 (proposed): src/wintools; Phase 9, task 9.2 (the camera program)"
+    },
+    {
+      "source": "src/win/wincomm.c",
+      "dest": "win/wincomm.c",
+      "record": "record 0016, section 5 (proposed): src/comm; Phase 14, task 14.6 (the communications driver)"
+    },
+    {
+      "source": "src/win/winmix.c",
+      "dest": "win/winmix.c",
+      "record": "record 0001, section 2.2 (proposed): src/wintools; Phase 8, task 8.3 (the mixer program)"
+    },
+    {
+      "source": "src/win/winmix.rc",
+      "dest": "win/winmix.rc",
+      "record": "record 0001, section 2.2 (proposed): src/wintools; Phase 8, task 8.3 (the mixer program)"
+    },
+    {
+      "source": "src/win/winsndlb.asm",
+      "dest": "win/winsndlb.asm",
+      "record": "record 0001, section 2.2 (proposed): src/sound; Phase 8, task 8.3 (the sound driver)"
+    },
+    {
+      "source": "src/win/winsound.c",
+      "dest": "win/winsound.c",
+      "record": "record 0001, section 2.2 (proposed): src/sound; Phase 8, task 8.3 (the sound driver)"
+    }
+  ]
+}

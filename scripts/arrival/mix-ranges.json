@@ -1,0 +1,669 @@
+{
+  "about": "The source-range map of the mixer program RDCUMIX.EXE (design record 0035, section 6; step S7): every line of WINUSB 1.4-pre's src/win/winmix.c, named by its SHA-256 in source_files, placed once in src/wintools/rdcumix.c, and its src/win/winmix.rc left out (the speaker icon, a binary not tracked here; question 16); each range pinned by the SHA-1 of its lines' LF text; the edits the destination makes beyond its lines, each pinned and with its reason. WINUSB 1.4-pre is a snapshot, not a commit, so the files are read from a copy of it (--source-dir, else the environment variable RDCU_WINUSB14PRE) and each is held to its SHA-256 before its lines are read. Classes: A adapted into its destination; left-out not carried, its place naming why. Checked by dosranges.py --map scripts/arrival/mix-ranges.json, the C file by tokens.",
+  "source_project": "WINUSB 1.4-pre, the snapshot design record 0013 names",
+  "source_files": {
+    "src/win/winmix.c": "3e47954fbd58218709195fb451f43c15cdfd584ec9952d4fe02cb42e531fffbe",
+    "src/win/winmix.rc": "8cd281df814f196c5c8a82933965cf11862f34c5592fe797bf28ffa705c32489"
+  },
+  "source_env": "RDCU_WINUSB14PRE",
+  "sources": [
+    "src/win/winmix.c",
+    "src/win/winmix.rc"
+  ],
+  "programs": {
+    "mixer": [
+      "src/wintools/rdcumix.c",
+      "src/wintools/rdcumixc.c",
+      "src/dostools/rdcuacfg.c"
+    ]
+  },
+  "destinations": [
+    "src/wintools/rdcumix.c"
+  ],
+  "ranges": [
+    {
+      "source": "src/win/winmix.c",
+      "lines": [
+        1,
+        435
+      ],
+      "sha1": "4e409cf4da593120bedb60e61d0d2281d9ff56d3",
+      "what": "the mixer program whole: the head, the calls, the device list, the values, the settings and the window",
+      "class": "A",
+      "dest": "src/wintools/rdcumix.c",
+      "place": null
+    },
+    {
+      "source": "src/win/winmix.rc",
+      "lines": [
+        1,
+        1
+      ],
+      "sha1": "1e83c96db27af901f68cb4a2011eb2e952c5a312",
+      "what": "the icon line '1 ICON speaker.ico'",
+      "class": "left-out",
+      "dest": null,
+      "place": "WINUSB 1.4-pre's speaker.ico, a binary not tracked here (question 16); RDCUMIX.EXE has an icon of its own, drawn at build time by scripts/mkico.py"
+    }
+  ],
+  "edits": [
+    {
+      "dest": "src/wintools/rdcumix.c",
+      "kind": "replace",
+      "source": "src/win/winmix.c",
+      "lines": [
+        1,
+        3
+      ],
+      "sha1": "a7cc67be1ceeeaf73e39c34660c7c3bc3f0a2ada",
+      "reason": "This repository's head comment: the program, WINUSB 1.4-pre's file by its SHA-256 and this repository's range map (D3; record 0035, section 6); Every save after an accepted change asked with mix_call's bound on a busy driver, its failure said once and the save asked again on the timer until it goes through (rdcumixc.c's mix_save); the settings file's module named rdcusvol.c so that it stands beside the sound test program's rdcuacfg.c (design record 0035, sections 5 and 6)",
+      "text": "/* rdcumix.c - RDCUMIX.EXE: the sound devices' volumes and recording source\n   (master, wave, synthesizer, recording level, CD, line, and the source), on\n   Windows 3.0 in real and standard mode and Windows 3.1 in standard mode (design\n   record 0035, section 6). The mixer program, adapted from WINUSB 1.4-pre's\n   src/win/winmix.c (WINMIX.EXE), SHA-256\n   3e47954fbd58218709195fb451f43c15cdfd584ec9952d4fe02cb42e531fffbe, which\n   carries no notice of its own; its lines placed by scripts/arrival/mix-ranges.json.\n   Nothing of WINUSB 1.4-pre's speaker.ico is here (question 16): the program\n   has an icon of its own, drawn at build time by scripts/mkico.py.\n\n   The driver is reached as record 0006's mouse driver is (record 0007, section\n   3.3): INT 2Fh in real mode, DPMI function 0300h in standard mode, the request\n   and its buffer in conventional memory from GlobalDosAlloc; 386 enhanced mode's\n   VxD entry is left to release 2 (record 0035, section 10). A change is sent as\n   RDCU_FN_AUD_MIX, and the driver's saved records are then written whole to\n   RDCUSND.VOL in the form of record 0035, section 5 (question 834), the path\n   from RDCU_FN_AUD_VOLS 2 (rdcusvol.c); WINUSB writes SYSTEM.INI [winsound.drv]\n   instead, which here is 386 enhanced mode's. The controls' mappings and the\n   list's texts are rdcumixc.c, which the host test runs too. */"
+    },
+    {
+      "dest": "src/wintools/rdcumix.c",
+      "kind": "replace",
+      "source": "src/win/winmix.c",
+      "lines": [
+        5,
+        5
+      ],
+      "sha1": "b2ba4b0b176d55372e46f3e4b73c2e60ef792544",
+      "reason": "This repository's head comment: the program, WINUSB 1.4-pre's file by its SHA-256 and this repository's range map (D3; record 0035, section 6); Every save after an accepted change asked with mix_call's bound on a busy driver, its failure said once and the save asked again on the timer until it goes through (rdcumixc.c's mix_save); the settings file's module named rdcusvol.c so that it stands beside the sound test program's rdcuacfg.c (design record 0035, sections 5 and 6)",
+      "text": "#include <string.h>\n#include <stdio.h>\n#include <dos.h>\n#include <i86.h>\n#include \"rdcuapi.h\"\n#include \"rdcusini.h\"\n#include \"rdcumixc.h\"\n#include \"rdcusvol.h\"\n#include \"rdcutitl.h\""
+    },
+    {
+      "dest": "src/wintools/rdcumix.c",
+      "kind": "delete",
+      "source": "src/win/winmix.c",
+      "lines": [
+        7,
+        11
+      ],
+      "sha1": "ae592b4cd309f3a492c95eca19f01f28a410bfaa",
+      "reason": "This repository's headers: rdcuapi.h for the calls and rdcumixc.h and rdcuacfg.h for the pure parts; WINUSB's winapi.h is not here, and windows.h declares GlobalDosAlloc (record 0035, sections 2 and 5)"
+    },
+    {
+      "dest": "src/wintools/rdcumix.c",
+      "kind": "replace",
+      "source": "src/win/winmix.c",
+      "lines": [
+        19,
+        19
+      ],
+      "sha1": "54321147a5cbc42b50869fd48f31153ead2fc06e",
+      "reason": "This repository's names and bounds: one provider (no NCORE), the request and its buffer, and the bar's range shared with rdcumixc.h (record 0035, section 6)",
+      "text": "#define RANGE   MIX_RANGE\n#define DOSBUF  2048U           /* the request and its data, at offset 64 */"
+    },
+    {
+      "dest": "src/wintools/rdcumix.c",
+      "kind": "replace",
+      "source": "src/win/winmix.c",
+      "lines": [
+        22,
+        22
+      ],
+      "sha1": "d9adb290230c8866c5775fbdb9c8171671d6f0e3",
+      "reason": "The device's entry without WINUSB's core, with the USB ids the settings file's key needs (record 0035, section 5)",
+      "text": "    BYTE id, caps, insrcs, insrc, hwvol, type, gone;\n    WORD vid, pid;"
+    },
+    {
+      "dest": "src/wintools/rdcumix.c",
+      "kind": "replace",
+      "source": "src/win/winmix.c",
+      "lines": [
+        26,
+        29
+      ],
+      "sha1": "2a18368b8d4f898c59ef001a250e65e6c58255cb",
+      "reason": "One provider's state: the multiplex id and public block found at run time, the request block, and the settings file's path, in place of WINUSB's two cores and its VxD entry (record 0007, section 3.1; record 0035, section 6)",
+      "text": "struct rmcs {\n    unsigned long edi, esi, ebp, rsv, ebx, edx, ecx, eax;\n    unsigned short flags, es, ds, fs, gs, ip, cs, sp, ss;\n};\n"
+    },
+    {
+      "dest": "src/wintools/rdcumix.c",
+      "kind": "replace",
+      "source": "src/win/winmix.c",
+      "lines": [
+        31,
+        31
+      ],
+      "sha1": "b03ed6ac238c4a0c5d9c8ea72a16f8230bbe1538",
+      "reason": "One provider's state: the multiplex id and public block found at run time, the request block, and the settings file's path, in place of WINUSB's two cores and its VxD entry (record 0007, section 3.1; record 0035, section 6)",
+      "text": "static struct rdcu_apireq FAR *rq;\nstatic unsigned char FAR *pb;   /* the driver's public block (record 0007, section 3.2) */\nstatic BYTE mplex;              /* its multiplex id */\nstatic int present;             /* it answered the scan */"
+    },
+    {
+      "dest": "src/wintools/rdcumix.c",
+      "kind": "insert",
+      "source": "src/win/winmix.c",
+      "at": [
+        "after",
+        35
+      ],
+      "sha1": "1472122ff62eaad4cc0d0ac237eacfad6ba2a948",
+      "reason": "One provider's state: a value not read is asked again on the timer, not shown as a made-up zero (record 0035, section 6); The recording source shown as the driver answered or accepted it: a read that did not take disables the selector and is asked again on the timer, whatever the volumes' reads did, an accepted change kept as the source, the device list compared by its sources too (rdcumixc.c's mix_src); the settings file's presence asked through the writer's exists, DOS's not-found errors alone taken for absence (design record 0035, sections 5 and 6); a change made from the driver's value read just before it; the timer follows a change made by another program",
+      "text": "static char bar_on[NCTL];       /* the controls shown enabled, which the timer follows */\nstatic int need_reload;         /* a value could not be read; ask again on the timer */\nstatic struct mix_src src;      /* the chosen device's recording source, as the driver answered */"
+    },
+    {
+      "dest": "src/wintools/rdcumix.c",
+      "kind": "insert",
+      "source": "src/win/winmix.c",
+      "at": [
+        "after",
+        37
+      ],
+      "sha1": "304c36e5b2d56ea9c19397104af0de44b79a4eec",
+      "reason": "One provider's state: the multiplex id and public block found at run time, the request block, and the settings file's path, in place of WINUSB's two cores and its VxD entry (record 0007, section 3.1; record 0035, section 6)",
+      "text": "static char volpath[128];       /* RDCUSND.VOL's path, from RDCU_FN_AUD_VOLS 2 */\nstatic int have_path;"
+    },
+    {
+      "dest": "src/wintools/rdcumix.c",
+      "kind": "replace",
+      "source": "src/win/winmix.c",
+      "lines": [
+        49,
+        49
+      ],
+      "sha1": "e5385c8d9c352f26b30f51a0602b63573df4da7a",
+      "reason": "The call as record 0007, section 3.3, has it: INT 2Fh in real mode and DPMI 0300h in standard mode, the status in AX and the data at offset 64; WINUSB's WINAUDIO core and its 386 enhanced mode entry are not here (record 0035, sections 2 and 6)",
+      "text": "/* a real-mode interrupt: directly in real mode, else through DPMI function 0300h;\n   0, or -1 where DPMI could not make it (its carry set) */\nstatic int rm_int(int n, struct rmcs *rm)"
+    },
+    {
+      "dest": "src/wintools/rdcumix.c",
+      "kind": "replace",
+      "source": "src/win/winmix.c",
+      "lines": [
+        51,
+        53
+      ],
+      "sha1": "bac5fcd9ae8c62a2f0705b6f637081bd79135510",
+      "reason": "The call as record 0007, section 3.3, has it: INT 2Fh in real mode and DPMI 0300h in standard mode, the status in AX and the data at offset 64; WINUSB's WINAUDIO core and its 386 enhanced mode entry are not here (record 0035, sections 2 and 6)",
+      "text": "    union REGS regs;\n    struct SREGS sr;\n    segread(&sr);\n    if (realmode) {\n        regs.x.ax = (unsigned)rm->eax;\n        regs.x.bx = (unsigned)rm->ebx;\n        regs.x.cx = (unsigned)rm->ecx;\n        regs.x.dx = (unsigned)rm->edx;\n        regs.x.di = (unsigned)rm->edi;\n        sr.es = rm->es;\n        int86x(n, &regs, &regs, &sr);\n        rm->eax = regs.x.ax;\n        rm->ebx = regs.x.bx;\n        rm->ecx = regs.x.cx;\n        rm->edx = regs.x.dx;\n        rm->edi = regs.x.di;\n        rm->es = sr.es;\n        return 0;\n    }\n    regs.x.ax = 0x0300;\n    regs.x.bx = n;\n    regs.x.cx = 0;\n    sr.es = FP_SEG((void far *)rm);\n    regs.x.di = FP_OFF((void far *)rm);\n    int86x(0x31, &regs, &regs, &sr);\n    return regs.x.cflag ? -1 : 0;\n}\n\n/* the installation check at multiplex id id: the public block, through a selector\n   of DPMI function 0002h in protected mode, or NULL */\nstatic unsigned char FAR *detect(unsigned char id)\n{\n    struct rmcs rm;\n    union REGS regs;\n    fmemset(&rm, 0, sizeof(rm));\n    rm.eax = (unsigned long)id << 8;\n    if (rm_int(0x2F, &rm)) return NULL;\n    if ((rm.eax & 0xFF) != 0xFF || (rm.ebx & 0xFFFF) != RDCU_MX_BX ||\n        (rm.ecx & 0xFFFF) != RDCU_MX_CX) return NULL;\n    if (realmode) return MK_FP(rm.es, (unsigned)rm.edi);\n    regs.x.ax = 0x0002;\n    regs.x.bx = rm.es;\n    int86(0x31, &regs, &regs);\n    if (regs.x.cflag) return NULL;\n    return MK_FP(regs.x.ax, (unsigned)rm.edi);\n}\n\n/* the driver among the ids C0h to FFh: the block with the signature RDCB and\n   this program's major version (record 0007, sections 3.1 and 3.2) */\nstatic unsigned char FAR *find(void)\n{\n    unsigned id;\n    for (id = RDCU_MX_FIRST; id <= 0xFF; id++) {\n        unsigned char FAR *b = detect((unsigned char)id);\n        if (!b || _fmemcmp(b + RDCU_PB_SIG, \"RDCB\", 4)) continue;\n        if (b[RDCU_PB_VERSION + 1] != RDCU_API_MAJOR) continue;\n        mplex = (unsigned char)id;\n        return b;\n    }\n    return NULL;\n}\n\n/* INT 2Fh AH=mplex AL=01h: the request at offset 0 of the DOS buffer, the data\n   at offset 64; the status in AX, as record 0007, section 3.3, has it */\nstatic int api(WORD fn, DWORD a0, DWORD a1, DWORD a2)\n{\n    struct rmcs rm;\n    if (!reqsel || !pb) return RDCU_E_NOCORE;"
+    },
+    {
+      "dest": "src/wintools/rdcumix.c",
+      "kind": "replace",
+      "source": "src/win/winmix.c",
+      "lines": [
+        60,
+        101
+      ],
+      "sha1": "54e62ffa40dfefd63567987926150fdffba9d750",
+      "reason": "The call as record 0007, section 3.3, has it: INT 2Fh in real mode and DPMI 0300h in standard mode, the status in AX and the data at offset 64; WINUSB's WINAUDIO core and its 386 enhanced mode entry are not here (record 0035, sections 2 and 6)",
+      "text": "    rq->buflen = DOSBUF - 64;\n    rq->buf = ((DWORD)reqseg << 16) | 64;\n    fmemset(&rm, 0, sizeof(rm));\n    rm.eax = ((unsigned long)mplex << 8) | RDCU_AL_CALL;\n    rm.es = reqseg;\n    if (rm_int(0x2F, &rm)) return RDCU_E_NOCORE;\n    return (int)(short)(rm.eax & 0xFFFF);"
+    },
+    {
+      "dest": "src/wintools/rdcumix.c",
+      "kind": "insert",
+      "source": "src/win/winmix.c",
+      "at": [
+        "after",
+        102
+      ],
+      "sha1": "c2b7df6201fdd3362399091f0a29550df3505b6a",
+      "reason": "The mixer call, RDCU_E_BUSY tried again up to 18 times about 55 ms apart as the tree tool's call does (record 0024, E3), so that a busy answer, a rejected change, is not shown as made (record 0035, section 6)",
+      "text": "/* the mixer call, RDCU_E_BUSY tried again up to 18 times about 55 ms apart, as\n   the tree tool's call does (record 0024, E3): a busy answer means the driver is\n   serving another request and the change was not made */\nstatic int mix_call(WORD fn, DWORD a0, DWORD a1, DWORD a2)\n{\n    int r, tries;\n    DWORD t;\n    for (tries = 0;; tries++) {\n        r = api(fn, a0, a1, a2);\n        if (r != RDCU_E_BUSY || tries >= 18) return r;\n        for (t = GetTickCount(); GetTickCount() - t < 55;)\n            ;\n    }\n}"
+    },
+    {
+      "dest": "src/wintools/rdcumix.c",
+      "kind": "replace",
+      "source": "src/win/winmix.c",
+      "lines": [
+        110,
+        110
+      ],
+      "sha1": "807987b99d645e4b98d348f05d7dd1862b4b8d37",
+      "reason": "The device list from RDCU_FN_AUD_DEVS, WINUSB's struct winauddev kept as struct rdcu_auddev (record 0035, section 2)",
+      "text": "/* device list of the driver; returns 1 when it changed (USB audio plugged in or\n   removed) */"
+    },
+    {
+      "dest": "src/wintools/rdcumix.c",
+      "kind": "replace",
+      "source": "src/win/winmix.c",
+      "lines": [
+        113,
+        131
+      ],
+      "sha1": "bc442920617d1469fb736ad2f167750ff4594940",
+      "reason": "The device list from RDCU_FN_AUD_DEVS, WINUSB's struct winauddev kept as struct rdcu_auddev (record 0035, section 2)",
+      "text": "    int i, n = 0, changed, nd;\n    struct rdcu_auddev FAR *d;\n    if (!present || api(RDCU_FN_AUD_DEVS, 0, 0, 0)) return 0;\n    nd = (int)(rq->retlen / sizeof(struct rdcu_auddev));\n    d = (struct rdcu_auddev FAR *)MK_FP(reqsel, 64);\n    for (i = 0; i < nd && n < MAXDEV; i++, d++) {\n        struct mdev *m = &nd2[n++];\n        m->id = d->id;\n        m->caps = d->caps;\n        m->insrcs = d->insrcs;\n        m->insrc = d->insrc;\n        m->hwvol = d->hwvol;\n        m->type = d->type;\n        m->gone = d->gone;\n        m->vid = d->vid;\n        m->pid = d->pid;\n        lstrcpy(m->name, d->name);"
+    },
+    {
+      "dest": "src/wintools/rdcumix.c",
+      "kind": "replace",
+      "source": "src/win/winmix.c",
+      "lines": [
+        143,
+        144
+      ],
+      "sha1": "c49b6f9753f281e19423ced5c97670e00a17e18f",
+      "reason": "This repository's scan, records 0007 sections 3.1 and 3.2: the public block's signature and major version; no VxD entry, 386 enhanced mode being release 2 (record 0035, section 10)",
+      "text": "    DWORD r = GlobalDosAlloc(DOSBUF);"
+    },
+    {
+      "dest": "src/wintools/rdcumix.c",
+      "kind": "replace",
+      "source": "src/win/winmix.c",
+      "lines": [
+        149,
+        193
+      ],
+      "sha1": "88b39f8738ea978dc767c9af043f783c61c858f5",
+      "reason": "This repository's scan, records 0007 sections 3.1 and 3.2: the public block's signature and major version; no VxD entry, 386 enhanced mode being release 2 (record 0035, section 10)",
+      "text": "    rq = (struct rdcu_apireq FAR *)MK_FP(reqsel, 0);\n    pb = find();\n    present = pb != NULL;"
+    },
+    {
+      "dest": "src/wintools/rdcumix.c",
+      "kind": "insert",
+      "source": "src/win/winmix.c",
+      "at": [
+        "after",
+        194
+      ],
+      "sha1": "ab1cdc851d80b88b51d72804603dc960f35ca9b9",
+      "reason": "This repository's scan, records 0007 sections 3.1 and 3.2: the public block's signature and major version; no VxD entry, 386 enhanced mode being release 2 (record 0035, section 10)",
+      "text": "}\n\n/* Windows in 386 enhanced mode has the controllers, or the driver stands aside:\n   every call answers RDCU_E_AWAY (record 0035, section 2) */\nstatic int away(void)\n{\n    if (!pb) return 0;\n    if (pb[RDCU_PB_STATE] == RDCU_ST_ASIDE) return 1;\n    return pb[RDCU_PB_STATE] == RDCU_ST_WINDOWS && !(GetWinFlags() & WF_ENHANCED);"
+    },
+    {
+      "dest": "src/wintools/rdcumix.c",
+      "kind": "replace",
+      "source": "src/win/winmix.c",
+      "lines": [
+        200,
+        200
+      ],
+      "sha1": "a691e8e3356121449638b3bc17600062affae43f",
+      "reason": "The mixer's values from RDCU_FN_AUD_MIX and this repository's caps and types; the bar's position and the percentage from rdcumixc.c (record 0035, sections 2 and 6); The recording source shown as the driver answered or accepted it: a read that did not take disables the selector and is asked again on the timer, whatever the volumes' reads did, an accepted change kept as the source, the device list compared by its sources too (rdcumixc.c's mix_src); the settings file's presence asked through the writer's exists, DOS's not-found errors alone taken for absence (design record 0035, sections 5 and 6)",
+      "text": "    int i, s, sel, idx, sen, ok = ndev > 0 && !m->gone && !away();\n    int failed = 0;                     /* a control of the device could not be read */"
+    },
+    {
+      "dest": "src/wintools/rdcumix.c",
+      "kind": "insert",
+      "source": "src/win/winmix.c",
+      "at": [
+        "after",
+        208
+      ],
+      "sha1": "90fe7532e064147739863e3ba3c67b1ca7f2f90c",
+      "reason": "One provider's state: a value not read is asked again on the timer, not shown as a made-up zero (record 0035, section 6)",
+      "text": "        need_reload = 0;"
+    },
+    {
+      "dest": "src/wintools/rdcumix.c",
+      "kind": "replace",
+      "source": "src/win/winmix.c",
+      "lines": [
+        213,
+        217
+      ],
+      "sha1": "b3a6731436987ffaa356e227477511f02a6a4fa7",
+      "reason": "The mixer's values from RDCU_FN_AUD_MIX and this repository's caps and types; a value not read is kept and its control disabled rather than shown as a made-up zero, the bar's position and the percentage from rdcumixc.c (record 0035, sections 2 and 6); A device's caps by the interface's RDCU_AC_ names (record 0035, section 2)",
+      "text": "        DWORD v = vals[i];              /* the last known value, until a read takes */\n        if ((i == 3 && !(m->caps & RDCU_AC_IN)) ||\n            ((i == 4 || i == 5) && m->type != RDCU_AUDT_AC97)) en = 0;\n        if (i == 0 && !(m->caps & RDCU_AC_OUT)) en = 0;\n        if (mix_call(RDCU_FN_AUD_MIX, m->id, (DWORD)i, 0) == 0) {\n            vals[i] = rq->retlen;\n            v = vals[i];\n        } else if (en) {\n            en = 0;                     /* not read: kept as it was, the control disabled */\n            failed = 1;\n        }\n        SetScrollPos(hbar[i], SB_CTL, mix_pos(v), TRUE);"
+    },
+    {
+      "dest": "src/wintools/rdcumix.c",
+      "kind": "replace",
+      "source": "src/win/winmix.c",
+      "lines": [
+        219,
+        219
+      ],
+      "sha1": "024e059419ee908cd4520fce2dc6bc25218b8c03",
+      "reason": "The mixer's values from RDCU_FN_AUD_MIX and this repository's caps and types; the bar's position and the percentage from rdcumixc.c (record 0035, sections 2 and 6); a change made from the driver's value read just before it; the timer follows a change made by another program",
+      "text": "        bar_on[i] = (char)en;\n        mix_percent_text(t, sizeof(t), mix_pos(v));"
+    },
+    {
+      "dest": "src/wintools/rdcumix.c",
+      "kind": "replace",
+      "source": "src/win/winmix.c",
+      "lines": [
+        223,
+        223
+      ],
+      "sha1": "fe974e8c8d59064f21d97279821de3a69c7d3280",
+      "reason": "The mixer's values from RDCU_FN_AUD_MIX and this repository's caps and types; the bar's position and the percentage from rdcumixc.c (record 0035, sections 2 and 6); The recording source shown as the driver answered or accepted it: a read that did not take disables the selector and is asked again on the timer, whatever the volumes' reads did, an accepted change kept as the source, the device list compared by its sources too (rdcumixc.c's mix_src); the settings file's presence asked through the writer's exists, DOS's not-found errors alone taken for absence (design record 0035, sections 5 and 6)",
+      "text": "    src.offered = m->insrcs;\n    src.cur = m->insrc;\n    s = mix_call(RDCU_FN_AUD_MIX, m->id, RDCU_MX_SRC, 0);\n    if (mix_src_read(&src, s == 0, s == 0 ? (unsigned)(BYTE)rq->retlen : 0)) failed = 1;\n    m->insrc = src.cur;"
+    },
+    {
+      "dest": "src/wintools/rdcumix.c",
+      "kind": "insert",
+      "source": "src/win/winmix.c",
+      "at": [
+        "after",
+        232
+      ],
+      "sha1": "c2b7df6201fdd3362399091f0a29550df3505b6a",
+      "reason": "The settings file's operations, the C library's for this program, given to auc_write_file so that the save writes a sibling temporary file and checks the write and the close (record 0035, section 5); The recording source shown as the driver answered or accepted it: a read that did not take disables the selector and is asked again on the timer, whatever the volumes' reads did, an accepted change kept as the source, the device list compared by its sources too (rdcumixc.c's mix_src); the settings file's presence asked through the writer's exists, DOS's not-found errors alone taken for absence (design record 0035, sections 5 and 6); Every save after an accepted change asked with mix_call's bound on a busy driver, its failure said once and the save asked again on the timer until it goes through (rdcumixc.c's mix_save); the settings file's module named rdcusvol.c so that it stands beside the sound test program's rdcuacfg.c (design record 0035, sections 5 and 6)",
+      "text": "/* the settings file's operations, the C library's for this program */\nstatic void *io_open(const char *path)\n{\n    return (void *)fopen(path, \"wb\");\n}\n\nstatic int io_write(const void *p, unsigned long size, unsigned long n, void *f)\n{\n    return fwrite(p, (size_t)size, (size_t)n, (FILE *)f) == (size_t)n ? 0 : -1;\n}\n\nstatic int io_close(void *f)\n{\n    return fclose((FILE *)f);\n}\n\nstatic int io_remove(const char *path)\n{\n    return remove(path);\n}\n\nstatic int io_rename(const char *oldp, const char *newp)\n{\n    return rename(oldp, newp);\n}\n\n/* 1 where path is there, 0 where DOS says it is not (error 2, file not found, or 3, path\n   not found), -1 for any other answer (access, sharing, the disk), never taken for absence */\nstatic int io_exists(const char *path)\n{\n    unsigned a, r = _dos_getfileattr(path, &a);\n    if (!r) return 1;\n    return r == 2 || r == 3 ? 0 : -1;\n}\n\nstatic const struct svl_io std_io = { io_open, io_write, io_close, io_remove, io_rename, io_exists };\nstatic int save_ini(void)\n{\n    char key[SINI_KEY_BYTES], text[SINI_VALUE_BYTES];\n    int i, c, bad = 0;\n\n    for (i = 0; i < ndev; i++) {\n        if (devs[i].gone) continue;\n        for (c = 0; c < SINI_CTLS; c++) {\n            /* a control the device does not answer keeps what is written */\n            if (mix_call(RDCU_FN_AUD_MIX, devs[i].id, sini_ctl(c), 0)) continue;\n            sini_key(key, devs[i].vid, devs[i].pid, c);\n            sini_format(text, c, rq->retlen);\n            if (!WritePrivateProfileString(SINI_SECTION, key, text, SINI_FILE)) bad = -1;\n        }\n    }\n    return bad;\n}"
+    },
+    {
+      "dest": "src/wintools/rdcumix.c",
+      "kind": "replace",
+      "source": "src/win/winmix.c",
+      "lines": [
+        234,
+        236
+      ],
+      "sha1": "206251ad934b9d50c272703d317c4c35635661bf",
+      "reason": "The whole file RDCUSND.VOL written from RDCU_FN_AUD_VOLS 0 and 2, in the form of question 834, in place of WINUSB's SYSTEM.INI [winsound.drv] (record 0035, section 5); Every save after an accepted change asked with mix_call's bound on a busy driver, its failure said once and the save asked again on the timer until it goes through (rdcumixc.c's mix_save); the settings file's module named rdcusvol.c so that it stands beside the sound test program's rdcuacfg.c (design record 0035, sections 5 and 6)",
+      "text": "/* the whole settings file, RDCUSND.VOL (design record 0035, section 5): the\n   driver's records and the file's path asked for and the form written by\n   rdcusvol.c, after every change as WINUSB saves each one; the names come from\n   the device list, by each device's key. Returns 0 when the file is in place or\n   there is nothing to write, -1 when it could not be written; a failure is said\n   once, until one save succeeds. */\nstatic int save_once(void)"
+    },
+    {
+      "dest": "src/wintools/rdcumix.c",
+      "kind": "replace",
+      "source": "src/win/winmix.c",
+      "lines": [
+        238,
+        244
+      ],
+      "sha1": "81ed0f6465b0339e14bb4f960ee6ef4e8e9d1fbc",
+      "reason": "The whole file RDCUSND.VOL written from RDCU_FN_AUD_VOLS 0 and 2, in the form of question 834, in place of WINUSB's SYSTEM.INI [winsound.drv] (record 0035, section 5); Every save after an accepted change asked with mix_call's bound on a busy driver, its failure said once and the save asked again on the timer until it goes through (rdcumixc.c's mix_save); the settings file's module named rdcusvol.c so that it stands beside the sound test program's rdcuacfg.c (design record 0035, sections 5 and 6)",
+      "text": "    static struct rdcu_volrec recs[MAXDEV];\n    static struct svl_name names[MAXDEV];\n    static char text[SVL_MAXTEXT];\n    int n, i, nn = 0, len;\n    if (!present) return 0;\n    if (GetWinFlags() & WF_ENHANCED) return save_ini();\n    /* both of the driver's answers asked with mix_call's bound on a busy driver */\n    if (mix_call(RDCU_FN_AUD_VOLS, RDCU_VOLS_GET, 0, 0)) return -1;\n    n = (int)(rq->retlen / sizeof(struct rdcu_volrec));\n    if (n > MAXDEV) n = MAXDEV;\n    _fmemcpy(recs, MK_FP(reqsel, 64), (WORD)(n * sizeof(struct rdcu_volrec)));\n    if (!have_path) {\n        if (mix_call(RDCU_FN_AUD_VOLS, RDCU_VOLS_PATH, 0, 0)) return -1;\n        len = (int)rq->retlen;\n        if (len >= (int)sizeof(volpath)) len = (int)sizeof(volpath) - 1;\n        if (len < 0) len = 0;\n        _fmemcpy(volpath, MK_FP(reqsel, 64), (WORD)len);\n        volpath[len] = 0;\n        have_path = 1;"
+    },
+    {
+      "dest": "src/wintools/rdcumix.c",
+      "kind": "replace",
+      "source": "src/win/winmix.c",
+      "lines": [
+        246,
+        249
+      ],
+      "sha1": "f5c2d685ad77e96e2dd9105ed827e13cc564b84c",
+      "reason": "The whole file RDCUSND.VOL written from RDCU_FN_AUD_VOLS 0 and 2, in the form of question 834, in place of WINUSB's SYSTEM.INI [winsound.drv] (record 0035, section 5); Every save after an accepted change asked with mix_call's bound on a busy driver, its failure said once and the save asked again on the timer until it goes through (rdcumixc.c's mix_save); the settings file's module named rdcusvol.c so that it stands beside the sound test program's rdcuacfg.c (design record 0035, sections 5 and 6); the writer checks for an empty path even where there are no records (section 13.8)",
+      "text": "    for (i = 0; i < ndev; i++) {\n        names[nn].key = svl_key(devs[i].vid, devs[i].pid, devs[i].name);\n        lstrcpy(names[nn].name, devs[i].name);\n        nn++;\n    }\n    len = svl_format(recs, n, names, nn, text, sizeof(text));\n    return mix_write_settings(&std_io, volpath, text, len);\n}\n\n/* a save after an accepted change: every way it fails (the driver's records or the file's\n   path not answered, the file not written) is said once until a save succeeds, and the\n   save is asked again on the timer until it does (rdcumixc.c's mix_save) */\nstatic struct mix_save sv;\n\nstatic int save(void)\n{\n    int r = save_once();\n    if (mix_save_done(&sv, r == 0))\n        MessageBox(hmain, (GetWinFlags() & WF_ENHANCED) ?\n                   \"SYSTEM.INI could not be written; the settings are not kept yet.\" :\n                   \"RDCUSND.VOL could not be written; the settings are not kept yet.\",\n                   RDCU_TITLE_MIXER, MB_OK | MB_ICONINFORMATION);\n    return r;"
+    },
+    {
+      "dest": "src/wintools/rdcumix.c",
+      "kind": "insert",
+      "source": "src/win/winmix.c",
+      "at": [
+        "after",
+        250
+      ],
+      "sha1": "c2b7df6201fdd3362399091f0a29550df3505b6a",
+      "reason": "A set the driver refused: its own values put back and it is said, so that a rejected change is not shown as made (record 0035, section 6)",
+      "text": "/* the driver refused the set: put its own values back and say so */\nstatic void set_refused(void)\n{\n    load_values();\n    MessageBox(hmain, \"The driver refused the change.\", RDCU_TITLE_MIXER,\n               MB_OK | MB_ICONINFORMATION);\n}"
+    },
+    {
+      "dest": "src/wintools/rdcumix.c",
+      "kind": "delete",
+      "source": "src/win/winmix.c",
+      "lines": [
+        255,
+        255
+      ],
+      "sha1": "465ab043f1491bf6ea9e8ae6fc4998b2a84295ee",
+      "reason": "A change sent as RDCU_FN_AUD_MIX and the file saved as record 0035, section 5, writes it; the balance and the percentage from rdcumixc.c"
+    },
+    {
+      "dest": "src/wintools/rdcumix.c",
+      "kind": "replace",
+      "source": "src/win/winmix.c",
+      "lines": [
+        257,
+        269
+      ],
+      "sha1": "7f32204684aa83ab980c3244f746c35891562d93",
+      "reason": "A change sent as RDCU_FN_AUD_MIX and the file saved as record 0035, section 5, writes it; the driver's status checked first, so that a rejected change is not shown as made (record 0035, section 6); the balance and the percentage from rdcumixc.c; a change made from the driver's value read just before it; the timer follows a change made by another program",
+      "text": "    DWORD v;\n    if (mix_call(RDCU_FN_AUD_MIX, m->id, (DWORD)i, 0) != RDCU_E_OK) {\n        set_refused();\n        return;\n    }\n    vals[i] = rq->retlen;\n    v = mix_scroll(vals[i], step, pos, (int)SendMessage(hlock, BM_GETCHECK, 0, 0), &pos);\n    SetScrollPos(hbar[i], SB_CTL, pos, TRUE);\n    if (mix_call(RDCU_FN_AUD_MIX, m->id, (DWORD)i | RDCU_AUD_SET, v) == RDCU_E_OK) {\n        vals[i] = v;\n        mix_percent_text(t, sizeof(t), pos);\n        SetWindowText(htxt[i], t);\n        save();\n    } else {\n        /* unplugged, gone, or busy past its bound: the asked value is not shown */\n        set_refused();\n    }"
+    },
+    {
+      "dest": "src/wintools/rdcumix.c",
+      "kind": "replace",
+      "source": "src/win/winmix.c",
+      "lines": [
+        279,
+        280
+      ],
+      "sha1": "2b1639f98bfc6bd727ad605f6104b5ec303c30a5",
+      "reason": "A change sent as RDCU_FN_AUD_MIX and the file saved as record 0035, section 5, writes it; the balance and the percentage from rdcumixc.c; The recording source shown as the driver answered or accepted it: a read that did not take disables the selector and is asked again on the timer, whatever the volumes' reads did, an accepted change kept as the source, the device list compared by its sources too (rdcumixc.c's mix_src); the settings file's presence asked through the writer's exists, DOS's not-found errors alone taken for absence (design record 0035, sections 5 and 6)",
+      "text": "                if (mix_call(RDCU_FN_AUD_MIX, m->id, RDCU_MX_SRC | RDCU_AUD_SET,\n                             1UL << s) == RDCU_E_OK) {\n                    /* the driver's accepted source is the one shown and kept */\n                    mix_src_set(&src, 1, 1U << s);\n                    m->insrc = src.cur;\n                    save();\n                } else {\n                    set_refused();\n                }"
+    },
+    {
+      "dest": "src/wintools/rdcumix.c",
+      "kind": "replace",
+      "source": "src/win/winmix.c",
+      "lines": [
+        292,
+        293
+      ],
+      "sha1": "b964190c2a8a19fb38391967a7ad08d1bddd04ae",
+      "reason": "The list's line from rdcumixc.c; one provider, so no ' (USB)' mark (record 0035, section 6)",
+      "text": "        mix_devline(t, sizeof(t), i, devs[i].name, devs[i].gone);"
+    },
+    {
+      "dest": "src/wintools/rdcumix.c",
+      "kind": "replace",
+      "source": "src/win/winmix.c",
+      "lines": [
+        342,
+        342
+      ],
+      "sha1": "610457584fb6ee012b3d33ef4d5fd2269c69b5ab",
+      "reason": "Kept: WINUSB's window and its controls; a device's identity without its core",
+      "text": "        BYTE oi = ndev ? devs[cur].id : 0xFF;"
+    },
+    {
+      "dest": "src/wintools/rdcumix.c",
+      "kind": "replace",
+      "source": "src/win/winmix.c",
+      "lines": [
+        346,
+        346
+      ],
+      "sha1": "6508fdc16a02cd6ea65390bf30143fc926055773",
+      "reason": "Kept: WINUSB's window and its controls; a device's identity without its core",
+      "text": "                if (devs[i].id == oi) cur = i;"
+    },
+    {
+      "dest": "src/wintools/rdcumix.c",
+      "kind": "replace",
+      "source": "src/win/winmix.c",
+      "lines": [
+        349,
+        349
+      ],
+      "sha1": "2a9adda6eab309d96c58d0a8ff94a207ea46e653",
+      "reason": "One provider's state: a value not read is asked again on the timer, without waiting for the device list to change (record 0035, section 6); Every save after an accepted change asked with mix_call's bound on a busy driver, its failure said once and the save asked again on the timer until it goes through (rdcumixc.c's mix_save); the settings file's module named rdcusvol.c so that it stands beside the sound test program's rdcuacfg.c (design record 0035, sections 5 and 6); a change made from the driver's value read just before it; the timer follows a change made by another program",
+      "text": "        } else if (need_reload || changed()) {\n            load_values();\n        }\n        if (sv.pending)\n            save();"
+    },
+    {
+      "dest": "src/wintools/rdcumix.c",
+      "kind": "replace",
+      "source": "src/win/winmix.c",
+      "lines": [
+        407,
+        408
+      ],
+      "sha1": "5643d30de3e6ec2963b8e9b7ec8cae1d2c51055b",
+      "reason": "This repository's driver test and message, class name, title and the program's own icon, and the scan of records 0007, sections 3.1 and 3.2 (record 0035, section 6; question 16)",
+      "text": "    if (!present) {\n        MessageBox(NULL, \"RDCUDOS.SYS is not loaded. Load it from CONFIG.SYS.\", RDCU_TITLE_MIXER,\n                   MB_OK | MB_ICONINFORMATION);"
+    },
+    {
+      "dest": "src/wintools/rdcumix.c",
+      "kind": "replace",
+      "source": "src/win/winmix.c",
+      "lines": [
+        416,
+        416
+      ],
+      "sha1": "3bdc9f488d7cbe04e9f42558d61ba1e9099d0ba7",
+      "reason": "This repository's driver test and message, class name, title and the program's own icon (scripts/mkico.py), and the scan of records 0007, sections 3.1 and 3.2 (record 0035, section 6; question 16)",
+      "text": "        wc.hIcon = LoadIcon(hi, MAKEINTRESOURCE(1));"
+    },
+    {
+      "dest": "src/wintools/rdcumix.c",
+      "kind": "replace",
+      "source": "src/win/winmix.c",
+      "lines": [
+        419,
+        419
+      ],
+      "sha1": "912e1b9b0a2c6266ba96a3eac407c8ba96a729f9",
+      "reason": "This repository's driver test and message, class name, title and the program's own icon, and the scan of records 0007, sections 3.1 and 3.2 (record 0035, section 6; question 16)",
+      "text": "        wc.lpszClassName = \"RDCUMIX\";"
+    },
+    {
+      "dest": "src/wintools/rdcumix.c",
+      "kind": "replace",
+      "source": "src/win/winmix.c",
+      "lines": [
+        422,
+        422
+      ],
+      "sha1": "14174618bea949d23010f55041ec1c23e56326b5",
+      "reason": "This repository's driver test and message, class name, title and the program's own icon, and the scan of records 0007, sections 3.1 and 3.2 (record 0035, section 6; question 16)",
+      "text": "    hmain = CreateWindow(\"RDCUMIX\", RDCU_TITLE_MIXER,\n                         WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX,"
+    },
+    {
+      "dest": "src/wintools/rdcumix.c",
+      "kind": "replace",
+      "lines": [
+        106,
+        107
+      ],
+      "reason": "A device's identity without WINUSB's core (one provider); The recording source shown as the driver answered or accepted it: a read that did not take disables the selector and is asked again on the timer, whatever the volumes' reads did, an accepted change kept as the source, the device list compared by its sources too (rdcumixc.c's mix_src); the settings file's presence asked through the writer's exists, DOS's not-found errors alone taken for absence (design record 0035, sections 5 and 6)",
+      "sha1": "205382a4fe70f5d63e9dae967eed0c8d078060a7",
+      "source": "src/win/winmix.c",
+      "text": "    /* the recording source and the sources offered too, so that a source changed by\n       another program is shown at the next look */\n    return a->id == b->id && a->gone == b->gone && a->caps == b->caps &&\n           a->insrcs == b->insrcs && a->insrc == b->insrc && !lstrcmp(a->name, b->name);"
+    },
+    {
+      "dest": "src/wintools/rdcumix.c",
+      "kind": "replace",
+      "lines": [
+        221,
+        221
+      ],
+      "reason": "The recording source shown as the driver answered or accepted it: a read that did not take disables the selector and is asked again on the timer, whatever the volumes' reads did, an accepted change kept as the source, the device list compared by its sources too (rdcumixc.c's mix_src); the settings file's presence asked through the writer's exists, DOS's not-found errors alone taken for absence (design record 0035, sections 5 and 6)",
+      "sha1": "e266bf187351d458abacf0d6374d1c6659d82428",
+      "source": "src/win/winmix.c",
+      "text": "    }\n    /* the source as the driver answers it now (rdcumixc.c's mix_src): a read that did\n       not take leaves the last source the driver answered or accepted, disables the\n       selector and is asked again on the timer, whatever the volumes' reads did */"
+    },
+    {
+      "dest": "src/wintools/rdcumix.c",
+      "kind": "replace",
+      "lines": [
+        225,
+        225
+      ],
+      "reason": "The recording source shown as the driver answered or accepted it: a read that did not take disables the selector and is asked again on the timer, whatever the volumes' reads did, an accepted change kept as the source, the device list compared by its sources too (rdcumixc.c's mix_src); the settings file's presence asked through the writer's exists, DOS's not-found errors alone taken for absence (design record 0035, sections 5 and 6)",
+      "sha1": "2a33fa78c4f04c0abaa127b6cc8dbc09ff95a845",
+      "source": "src/win/winmix.c",
+      "text": "        if (m->insrcs & (1 << s))"
+    },
+    {
+      "dest": "src/wintools/rdcumix.c",
+      "kind": "replace",
+      "lines": [
+        227,
+        229
+      ],
+      "reason": "The recording source shown as the driver answered or accepted it: a read that did not take disables the selector and is asked again on the timer, whatever the volumes' reads did, an accepted change kept as the source, the device list compared by its sources too (rdcumixc.c's mix_src); the settings file's presence asked through the writer's exists, DOS's not-found errors alone taken for absence (design record 0035, sections 5 and 6)",
+      "sha1": "f0e6ce9ded440fed0a831a222f096895c9f1c6c1",
+      "source": "src/win/winmix.c",
+      "text": "    sel = mix_src_view(&src, &idx, &sen);"
+    },
+    {
+      "dest": "src/wintools/rdcumix.c",
+      "kind": "replace",
+      "lines": [
+        231,
+        231
+      ],
+      "reason": "One provider's state: a value not read is asked again on the timer, not shown as a made-up zero (record 0035, section 6); The recording source shown as the driver answered or accepted it: a read that did not take disables the selector and is asked again on the timer, whatever the volumes' reads did, an accepted change kept as the source, the device list compared by its sources too (rdcumixc.c's mix_src); the settings file's presence asked through the writer's exists, DOS's not-found errors alone taken for absence (design record 0035, sections 5 and 6); a change made from the driver's value read just before it; the timer follows a change made by another program",
+      "sha1": "3c36d88faedf2b635e6083aa836a79d40b052c56",
+      "source": "src/win/winmix.c",
+      "text": "    EnableWindow(hsrc, sen);\n    need_reload = failed;\n}\n\n/* whether the device's controls or its source differ from what is shown: another program\n   may change them. A read that does not take counts as a change, which load_values then\n   shows as such */\nstatic int changed(void)\n{\n    struct mdev *m = &devs[cur];\n    int i, s;\n    if (ndev <= 0 || m->gone || away()) return 0;\n    for (i = 0; i < NCTL; i++) {\n        if (!bar_on[i]) continue;      /* a control not shown is not followed */\n        if (mix_call(RDCU_FN_AUD_MIX, m->id, (DWORD)i, 0) != 0 || rq->retlen != vals[i]) return 1;\n    }\n    s = mix_call(RDCU_FN_AUD_MIX, m->id, RDCU_MX_SRC, 0);\n    return s != 0 || (BYTE)rq->retlen != src.cur;"
+    },
+    {
+      "dest": "src/wintools/rdcumix.c",
+      "kind": "replace",
+      "lines": [
+        204,
+        204
+      ],
+      "reason": "a change made from the driver's value read just before it; the timer follows a change made by another program",
+      "sha1": "44bc42d7f7d8c2f82910d0e3baf71f95fa273536",
+      "source": "src/win/winmix.c",
+      "text": "            EnableWindow(hbar[i], FALSE);\n            bar_on[i] = 0;"
+    },
+    {
+      "dest": "src/wintools/rdcumix.c",
+      "kind": "replace",
+      "lines": [
+        252,
+        252
+      ],
+      "reason": "a change made from the driver's value read just before it; the timer follows a change made by another program",
+      "sha1": "0e70480fc4d53e5877412210cf0fcf170a12fe04",
+      "source": "src/win/winmix.c",
+      "text": "/* a move of control i's bar: from the driver's value read now, never the one shown, which\n   another program (another RDCUMIX window, the sound test program) may have changed since;\n   a read that does not take changes nothing (rdcumixc.c's mix_scroll) */\nstatic void set_value(int i, int step, int pos)"
+    },
+    {
+      "dest": "src/wintools/rdcumix.c",
+      "kind": "replace",
+      "lines": [
+        355,
+        355
+      ],
+      "reason": "a change made from the driver's value read just before it; the timer follows a change made by another program",
+      "sha1": "431375461f57663481e2679e9ec2ba34898b2825",
+      "source": "src/win/winmix.c",
+      "text": "        int pos = 0, step = 0;"
+    },
+    {
+      "dest": "src/wintools/rdcumix.c",
+      "kind": "delete",
+      "lines": [
+        358,
+        358
+      ],
+      "reason": "a change made from the driver's value read just before it; the timer follows a change made by another program",
+      "sha1": "0b4761755af8864dff0521b24f450ecc68dbf0f1",
+      "source": "src/win/winmix.c"
+    },
+    {
+      "dest": "src/wintools/rdcumix.c",
+      "kind": "replace",
+      "lines": [
+        360,
+        363
+      ],
+      "reason": "a change made from the driver's value read just before it; the timer follows a change made by another program",
+      "sha1": "842f1449595014adced35c1b56f7cd27f0a08691",
+      "source": "src/win/winmix.c",
+      "text": "        case SB_LINEUP: step = -2; break;\n        case SB_LINEDOWN: step = 2; break;\n        case SB_PAGEUP: step = -10; break;\n        case SB_PAGEDOWN: step = 10; break;"
+    },
+    {
+      "dest": "src/wintools/rdcumix.c",
+      "kind": "replace",
+      "lines": [
+        370,
+        373
+      ],
+      "reason": "a change made from the driver's value read just before it; the timer follows a change made by another program",
+      "sha1": "289b96bf41bfa62a08658038d4be9c36e0a3d283",
+      "source": "src/win/winmix.c",
+      "text": "        set_value(i, step, pos);"
+    }
+  ],
+  "revised_arrivals": {
+    "src/wintools/rdcumix.c": "7c9947a81c650049ae33098e595904ce4e4cbce29ab6a4ae7963da7f0cf6134e"
+  },
+  "written_new": [
+    {
+      "file": "src/wintools/rdcumixc.c",
+      "reason": "The mixer's controls and its list's texts, with no Windows call in them, written new (record 0035, section 6)"
+    },
+    {
+      "file": "src/wintools/rdcumixc.h",
+      "reason": "Their declarations, written new (record 0035, section 6)"
+    },
+    {
+      "file": "src/dostools/rdcusvol.c",
+      "reason": "The settings file RDCUSND.VOL's INI form written and read, written new (record 0035, section 5; question 834)"
+    },
+    {
+      "file": "src/dostools/rdcusvol.h",
+      "reason": "Its declarations, written new (record 0035, section 5)"
+    }
+  ]
+}

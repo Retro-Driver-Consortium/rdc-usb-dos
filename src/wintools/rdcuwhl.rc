@@ -1,0 +1,13 @@
+/* rdcuwhl.rc - RDCUWHL.EXE's resources: WINUSB 1.2's src/win/winwheel.rc as it is (design
+   record 0006, section 4); the cursors drawn at build time by scripts/mkcur.py */
+#include <windows.h>
+
+/* the program's icon */
+1 ICON wheel.ico
+
+/* autoscroll: origin mark, then the scroll directions up, down, left, right */
+1 CURSOR asall.cur
+2 CURSOR asup.cur
+3 CURSOR asdown.cur
+4 CURSOR asleft.cur
+5 CURSOR asright.cur
