@@ -1,0 +1,55 @@
+rdc-usb-dos 0.1.0.0
+
+Copyright (c) 2026 Retro Driver Consortium. Original author: Yeo Kheng Meng.
+
+SETUP.EXE and the drivers and programs in dos\ and win1-3\ are
+rdc-usb-dos's, under the GNU General Public License version 2 or (at your
+option) any later version, in LICENSE. Its documentation is under the Creative Commons
+Attribution 4.0 International License, in LICENSE-docs.md.
+The programming interface's headers, rdcuapi.h and rdcuapi.inc, and the example
+programs in DEV\, are under the Mozilla Public License 2.0, in LICENSE-MPL.
+
+They are built from rdc-usb-dos, at
+  https://github.com/Retro-Driver-Consortium/rdc-usb-dos
+  commit 59e38424754358114788135aa2440d6bcf2b8d53
+and with the code of two more repositories, at the commits named here:
+
+rdc-usb-core
+  https://github.com/Retro-Driver-Consortium/rdc-usb-core
+  commit b33af5ffa1576ed507727e0777f7ad803eec5ad1
+  Under the Mozilla Public License 2.0. LICENSE-core.txt is its LICENSE,
+  unmodified apart from CRLF line ends.
+
+rdc-usb-function-drivers
+  https://github.com/Retro-Driver-Consortium/rdc-usb-function-drivers
+  commit 794c9f3dd88abeaecf84aa40c0bced7cd1b793f2
+  Its code is under the GNU General Public License version 2 or (at your
+  option) any later version; its LICENSE is the text of version 2.
+
+tools\
+  RDCUQUAL.EXE, its guide RDCUQUAL.TXT and QUALREP.BAT are rdc-usb-core's
+  RDCUQUAL, which came from xHCI98's XHCIQUAL. rdc-usb-core's record of
+  their origin gives them as under the GNU General Public License
+  version 2 or (at your option) any later version. RDCUQUAL.EXE was
+  built by rdc-usb-core's scripts/build-rdcuqual.ps1 from the commit of
+  rdc-usb-core named above; its SHA-256:
+  65c7f88ba8c0dc17d4ee5fe5f043a21b43ab890bb44929f686bb08ef3de2738c
+  It carries the date and time of that build, so a build of the same
+  commit differs from it in those bytes.
+  It carries the DOS/32A extender of Open Watcom as its first part,
+  under the DOS/32 Advanced DOS Extender Software License, whose text
+  is in tools\DOS32A.TXT.
+  This product uses DOS/32 Advanced DOS Extender technology.
+
+The source of each is in its repository at the commit named.
+
+These programs contain parts of the Open Watcom C run-time library:
+  SETUP.EXE
+  dos\    RDCUATST.EXE RDCUBNCH.EXE RDCUCAM.EXE RDCUCSV.EXE
+          RDCUGRP.EXE RDCUINS.EXE RDCUMIX.EXE RDCUMKB.EXE
+          RDCUSERP.EXE RDCUTR12.EXE RDCUTR16.EXE RDCUTRDO.EXE
+          RDCUTRFS.EXE RDCUUNI.EXE RDCUWHL.EXE RDCUXFER.EXE
+  tools\  RDCUQUAL.EXE
+The source code of the library is available under the Sybase Open
+Watcom Public License at
+  https://github.com/open-watcom/open-watcom-v2

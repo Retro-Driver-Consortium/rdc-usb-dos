@@ -1,0 +1,92 @@
+# The settings a driver reads that the installer does not write itself (roadmap task 0.5;
+# design record 0005, section 12), each with its reason. scripts/check-settings.py holds this
+# list exact: a setting the installer does write, or that no driver reads, is refused here.
+# A row is the setting and its reason, separated by spaces.
+#
+# The DOS driver's switches: the installer writes the driver's line in CONFIG.SYS, and the
+# switches on it only as the user gives them after its /O (the installer's usage); it picks
+# none for the user.
+/R:n written only as the user gives it after the installer's /O
+/SPEED:n written only as the user gives it after the installer's /O
+/XHCITO:n written only as the user gives it after the installer's /O
+/XPALIGN:n written only as the user gives it after the installer's /O
+/XDBREAD:n written only as the user gives it after the installer's /O
+/NOHID written only as the user gives it after the installer's /O
+/NOKBC written only as the user gives it after the installer's /O
+/NOMSC written only as the user gives it after the installer's /O
+/Q written only as the user gives it after the installer's /O
+/V written only as the user gives it after the installer's /O
+/D written only as the user gives it after the installer's /O
+/NOSER written only as the user gives it after the installer's /O
+/NOSND written only as the user gives it after the installer's /O
+/NOCAM written only as the user gives it after the installer's /O
+/NOXFER written only as the user gives it after the installer's /O
+/NOBT written only as the user gives it after the installer's /O
+/COM:n written only as the user gives it after the installer's /O
+/COM1 written only as the user gives it after the installer's /O
+/S written only as the user gives it after the installer's /O
+/POLL written only as the user gives it after the installer's /O
+/NORTC written only as the user gives it after the installer's /O
+/RTC written only as the user gives it after the installer's /O
+/RTC:C written only as the user gives it after the installer's /O
+/POOL:n written only as the user gives it after the installer's /O
+/XFERPOOL:n written only as the user gives it after the installer's /O
+/NORTCCHK written only as the user gives it after the installer's /O
+/MULTITT written only as the user gives it after the installer's /O
+/IRQ written only as the user gives it after the installer's /O
+/WIN written only as the user gives it after the installer's /O
+/NOVXD written only as the user gives it after the installer's /O
+/WINVXD:n written only as the user gives it after the installer's /O
+/WINVXD:30 written only as the user gives it after the installer's /O
+/WINVXD:31 written only as the user gives it after the installer's /O
+/HC:list written only as the user gives it after the installer's /O
+/NOHC:list written only as the user gives it after the installer's /O
+/NOUHCI written only as the user gives it after the installer's /O
+/NOOHCI written only as the user gives it after the installer's /O
+/NOEHCI written only as the user gives it after the installer's /O
+/NOXHCI written only as the user gives it after the installer's /O
+/NOROUTE written only as the user gives it after the installer's /O
+/NOTB written only as the user gives it after the installer's /O
+/NOTBPCIE written only as the user gives it after the installer's /O
+/NOTBUSB written only as the user gives it after the installer's /O
+/PCIHP written only as the user gives it after the installer's /O
+#
+# The wheel helper's keys the installer does not write: the helper takes the default
+# documented for each when its key is absent; the installer writes the two a user changes
+# most (RdcUsbWheelLines and RdcUsbWheelInvert).
+RdcUsbXButtons the helper's documented default is taken when the key is absent
+RdcUsbAutoScroll the helper's documented default is taken when the key is absent
+RdcUsbAutoScrollSpeed the helper's documented default is taken when the key is absent
+RdcUsbNoAutoScroll the helper's documented default is taken when the key is absent
+RdcUsbMouseSpeed the USB Tree writes it when the user chooses a speed; no speed is sent when the key is absent
+#
+# The camera program's folder: the program writes it when the user chooses a folder; the
+# installer writes none, and the program's default is taken when the key is absent.
+RdcUsbCamFolder the camera program writes it when the user chooses a folder; its documented default is taken when the key is absent
+#
+# The sound settings file's keys (design record 0035, section 5): the sound test
+# program and the mixer program write them, each with the driver's records and
+# the file's path (RDCU_FN_AUD_VOLS), not the installer, which would write one
+# machine's devices' settings on another's.
+RdcUsbMixerName written by the sound test and mixer programs, for a reader
+RdcUsbMixerMaster written by the sound test and mixer programs
+RdcUsbMixerWave written by the sound test and mixer programs
+RdcUsbMixerSynth written by the sound test and mixer programs
+RdcUsbMixerInput written by the sound test and mixer programs
+RdcUsbMixerCd written by the sound test and mixer programs
+RdcUsbMixerLine written by the sound test and mixer programs
+RdcUsbMixerMute written by the sound test and mixer programs
+RdcUsbMixerSource written by the sound test and mixer programs
+# Existing SYSTEM.INI hardware overrides (design record 0016, section 5.3).
+COM1Base the installer preserves the machine's existing serial port overrides
+COM2Base the installer preserves the machine's existing serial port overrides
+COM3Base the installer preserves the machine's existing serial port overrides
+COM4Base the installer preserves the machine's existing serial port overrides
+COM1Irq the installer preserves the machine's existing serial port overrides
+COM2Irq the installer preserves the machine's existing serial port overrides
+COM3Irq the installer preserves the machine's existing serial port overrides
+COM4Irq the installer preserves the machine's existing serial port overrides
+COM1FIFO the installer preserves the machine's existing serial port overrides
+COM2FIFO the installer preserves the machine's existing serial port overrides
+COM3FIFO the installer preserves the machine's existing serial port overrides
+COM4FIFO the installer preserves the machine's existing serial port overrides

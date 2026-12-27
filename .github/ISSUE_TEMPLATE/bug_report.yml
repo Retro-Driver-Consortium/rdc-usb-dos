@@ -1,0 +1,178 @@
+name: Bug report
+description: Something does not work, or the machine crashes
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. These are hobby drivers for operating systems
+        that left support long ago, so bugs are expected - what makes a
+        report useful is being able to tell your machine apart from everybody
+        else's.
+
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - MS-DOS 5.0 to 6.22
+        - MS-DOS 7.x (including the MS-DOS mode of Windows 95 or 98)
+        - MS-DOS 8.0 (Windows ME start disk)
+        - FreeDOS
+        - Windows 1.0x or 2.x, real mode
+        - Windows 3.0, real mode
+        - Windows 3.0, standard mode
+        - Windows 3.1, standard mode
+        - Windows 3.x, 386 enhanced mode (including Windows for Workgroups 3.11)
+        - Other / not sure
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Driver version
+      description: The version of the release you installed. RDCUTRDO with no switch prints the driver's version and build.
+      placeholder: "the version RDCUTRDO prints"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: memory
+    attributes:
+      label: Memory manager
+      description: What CONFIG.SYS (or FDCONFIG.SYS on FreeDOS) loads before the driver. If a V86 memory manager is loaded, say whether VCPI is on.
+      options:
+        - None, only an XMS driver
+        - EMM386
+        - JEMM386
+        - QEMM
+        - Other (name it below)
+        - Not sure
+    validations:
+      required: true
+
+  - type: dropdown
+    id: install
+    attributes:
+      label: How the drivers got there
+      options:
+        - Installed with RDCUINS.EXE
+        - Installed by hand (DEVICE line in CONFIG.SYS or FDCONFIG.SYS)
+        - Started DOS from a USB disk made with RDCUMKB.EXE
+        - Not sure
+    validations:
+      required: true
+
+  - type: input
+    id: machine
+    attributes:
+      label: Machine make and model
+      description: As specific as you can - the USB controller follows the machine.
+      placeholder: "ThinkPad T430 / Dell OptiPlex 7040 / self-built, B650M board"
+    validations:
+      required: true
+
+  - type: input
+    id: controller
+    attributes:
+      label: USB controller (PCI vendor:device)
+      description: RDCUTRDO shows the controllers and their PCI IDs. Leave it blank if you do not know it.
+      placeholder: "8086:9D2F"
+    validations:
+      required: false
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: What the problem is about
+      options:
+        - The installer or uninstaller (RDCUINS, RDCUUNI)
+        - USB controller or hub (UHCI, OHCI, EHCI, xHCI)
+        - USB disk, stick or card reader as a drive
+        - USB CD or DVD drive (RDCUCD.SYS)
+        - USB keyboard, mouse or tablet
+        - USB serial port (INT 14h, RDCUSERP)
+        - Starting DOS from a USB disk (RDCUMKB)
+        - Windows 3.x mouse driver or wheel helper
+        - Windows 3.x communications driver (RDCUCOMM.DRV)
+        - USB Tree (RDCUTR16, RDCUTR12, RDCUTRFS)
+        - Thunderbolt or USB4
+        - Sound or cameras
+        - A program written for WINUSB's interface (RDCUWAPI)
+        - Not sure
+    validations:
+      required: true
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: |
+        What you did, what you expected, and what the machine did instead. If a
+        specific device is involved, say what it is, whether it is plugged into
+        the machine directly or through a hub (and which hub), and whether it
+        was connected at boot or plugged in later. For an install problem, say
+        which prompt or message it stopped on.
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: How to reproduce it
+      description: Step by step, from a fresh boot if you can. Say whether it happens every time or only sometimes.
+    validations:
+      required: true
+
+  - type: textarea
+    id: config
+    attributes:
+      label: Your startup files
+      description: |
+        The driver's DEVICE line with its switches, the lines around it
+        (the XMS driver, any memory manager, other block device drivers), and
+        any MSCDEX or SHSUCDX line. Remove anything private before you post.
+    validations:
+      required: false
+
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots or photos
+      description: |
+        Drag images in here. **A photo of the screen taken with a phone is fine and is
+        often the only thing possible** - a machine that has crashed cannot take a
+        screenshot. Useful shots: the crash or hang in full, the driver's
+        messages as DOS starts, and the installer's message.
+    validations:
+      required: false
+
+  - type: textarea
+    id: tree-report
+    attributes:
+      label: Driver status, log and USB Tree report
+      description: |
+        **Privacy first: GitHub issues are public.** The status, the log and
+        the report hold the USB device tree with every detail, so they can
+        contain USB serial numbers and device identifiers, and the drive and
+        partition labels of your disks. Read them before uploading.
+
+        If the machine keeps running, these are the most useful things you
+        can send. At the DOS prompt:
+
+            RDCUTRDO > STATUS.TXT       (the driver's state, USB tree and devices)
+            RDCUTRDO /L > LOG.TXT       (the driver's log)
+
+        The driver's log can go to COM1 with /COM1 or to the screen with /S;
+        by default it goes to port E9h.
+
+        In Windows 3.x, 1.x or 2.x, or at the DOS prompt full screen, the USB
+        Tree (RDCUTR16.EXE, RDCUTR12.EXE or RDCUTRFS.EXE) has Save report.
+        It writes RDCUTREE.TXT unless you give another name.
+
+        The log cannot capture a crash; for a crash, the photo above is what
+        helps.
+    validations:
+      required: false

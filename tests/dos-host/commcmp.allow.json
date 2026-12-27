@@ -1,0 +1,2064 @@
+[
+  {
+    "baseline": "GetProcAddress\tCOMM,name=COMMWRITESTRING,ordinal=19\tnull\t-\t-",
+    "candidate": "GetProcAddress\tCOMM,name=COMMWRITESTRING,ordinal=19\tpointer\t-\t-",
+    "reason": "Stock Windows 3.0 lacks the optional block I/O exports, so the probe skips their calls."
+  },
+  {
+    "baseline": "GetProcAddress\tCOMM,name=READCOMMSTRING,ordinal=20\tnull\t-\t-",
+    "candidate": "GetProcAddress\tCOMM,name=READCOMMSTRING,ordinal=20\tpointer\t-\t-",
+    "reason": "Stock Windows 3.0 lacks the optional block I/O exports, so the probe skips their calls."
+  },
+  {
+    "baseline": null,
+    "candidate": "CommWriteString\ttarget,count=0,data=41-repeat\t0\t-\t-",
+    "reason": "Stock Windows 3.0 lacks the optional block I/O exports, so the probe skips their calls."
+  },
+  {
+    "baseline": null,
+    "candidate": "ReadCommString\ttarget,count=0\t0\t-\t-",
+    "reason": "Stock Windows 3.0 lacks the optional block I/O exports, so the probe skips their calls."
+  },
+  {
+    "baseline": null,
+    "candidate": "CommWriteString\ttarget,count=1,data=41-repeat\t0\t-\t-",
+    "reason": "Stock Windows 3.0 lacks the optional block I/O exports, so the probe skips their calls."
+  },
+  {
+    "baseline": null,
+    "candidate": "ReadCommString\ttarget,count=1\t0\t-\tA5",
+    "reason": "Stock Windows 3.0 lacks the optional block I/O exports, so the probe skips their calls."
+  },
+  {
+    "baseline": null,
+    "candidate": "CommWriteString\ttarget,count=8,data=41-repeat\t0\t-\t-",
+    "reason": "Stock Windows 3.0 lacks the optional block I/O exports, so the probe skips their calls."
+  },
+  {
+    "baseline": null,
+    "candidate": "ReadCommString\ttarget,count=8\t0\t-\tA5A5A5A5A5A5A5A5",
+    "reason": "Stock Windows 3.0 lacks the optional block I/O exports, so the probe skips their calls."
+  },
+  {
+    "baseline": null,
+    "candidate": "CommWriteString\ttarget,count=64,data=41-repeat\t0\t-\t-",
+    "reason": "Stock Windows 3.0 lacks the optional block I/O exports, so the probe skips their calls."
+  },
+  {
+    "baseline": null,
+    "candidate": "ReadCommString\ttarget,count=64\t0\t-\tA5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5",
+    "reason": "Stock Windows 3.0 lacks the optional block I/O exports, so the probe skips their calls."
+  },
+  {
+    "baseline": null,
+    "candidate": "CommWriteString\tclosed-target,count=0,data=41-repeat\t0\t-\t-",
+    "reason": "Stock Windows 3.0 lacks the optional block I/O exports, so the probe skips their calls."
+  },
+  {
+    "baseline": null,
+    "candidate": "ReadCommString\tclosed-target,count=0\t0\t-\t-",
+    "reason": "Stock Windows 3.0 lacks the optional block I/O exports, so the probe skips their calls."
+  },
+  {
+    "baseline": null,
+    "candidate": "CommWriteString\tclosed-target,count=1,data=41-repeat\t0\t-\t-",
+    "reason": "Stock Windows 3.0 lacks the optional block I/O exports, so the probe skips their calls."
+  },
+  {
+    "baseline": null,
+    "candidate": "ReadCommString\tclosed-target,count=1\t0\t-\tA5",
+    "reason": "Stock Windows 3.0 lacks the optional block I/O exports, so the probe skips their calls."
+  },
+  {
+    "baseline": null,
+    "candidate": "CommWriteString\tclosed-target,count=8,data=41-repeat\t0\t-\t-",
+    "reason": "Stock Windows 3.0 lacks the optional block I/O exports, so the probe skips their calls."
+  },
+  {
+    "baseline": null,
+    "candidate": "ReadCommString\tclosed-target,count=8\t0\t-\tA5A5A5A5A5A5A5A5",
+    "reason": "Stock Windows 3.0 lacks the optional block I/O exports, so the probe skips their calls."
+  },
+  {
+    "baseline": null,
+    "candidate": "CommWriteString\tclosed-target,count=64,data=41-repeat\t0\t-\t-",
+    "reason": "Stock Windows 3.0 lacks the optional block I/O exports, so the probe skips their calls."
+  },
+  {
+    "baseline": null,
+    "candidate": "ReadCommString\tclosed-target,count=64\t0\t-\tA5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5",
+    "reason": "Stock Windows 3.0 lacks the optional block I/O exports, so the probe skips their calls."
+  },
+  {
+    "baseline": null,
+    "candidate": "CommWriteString\tbad-id=127,count=0,data=41-repeat\t0\t-\t-",
+    "reason": "Stock Windows 3.0 lacks the optional block I/O exports, so the probe skips their calls."
+  },
+  {
+    "baseline": null,
+    "candidate": "ReadCommString\tbad-id=127,count=0\t0\t-\t-",
+    "reason": "Stock Windows 3.0 lacks the optional block I/O exports, so the probe skips their calls."
+  },
+  {
+    "baseline": null,
+    "candidate": "CommWriteString\tbad-id=127,count=1,data=41-repeat\t0\t-\t-",
+    "reason": "Stock Windows 3.0 lacks the optional block I/O exports, so the probe skips their calls."
+  },
+  {
+    "baseline": null,
+    "candidate": "ReadCommString\tbad-id=127,count=1\t0\t-\tA5",
+    "reason": "Stock Windows 3.0 lacks the optional block I/O exports, so the probe skips their calls."
+  },
+  {
+    "baseline": null,
+    "candidate": "CommWriteString\tbad-id=127,count=8,data=41-repeat\t0\t-\t-",
+    "reason": "Stock Windows 3.0 lacks the optional block I/O exports, so the probe skips their calls."
+  },
+  {
+    "baseline": null,
+    "candidate": "ReadCommString\tbad-id=127,count=8\t0\t-\tA5A5A5A5A5A5A5A5",
+    "reason": "Stock Windows 3.0 lacks the optional block I/O exports, so the probe skips their calls."
+  },
+  {
+    "baseline": null,
+    "candidate": "CommWriteString\tbad-id=127,count=64,data=41-repeat\t0\t-\t-",
+    "reason": "Stock Windows 3.0 lacks the optional block I/O exports, so the probe skips their calls."
+  },
+  {
+    "baseline": null,
+    "candidate": "ReadCommString\tbad-id=127,count=64\t0\t-\tA5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5",
+    "reason": "Stock Windows 3.0 lacks the optional block I/O exports, so the probe skips their calls."
+  },
+  {
+    "baseline": null,
+    "candidate": "CommWriteString\tbad-id=131,count=0,data=41-repeat\t0\t-\t-",
+    "reason": "Stock Windows 3.0 lacks the optional block I/O exports, so the probe skips their calls."
+  },
+  {
+    "baseline": null,
+    "candidate": "ReadCommString\tbad-id=131,count=0\t0\t-\t-",
+    "reason": "Stock Windows 3.0 lacks the optional block I/O exports, so the probe skips their calls."
+  },
+  {
+    "baseline": null,
+    "candidate": "CommWriteString\tbad-id=131,count=1,data=41-repeat\t0\t-\t-",
+    "reason": "Stock Windows 3.0 lacks the optional block I/O exports, so the probe skips their calls."
+  },
+  {
+    "baseline": null,
+    "candidate": "ReadCommString\tbad-id=131,count=1\t0\t-\tA5",
+    "reason": "Stock Windows 3.0 lacks the optional block I/O exports, so the probe skips their calls."
+  },
+  {
+    "baseline": null,
+    "candidate": "CommWriteString\tbad-id=131,count=8,data=41-repeat\t0\t-\t-",
+    "reason": "Stock Windows 3.0 lacks the optional block I/O exports, so the probe skips their calls."
+  },
+  {
+    "baseline": null,
+    "candidate": "ReadCommString\tbad-id=131,count=8\t0\t-\tA5A5A5A5A5A5A5A5",
+    "reason": "Stock Windows 3.0 lacks the optional block I/O exports, so the probe skips their calls."
+  },
+  {
+    "baseline": null,
+    "candidate": "CommWriteString\tbad-id=131,count=64,data=41-repeat\t0\t-\t-",
+    "reason": "Stock Windows 3.0 lacks the optional block I/O exports, so the probe skips their calls."
+  },
+  {
+    "baseline": null,
+    "candidate": "ReadCommString\tbad-id=131,count=64\t0\t-\tA5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5",
+    "reason": "Stock Windows 3.0 lacks the optional block I/O exports, so the probe skips their calls."
+  },
+  {
+    "baseline": null,
+    "candidate": "CommWriteString\tbad-id=255,count=0,data=41-repeat\t0\t-\t-",
+    "reason": "Stock Windows 3.0 lacks the optional block I/O exports, so the probe skips their calls."
+  },
+  {
+    "baseline": null,
+    "candidate": "ReadCommString\tbad-id=255,count=0\t0\t-\t-",
+    "reason": "Stock Windows 3.0 lacks the optional block I/O exports, so the probe skips their calls."
+  },
+  {
+    "baseline": null,
+    "candidate": "CommWriteString\tbad-id=255,count=1,data=41-repeat\t0\t-\t-",
+    "reason": "Stock Windows 3.0 lacks the optional block I/O exports, so the probe skips their calls."
+  },
+  {
+    "baseline": null,
+    "candidate": "ReadCommString\tbad-id=255,count=1\t0\t-\tA5",
+    "reason": "Stock Windows 3.0 lacks the optional block I/O exports, so the probe skips their calls."
+  },
+  {
+    "baseline": null,
+    "candidate": "CommWriteString\tbad-id=255,count=8,data=41-repeat\t0\t-\t-",
+    "reason": "Stock Windows 3.0 lacks the optional block I/O exports, so the probe skips their calls."
+  },
+  {
+    "baseline": null,
+    "candidate": "ReadCommString\tbad-id=255,count=8\t0\t-\tA5A5A5A5A5A5A5A5",
+    "reason": "Stock Windows 3.0 lacks the optional block I/O exports, so the probe skips their calls."
+  },
+  {
+    "baseline": null,
+    "candidate": "CommWriteString\tbad-id=255,count=64,data=41-repeat\t0\t-\t-",
+    "reason": "Stock Windows 3.0 lacks the optional block I/O exports, so the probe skips their calls."
+  },
+  {
+    "baseline": null,
+    "candidate": "ReadCommString\tbad-id=255,count=64\t0\t-\tA5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5",
+    "reason": "Stock Windows 3.0 lacks the optional block I/O exports, so the probe skips their calls."
+  },
+  {
+    "baseline": "GetProcAddress\tCOMM,name=ENABLENOTIFICATION,ordinal=100\tnull\t-\t-",
+    "candidate": "GetProcAddress\tCOMM,name=ENABLENOTIFICATION,ordinal=100\tpointer\t-\t-",
+    "reason": "Stock Windows 3.0 lacks a notification entry, so the probe skips calls that depend on it."
+  },
+  {
+    "baseline": null,
+    "candidate": "EnableNotification\ttarget,window=hidden,in=1,out=1\t0\t-\t-",
+    "reason": "Stock Windows 3.0 lacks a notification entry, so the probe skips calls that depend on it."
+  },
+  {
+    "baseline": null,
+    "candidate": "EnableNotification\ttarget,disable,window=null,in=0,out=0\t0\t-\t-",
+    "reason": "Stock Windows 3.0 lacks a notification entry, so the probe skips calls that depend on it."
+  },
+  {
+    "baseline": null,
+    "candidate": "EnableNotification\tdelivery,rx=1,tx=1\t0\t-\t-",
+    "reason": "Stock Windows 3.0 lacks a notification entry, so the probe skips calls that depend on it."
+  },
+  {
+    "baseline": null,
+    "candidate": "Peer\treceive\tready\t-\t-",
+    "reason": "Stock Windows 3.0 lacks a notification entry, so the probe skips calls that depend on it."
+  },
+  {
+    "baseline": null,
+    "candidate": "WM_COMMNOTIFY\treceive,idle\tsample\t-\trx=0,tx=0,event=0,other=0",
+    "reason": "Stock Windows 3.0 lacks a notification entry, so the probe skips calls that depend on it."
+  },
+  {
+    "baseline": null,
+    "candidate": "GetCommError\treceive\t0\t0000\tstatus=00,in=1,out=0",
+    "reason": "Stock Windows 3.0 lacks a notification entry, so the probe skips calls that depend on it."
+  },
+  {
+    "baseline": null,
+    "candidate": "Prerequisite\treceive\t1\t-\t-",
+    "reason": "Stock Windows 3.0 lacks a notification entry, so the probe skips calls that depend on it."
+  },
+  {
+    "baseline": null,
+    "candidate": "reccom\treceive\t82\t-\t-",
+    "reason": "Stock Windows 3.0 lacks a notification entry, so the probe skips calls that depend on it."
+  },
+  {
+    "baseline": null,
+    "candidate": "WM_COMMNOTIFY\treceive,after-call\tsample\t-\trx=0,tx=0,event=0,other=0",
+    "reason": "Stock Windows 3.0 lacks a notification entry, so the probe skips calls that depend on it."
+  },
+  {
+    "baseline": null,
+    "candidate": "EscapeCommFunction\ttransmit\t0\t-\t-",
+    "reason": "Stock Windows 3.0 lacks a notification entry, so the probe skips calls that depend on it."
+  },
+  {
+    "baseline": null,
+    "candidate": "sndcom\ttransmit\t0\t-\t-",
+    "reason": "Stock Windows 3.0 lacks a notification entry, so the probe skips calls that depend on it."
+  },
+  {
+    "baseline": null,
+    "candidate": "sndcom\ttransmit,second\t0\t-\t-",
+    "reason": "Stock Windows 3.0 lacks a notification entry, so the probe skips calls that depend on it."
+  },
+  {
+    "baseline": null,
+    "candidate": "GetCommError\ttransmit\t0\t0000\tstatus=08,in=0,out=2",
+    "reason": "Stock Windows 3.0 lacks a notification entry, so the probe skips calls that depend on it."
+  },
+  {
+    "baseline": null,
+    "candidate": "Prerequisite\ttransmit\t1\t-\t-",
+    "reason": "Stock Windows 3.0 lacks a notification entry, so the probe skips calls that depend on it."
+  },
+  {
+    "baseline": null,
+    "candidate": "EscapeCommFunction\ttransmit,release\t0\t-\t-",
+    "reason": "Stock Windows 3.0 lacks a notification entry, so the probe skips calls that depend on it."
+  },
+  {
+    "baseline": null,
+    "candidate": "WM_COMMNOTIFY\ttransmit,idle\tsample\t-\trx=0,tx=0,event=0,other=0",
+    "reason": "Stock Windows 3.0 lacks a notification entry, so the probe skips calls that depend on it."
+  },
+  {
+    "baseline": null,
+    "candidate": "GetCommError\ttransmit,release\t0\t0000\tstatus=00,in=0,out=0",
+    "reason": "Stock Windows 3.0 lacks a notification entry, so the probe skips calls that depend on it."
+  },
+  {
+    "baseline": null,
+    "candidate": "WM_COMMNOTIFY\ttransmit,after-call\tsample\t-\trx=0,tx=0,event=0,other=0",
+    "reason": "Stock Windows 3.0 lacks a notification entry, so the probe skips calls that depend on it."
+  },
+  {
+    "baseline": null,
+    "candidate": "Prerequisite\ttransmit,release\t1\t-\t-",
+    "reason": "Stock Windows 3.0 lacks a notification entry, so the probe skips calls that depend on it."
+  },
+  {
+    "baseline": null,
+    "candidate": "Peer\treceive-rearm\tready\t-\t-",
+    "reason": "Stock Windows 3.0 lacks a notification entry, so the probe skips calls that depend on it."
+  },
+  {
+    "baseline": null,
+    "candidate": "WM_COMMNOTIFY\treceive-rearm,idle\tsample\t-\trx=0,tx=0,event=0,other=0",
+    "reason": "Stock Windows 3.0 lacks a notification entry, so the probe skips calls that depend on it."
+  },
+  {
+    "baseline": null,
+    "candidate": "GetCommError\treceive-rearm\t0\t0000\tstatus=00,in=1,out=0",
+    "reason": "Stock Windows 3.0 lacks a notification entry, so the probe skips calls that depend on it."
+  },
+  {
+    "baseline": null,
+    "candidate": "Prerequisite\treceive-rearm\t1\t-\t-",
+    "reason": "Stock Windows 3.0 lacks a notification entry, so the probe skips calls that depend on it."
+  },
+  {
+    "baseline": null,
+    "candidate": "reccom\treceive-rearm\t82\t-\t-",
+    "reason": "Stock Windows 3.0 lacks a notification entry, so the probe skips calls that depend on it."
+  },
+  {
+    "baseline": null,
+    "candidate": "WM_COMMNOTIFY\treceive-rearm,after-call\tsample\t-\trx=0,tx=0,event=0,other=0",
+    "reason": "Stock Windows 3.0 lacks a notification entry, so the probe skips calls that depend on it."
+  },
+  {
+    "baseline": null,
+    "candidate": "EscapeCommFunction\ttransmit-rearm\t0\t-\t-",
+    "reason": "Stock Windows 3.0 lacks a notification entry, so the probe skips calls that depend on it."
+  },
+  {
+    "baseline": null,
+    "candidate": "sndcom\ttransmit-rearm\t0\t-\t-",
+    "reason": "Stock Windows 3.0 lacks a notification entry, so the probe skips calls that depend on it."
+  },
+  {
+    "baseline": null,
+    "candidate": "sndcom\ttransmit-rearm,second\t0\t-\t-",
+    "reason": "Stock Windows 3.0 lacks a notification entry, so the probe skips calls that depend on it."
+  },
+  {
+    "baseline": null,
+    "candidate": "GetCommError\ttransmit-rearm\t0\t0000\tstatus=08,in=0,out=2",
+    "reason": "Stock Windows 3.0 lacks a notification entry, so the probe skips calls that depend on it."
+  },
+  {
+    "baseline": null,
+    "candidate": "Prerequisite\ttransmit-rearm\t1\t-\t-",
+    "reason": "Stock Windows 3.0 lacks a notification entry, so the probe skips calls that depend on it."
+  },
+  {
+    "baseline": null,
+    "candidate": "EscapeCommFunction\ttransmit-rearm,release\t0\t-\t-",
+    "reason": "Stock Windows 3.0 lacks a notification entry, so the probe skips calls that depend on it."
+  },
+  {
+    "baseline": null,
+    "candidate": "WM_COMMNOTIFY\ttransmit-rearm,idle\tsample\t-\trx=0,tx=0,event=0,other=0",
+    "reason": "Stock Windows 3.0 lacks a notification entry, so the probe skips calls that depend on it."
+  },
+  {
+    "baseline": null,
+    "candidate": "GetCommError\ttransmit-rearm,release\t0\t0000\tstatus=00,in=0,out=0",
+    "reason": "Stock Windows 3.0 lacks a notification entry, so the probe skips calls that depend on it."
+  },
+  {
+    "baseline": null,
+    "candidate": "WM_COMMNOTIFY\ttransmit-rearm,after-call\tsample\t-\trx=0,tx=0,event=0,other=0",
+    "reason": "Stock Windows 3.0 lacks a notification entry, so the probe skips calls that depend on it."
+  },
+  {
+    "baseline": null,
+    "candidate": "Prerequisite\ttransmit-rearm,release\t1\t-\t-",
+    "reason": "Stock Windows 3.0 lacks a notification entry, so the probe skips calls that depend on it."
+  },
+  {
+    "baseline": null,
+    "candidate": "EnableNotification\tdelivery,disable\t0\t-\t-",
+    "reason": "Stock Windows 3.0 lacks a notification entry, so the probe skips calls that depend on it."
+  },
+  {
+    "baseline": null,
+    "candidate": "EnableNotification\ttarget,window=null,in=65535,out=65535\t0\t-\t-",
+    "reason": "Stock Windows 3.0 lacks a notification entry, so the probe skips calls that depend on it."
+  },
+  {
+    "baseline": null,
+    "candidate": "EnableNotification\tclosed-target,window=null,in=65535,out=65535\t0\t-\t-",
+    "reason": "Stock Windows 3.0 lacks a notification entry, so the probe skips calls that depend on it."
+  },
+  {
+    "baseline": null,
+    "candidate": "EnableNotification\tbad-id=127,window=null,in=65535,out=65535\t0\t-\t-",
+    "reason": "Stock Windows 3.0 lacks a notification entry, so the probe skips calls that depend on it."
+  },
+  {
+    "baseline": null,
+    "candidate": "EnableNotification\tbad-id=131,window=null,in=65535,out=65535\t0\t-\t-",
+    "reason": "Stock Windows 3.0 lacks a notification entry, so the probe skips calls that depend on it."
+  },
+  {
+    "baseline": null,
+    "candidate": "EnableNotification\tbad-id=255,window=null,in=65535,out=65535\t0\t-\t-",
+    "reason": "Stock Windows 3.0 lacks a notification entry, so the probe skips calls that depend on it."
+  },
+  {
+    "baseline": "cextfcn\treplace-hold\t66584576\t-\t-",
+    "candidate": "cextfcn\treplace-hold\t0\t-\t-",
+    "reason": "AX gives the same open-port error word. Stock DX retains a UART register address."
+  },
+  {
+    "baseline": "cextfcn\treplace-release\t66650112\t-\t-",
+    "candidate": "cextfcn\treplace-release\t0\t-\t-",
+    "reason": "AX gives the same open-port error word. Stock DX retains a UART register address."
+  },
+  {
+    "baseline": "EscapeCommFunction\tfill,SETXOFF\t66584576\t-\t-",
+    "candidate": "EscapeCommFunction\tfill,SETXOFF\t0\t-\t-",
+    "reason": "AX gives the same open-port error word. Stock DX retains a UART register address."
+  },
+  {
+    "baseline": "EscapeCommFunction\tfill,SETXON\t66650112\t-\t-",
+    "candidate": "EscapeCommFunction\tfill,SETXON\t0\t-\t-",
+    "reason": "AX gives the same open-port error word. Stock DX retains a UART register address."
+  },
+  {
+    "baseline": "EscapeCommFunction\ttarget,function=0\t66584576\t-\t-",
+    "candidate": "EscapeCommFunction\ttarget,function=0\t0\t-\t-",
+    "reason": "AX gives the same open-port error word. Stock DX retains a UART register address."
+  },
+  {
+    "baseline": "EscapeCommFunction\ttarget,function=1\t66584576\t-\t-",
+    "candidate": "EscapeCommFunction\ttarget,function=1\t0\t-\t-",
+    "reason": "AX gives the same open-port error word. Stock DX retains a UART register address."
+  },
+  {
+    "baseline": "EscapeCommFunction\ttarget,function=2\t66650112\t-\t-",
+    "candidate": "EscapeCommFunction\ttarget,function=2\t0\t-\t-",
+    "reason": "AX gives the same open-port error word. Stock DX retains a UART register address."
+  },
+  {
+    "baseline": "EscapeCommFunction\ttarget,function=3\t66846720\t-\t-",
+    "candidate": "EscapeCommFunction\ttarget,function=3\t0\t-\t-",
+    "reason": "AX gives the same open-port error word. Stock DX retains a UART register address."
+  },
+  {
+    "baseline": "EscapeCommFunction\ttarget,function=4\t66846720\t-\t-",
+    "candidate": "EscapeCommFunction\ttarget,function=4\t0\t-\t-",
+    "reason": "AX gives the same open-port error word. Stock DX retains a UART register address."
+  },
+  {
+    "baseline": "EscapeCommFunction\ttarget,function=5\t66846720\t-\t-",
+    "candidate": "EscapeCommFunction\ttarget,function=5\t0\t-\t-",
+    "reason": "AX gives the same open-port error word. Stock DX retains a UART register address."
+  },
+  {
+    "baseline": "EscapeCommFunction\ttarget,function=6\t66846720\t-\t-",
+    "candidate": "EscapeCommFunction\ttarget,function=6\t0\t-\t-",
+    "reason": "AX gives the same open-port error word. Stock DX retains a UART register address."
+  },
+  {
+    "baseline": "EscapeCommFunction\ttarget,function=7\t66584576\t-\t-",
+    "candidate": "EscapeCommFunction\ttarget,function=7\t0\t-\t-",
+    "reason": "AX gives the same open-port error word. Stock DX retains a UART register address."
+  },
+  {
+    "baseline": "EscapeCommFunction\ttarget,function=8\t66584576\t-\t-",
+    "candidate": "EscapeCommFunction\ttarget,function=8\t0\t-\t-",
+    "reason": "AX gives the same open-port error word. Stock DX retains a UART register address."
+  },
+  {
+    "baseline": "EscapeCommFunction\ttarget,function=9\t66584576\t-\t-",
+    "candidate": "EscapeCommFunction\ttarget,function=9\t0\t-\t-",
+    "reason": "AX gives the same open-port error word. Stock DX retains a UART register address."
+  },
+  {
+    "baseline": "EscapeCommFunction\ttarget,function=10\t66584576\t-\t-",
+    "candidate": "EscapeCommFunction\ttarget,function=10\t0\t-\t-",
+    "reason": "AX gives the same open-port error word. Stock DX retains a UART register address."
+  },
+  {
+    "baseline": "EscapeCommFunction\ttarget,function=11\t66584576\t-\t-",
+    "candidate": "EscapeCommFunction\ttarget,function=11\t0\t-\t-",
+    "reason": "AX gives the same open-port error word. Stock DX retains a UART register address."
+  },
+  {
+    "baseline": "EscapeCommFunction\ttarget,function=32767\t66584576\t-\t-",
+    "candidate": "EscapeCommFunction\ttarget,function=32767\t0\t-\t-",
+    "reason": "AX gives the same open-port error word. Stock DX retains a UART register address."
+  },
+  {
+    "baseline": "EscapeCommFunction\ttarget,function=-1\t66584576\t-\t-",
+    "candidate": "EscapeCommFunction\ttarget,function=-1\t0\t-\t-",
+    "reason": "AX gives the same open-port error word. Stock DX retains a UART register address."
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=-1,function=0\t33587200\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=-1,function=0\t32768\t-\t-",
+    "reason": "AX gives the same invalid-device error. Stock DX retains an unrelated value."
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=-1,function=1\t33587200\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=-1,function=1\t32768\t-\t-",
+    "reason": "AX gives the same invalid-device error. Stock DX retains an unrelated value."
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=-1,function=2\t33587200\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=-1,function=2\t32768\t-\t-",
+    "reason": "AX gives the same invalid-device error. Stock DX retains an unrelated value."
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=-1,function=3\t33587200\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=-1,function=3\t32768\t-\t-",
+    "reason": "AX gives the same invalid-device error. Stock DX retains an unrelated value."
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=-1,function=4\t33587200\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=-1,function=4\t32768\t-\t-",
+    "reason": "AX gives the same invalid-device error. Stock DX retains an unrelated value."
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=-1,function=5\t33587200\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=-1,function=5\t32768\t-\t-",
+    "reason": "AX gives the same invalid-device error. Stock DX retains an unrelated value."
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=-1,function=6\t33587200\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=-1,function=6\t32768\t-\t-",
+    "reason": "AX gives the same invalid-device error. Stock DX retains an unrelated value."
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=-1,function=7\t33587200\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=-1,function=7\t32768\t-\t-",
+    "reason": "AX gives the same invalid-device error. Stock DX retains an unrelated value."
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=-1,function=8\t33587200\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=-1,function=8\t32768\t-\t-",
+    "reason": "AX gives the same invalid-device error. Stock DX retains an unrelated value."
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=-1,function=9\t33587200\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=-1,function=9\t32768\t-\t-",
+    "reason": "AX gives the same invalid-device error. Stock DX retains an unrelated value."
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=-1,function=10\t33587200\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=-1,function=10\t32768\t-\t-",
+    "reason": "AX gives the same invalid-device error. Stock DX retains an unrelated value."
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=-1,function=11\t33587200\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=-1,function=11\t32768\t-\t-",
+    "reason": "AX gives the same invalid-device error. Stock DX retains an unrelated value."
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=-1,function=32767\t33587200\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=-1,function=32767\t32768\t-\t-",
+    "reason": "AX gives the same invalid-device error. Stock DX retains an unrelated value."
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=-1,function=-1\t33587200\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=-1,function=-1\t32768\t-\t-",
+    "reason": "AX gives the same invalid-device error. Stock DX retains an unrelated value."
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=127,function=0\t33587200\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=127,function=0\t32768\t-\t-",
+    "reason": "AX gives the same invalid-device error. Stock DX retains an unrelated value."
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=127,function=1\t33587200\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=127,function=1\t32768\t-\t-",
+    "reason": "AX gives the same invalid-device error. Stock DX retains an unrelated value."
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=127,function=2\t33587200\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=127,function=2\t32768\t-\t-",
+    "reason": "AX gives the same invalid-device error. Stock DX retains an unrelated value."
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=127,function=3\t33587200\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=127,function=3\t32768\t-\t-",
+    "reason": "AX gives the same invalid-device error. Stock DX retains an unrelated value."
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=127,function=4\t33587200\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=127,function=4\t32768\t-\t-",
+    "reason": "AX gives the same invalid-device error. Stock DX retains an unrelated value."
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=127,function=5\t33587200\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=127,function=5\t32768\t-\t-",
+    "reason": "AX gives the same invalid-device error. Stock DX retains an unrelated value."
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=127,function=6\t33587200\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=127,function=6\t32768\t-\t-",
+    "reason": "AX gives the same invalid-device error. Stock DX retains an unrelated value."
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=127,function=7\t33587200\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=127,function=7\t32768\t-\t-",
+    "reason": "AX gives the same invalid-device error. Stock DX retains an unrelated value."
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=127,function=8\t33587200\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=127,function=8\t32768\t-\t-",
+    "reason": "AX gives the same invalid-device error. Stock DX retains an unrelated value."
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=127,function=9\t33587200\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=127,function=9\t32768\t-\t-",
+    "reason": "AX gives the same invalid-device error. Stock DX retains an unrelated value."
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=127,function=10\t33587200\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=127,function=10\t32768\t-\t-",
+    "reason": "AX gives the same invalid-device error. Stock DX retains an unrelated value."
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=127,function=11\t33587200\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=127,function=11\t32768\t-\t-",
+    "reason": "AX gives the same invalid-device error. Stock DX retains an unrelated value."
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=127,function=32767\t33587200\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=127,function=32767\t32768\t-\t-",
+    "reason": "AX gives the same invalid-device error. Stock DX retains an unrelated value."
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=127,function=-1\t33587200\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=127,function=-1\t32768\t-\t-",
+    "reason": "AX gives the same invalid-device error. Stock DX retains an unrelated value."
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=131,function=0\t33587200\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=131,function=0\t32768\t-\t-",
+    "reason": "AX gives the same invalid-device error. Stock DX retains an unrelated value."
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=131,function=1\t33587200\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=131,function=1\t32768\t-\t-",
+    "reason": "AX gives the same invalid-device error. Stock DX retains an unrelated value."
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=131,function=2\t33587200\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=131,function=2\t32768\t-\t-",
+    "reason": "AX gives the same invalid-device error. Stock DX retains an unrelated value."
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=131,function=3\t33587200\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=131,function=3\t32768\t-\t-",
+    "reason": "AX gives the same invalid-device error. Stock DX retains an unrelated value."
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=131,function=4\t33587200\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=131,function=4\t32768\t-\t-",
+    "reason": "AX gives the same invalid-device error. Stock DX retains an unrelated value."
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=131,function=5\t33587200\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=131,function=5\t32768\t-\t-",
+    "reason": "AX gives the same invalid-device error. Stock DX retains an unrelated value."
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=131,function=6\t33587200\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=131,function=6\t32768\t-\t-",
+    "reason": "AX gives the same invalid-device error. Stock DX retains an unrelated value."
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=131,function=7\t33587200\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=131,function=7\t32768\t-\t-",
+    "reason": "AX gives the same invalid-device error. Stock DX retains an unrelated value."
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=131,function=8\t33587200\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=131,function=8\t32768\t-\t-",
+    "reason": "AX gives the same invalid-device error. Stock DX retains an unrelated value."
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=131,function=9\t33587200\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=131,function=9\t32768\t-\t-",
+    "reason": "AX gives the same invalid-device error. Stock DX retains an unrelated value."
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=131,function=10\t33587200\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=131,function=10\t32768\t-\t-",
+    "reason": "AX gives the same invalid-device error. Stock DX retains an unrelated value."
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=131,function=11\t33587200\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=131,function=11\t32768\t-\t-",
+    "reason": "AX gives the same invalid-device error. Stock DX retains an unrelated value."
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=131,function=32767\t33587200\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=131,function=32767\t32768\t-\t-",
+    "reason": "AX gives the same invalid-device error. Stock DX retains an unrelated value."
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=131,function=-1\t33587200\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=131,function=-1\t32768\t-\t-",
+    "reason": "AX gives the same invalid-device error. Stock DX retains an unrelated value."
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=255,function=0\t33587200\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=255,function=0\t32768\t-\t-",
+    "reason": "AX gives the same invalid-device error. Stock DX retains an unrelated value."
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=255,function=1\t33587200\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=255,function=1\t32768\t-\t-",
+    "reason": "AX gives the same invalid-device error. Stock DX retains an unrelated value."
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=255,function=2\t33587200\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=255,function=2\t32768\t-\t-",
+    "reason": "AX gives the same invalid-device error. Stock DX retains an unrelated value."
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=255,function=3\t33587200\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=255,function=3\t32768\t-\t-",
+    "reason": "AX gives the same invalid-device error. Stock DX retains an unrelated value."
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=255,function=4\t33587200\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=255,function=4\t32768\t-\t-",
+    "reason": "AX gives the same invalid-device error. Stock DX retains an unrelated value."
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=255,function=5\t33587200\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=255,function=5\t32768\t-\t-",
+    "reason": "AX gives the same invalid-device error. Stock DX retains an unrelated value."
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=255,function=6\t33587200\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=255,function=6\t32768\t-\t-",
+    "reason": "AX gives the same invalid-device error. Stock DX retains an unrelated value."
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=255,function=7\t33587200\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=255,function=7\t32768\t-\t-",
+    "reason": "AX gives the same invalid-device error. Stock DX retains an unrelated value."
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=255,function=8\t33587200\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=255,function=8\t32768\t-\t-",
+    "reason": "AX gives the same invalid-device error. Stock DX retains an unrelated value."
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=255,function=9\t33587200\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=255,function=9\t32768\t-\t-",
+    "reason": "AX gives the same invalid-device error. Stock DX retains an unrelated value."
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=255,function=10\t33587200\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=255,function=10\t32768\t-\t-",
+    "reason": "AX gives the same invalid-device error. Stock DX retains an unrelated value."
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=255,function=11\t33587200\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=255,function=11\t32768\t-\t-",
+    "reason": "AX gives the same invalid-device error. Stock DX retains an unrelated value."
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=255,function=32767\t33587200\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=255,function=32767\t32768\t-\t-",
+    "reason": "AX gives the same invalid-device error. Stock DX retains an unrelated value."
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=255,function=-1\t33587200\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=255,function=-1\t32768\t-\t-",
+    "reason": "AX gives the same invalid-device error. Stock DX retains an unrelated value."
+  },
+  {
+    "baseline": "inicom\tno-queues\t0\t-\tid=0,baud=9600,bits=8,parity=0,stop=0,rls=0,cts=0,dsr=0,flags=100000000000000,xon=17,xoff=19,xonlim=4,xofflim=4,pe=0,eof=0,evt=0,delay=0",
+    "candidate": "inicom\tno-queues\t-4\t-\tid=0,baud=9600,bits=8,parity=0,stop=0,rls=0,cts=0,dsr=0,flags=100000000000000,xon=17,xoff=19,xonlim=4,xofflim=4,pe=0,eof=0,evt=0,delay=0",
+    "reason": "SETQUE must precede INICOM. Stock continues without queues and faults in Windows 3.1 standard mode."
+  },
+  {
+    "baseline": "trmcom\tno-queues\t0\t-\t-",
+    "candidate": null,
+    "reason": "The probe closes only after INICOM succeeds. RDC rejects initialization without SETQUE."
+  },
+  {
+    "baseline": "inicom\talready-open\t0\t-\tid=0,baud=9600,bits=8,parity=0,stop=0,rls=0,cts=0,dsr=0,flags=100000000000000,xon=17,xoff=19,xonlim=4,xofflim=4,pe=0,eof=0,evt=0,delay=0",
+    "candidate": "inicom\talready-open\t-2\t-\tid=0,baud=9600,bits=8,parity=0,stop=0,rls=0,cts=0,dsr=0,flags=100000000000000,xon=17,xoff=19,xonlim=4,xofflim=4,pe=0,eof=0,evt=0,delay=0",
+    "reason": "RDC rejects a second INICOM to keep the live port intact. USER never calls INICOM twice on an open port."
+  },
+  {
+    "baseline": "EscapeCommFunction\tclosed-target,function=2\t327680\t-\t-",
+    "candidate": "EscapeCommFunction\tclosed-target,function=2\t0\t-\t-",
+    "reason": "Both closed-port escape results have AX zero. Stock DX holds an unrelated value."
+  },
+  {
+    "baseline": "EscapeCommFunction\tclosed-target,function=3\t262144\t-\t-",
+    "candidate": "EscapeCommFunction\tclosed-target,function=3\t0\t-\t-",
+    "reason": "Both closed-port escape results have AX zero. Stock DX holds an unrelated value."
+  },
+  {
+    "baseline": "EscapeCommFunction\tclosed-target,function=4\t262144\t-\t-",
+    "candidate": "EscapeCommFunction\tclosed-target,function=4\t0\t-\t-",
+    "reason": "Both closed-port escape results have AX zero. Stock DX holds an unrelated value."
+  },
+  {
+    "baseline": "EscapeCommFunction\tclosed-target,function=5\t262144\t-\t-",
+    "candidate": "EscapeCommFunction\tclosed-target,function=5\t0\t-\t-",
+    "reason": "Both closed-port escape results have AX zero. Stock DX holds an unrelated value."
+  },
+  {
+    "baseline": "EscapeCommFunction\tclosed-target,function=6\t262144\t-\t-",
+    "candidate": "EscapeCommFunction\tclosed-target,function=6\t0\t-\t-",
+    "reason": "Both closed-port escape results have AX zero. Stock DX holds an unrelated value."
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=256,function=2\t327680\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=256,function=2\t0\t-\t-",
+    "reason": "Both closed-port escape results have AX zero. Stock DX holds an unrelated value."
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=256,function=3\t262144\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=256,function=3\t0\t-\t-",
+    "reason": "Both closed-port escape results have AX zero. Stock DX holds an unrelated value."
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=256,function=4\t262144\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=256,function=4\t0\t-\t-",
+    "reason": "Both closed-port escape results have AX zero. Stock DX holds an unrelated value."
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=256,function=5\t262144\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=256,function=5\t0\t-\t-",
+    "reason": "Both closed-port escape results have AX zero. Stock DX holds an unrelated value."
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=256,function=6\t262144\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=256,function=6\t0\t-\t-",
+    "reason": "Both closed-port escape results have AX zero. Stock DX holds an unrelated value."
+  },
+  {
+    "baseline": "SetCommState\ttarget,field=BaudRate,setup=(void)0,value=2\t0\t-\t-",
+    "candidate": "SetCommState\ttarget,field=BaudRate,setup=(void)0,value=2\t-10\t-\t-",
+    "reason": "The FTDI adapter cannot run below about 183 baud or with 5 or 6 data bits, a hardware limit. RDC answers IE_HARDWARE where the stock UART accepts the setting.",
+    "ports": [
+      "COM"
+    ],
+    "devices": [
+      "ftdi"
+    ]
+  },
+  {
+    "baseline": "SetCommState\ttarget,field=BaudRate,setup=(void)0,value=3\t0\t-\t-",
+    "candidate": "SetCommState\ttarget,field=BaudRate,setup=(void)0,value=3\t-10\t-\t-",
+    "reason": "The FTDI adapter cannot run below about 183 baud or with 5 or 6 data bits, a hardware limit. RDC answers IE_HARDWARE where the stock UART accepts the setting.",
+    "ports": [
+      "COM"
+    ],
+    "devices": [
+      "ftdi"
+    ]
+  },
+  {
+    "baseline": "SetCommState\ttarget,field=BaudRate,setup=(void)0,value=110\t0\t-\t-",
+    "candidate": "SetCommState\ttarget,field=BaudRate,setup=(void)0,value=110\t-10\t-\t-",
+    "reason": "The FTDI adapter cannot run below about 183 baud or with 5 or 6 data bits, a hardware limit. RDC answers IE_HARDWARE where the stock UART accepts the setting.",
+    "ports": [
+      "COM"
+    ],
+    "devices": [
+      "ftdi"
+    ]
+  },
+  {
+    "baseline": "SetCommState\ttarget,field=ByteSize,setup=d.StopBits = 0,value=5\t0\t-\t-",
+    "candidate": "SetCommState\ttarget,field=ByteSize,setup=d.StopBits = 0,value=5\t-10\t-\t-",
+    "reason": "The FTDI adapter cannot run below about 183 baud or with 5 or 6 data bits, a hardware limit. RDC answers IE_HARDWARE where the stock UART accepts the setting.",
+    "ports": [
+      "COM"
+    ],
+    "devices": [
+      "ftdi"
+    ]
+  },
+  {
+    "baseline": "SetCommState\ttarget,field=ByteSize,setup=d.StopBits = 0,value=6\t0\t-\t-",
+    "candidate": "SetCommState\ttarget,field=ByteSize,setup=d.StopBits = 0,value=6\t-10\t-\t-",
+    "reason": "The FTDI adapter cannot run below about 183 baud or with 5 or 6 data bits, a hardware limit. RDC answers IE_HARDWARE where the stock UART accepts the setting.",
+    "ports": [
+      "COM"
+    ],
+    "devices": [
+      "ftdi"
+    ]
+  },
+  {
+    "baseline": "SetCommState\ttarget,field=StopBits,setup=d.ByteSize = 5,value=0\t0\t-\t-",
+    "candidate": "SetCommState\ttarget,field=StopBits,setup=d.ByteSize = 5,value=0\t-10\t-\t-",
+    "reason": "The FTDI adapter cannot run below about 183 baud or with 5 or 6 data bits, a hardware limit. RDC answers IE_HARDWARE where the stock UART accepts the setting.",
+    "ports": [
+      "COM"
+    ],
+    "devices": [
+      "ftdi"
+    ]
+  },
+  {
+    "baseline": "SetCommState\ttarget,field=StopBits,setup=d.ByteSize = 5,value=1\t0\t-\t-",
+    "candidate": "SetCommState\ttarget,field=StopBits,setup=d.ByteSize = 5,value=1\t-10\t-\t-",
+    "reason": "The FTDI adapter cannot run below about 183 baud or with 5 or 6 data bits, a hardware limit. RDC answers IE_HARDWARE where the stock UART accepts the setting.",
+    "ports": [
+      "COM"
+    ],
+    "devices": [
+      "ftdi"
+    ]
+  },
+  {
+    "baseline": "SetCommState\ttarget,field=StopBits,setup=d.ByteSize = 5,value=2\t0\t-\t-",
+    "candidate": "SetCommState\ttarget,field=StopBits,setup=d.ByteSize = 5,value=2\t-10\t-\t-",
+    "reason": "The FTDI adapter cannot run below about 183 baud or with 5 or 6 data bits, a hardware limit. RDC answers IE_HARDWARE where the stock UART accepts the setting.",
+    "ports": [
+      "COM"
+    ],
+    "devices": [
+      "ftdi"
+    ]
+  },
+  {
+    "baseline": "GetCommEventMask\ttarget,mask=0000\t119\t-\t-",
+    "candidate": "GetCommEventMask\ttarget,mask=0000\t0\t-\t-",
+    "reason": "Stock $EVTGET reads no LPT event word and returns the AL its entry code left, the low byte of its data segment. RDC returns 0.",
+    "versions": [
+      "3.00"
+    ],
+    "modes": [
+      "real"
+    ],
+    "ports": [
+      "LPT"
+    ]
+  },
+  {
+    "baseline": "GetCommEventMask\ttarget,mask=0001\t119\t-\t-",
+    "candidate": "GetCommEventMask\ttarget,mask=0001\t0\t-\t-",
+    "reason": "Stock $EVTGET reads no LPT event word and returns the AL its entry code left, the low byte of its data segment. RDC returns 0.",
+    "versions": [
+      "3.00"
+    ],
+    "modes": [
+      "real"
+    ],
+    "ports": [
+      "LPT"
+    ]
+  },
+  {
+    "baseline": "GetCommEventMask\ttarget,mask=0084\t119\t-\t-",
+    "candidate": "GetCommEventMask\ttarget,mask=0084\t0\t-\t-",
+    "reason": "Stock $EVTGET reads no LPT event word and returns the AL its entry code left, the low byte of its data segment. RDC returns 0.",
+    "versions": [
+      "3.00"
+    ],
+    "modes": [
+      "real"
+    ],
+    "ports": [
+      "LPT"
+    ]
+  },
+  {
+    "baseline": "GetCommEventMask\ttarget,mask=3FFF\t119\t-\t-",
+    "candidate": "GetCommEventMask\ttarget,mask=3FFF\t0\t-\t-",
+    "reason": "Stock $EVTGET reads no LPT event word and returns the AL its entry code left, the low byte of its data segment. RDC returns 0.",
+    "versions": [
+      "3.00"
+    ],
+    "modes": [
+      "real"
+    ],
+    "ports": [
+      "LPT"
+    ]
+  },
+  {
+    "baseline": "GetCommEventMask\ttarget,mask=FFFF\t119\t-\t-",
+    "candidate": "GetCommEventMask\ttarget,mask=FFFF\t0\t-\t-",
+    "reason": "Stock $EVTGET reads no LPT event word and returns the AL its entry code left, the low byte of its data segment. RDC returns 0.",
+    "versions": [
+      "3.00"
+    ],
+    "modes": [
+      "real"
+    ],
+    "ports": [
+      "LPT"
+    ]
+  },
+  {
+    "baseline": "EscapeCommFunction\ttarget,function=0\t58195968\t-\t-",
+    "candidate": "EscapeCommFunction\ttarget,function=0\t0\t-\t-",
+    "reason": "AX gives the same error word. Stock DX retains the printer port address.",
+    "versions": [
+      "3.00"
+    ],
+    "ports": [
+      "LPT"
+    ]
+  },
+  {
+    "baseline": "EscapeCommFunction\ttarget,function=1\t58195968\t-\t-",
+    "candidate": "EscapeCommFunction\ttarget,function=1\t0\t-\t-",
+    "reason": "AX gives the same error word. Stock DX retains the printer port address.",
+    "versions": [
+      "3.00"
+    ],
+    "ports": [
+      "LPT"
+    ]
+  },
+  {
+    "baseline": "EscapeCommFunction\ttarget,function=2\t58195968\t-\t-",
+    "candidate": "EscapeCommFunction\ttarget,function=2\t0\t-\t-",
+    "reason": "AX gives the same error word. Stock DX retains the printer port address.",
+    "versions": [
+      "3.00"
+    ],
+    "ports": [
+      "LPT"
+    ]
+  },
+  {
+    "baseline": "EscapeCommFunction\ttarget,function=3\t58195968\t-\t-",
+    "candidate": "EscapeCommFunction\ttarget,function=3\t0\t-\t-",
+    "reason": "AX gives the same error word. Stock DX retains the printer port address.",
+    "versions": [
+      "3.00"
+    ],
+    "ports": [
+      "LPT"
+    ]
+  },
+  {
+    "baseline": "EscapeCommFunction\ttarget,function=4\t58195968\t-\t-",
+    "candidate": "EscapeCommFunction\ttarget,function=4\t0\t-\t-",
+    "reason": "AX gives the same error word. Stock DX retains the printer port address.",
+    "versions": [
+      "3.00"
+    ],
+    "ports": [
+      "LPT"
+    ]
+  },
+  {
+    "baseline": "EscapeCommFunction\ttarget,function=5\t58195968\t-\t-",
+    "candidate": "EscapeCommFunction\ttarget,function=5\t0\t-\t-",
+    "reason": "AX gives the same error word. Stock DX retains the printer port address.",
+    "versions": [
+      "3.00"
+    ],
+    "ports": [
+      "LPT"
+    ]
+  },
+  {
+    "baseline": "EscapeCommFunction\ttarget,function=6\t58195968\t-\t-",
+    "candidate": "EscapeCommFunction\ttarget,function=6\t0\t-\t-",
+    "reason": "AX gives the same error word. Stock DX retains the printer port address.",
+    "versions": [
+      "3.00"
+    ],
+    "ports": [
+      "LPT"
+    ]
+  },
+  {
+    "baseline": "EscapeCommFunction\ttarget,function=7\t58261504\t-\t-",
+    "candidate": "EscapeCommFunction\ttarget,function=7\t0\t-\t-",
+    "reason": "AX gives the same error word. Stock DX retains the printer port address.",
+    "versions": [
+      "3.00"
+    ],
+    "ports": [
+      "LPT"
+    ]
+  },
+  {
+    "baseline": "EscapeCommFunction\ttarget,function=8\t58195968\t-\t-",
+    "candidate": "EscapeCommFunction\ttarget,function=8\t0\t-\t-",
+    "reason": "AX gives the same error word. Stock DX retains the printer port address.",
+    "versions": [
+      "3.00"
+    ],
+    "ports": [
+      "LPT"
+    ]
+  },
+  {
+    "baseline": "EscapeCommFunction\ttarget,function=9\t58195968\t-\t-",
+    "candidate": "EscapeCommFunction\ttarget,function=9\t0\t-\t-",
+    "reason": "AX gives the same error word. Stock DX retains the printer port address.",
+    "versions": [
+      "3.00"
+    ],
+    "ports": [
+      "LPT"
+    ]
+  },
+  {
+    "baseline": "EscapeCommFunction\ttarget,function=10\t58195968\t-\t-",
+    "candidate": "EscapeCommFunction\ttarget,function=10\t0\t-\t-",
+    "reason": "AX gives the same error word. Stock DX retains the printer port address.",
+    "versions": [
+      "3.00"
+    ],
+    "ports": [
+      "LPT"
+    ]
+  },
+  {
+    "baseline": "EscapeCommFunction\ttarget,function=11\t58195968\t-\t-",
+    "candidate": "EscapeCommFunction\ttarget,function=11\t0\t-\t-",
+    "reason": "AX gives the same error word. Stock DX retains the printer port address.",
+    "versions": [
+      "3.00"
+    ],
+    "ports": [
+      "LPT"
+    ]
+  },
+  {
+    "baseline": "EscapeCommFunction\ttarget,function=32767\t58195968\t-\t-",
+    "candidate": "EscapeCommFunction\ttarget,function=32767\t0\t-\t-",
+    "reason": "AX gives the same error word. Stock DX retains the printer port address.",
+    "versions": [
+      "3.00"
+    ],
+    "ports": [
+      "LPT"
+    ]
+  },
+  {
+    "baseline": "EscapeCommFunction\ttarget,function=-1\t58195968\t-\t-",
+    "candidate": "EscapeCommFunction\ttarget,function=-1\t0\t-\t-",
+    "reason": "AX gives the same error word. Stock DX retains the printer port address.",
+    "versions": [
+      "3.00"
+    ],
+    "ports": [
+      "LPT"
+    ]
+  },
+  {
+    "baseline": "GetCommEventMask\tclosed-target,mask=0000\t119\t-\t-",
+    "candidate": "GetCommEventMask\tclosed-target,mask=0000\t0\t-\t-",
+    "reason": "Stock $EVTGET reads no LPT event word and returns the AL its entry code left, the low byte of its data segment. RDC returns 0.",
+    "versions": [
+      "3.00"
+    ],
+    "modes": [
+      "real"
+    ],
+    "ports": [
+      "LPT"
+    ]
+  },
+  {
+    "baseline": "GetCommEventMask\tclosed-target,mask=0001\t119\t-\t-",
+    "candidate": "GetCommEventMask\tclosed-target,mask=0001\t0\t-\t-",
+    "reason": "Stock $EVTGET reads no LPT event word and returns the AL its entry code left, the low byte of its data segment. RDC returns 0.",
+    "versions": [
+      "3.00"
+    ],
+    "modes": [
+      "real"
+    ],
+    "ports": [
+      "LPT"
+    ]
+  },
+  {
+    "baseline": "GetCommEventMask\tclosed-target,mask=0084\t119\t-\t-",
+    "candidate": "GetCommEventMask\tclosed-target,mask=0084\t0\t-\t-",
+    "reason": "Stock $EVTGET reads no LPT event word and returns the AL its entry code left, the low byte of its data segment. RDC returns 0.",
+    "versions": [
+      "3.00"
+    ],
+    "modes": [
+      "real"
+    ],
+    "ports": [
+      "LPT"
+    ]
+  },
+  {
+    "baseline": "GetCommEventMask\tclosed-target,mask=3FFF\t119\t-\t-",
+    "candidate": "GetCommEventMask\tclosed-target,mask=3FFF\t0\t-\t-",
+    "reason": "Stock $EVTGET reads no LPT event word and returns the AL its entry code left, the low byte of its data segment. RDC returns 0.",
+    "versions": [
+      "3.00"
+    ],
+    "modes": [
+      "real"
+    ],
+    "ports": [
+      "LPT"
+    ]
+  },
+  {
+    "baseline": "GetCommEventMask\tclosed-target,mask=FFFF\t119\t-\t-",
+    "candidate": "GetCommEventMask\tclosed-target,mask=FFFF\t0\t-\t-",
+    "reason": "Stock $EVTGET reads no LPT event word and returns the AL its entry code left, the low byte of its data segment. RDC returns 0.",
+    "versions": [
+      "3.00"
+    ],
+    "modes": [
+      "real"
+    ],
+    "ports": [
+      "LPT"
+    ]
+  },
+  {
+    "baseline": "EscapeCommFunction\tclosed-target,function=7\t68608\t-\t-",
+    "candidate": "EscapeCommFunction\tclosed-target,function=7\t0\t-\t-",
+    "reason": "Stock Windows 3.0 resets a closed LPT port at I/O base 0, through DMA controller ports, and returns the byte it read there. That stock bug is not copied: RDC does no I/O on a closed port.",
+    "versions": [
+      "3.00"
+    ],
+    "ports": [
+      "LPT"
+    ]
+  },
+  {
+    "baseline": "EscapeCommFunction\tclosed-target,function=8\t3072\t-\t-",
+    "candidate": "EscapeCommFunction\tclosed-target,function=8\t0\t-\t-",
+    "reason": "Stock Windows 3.0 resets a closed LPT port at I/O base 0, through DMA controller ports, and returns the byte it read there. That stock bug is not copied: RDC does no I/O on a closed port.",
+    "versions": [
+      "3.00"
+    ],
+    "ports": [
+      "LPT"
+    ]
+  },
+  {
+    "baseline": "EscapeCommFunction\tclosed-target,function=9\t3072\t-\t-",
+    "candidate": "EscapeCommFunction\tclosed-target,function=9\t0\t-\t-",
+    "reason": "Stock Windows 3.0 resets a closed LPT port at I/O base 0, through DMA controller ports, and returns the byte it read there. That stock bug is not copied: RDC does no I/O on a closed port.",
+    "versions": [
+      "3.00"
+    ],
+    "ports": [
+      "LPT"
+    ]
+  },
+  {
+    "baseline": "EscapeCommFunction\tclosed-target,function=10\t3072\t-\t-",
+    "candidate": "EscapeCommFunction\tclosed-target,function=10\t0\t-\t-",
+    "reason": "Stock Windows 3.0 resets a closed LPT port at I/O base 0, through DMA controller ports, and returns the byte it read there. That stock bug is not copied: RDC does no I/O on a closed port.",
+    "versions": [
+      "3.00"
+    ],
+    "ports": [
+      "LPT"
+    ]
+  },
+  {
+    "baseline": "EscapeCommFunction\tclosed-target,function=11\t3072\t-\t-",
+    "candidate": "EscapeCommFunction\tclosed-target,function=11\t0\t-\t-",
+    "reason": "Stock Windows 3.0 resets a closed LPT port at I/O base 0, through DMA controller ports, and returns the byte it read there. That stock bug is not copied: RDC does no I/O on a closed port.",
+    "versions": [
+      "3.00"
+    ],
+    "ports": [
+      "LPT"
+    ]
+  },
+  {
+    "baseline": "EscapeCommFunction\tclosed-target,function=32767\t3072\t-\t-",
+    "candidate": "EscapeCommFunction\tclosed-target,function=32767\t0\t-\t-",
+    "reason": "Stock Windows 3.0 resets a closed LPT port at I/O base 0, through DMA controller ports, and returns the byte it read there. That stock bug is not copied: RDC does no I/O on a closed port.",
+    "versions": [
+      "3.00"
+    ],
+    "ports": [
+      "LPT"
+    ]
+  },
+  {
+    "baseline": "EscapeCommFunction\tclosed-target,function=-1\t3072\t-\t-",
+    "candidate": "EscapeCommFunction\tclosed-target,function=-1\t0\t-\t-",
+    "reason": "Stock Windows 3.0 resets a closed LPT port at I/O base 0, through DMA controller ports, and returns the byte it read there. That stock bug is not copied: RDC does no I/O on a closed port.",
+    "versions": [
+      "3.00"
+    ],
+    "ports": [
+      "LPT"
+    ]
+  },
+  {
+    "baseline": "FlushComm\tclosed-target,queue=-1\t3072\t-\t-",
+    "candidate": "FlushComm\tclosed-target,queue=-1\t0\t-\t-",
+    "reason": "Stock Windows 3.0 resets a closed LPT port at I/O base 0, through DMA controller ports, and returns the byte it read there. That stock bug is not copied: RDC does no I/O on a closed port.",
+    "versions": [
+      "3.00"
+    ],
+    "ports": [
+      "LPT"
+    ]
+  },
+  {
+    "baseline": "FlushComm\tclosed-target,queue=0\t3072\t-\t-",
+    "candidate": "FlushComm\tclosed-target,queue=0\t0\t-\t-",
+    "reason": "Stock Windows 3.0 resets a closed LPT port at I/O base 0, through DMA controller ports, and returns the byte it read there. That stock bug is not copied: RDC does no I/O on a closed port.",
+    "versions": [
+      "3.00"
+    ],
+    "ports": [
+      "LPT"
+    ]
+  },
+  {
+    "baseline": "FlushComm\tclosed-target,queue=1\t3072\t-\t-",
+    "candidate": "FlushComm\tclosed-target,queue=1\t0\t-\t-",
+    "reason": "Stock Windows 3.0 resets a closed LPT port at I/O base 0, through DMA controller ports, and returns the byte it read there. That stock bug is not copied: RDC does no I/O on a closed port.",
+    "versions": [
+      "3.00"
+    ],
+    "ports": [
+      "LPT"
+    ]
+  },
+  {
+    "baseline": "FlushComm\tclosed-target,queue=2\t3072\t-\t-",
+    "candidate": "FlushComm\tclosed-target,queue=2\t0\t-\t-",
+    "reason": "Stock Windows 3.0 resets a closed LPT port at I/O base 0, through DMA controller ports, and returns the byte it read there. That stock bug is not copied: RDC does no I/O on a closed port.",
+    "versions": [
+      "3.00"
+    ],
+    "ports": [
+      "LPT"
+    ]
+  },
+  {
+    "baseline": "SetCommBreak\tclosed-target\t3072\t-\t-",
+    "candidate": "SetCommBreak\tclosed-target\t0\t-\t-",
+    "reason": "Stock Windows 3.0 resets a closed LPT port at I/O base 0, through DMA controller ports, and returns the byte it read there. That stock bug is not copied: RDC does no I/O on a closed port.",
+    "versions": [
+      "3.00"
+    ],
+    "ports": [
+      "LPT"
+    ]
+  },
+  {
+    "baseline": "ClearCommBreak\tclosed-target\t3072\t-\t-",
+    "candidate": "ClearCommBreak\tclosed-target\t0\t-\t-",
+    "reason": "Stock Windows 3.0 resets a closed LPT port at I/O base 0, through DMA controller ports, and returns the byte it read there. That stock bug is not copied: RDC does no I/O on a closed port.",
+    "versions": [
+      "3.00"
+    ],
+    "ports": [
+      "LPT"
+    ]
+  },
+  {
+    "baseline": "GetCommError\tclosed-target,status=null\t3072\t0C00\t-",
+    "candidate": "GetCommError\tclosed-target,status=null\t0\t0000\t-",
+    "reason": "Stock Windows 3.0 resets a closed LPT port at I/O base 0, through DMA controller ports, and returns the byte it read there. That stock bug is not copied: RDC does no I/O on a closed port.",
+    "versions": [
+      "3.00"
+    ],
+    "ports": [
+      "LPT"
+    ]
+  },
+  {
+    "baseline": "GetCommEventMask\ttarget,mask=0000\t117\t-\t-",
+    "candidate": "GetCommEventMask\ttarget,mask=0000\t0\t-\t-",
+    "reason": "Stock $EVTGET reads no LPT event word and returns the AL its entry code left, the low byte of its data segment. RDC returns 0.",
+    "versions": [
+      "3.00"
+    ],
+    "modes": [
+      "standard"
+    ],
+    "ports": [
+      "LPT"
+    ]
+  },
+  {
+    "baseline": "GetCommEventMask\ttarget,mask=0001\t117\t-\t-",
+    "candidate": "GetCommEventMask\ttarget,mask=0001\t0\t-\t-",
+    "reason": "Stock $EVTGET reads no LPT event word and returns the AL its entry code left, the low byte of its data segment. RDC returns 0.",
+    "versions": [
+      "3.00"
+    ],
+    "modes": [
+      "standard"
+    ],
+    "ports": [
+      "LPT"
+    ]
+  },
+  {
+    "baseline": "GetCommEventMask\ttarget,mask=0084\t117\t-\t-",
+    "candidate": "GetCommEventMask\ttarget,mask=0084\t0\t-\t-",
+    "reason": "Stock $EVTGET reads no LPT event word and returns the AL its entry code left, the low byte of its data segment. RDC returns 0.",
+    "versions": [
+      "3.00"
+    ],
+    "modes": [
+      "standard"
+    ],
+    "ports": [
+      "LPT"
+    ]
+  },
+  {
+    "baseline": "GetCommEventMask\ttarget,mask=3FFF\t117\t-\t-",
+    "candidate": "GetCommEventMask\ttarget,mask=3FFF\t0\t-\t-",
+    "reason": "Stock $EVTGET reads no LPT event word and returns the AL its entry code left, the low byte of its data segment. RDC returns 0.",
+    "versions": [
+      "3.00"
+    ],
+    "modes": [
+      "standard"
+    ],
+    "ports": [
+      "LPT"
+    ]
+  },
+  {
+    "baseline": "GetCommEventMask\ttarget,mask=FFFF\t117\t-\t-",
+    "candidate": "GetCommEventMask\ttarget,mask=FFFF\t0\t-\t-",
+    "reason": "Stock $EVTGET reads no LPT event word and returns the AL its entry code left, the low byte of its data segment. RDC returns 0.",
+    "versions": [
+      "3.00"
+    ],
+    "modes": [
+      "standard"
+    ],
+    "ports": [
+      "LPT"
+    ]
+  },
+  {
+    "baseline": "GetCommEventMask\tclosed-target,mask=0000\t117\t-\t-",
+    "candidate": "GetCommEventMask\tclosed-target,mask=0000\t0\t-\t-",
+    "reason": "Stock $EVTGET reads no LPT event word and returns the AL its entry code left, the low byte of its data segment. RDC returns 0.",
+    "versions": [
+      "3.00"
+    ],
+    "modes": [
+      "standard"
+    ],
+    "ports": [
+      "LPT"
+    ]
+  },
+  {
+    "baseline": "GetCommEventMask\tclosed-target,mask=0001\t117\t-\t-",
+    "candidate": "GetCommEventMask\tclosed-target,mask=0001\t0\t-\t-",
+    "reason": "Stock $EVTGET reads no LPT event word and returns the AL its entry code left, the low byte of its data segment. RDC returns 0.",
+    "versions": [
+      "3.00"
+    ],
+    "modes": [
+      "standard"
+    ],
+    "ports": [
+      "LPT"
+    ]
+  },
+  {
+    "baseline": "GetCommEventMask\tclosed-target,mask=0084\t117\t-\t-",
+    "candidate": "GetCommEventMask\tclosed-target,mask=0084\t0\t-\t-",
+    "reason": "Stock $EVTGET reads no LPT event word and returns the AL its entry code left, the low byte of its data segment. RDC returns 0.",
+    "versions": [
+      "3.00"
+    ],
+    "modes": [
+      "standard"
+    ],
+    "ports": [
+      "LPT"
+    ]
+  },
+  {
+    "baseline": "GetCommEventMask\tclosed-target,mask=3FFF\t117\t-\t-",
+    "candidate": "GetCommEventMask\tclosed-target,mask=3FFF\t0\t-\t-",
+    "reason": "Stock $EVTGET reads no LPT event word and returns the AL its entry code left, the low byte of its data segment. RDC returns 0.",
+    "versions": [
+      "3.00"
+    ],
+    "modes": [
+      "standard"
+    ],
+    "ports": [
+      "LPT"
+    ]
+  },
+  {
+    "baseline": "GetCommEventMask\tclosed-target,mask=FFFF\t117\t-\t-",
+    "candidate": "GetCommEventMask\tclosed-target,mask=FFFF\t0\t-\t-",
+    "reason": "Stock $EVTGET reads no LPT event word and returns the AL its entry code left, the low byte of its data segment. RDC returns 0.",
+    "versions": [
+      "3.00"
+    ],
+    "modes": [
+      "standard"
+    ],
+    "ports": [
+      "LPT"
+    ]
+  },
+  {
+    "baseline": "GetCommEventMask\ttarget,mask=0000\t207\t-\t-",
+    "candidate": "GetCommEventMask\ttarget,mask=0000\t0\t-\t-",
+    "reason": "Stock $EVTGET reads no LPT event word and returns the AL its entry code left, the low byte of its data segment. RDC returns 0.",
+    "versions": [
+      "3.10"
+    ],
+    "modes": [
+      "standard"
+    ],
+    "ports": [
+      "LPT"
+    ]
+  },
+  {
+    "baseline": "GetCommEventMask\ttarget,mask=0001\t207\t-\t-",
+    "candidate": "GetCommEventMask\ttarget,mask=0001\t0\t-\t-",
+    "reason": "Stock $EVTGET reads no LPT event word and returns the AL its entry code left, the low byte of its data segment. RDC returns 0.",
+    "versions": [
+      "3.10"
+    ],
+    "modes": [
+      "standard"
+    ],
+    "ports": [
+      "LPT"
+    ]
+  },
+  {
+    "baseline": "GetCommEventMask\ttarget,mask=0084\t207\t-\t-",
+    "candidate": "GetCommEventMask\ttarget,mask=0084\t0\t-\t-",
+    "reason": "Stock $EVTGET reads no LPT event word and returns the AL its entry code left, the low byte of its data segment. RDC returns 0.",
+    "versions": [
+      "3.10"
+    ],
+    "modes": [
+      "standard"
+    ],
+    "ports": [
+      "LPT"
+    ]
+  },
+  {
+    "baseline": "GetCommEventMask\ttarget,mask=3FFF\t207\t-\t-",
+    "candidate": "GetCommEventMask\ttarget,mask=3FFF\t0\t-\t-",
+    "reason": "Stock $EVTGET reads no LPT event word and returns the AL its entry code left, the low byte of its data segment. RDC returns 0.",
+    "versions": [
+      "3.10"
+    ],
+    "modes": [
+      "standard"
+    ],
+    "ports": [
+      "LPT"
+    ]
+  },
+  {
+    "baseline": "GetCommEventMask\ttarget,mask=FFFF\t207\t-\t-",
+    "candidate": "GetCommEventMask\ttarget,mask=FFFF\t0\t-\t-",
+    "reason": "Stock $EVTGET reads no LPT event word and returns the AL its entry code left, the low byte of its data segment. RDC returns 0.",
+    "versions": [
+      "3.10"
+    ],
+    "modes": [
+      "standard"
+    ],
+    "ports": [
+      "LPT"
+    ]
+  },
+  {
+    "baseline": "GetCommEventMask\tclosed-target,mask=0000\t207\t-\t-",
+    "candidate": "GetCommEventMask\tclosed-target,mask=0000\t0\t-\t-",
+    "reason": "Stock $EVTGET reads no LPT event word and returns the AL its entry code left, the low byte of its data segment. RDC returns 0.",
+    "versions": [
+      "3.10"
+    ],
+    "modes": [
+      "standard"
+    ],
+    "ports": [
+      "LPT"
+    ]
+  },
+  {
+    "baseline": "GetCommEventMask\tclosed-target,mask=0001\t207\t-\t-",
+    "candidate": "GetCommEventMask\tclosed-target,mask=0001\t0\t-\t-",
+    "reason": "Stock $EVTGET reads no LPT event word and returns the AL its entry code left, the low byte of its data segment. RDC returns 0.",
+    "versions": [
+      "3.10"
+    ],
+    "modes": [
+      "standard"
+    ],
+    "ports": [
+      "LPT"
+    ]
+  },
+  {
+    "baseline": "GetCommEventMask\tclosed-target,mask=0084\t207\t-\t-",
+    "candidate": "GetCommEventMask\tclosed-target,mask=0084\t0\t-\t-",
+    "reason": "Stock $EVTGET reads no LPT event word and returns the AL its entry code left, the low byte of its data segment. RDC returns 0.",
+    "versions": [
+      "3.10"
+    ],
+    "modes": [
+      "standard"
+    ],
+    "ports": [
+      "LPT"
+    ]
+  },
+  {
+    "baseline": "GetCommEventMask\tclosed-target,mask=3FFF\t207\t-\t-",
+    "candidate": "GetCommEventMask\tclosed-target,mask=3FFF\t0\t-\t-",
+    "reason": "Stock $EVTGET reads no LPT event word and returns the AL its entry code left, the low byte of its data segment. RDC returns 0.",
+    "versions": [
+      "3.10"
+    ],
+    "modes": [
+      "standard"
+    ],
+    "ports": [
+      "LPT"
+    ]
+  },
+  {
+    "baseline": "GetCommEventMask\tclosed-target,mask=FFFF\t207\t-\t-",
+    "candidate": "GetCommEventMask\tclosed-target,mask=FFFF\t0\t-\t-",
+    "reason": "Stock $EVTGET reads no LPT event word and returns the AL its entry code left, the low byte of its data segment. RDC returns 0.",
+    "versions": [
+      "3.10"
+    ],
+    "modes": [
+      "standard"
+    ],
+    "ports": [
+      "LPT"
+    ]
+  },
+  {
+    "baseline": "TransmitCommChar\tclosed-target,char=128\t0\t-\t-",
+    "candidate": "TransmitCommChar\tclosed-target,char=128\t16384\t-\t-",
+    "reason": "Stock Windows 3.1 prints on a closed LPT handle. That stock bug is not copied: RDC refuses and prints nothing.",
+    "versions": [
+      "3.10"
+    ],
+    "ports": [
+      "LPT"
+    ]
+  },
+  {
+    "baseline": "TransmitCommChar\tclosed-target,char=255\t0\t-\t-",
+    "candidate": "TransmitCommChar\tclosed-target,char=255\t16384\t-\t-",
+    "reason": "Stock Windows 3.1 prints on a closed LPT handle. That stock bug is not copied: RDC refuses and prints nothing.",
+    "versions": [
+      "3.10"
+    ],
+    "ports": [
+      "LPT"
+    ]
+  },
+  {
+    "baseline": "CommWriteString\tclosed-target,count=1,data=41-repeat\t1\t-\t-",
+    "candidate": "CommWriteString\tclosed-target,count=1,data=41-repeat\t0\t-\t-",
+    "reason": "Stock Windows 3.1 prints on a closed LPT handle. That stock bug is not copied: RDC refuses and prints nothing.",
+    "versions": [
+      "3.10"
+    ],
+    "ports": [
+      "LPT"
+    ]
+  },
+  {
+    "baseline": "CommWriteString\tclosed-target,count=8,data=41-repeat\t8\t-\t-",
+    "candidate": "CommWriteString\tclosed-target,count=8,data=41-repeat\t0\t-\t-",
+    "reason": "Stock Windows 3.1 prints on a closed LPT handle. That stock bug is not copied: RDC refuses and prints nothing.",
+    "versions": [
+      "3.10"
+    ],
+    "ports": [
+      "LPT"
+    ]
+  },
+  {
+    "baseline": "CommWriteString\tclosed-target,count=64,data=41-repeat\t64\t-\t-",
+    "candidate": "CommWriteString\tclosed-target,count=64,data=41-repeat\t0\t-\t-",
+    "reason": "Stock Windows 3.1 prints on a closed LPT handle. That stock bug is not copied: RDC refuses and prints nothing.",
+    "versions": [
+      "3.10"
+    ],
+    "ports": [
+      "LPT"
+    ]
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=127,function=0\t201293824\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=127,function=0\t32768\t-\t-",
+    "reason": "AX gives the same invalid-device error. Stock Windows 3.1 DX retains an unrelated value, 0BFFh.",
+    "versions": [
+      "3.10"
+    ]
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=127,function=1\t201293824\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=127,function=1\t32768\t-\t-",
+    "reason": "AX gives the same invalid-device error. Stock Windows 3.1 DX retains an unrelated value, 0BFFh.",
+    "versions": [
+      "3.10"
+    ]
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=127,function=2\t201293824\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=127,function=2\t32768\t-\t-",
+    "reason": "AX gives the same invalid-device error. Stock Windows 3.1 DX retains an unrelated value, 0BFFh.",
+    "versions": [
+      "3.10"
+    ]
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=127,function=3\t201293824\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=127,function=3\t32768\t-\t-",
+    "reason": "AX gives the same invalid-device error. Stock Windows 3.1 DX retains an unrelated value, 0BFFh.",
+    "versions": [
+      "3.10"
+    ]
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=127,function=4\t201293824\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=127,function=4\t32768\t-\t-",
+    "reason": "AX gives the same invalid-device error. Stock Windows 3.1 DX retains an unrelated value, 0BFFh.",
+    "versions": [
+      "3.10"
+    ]
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=127,function=5\t201293824\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=127,function=5\t32768\t-\t-",
+    "reason": "AX gives the same invalid-device error. Stock Windows 3.1 DX retains an unrelated value, 0BFFh.",
+    "versions": [
+      "3.10"
+    ]
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=127,function=6\t201293824\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=127,function=6\t32768\t-\t-",
+    "reason": "AX gives the same invalid-device error. Stock Windows 3.1 DX retains an unrelated value, 0BFFh.",
+    "versions": [
+      "3.10"
+    ]
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=127,function=7\t201293824\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=127,function=7\t32768\t-\t-",
+    "reason": "AX gives the same invalid-device error. Stock Windows 3.1 DX retains an unrelated value, 0BFFh.",
+    "versions": [
+      "3.10"
+    ]
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=127,function=8\t201293824\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=127,function=8\t32768\t-\t-",
+    "reason": "AX gives the same invalid-device error. Stock Windows 3.1 DX retains an unrelated value, 0BFFh.",
+    "versions": [
+      "3.10"
+    ]
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=127,function=9\t201293824\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=127,function=9\t32768\t-\t-",
+    "reason": "AX gives the same invalid-device error. Stock Windows 3.1 DX retains an unrelated value, 0BFFh.",
+    "versions": [
+      "3.10"
+    ]
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=127,function=10\t201293824\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=127,function=10\t32768\t-\t-",
+    "reason": "AX gives the same invalid-device error. Stock Windows 3.1 DX retains an unrelated value, 0BFFh.",
+    "versions": [
+      "3.10"
+    ]
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=127,function=11\t201293824\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=127,function=11\t32768\t-\t-",
+    "reason": "AX gives the same invalid-device error. Stock Windows 3.1 DX retains an unrelated value, 0BFFh.",
+    "versions": [
+      "3.10"
+    ]
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=127,function=32767\t201293824\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=127,function=32767\t32768\t-\t-",
+    "reason": "AX gives the same invalid-device error. Stock Windows 3.1 DX retains an unrelated value, 0BFFh.",
+    "versions": [
+      "3.10"
+    ]
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=127,function=-1\t201293824\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=127,function=-1\t32768\t-\t-",
+    "reason": "AX gives the same invalid-device error. Stock Windows 3.1 DX retains an unrelated value, 0BFFh.",
+    "versions": [
+      "3.10"
+    ]
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=131,function=0\t201293824\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=131,function=0\t32768\t-\t-",
+    "reason": "AX gives the same invalid-device error. Stock Windows 3.1 DX retains an unrelated value, 0BFFh.",
+    "versions": [
+      "3.10"
+    ]
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=131,function=1\t201293824\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=131,function=1\t32768\t-\t-",
+    "reason": "AX gives the same invalid-device error. Stock Windows 3.1 DX retains an unrelated value, 0BFFh.",
+    "versions": [
+      "3.10"
+    ]
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=131,function=2\t201293824\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=131,function=2\t32768\t-\t-",
+    "reason": "AX gives the same invalid-device error. Stock Windows 3.1 DX retains an unrelated value, 0BFFh.",
+    "versions": [
+      "3.10"
+    ]
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=131,function=3\t201293824\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=131,function=3\t32768\t-\t-",
+    "reason": "AX gives the same invalid-device error. Stock Windows 3.1 DX retains an unrelated value, 0BFFh.",
+    "versions": [
+      "3.10"
+    ]
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=131,function=4\t201293824\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=131,function=4\t32768\t-\t-",
+    "reason": "AX gives the same invalid-device error. Stock Windows 3.1 DX retains an unrelated value, 0BFFh.",
+    "versions": [
+      "3.10"
+    ]
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=131,function=5\t201293824\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=131,function=5\t32768\t-\t-",
+    "reason": "AX gives the same invalid-device error. Stock Windows 3.1 DX retains an unrelated value, 0BFFh.",
+    "versions": [
+      "3.10"
+    ]
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=131,function=6\t201293824\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=131,function=6\t32768\t-\t-",
+    "reason": "AX gives the same invalid-device error. Stock Windows 3.1 DX retains an unrelated value, 0BFFh.",
+    "versions": [
+      "3.10"
+    ]
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=131,function=7\t201293824\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=131,function=7\t32768\t-\t-",
+    "reason": "AX gives the same invalid-device error. Stock Windows 3.1 DX retains an unrelated value, 0BFFh.",
+    "versions": [
+      "3.10"
+    ]
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=131,function=8\t201293824\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=131,function=8\t32768\t-\t-",
+    "reason": "AX gives the same invalid-device error. Stock Windows 3.1 DX retains an unrelated value, 0BFFh.",
+    "versions": [
+      "3.10"
+    ]
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=131,function=9\t201293824\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=131,function=9\t32768\t-\t-",
+    "reason": "AX gives the same invalid-device error. Stock Windows 3.1 DX retains an unrelated value, 0BFFh.",
+    "versions": [
+      "3.10"
+    ]
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=131,function=10\t201293824\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=131,function=10\t32768\t-\t-",
+    "reason": "AX gives the same invalid-device error. Stock Windows 3.1 DX retains an unrelated value, 0BFFh.",
+    "versions": [
+      "3.10"
+    ]
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=131,function=11\t201293824\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=131,function=11\t32768\t-\t-",
+    "reason": "AX gives the same invalid-device error. Stock Windows 3.1 DX retains an unrelated value, 0BFFh.",
+    "versions": [
+      "3.10"
+    ]
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=131,function=32767\t201293824\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=131,function=32767\t32768\t-\t-",
+    "reason": "AX gives the same invalid-device error. Stock Windows 3.1 DX retains an unrelated value, 0BFFh.",
+    "versions": [
+      "3.10"
+    ]
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=131,function=-1\t201293824\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=131,function=-1\t32768\t-\t-",
+    "reason": "AX gives the same invalid-device error. Stock Windows 3.1 DX retains an unrelated value, 0BFFh.",
+    "versions": [
+      "3.10"
+    ]
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=255,function=0\t201293824\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=255,function=0\t32768\t-\t-",
+    "reason": "AX gives the same invalid-device error. Stock Windows 3.1 DX retains an unrelated value, 0BFFh.",
+    "versions": [
+      "3.10"
+    ]
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=255,function=1\t201293824\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=255,function=1\t32768\t-\t-",
+    "reason": "AX gives the same invalid-device error. Stock Windows 3.1 DX retains an unrelated value, 0BFFh.",
+    "versions": [
+      "3.10"
+    ]
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=255,function=2\t201293824\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=255,function=2\t32768\t-\t-",
+    "reason": "AX gives the same invalid-device error. Stock Windows 3.1 DX retains an unrelated value, 0BFFh.",
+    "versions": [
+      "3.10"
+    ]
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=255,function=3\t201293824\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=255,function=3\t32768\t-\t-",
+    "reason": "AX gives the same invalid-device error. Stock Windows 3.1 DX retains an unrelated value, 0BFFh.",
+    "versions": [
+      "3.10"
+    ]
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=255,function=4\t201293824\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=255,function=4\t32768\t-\t-",
+    "reason": "AX gives the same invalid-device error. Stock Windows 3.1 DX retains an unrelated value, 0BFFh.",
+    "versions": [
+      "3.10"
+    ]
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=255,function=5\t201293824\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=255,function=5\t32768\t-\t-",
+    "reason": "AX gives the same invalid-device error. Stock Windows 3.1 DX retains an unrelated value, 0BFFh.",
+    "versions": [
+      "3.10"
+    ]
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=255,function=6\t201293824\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=255,function=6\t32768\t-\t-",
+    "reason": "AX gives the same invalid-device error. Stock Windows 3.1 DX retains an unrelated value, 0BFFh.",
+    "versions": [
+      "3.10"
+    ]
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=255,function=7\t201293824\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=255,function=7\t32768\t-\t-",
+    "reason": "AX gives the same invalid-device error. Stock Windows 3.1 DX retains an unrelated value, 0BFFh.",
+    "versions": [
+      "3.10"
+    ]
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=255,function=8\t201293824\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=255,function=8\t32768\t-\t-",
+    "reason": "AX gives the same invalid-device error. Stock Windows 3.1 DX retains an unrelated value, 0BFFh.",
+    "versions": [
+      "3.10"
+    ]
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=255,function=9\t201293824\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=255,function=9\t32768\t-\t-",
+    "reason": "AX gives the same invalid-device error. Stock Windows 3.1 DX retains an unrelated value, 0BFFh.",
+    "versions": [
+      "3.10"
+    ]
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=255,function=10\t201293824\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=255,function=10\t32768\t-\t-",
+    "reason": "AX gives the same invalid-device error. Stock Windows 3.1 DX retains an unrelated value, 0BFFh.",
+    "versions": [
+      "3.10"
+    ]
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=255,function=11\t201293824\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=255,function=11\t32768\t-\t-",
+    "reason": "AX gives the same invalid-device error. Stock Windows 3.1 DX retains an unrelated value, 0BFFh.",
+    "versions": [
+      "3.10"
+    ]
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=255,function=32767\t201293824\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=255,function=32767\t32768\t-\t-",
+    "reason": "AX gives the same invalid-device error. Stock Windows 3.1 DX retains an unrelated value, 0BFFh.",
+    "versions": [
+      "3.10"
+    ]
+  },
+  {
+    "baseline": "EscapeCommFunction\tbad-id=255,function=-1\t201293824\t-\t-",
+    "candidate": "EscapeCommFunction\tbad-id=255,function=-1\t32768\t-\t-",
+    "reason": "AX gives the same invalid-device error. Stock Windows 3.1 DX retains an unrelated value, 0BFFh.",
+    "versions": [
+      "3.10"
+    ]
+  }
+]

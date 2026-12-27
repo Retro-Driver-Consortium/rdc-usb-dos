@@ -1,0 +1,26 @@
+# The import list of WINBEEP.DRV, the Windows 3.0 sound driver of the candidate, an NE module
+# (roadmap task 0.13, question 17), read by scripts/check-imports.py. Drafted with `check-imports.py --report` from the image
+# scripts/build.ps1 builds from candidate/winusb with WINUSB_SRC set: it uses exactly
+# these 18 rows. A DRAFT for the maintainers: which of these each system provides is
+# not read here.
+# Each row an import, MODULE!#ordinal; the name is the one Open Watcom 2's import
+# library (lib286/win) gives that ordinal, or the link's own import line.
+
+KERNEL!#132     all   GETWINFLAGS (windows.lib)
+KERNEL!#15      all   GLOBALALLOC (windows.lib)
+KERNEL!#17      all   GLOBALFREE (windows.lib)
+KERNEL!#18      all   GLOBALLOCK (windows.lib)
+KERNEL!#184     all   GLOBALDOSALLOC (windows.lib)
+KERNEL!#185     all   GLOBALDOSFREE (windows.lib)
+KERNEL!#19      all   GLOBALUNLOCK (windows.lib)
+KERNEL!#47      all   GETMODULEHANDLE (windows.lib)
+KERNEL!#50      all   GETPROCADDRESS (windows.lib)
+KERNEL!#58      all   GETPROFILESTRING (windows.lib)
+KERNEL!#74      all   OPENFILE (windows.lib)
+KERNEL!#81      all   _LCLOSE (windows.lib)
+KERNEL!#82      all   _LREAD (windows.lib)
+KERNEL!#84      all   _LLSEEK (windows.lib)
+KERNEL!#95      all   LOADLIBRARY (windows.lib)
+SYSTEM!#2       all   CREATESYSTEMTIMER, imported by name and ordinal in the link (scripts/build.ps1, WINBEEP.DRV; WINUSB 1.2 src/build.sh)
+SYSTEM!#3       all   KILLSYSTEMTIMER, as SYSTEM!#2
+SYSTEM!#6       all   GETSYSTEMMSECCOUNT, as SYSTEM!#2

@@ -1,0 +1,27 @@
+UHCI controller 8086:7021 at 01:02.1, IRQ 11, 2 ports
+OHCI controller 8086:7022 at 01:02.2, polled, 4 ports
+EHCI controller 8086:7023 at 01:02.3, polled
+xHCI controller 8086:7024 at 01:02.4, polled, 8 ports
+? controller 8086:7025 at 01:02.5, IRQ 15, 10 ports
+   Port 1: empty
+   Port 2: connecting
+   Port 3: active
+   Port 4: enumeration failed
+   Port 5: routed to companion controller
+   Port 6: safe to remove
+   Port 7: ?
+   Port 9: connected
+   Port 1: [no driver] 046D:C000 Maker Product (LS)
+   Port 2: [Keyboard] 046D:C001 Maker Product (FS)
+   Port 3: [Mass storage (BOT)] 046D:C002  Product (HS)
+   Port 4: [HID] 046D:C003 Maker USB device (SS)
+   Port 5: [MIDI] 046D:C004 Maker Product (SS+)
+   Port 6: [no driver] 046D:C005 Maker Product (?)
+   Port 1: [Hub] 0409:55AA  Hub (HS)
+      Port 1: [Hub] 0409:55AA  Hub (HS)
+         Port 1: [Hub] 0409:55AA  Hub (HS)
+            Port 1: [Hub] 0409:55AA  Hub (HS)
+               Port 1: [Hub] 0409:55AA  Hub (HS)
+                  Port 1: [Hub] 0409:55AA  Hub (HS)
+                     Port 4: [Mass storage (BOT)] 0409:55AA  Stick (HS) -> E: F: G: H: I: J: K: L: [safe to remove]
+      Port 3: [Mass storage (UAS)] 0000:0000  USB device (LS) -> D:

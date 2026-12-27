@@ -1,0 +1,18 @@
+# The import list of WINUSB.PDR, the I/O supervisor port driver of the candidate (WINUSB 1.2 src/pdr), an LE VxD
+# (roadmap task 0.13, question 17), read by scripts/check-imports.py. Drafted with `check-imports.py --report` from the image
+# scripts/build.ps1 builds from candidate/winusb with WINUSB_SRC set: it uses exactly
+# these 9 rows. A DRAFT for the maintainers: which of these each system provides is
+# not read here.
+# Each row a VxD service call, VXD!DEVICE.SERVICE; the name from WINUSB 1.2's generated
+# src/inc/vxdsvc.inc (the Windows 3.1 DDK's service tables) where it has one, else the
+# line of WINUSB 1.2's source that makes the call.
+
+VXD!0001.0111   all   VMM_GetSystemInitState, called by _vmm_init_state, WINUSB 1.2 src/pdr/pdrent.asm line 193 (VMMCALL 00010111h)
+VXD!0001.0146   all   Get_DDB (WINUSB 1.2 src/inc/vxdsvc.inc, from the Windows 3.1 DDK)
+VXD!0010.0007   all   IOS_Register (WINUSB 1.2 src/inc/vxdsvc.inc, from the Windows 3.1 DDK)
+VXD!3D34.0000   all   WINUSB.VXD's own service (device id 3D34h), called by _core_get_version, WINUSB 1.2 src/pdr/pdrent.asm line 168
+VXD!3D34.0001   all   WINUSB.VXD's own service (device id 3D34h), called by _core_blk_lookup, WINUSB 1.2 src/pdr/pdrent.asm line 169
+VXD!3D34.0002   all   WINUSB.VXD's own service (device id 3D34h), called by _core_blk_io, WINUSB 1.2 src/pdr/pdrent.asm line 170
+VXD!3D34.0003   all   WINUSB.VXD's own service (device id 3D34h), called by _core_blk_status, WINUSB 1.2 src/pdr/pdrent.asm line 171
+VXD!3D34.0004   all   WINUSB.VXD's own service (device id 3D34h), called by _core_cd_media, WINUSB 1.2 src/pdr/pdrent.asm line 172
+VXD!3D34.0005   all   WINUSB.VXD's own service (device id 3D34h), called by _core_cd_command, WINUSB 1.2 src/pdr/pdrent.asm line 173

@@ -1,0 +1,39 @@
+# Build outputs
+obj/
+out/
+bin/
+*.obj
+*.o
+*.lib
+*.res
+*.map
+*.lst
+*.lnk
+!/src/comm/rdcucomm.lnk
+*.sys
+*.exe
+*.com
+*.bin
+*.386
+*.vxd
+*.pdr
+*.drv
+*.dll
+*.img
+*.log
+*.err
+
+# Local reference material and toolchains: never tracked
+external/*
+!external/README.md
+tools/*
+!tools/README.md
+docs/references/*
+!docs/references/README.md
+
+# Python caches
+__pycache__/
+*.pyc
+
+# Published release files are tracked as shipped.
+!/releases/*/**

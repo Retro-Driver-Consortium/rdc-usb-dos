@@ -1,0 +1,8 @@
+[windows]
+run=
+Beep=yes
+load=C:\RDCUSB\RDCUWHL.EXE
+
+[RdcUsbWheel]
+RdcUsbWheelLines=3
+RdcUsbWheelInvert=0

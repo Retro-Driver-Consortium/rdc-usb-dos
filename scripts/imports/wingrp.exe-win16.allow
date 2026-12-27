@@ -1,0 +1,45 @@
+# The import list of WINGRP.EXE, the Program Manager groups program of the candidate, an NE program
+# (roadmap task 0.13, question 17), read by scripts/check-imports.py. Drafted with `check-imports.py --report` from the image
+# scripts/build.ps1 builds from candidate/winusb with WINUSB_SRC set: it uses exactly
+# these 37 rows. A DRAFT for the maintainers: which of these each system provides is
+# not read here.
+# Each row an import, MODULE!#ordinal; the name is the one Open Watcom 2's import
+# library (lib286/win) gives that ordinal, or the link's own import line.
+
+KERNEL!#134     all   GETWINDOWSDIRECTORY (windows.lib)
+KERNEL!#15      all   GLOBALALLOC (windows.lib)
+KERNEL!#17      all   GLOBALFREE (windows.lib)
+KERNEL!#18      all   GLOBALLOCK (windows.lib)
+KERNEL!#19      all   GLOBALUNLOCK (windows.lib)
+KERNEL!#3       all   GETVERSION (windows.lib)
+KERNEL!#30      all   WAITEVENT (windows.lib)
+KERNEL!#47      all   GETMODULEHANDLE (windows.lib)
+KERNEL!#49      all   GETMODULEFILENAME (windows.lib)
+KERNEL!#50      all   GETPROCADDRESS (windows.lib)
+KERNEL!#58      all   GETPROFILESTRING (windows.lib)
+KERNEL!#59      all   WRITEPROFILESTRING (windows.lib)
+KERNEL!#88      all   LSTRCPY (windows.lib)
+KERNEL!#89      all   LSTRCAT (windows.lib)
+KERNEL!#90      all   LSTRLEN (windows.lib)
+KERNEL!#91      all   INITTASK (windows.lib)
+USER!#1         all   MESSAGEBOX (windows.lib)
+USER!#107       all   DEFWINDOWPROC (windows.lib)
+USER!#109       all   PEEKMESSAGE (windows.lib)
+USER!#110       all   POSTMESSAGE (windows.lib)
+USER!#111       all   SENDMESSAGE (windows.lib)
+USER!#113       all   TRANSLATEMESSAGE (windows.lib)
+USER!#114       all   DISPATCHMESSAGE (windows.lib)
+USER!#13        all   GETTICKCOUNT (windows.lib)
+USER!#268       all   GLOBALADDATOM (windows.lib)
+USER!#269       all   GLOBALDELETEATOM (windows.lib)
+USER!#31        all   ISICONIC (windows.lib)
+USER!#41        all   CREATEWINDOW (windows.lib)
+USER!#42        all   SHOWWINDOW (windows.lib)
+USER!#420       all   _WSPRINTF (windows.lib)
+USER!#430       all   LSTRCMP (windows.lib)
+USER!#431       all   ANSIUPPER (windows.lib)
+USER!#5         all   INITAPP (windows.lib)
+USER!#50        all   FINDWINDOW (windows.lib)
+USER!#53        all   DESTROYWINDOW (windows.lib)
+USER!#57        all   REGISTERCLASS (windows.lib)
+USER!#7         all   EXITWINDOWS (windows.lib)

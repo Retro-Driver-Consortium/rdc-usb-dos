@@ -1,0 +1,226 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="984" viewBox="0 0 1000 984" role="img" aria-labelledby="architecture-title" aria-describedby="architecture-desc">
+<title id="architecture-title">rdc-usb-dos architecture by system</title>
+<desc id="architecture-desc">
+Setup, the RDC USB Tree and the other programs sit above four system
+columns: DOS, Windows 1.x and 2.x, Windows 3.x in real and standard mode,
+and Windows 3.x in 386 enhanced mode.
+
+The DOS driver is RDCUDOS.SYS, a 16-bit device driver loaded from
+CONFIG.SYS, with the 32-bit image RDCUCORE.BIN. It serves the first three
+columns. RDCUCD.SYS is its CD device for MSCDEX and SHSUCDX, whose drives
+work in Windows too, and
+RDCUWAPI.COM lets programs written for WINUSB's programming interface use
+it. Windows 1.x and 2.x, except Windows/386 2.x,
+are served by it and get no driver of their own. Windows 3.x in real and
+standard mode has the front ends RDCUMOUS.DRV, RDCUWHL.EXE, RDCUSND.DRV,
+RDCUBEEP.DRV and RDCUCOMM.DRV, which call the DOS driver. RDCUSND.DRV works
+in standard mode, and Windows 3.0 needs the Multimedia Extensions for it.
+RDCUCOMM.DRV serves USB serial ports with RDCUCSV.EXE, in Windows 3.0 real
+mode and Windows 3.1 standard mode. Drives and the
+keyboard need no front end: they come from the driver directly.
+
+RDCUBOOT.BIN, which RDCUMKB.EXE writes to a floppy or a partition, starts
+DOS from a USB disk with RDCUCORE.BIN. RDCUDOS.SYS tries to take the disk
+over when it loads.
+
+When Windows 3.x starts in 386 enhanced mode and the driver's line has the
+/WINVXD switch, which Setup writes, RDCUDOS.SYS can hand the controllers over
+to the enhanced mode driver, if it is loaded in conventional memory and
+/NOVXD is not given. It takes them back when Windows ends, where that is
+safe. That driver is RDCUENH.386 for Windows 3.1 and 3.11 and
+RDCUW30.386 for Windows 3.0. RDCUENHB.386 and RDCUW30B.386 are the same
+drivers with the interface for a separately installed Bluetooth stack, which
+calls the optional RDCUBTB.386. The front ends there are RDCUMOUS.DRV,
+RDCUWHL.EXE and RDCUSND.DRV. Drives and the keyboard again come from the
+driver directly.
+
+Both drivers embed the device-kind cores of rdc-usb-function-drivers and the
+controller logic of rdc-usb-core for UHCI, OHCI, EHCI and xHCI. UAS and the
+Thunderbolt and USB4 connection manager are in the DOS driver only.
+</desc>
+<style>
+.box { fill: #ffffff; stroke: #17212c; stroke-width: 1.4; }
+.shared { fill: #e6edf5; stroke: #17212c; stroke-width: 1.4; }
+.shim { fill: #fbe9d7; stroke: #a84f0c; stroke-width: 1.6; stroke-dasharray: 6 4; }
+.host { fill: #e3f1e4; stroke: #2e6b35; stroke-width: 1.6; stroke-dasharray: 6 4; }
+.alt { fill: #f3f4f6; stroke: #586675; stroke-width: 1.4; stroke-dasharray: 3 3; }
+.hw { fill: none; stroke: #b7c2cd; stroke-width: 1.4; }
+.t { fill: #17212c; font-family: "Segoe UI", Arial, sans-serif; font-size: 12.5px; }
+.tb { fill: #17212c; font-family: "Segoe UI", Arial, sans-serif; font-weight: 600; font-size: 13.5px; }
+.th { fill: #17212c; font-family: "Segoe UI", Arial, sans-serif; font-weight: 600; font-size: 14px; }
+.tm { fill: #586675; font-family: "Segoe UI", Arial, sans-serif; font-size: 12px; }
+.tc { fill: #17212c; font-family: Consolas, "Courier New", monospace; font-size: 12px; font-weight: 600; }
+.ta { fill: #a84f0c; font-family: "Segoe UI", Arial, sans-serif; font-weight: 600; font-size: 13.5px; }
+.tg { fill: #2e6b35; font-family: Consolas, "Courier New", monospace; font-weight: 600; font-size: 13px; }
+.arrow { stroke: #17212c; stroke-width: 1.4; fill: none; }
+.ah { fill: #17212c; }
+.colrule { stroke: #b7c2cd; stroke-width: 1; stroke-dasharray: 2 5; }
+</style>
+<rect x="0" y="0" width="1000" height="984" fill="#ffffff"/>
+<defs>
+<marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+<path class="ah" d="M0 0 L10 5 L0 10 z"/>
+</marker>
+</defs>
+<!-- row 0: the programs of this repository -->
+<rect class="box" x="20" y="12" width="300" height="96" rx="3"/>
+<text class="tb" x="170" y="31" text-anchor="middle">Setup</text>
+<text class="tc" x="170" y="48" text-anchor="middle">SETUP.EXE, RDCUINS.EXE, RDCUUNI.EXE</text>
+<text class="tm" x="170" y="65" text-anchor="middle">src/installer: SETUP.EXE takes the choices in</text>
+<text class="tm" x="170" y="80" text-anchor="middle">Windows, RDCUINS.EXE and RDCUUNI.EXE do</text>
+<text class="tm" x="170" y="95" text-anchor="middle">the work in DOS</text>
+<rect class="box" x="330" y="12" width="340" height="96" rx="3"/>
+<text class="tb" x="500" y="31" text-anchor="middle">RDC USB Tree</text>
+<text class="tc" x="500" y="48" text-anchor="middle">RDCUTRFS.EXE, RDCUTR12.EXE, RDCUTR16.EXE</text>
+<text class="tm" x="500" y="65" text-anchor="middle">for DOS, for Windows 1.x and 2.x, for Windows 3.x:</text>
+<text class="tm" x="500" y="80" text-anchor="middle">shows controllers, disks and devices, saves a</text>
+<text class="tm" x="500" y="95" text-anchor="middle">report, stops a storage device for removal</text>
+<rect class="box" x="680" y="12" width="300" height="96" rx="3"/>
+<text class="tb" x="830" y="31" text-anchor="middle">Other programs</text>
+<text class="tm" x="694" y="50"><tspan class="tc">RDCUTRDO, RDCUBNCH, RDCUSERP</tspan><tspan x="902">DOS</tspan></text>
+<text class="tm" x="694" y="65"><tspan class="tc">RDCUXFER, RDCUATST</tspan><tspan x="902">DOS</tspan></text>
+<text class="tm" x="694" y="80"><tspan class="tc">RDCUMIX, RDCUCAM, RDCUCSV</tspan><tspan x="902">Windows 3.x</tspan></text>
+<text class="tm" x="830" y="97" text-anchor="middle">RDCUQUAL, in tools\, comes from rdc-usb-core</text>
+<!-- column separators -->
+<line class="colrule" x1="260" y1="120" x2="260" y2="360"/>
+<line class="colrule" x1="500" y1="120" x2="500" y2="360"/>
+<line class="colrule" x1="740" y1="120" x2="740" y2="640"/>
+<!-- column heads -->
+<text class="th" x="140" y="136" text-anchor="middle">DOS</text>
+<text class="th" x="380" y="136" text-anchor="middle">Windows 1.x and 2.x</text>
+<text class="th" x="620" y="136" text-anchor="middle">Windows 3.x real, standard</text>
+<text class="th" x="860" y="136" text-anchor="middle">Windows 3.x 386 enhanced</text>
+<!-- row 1: the system's own layers -->
+<rect class="box" x="30" y="148" width="220" height="46" rx="3"/>
+<text class="t" x="140" y="167" text-anchor="middle">DOS and its programs</text>
+<text class="tm" x="140" y="184" text-anchor="middle">drives, input, sound, serial ports</text>
+<rect class="box" x="270" y="148" width="220" height="46" rx="3"/>
+<text class="t" x="380" y="167" text-anchor="middle">Windows with its own drivers</text>
+<text class="tm" x="380" y="184" text-anchor="middle">keyboard, mouse, drives</text>
+<rect class="box" x="510" y="148" width="220" height="46" rx="3"/>
+<text class="t" x="620" y="167" text-anchor="middle">Windows and its programs</text>
+<text class="tm" x="620" y="184" text-anchor="middle">drives, input, sound, serial ports</text>
+<rect class="box" x="750" y="148" width="220" height="46" rx="3"/>
+<text class="t" x="860" y="167" text-anchor="middle">Windows and its programs</text>
+<text class="tm" x="860" y="184" text-anchor="middle">and DOS programs in Windows</text>
+<!-- row 2: thin front ends -->
+<rect class="shim" x="30" y="216" width="188" height="122" rx="3"/>
+<text class="ta" x="124" y="236" text-anchor="middle">Front ends for DOS</text>
+<text class="tc" x="124" y="255" text-anchor="middle">RDCUCD.SYS</text>
+<text class="tm" x="124" y="271" text-anchor="middle">CD drives, in Windows too</text>
+<text class="tc" x="124" y="294" text-anchor="middle">RDCUWAPI.COM</text>
+<text class="tm" x="124" y="310" text-anchor="middle">for programs written for</text>
+<text class="tm" x="124" y="325" text-anchor="middle">WINUSB's interface</text>
+<rect class="alt" x="270" y="216" width="220" height="122" rx="3"/>
+<text class="tb" x="380" y="236" text-anchor="middle">No RDC driver in Windows</text>
+<text class="tm" x="380" y="255" text-anchor="middle">The DOS driver serves the drives</text>
+<text class="tm" x="380" y="270" text-anchor="middle">and the keyboard, and feeds the</text>
+<text class="tm" x="380" y="285" text-anchor="middle">BIOS mouse calls that Windows</text>
+<text class="tm" x="380" y="300" text-anchor="middle">2.03's own mouse driver uses.</text>
+<text class="tm" x="380" y="315" text-anchor="middle">Setup leaves Windows' files alone.</text>
+<rect class="shim" x="510" y="216" width="188" height="122" rx="3"/>
+<text class="ta" x="604" y="236" text-anchor="middle">Front ends for Windows</text>
+<text class="tm" x="518" y="256"><tspan class="tc">RDCUMOUS.DRV</tspan><tspan x="610">mouse</tspan></text>
+<text class="tm" x="518" y="273"><tspan class="tc">RDCUWHL.EXE</tspan><tspan x="610">wheel</tspan></text>
+<text class="tm" x="518" y="290"><tspan class="tc">RDCUSND.DRV</tspan><tspan x="610">wave, MIDI</tspan></text>
+<text class="tm" x="518" y="307"><tspan class="tc">RDCUBEEP.DRV</tspan><tspan x="610">sounds of 3.0</tspan></text>
+<text class="tm" x="518" y="324"><tspan class="tc">RDCUCOMM.DRV</tspan><tspan x="610">serial ports</tspan></text>
+<rect class="shim" x="750" y="216" width="188" height="122" rx="3"/>
+<text class="ta" x="844" y="236" text-anchor="middle">Front ends for Windows</text>
+<text class="tm" x="758" y="256"><tspan class="tc">RDCUMOUS.DRV</tspan><tspan x="850">mouse</tspan></text>
+<text class="tm" x="758" y="273"><tspan class="tc">RDCUWHL.EXE</tspan><tspan x="850">wheel</tspan></text>
+<text class="tm" x="758" y="290"><tspan class="tc">RDCUSND.DRV</tspan><tspan x="850">wave and MIDI</tspan></text>
+<text class="tm" x="844" y="309" text-anchor="middle">CD drives: with RDCUCD.SYS</text>
+<text class="tm" x="844" y="324" text-anchor="middle">Serial: DOS programs only</text>
+<line class="arrow" x1="124" y1="216" x2="124" y2="196" marker-end="url(#ah)"/>
+<line class="arrow" x1="604" y1="216" x2="604" y2="196" marker-end="url(#ah)"/>
+<line class="arrow" x1="844" y1="216" x2="844" y2="196" marker-end="url(#ah)"/>
+<line class="arrow" x1="380" y1="216" x2="380" y2="196" marker-end="url(#ah)"/>
+<!-- row 3: the drivers -->
+<line class="arrow" x1="124" y1="370" x2="124" y2="340" marker-end="url(#ah)"/>
+<line class="arrow" x1="380" y1="370" x2="380" y2="340" marker-end="url(#ah)"/>
+<line class="arrow" x1="604" y1="370" x2="604" y2="340" marker-end="url(#ah)"/>
+<line class="arrow" x1="844" y1="370" x2="844" y2="340" marker-end="url(#ah)"/>
+<!-- what the drivers give the system with no front end -->
+<line class="arrow" x1="242" y1="370" x2="242" y2="196" marker-end="url(#ah)"/>
+<text class="tm" transform="translate(233 277) rotate(-90)" text-anchor="middle">drives, input, sound, serial</text>
+<line class="arrow" x1="722" y1="370" x2="722" y2="196" marker-end="url(#ah)"/>
+<text class="tm" transform="translate(713 277) rotate(-90)" text-anchor="middle">drives, keyboard</text>
+<line class="arrow" x1="962" y1="370" x2="962" y2="196" marker-end="url(#ah)"/>
+<text class="tm" transform="translate(953 277) rotate(-90)" text-anchor="middle">drives, keyboard</text>
+<rect class="host" x="30" y="372" width="700" height="262" rx="3"/>
+<text class="tb" x="380" y="393" text-anchor="middle">The DOS driver: controllers and devices in one</text>
+<text class="tm" x="380" y="411" text-anchor="middle">Serves DOS, Windows 1.x and 2.x (not Windows/386) and Windows 3.x in real and standard mode</text>
+<rect class="box" x="42" y="424" width="218" height="112" rx="3"/>
+<text class="tc" x="151" y="443" text-anchor="middle">RDCUDOS.SYS</text>
+<text class="tm" x="151" y="461" text-anchor="middle">src/dos: 16-bit, loaded from</text>
+<text class="tm" x="151" y="476" text-anchor="middle">CONFIG.SYS. Drive letters, INT 13h,</text>
+<text class="tm" x="151" y="491" text-anchor="middle">INT 14h and INT 33h, and the</text>
+<text class="tm" x="151" y="506" text-anchor="middle">programming interface on</text>
+<text class="tm" x="151" y="521" text-anchor="middle">INT 2Fh for the front ends</text>
+<rect class="box" x="271" y="424" width="218" height="112" rx="3"/>
+<text class="tc" x="380" y="443" text-anchor="middle">RDCUCORE.BIN</text>
+<text class="tm" x="380" y="461" text-anchor="middle">The 32-bit image in an XMS block,</text>
+<text class="tm" x="380" y="476" text-anchor="middle">which RDCUDOS.SYS loads and</text>
+<text class="tm" x="380" y="491" text-anchor="middle">enters: controllers, hubs, devices,</text>
+<text class="tm" x="380" y="506" text-anchor="middle">and Thunderbolt and USB4 docks</text>
+<rect class="box" x="500" y="424" width="218" height="112" rx="3"/>
+<text class="tc" x="609" y="443" text-anchor="middle">RDCUBOOT.BIN</text>
+<text class="tm" x="609" y="461" text-anchor="middle">src/boot: starts DOS from a USB</text>
+<text class="tm" x="609" y="476" text-anchor="middle">disk, with RDCUCORE.BIN; then</text>
+<text class="tm" x="609" y="491" text-anchor="middle">RDCUDOS.SYS tries to take it over.</text>
+<text class="tm" x="609" y="506" text-anchor="middle">RDCUMKB.EXE writes it to a</text>
+<text class="tm" x="609" y="521" text-anchor="middle">floppy or a partition</text>
+<rect class="box" x="42" y="552" width="676" height="68" rx="3"/>
+<text class="tb" x="380" y="572" text-anchor="middle">Hand-over of the controllers</text>
+<text class="tm" x="380" y="590" text-anchor="middle">With /WINVXD (Setup writes it), without /NOVXD and loaded in conventional memory, RDCUDOS.SYS stops its</text>
+<text class="tm" x="380" y="606" text-anchor="middle">controllers when 386 enhanced mode starts, and Windows loads the driver for it. It normally takes them back.</text>
+<line class="arrow" x1="720" y1="586" x2="748" y2="586" marker-start="url(#ah)" marker-end="url(#ah)"/>
+<rect class="host" x="750" y="372" width="220" height="262" rx="3"/>
+<text class="tb" x="860" y="393" text-anchor="middle">Enhanced mode driver</text>
+<text class="tm" x="860" y="411" text-anchor="middle">src/win386, src/vxd: a VxD with</text>
+<text class="tm" x="860" y="426" text-anchor="middle">controllers and devices in one</text>
+<text class="tm" x="764" y="446"><tspan class="tc">RDCUENH.386</tspan><tspan x="868">3.1 and 3.11</tspan></text>
+<text class="tm" x="764" y="462"><tspan class="tc">RDCUW30.386</tspan><tspan x="868">3.0</tspan></text>
+<text class="tm" x="860" y="482" text-anchor="middle">The same, with the interface for a</text>
+<text class="tm" x="860" y="497" text-anchor="middle">separate Bluetooth stack:</text>
+<text class="tm" x="764" y="515"><tspan class="tc">RDCUENHB.386</tspan><tspan x="868">3.1 and 3.11</tspan></text>
+<text class="tm" x="764" y="531"><tspan class="tc">RDCUW30B.386</tspan><tspan x="868">3.0</tspan></text>
+<rect class="alt" x="762" y="552" width="196" height="68" rx="3"/>
+<text class="tc" x="860" y="571" text-anchor="middle">RDCUBTB.386</text>
+<text class="tm" x="860" y="588" text-anchor="middle">optional: the VxD that such a</text>
+<text class="tm" x="860" y="603" text-anchor="middle">Bluetooth stack calls</text>
+<!-- arrows to the shared cores -->
+<line class="arrow" x1="380" y1="634" x2="380" y2="662" marker-end="url(#ah)"/>
+<text class="tm" x="388" y="652">embeds</text>
+<line class="arrow" x1="860" y1="634" x2="860" y2="662" marker-end="url(#ah)"/>
+<text class="tm" x="868" y="652">embeds</text>
+<!-- row 4: device-kind cores -->
+<rect class="shared" x="30" y="664" width="940" height="92" rx="3"/>
+<text class="tb" x="500" y="686" text-anchor="middle">Device-kind cores (rdc-usb-function-drivers)</text>
+<text class="t" x="500" y="705" text-anchor="middle">Keyboards, mice and tablets, storage, UAS, CD and DVD, serial, sound, MIDI and cameras, from shared source</text>
+<text class="tm" x="500" y="725" text-anchor="middle">src/adapt joins them to rdc-usb-core; src/common adds the disks, the drive letters and the programming interface</text>
+<text class="tm" x="500" y="742" text-anchor="middle">UAS is in the DOS driver only. src/dos/class.commit pins the commit.</text>
+<line class="arrow" x1="500" y1="756" x2="500" y2="782" marker-end="url(#ah)"/>
+<text class="tm" x="508" y="773">transfers</text>
+<!-- row 5: controller cores -->
+<rect class="shared" x="30" y="784" width="940" height="76" rx="3"/>
+<text class="tb" x="500" y="806" text-anchor="middle">rdc-usb-core</text>
+<text class="t" x="500" y="825" text-anchor="middle">Shared controller logic for UHCI, OHCI, EHCI and xHCI, plus the Thunderbolt/USB4 connection manager</text>
+<text class="tm" x="500" y="846" text-anchor="middle">The connection manager is in the DOS driver only. src/dos/core.commit pins the commit.</text>
+<!-- row 6: hardware -->
+<line class="arrow" x1="500" y1="860" x2="500" y2="886" marker-end="url(#ah)"/>
+<text class="tm" x="508" y="878">registers</text>
+<rect class="hw" x="30" y="888" width="940" height="38" rx="3"/>
+<text class="t" x="500" y="912" text-anchor="middle">USB host controllers and the devices on them</text>
+<!-- legend -->
+<rect class="shared" x="30" y="952" width="16" height="12" rx="2"/>
+<text class="tm" x="52" y="963">written once, shared</text>
+<rect class="shim" x="200" y="952" width="16" height="12" rx="2"/>
+<text class="tm" x="222" y="963">thin front end: no USB controller or device code</text>
+<rect class="host" x="500" y="952" width="16" height="12" rx="2"/>
+<text class="tm" x="522" y="963">one driver with controllers and devices in it</text>
+<rect class="alt" x="800" y="952" width="16" height="12" rx="2"/>
+<text class="tm" x="822" y="963">no driver, or optional</text>
+</svg>

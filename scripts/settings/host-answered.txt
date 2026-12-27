@@ -1,0 +1,18 @@
+# The settings the cores ask the DOS host for by name (OsGetConfig, src/dos/rdcuos.c)
+# or receive in the contract table (src/dos/rdcusvc.c), and
+# where each answer comes from (roadmap task 0.5; design record 0005, section 12). DOS has no
+# setting store, so none of these is a setting a user sets, apart from the one given by a
+# switch: its source is that switch, which the user document has. The check holds this list
+# exact. A row is the name, its source (fixed, test for the test build's alone, or a switch)
+# and what it is, separated by spaces.
+RdcUsbMaxPciBus fixed the last PCI bus the BIOS reports, or a later one a hot-plugged device was found on
+RdcUsbDisableControllers fixed none left alone
+RdcUsbUseInterrupts /IRQ a controller's interrupt on a line the driver can use; polling only without it
+RdcUsbDebugLevel /D the debug level of the log
+RdcUsbHubMultiTt /MULTITT a high-speed hub with a TT per port in its multiple-TT setting
+RdcUsbXhciCommandTimeout /XHCITO:n the xHCI command timeout in milliseconds
+RdcUsbSerialRxTransfers fixed set by the driver to two receive transfers per port
+RdcUsbSerialRxSize fixed set by the driver to 1024 bytes per receive transfer
+RdcUsbOhciOutPackets test the test build's OHCI packets, for QEMU
+RdcUsbTestEject test the test build's DOS eject call
+RdcUsbTestSyncFail test the test build's failed or held step of a removal

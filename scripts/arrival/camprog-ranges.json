@@ -1,0 +1,2867 @@
+{
+  "about": "The source-range map of the camera program RDCUCAM.EXE (design record 0036, section 6; roadmap Phase 9, task 9.2): every line of WINUSB 1.4-pre's src/win/wincam.c, named by its SHA-256 in source_files, placed once in src/wintools/rdcucam.c or in src/wintools/rdcucamc.c (the parts that call nothing of Windows) or left out with its class and place; each range pinned by the SHA-1 of its lines' LF text; the edits the destinations make beyond their lines, each pinned and with its reason. WINUSB 1.4-pre is a snapshot, not a commit, so the file is read from a copy of it (--source-dir, else the environment variable RDCU_WINUSB14PRE) and held to its SHA-256 before its lines are read. Classes: A adapted into its destination; replaced left out, its place naming why. Checked by dosranges.py --map scripts/arrival/camprog-ranges.json, the C files by tokens.",
+  "source_project": "WINUSB 1.4-pre, the snapshot design record 0013 names",
+  "source_files": {
+    "src/win/wincam.c": "e6535b8fad94543d4742aee381d266d7fae98b3dcc11f26f4d1ebd9142110303"
+  },
+  "source_env": "RDCU_WINUSB14PRE",
+  "sources": [
+    "src/win/wincam.c"
+  ],
+  "programs": {
+    "camera": [
+      "src/wintools/rdcucam.c",
+      "src/wintools/rdcucamc.c"
+    ]
+  },
+  "destinations": [
+    "src/wintools/rdcucam.c",
+    "src/wintools/rdcucamc.c"
+  ],
+  "ranges": [
+    {
+      "source": "src/win/wincam.c",
+      "lines": [
+        1,
+        8
+      ],
+      "sha1": "af66a481ef592c332211d2a88c0ca3a7703cebf4",
+      "what": "the head comment (replaced by this repository's)",
+      "class": "A",
+      "dest": "src/wintools/rdcucam.c",
+      "place": null
+    },
+    {
+      "source": "src/win/wincam.c",
+      "lines": [
+        9,
+        15
+      ],
+      "sha1": "54e73249c811b9d1e2b1e545cd7868630b7b107d",
+      "what": "the headers",
+      "class": "A",
+      "dest": "src/wintools/rdcucam.c",
+      "place": null
+    },
+    {
+      "source": "src/win/wincam.c",
+      "lines": [
+        16,
+        17
+      ],
+      "sha1": "9d2e1e31fb9048272818dabecd3938b08e15452d",
+      "what": "the headers rdcuapi.h, rdcujpeg.h and rdcucamc.h",
+      "class": "A",
+      "dest": "src/wintools/rdcucam.c",
+      "place": null
+    },
+    {
+      "source": "src/win/wincam.c",
+      "lines": [
+        18,
+        38
+      ],
+      "sha1": "8eee1afc1eaa3152a881c7f567cea325b7a7655b",
+      "what": "the controls' ids, the request buffer's bounds and the sizes",
+      "class": "A",
+      "dest": "src/wintools/rdcucam.c",
+      "place": null
+    },
+    {
+      "source": "src/win/wincam.c",
+      "lines": [
+        39,
+        43
+      ],
+      "sha1": "1520c35d686efff9de039654741a84b79b411e03",
+      "what": "the registers of a real-mode interrupt",
+      "class": "A",
+      "dest": "src/wintools/rdcucam.c",
+      "place": null
+    },
+    {
+      "source": "src/win/wincam.c",
+      "lines": [
+        44,
+        79
+      ],
+      "sha1": "7efabe85c3f078bbdaccb2e3cfeab5420bffd652",
+      "what": "the program's state: the windows, the cameras, the modes, the picture",
+      "class": "A",
+      "dest": "src/wintools/rdcucam.c",
+      "place": null
+    },
+    {
+      "source": "src/win/wincam.c",
+      "lines": [
+        80,
+        82
+      ],
+      "sha1": "9a7e960b10459cfb21e0a3895bccfb4cf50cc59a",
+      "what": "the dither tables' and the palette's state",
+      "class": "A",
+      "dest": "src/wintools/rdcucam.c",
+      "place": null
+    },
+    {
+      "source": "src/win/wincam.c",
+      "lines": [
+        88,
+        107
+      ],
+      "sha1": "9c86f091c48147b32ca2c0aa231355447a459305",
+      "what": "the statistics, the recording and the command line's state",
+      "class": "A",
+      "dest": "src/wintools/rdcucam.c",
+      "place": null
+    },
+    {
+      "source": "src/win/wincam.c",
+      "lines": [
+        108,
+        109
+      ],
+      "sha1": "f75b28b5081bb2bf5ec34ba9d3839d2c3c5b16a6",
+      "what": "the command line's options",
+      "class": "A",
+      "dest": "src/wintools/rdcucam.c",
+      "place": null
+    },
+    {
+      "source": "src/win/wincam.c",
+      "lines": [
+        110,
+        113
+      ],
+      "sha1": "47c1a94ba0a036b9900f309aa3787880e0bb4edd",
+      "what": "the colour conversion's tables and the clamp",
+      "class": "A",
+      "dest": "src/wintools/rdcucamc.c",
+      "place": null
+    },
+    {
+      "source": "src/win/wincam.c",
+      "lines": [
+        83,
+        87
+      ],
+      "sha1": "8acfee2ccc7709ab54e0980260fa6050d816412a",
+      "what": "the 16 VGA colors the preview's dither takes",
+      "class": "A",
+      "dest": "src/wintools/rdcucamc.c",
+      "place": null
+    },
+    {
+      "source": "src/win/wincam.c",
+      "lines": [
+        114,
+        136
+      ],
+      "sha1": "c21b54868a510c4104b74d927c26d5001c9896c7",
+      "what": "the forward calls and the memory that keeps its address",
+      "class": "A",
+      "dest": "src/wintools/rdcucam.c",
+      "place": null
+    },
+    {
+      "source": "src/win/wincam.c",
+      "lines": [
+        137,
+        138
+      ],
+      "sha1": "d48ed23b17e2c2aee9213bae55146ea02bded210",
+      "what": "the driver calls' heading",
+      "class": "A",
+      "dest": "src/wintools/rdcucam.c",
+      "place": null
+    },
+    {
+      "source": "src/win/wincam.c",
+      "lines": [
+        139,
+        172
+      ],
+      "sha1": "1aca91f9747b4f80232fcdaa1d57ef1a25b9bd2c",
+      "what": "",
+      "class": "replaced",
+      "dest": null,
+      "place": "release 2's 386 enhanced mode VxD entry, and WINUSB's own multiplex id D4h, are not carried (record 0036, section 7; record 0007, section 3.1)"
+    },
+    {
+      "source": "src/win/wincam.c",
+      "lines": [
+        173,
+        216
+      ],
+      "sha1": "e91095588371c35bc5fa5bf49b02c575f2c0caa4",
+      "what": "the request and its call",
+      "class": "A",
+      "dest": "src/wintools/rdcucam.c",
+      "place": null
+    },
+    {
+      "source": "src/win/wincam.c",
+      "lines": [
+        217,
+        238
+      ],
+      "sha1": "be89788b6c4e2fc020ab1cf14a57f0800990a2cd",
+      "what": "",
+      "class": "replaced",
+      "dest": null,
+      "place": "the installation check (windetect) is written new: the ids C0h to FFh asked in turn and the public block checked, as RDCUMIX.EXE's find does (record 0007, sections 3.1 and 3.2), where WINUSB asks its own id D4h alone"
+    },
+    {
+      "source": "src/win/wincam.c",
+      "lines": [
+        239,
+        243
+      ],
+      "sha1": "15eb2f8710d9f873f24f6d264138b1f13469dbb1",
+      "what": "the request buffer's data",
+      "class": "A",
+      "dest": "src/wintools/rdcucam.c",
+      "place": null
+    },
+    {
+      "source": "src/win/wincam.c",
+      "lines": [
+        244,
+        308
+      ],
+      "sha1": "341704b97fd0ed143c8e2b38c13be04dbfe66dce",
+      "what": "the frame memory, a piece at a time",
+      "class": "A",
+      "dest": "src/wintools/rdcucam.c",
+      "place": null
+    },
+    {
+      "source": "src/win/wincam.c",
+      "lines": [
+        309,
+        343
+      ],
+      "sha1": "1238036a6bccc56eb87c2f4ac330eaf285fc1888",
+      "what": "the newest frame fetched",
+      "class": "A",
+      "dest": "src/wintools/rdcucam.c",
+      "place": null
+    },
+    {
+      "source": "src/win/wincam.c",
+      "lines": [
+        344,
+        345
+      ],
+      "sha1": "2ccd15a0933d192a1e75ba4bd574f8dfd40a0c47",
+      "what": "the decoding's heading",
+      "class": "A",
+      "dest": "src/wintools/rdcucam.c",
+      "place": null
+    },
+    {
+      "source": "src/win/wincam.c",
+      "lines": [
+        346,
+        382
+      ],
+      "sha1": "7331827c2fdd090f19b7e79227abde5bcbe09205",
+      "what": "the tables: the colour conversion, the palette and the dither",
+      "class": "A",
+      "dest": "src/wintools/rdcucamc.c",
+      "place": null
+    },
+    {
+      "source": "src/win/wincam.c",
+      "lines": [
+        383,
+        388
+      ],
+      "sha1": "a075b80014b8501c4aa7069e2396138d48f7774e",
+      "what": "the rows' sink, the source and converted rows",
+      "class": "A",
+      "dest": "src/wintools/rdcucam.c",
+      "place": null
+    },
+    {
+      "source": "src/win/wincam.c",
+      "lines": [
+        389,
+        421
+      ],
+      "sha1": "b2b069f559bded850044e006b72b7a238040796f",
+      "what": "a YUY2 or NV12 row converted to B, G, R",
+      "class": "A",
+      "dest": "src/wintools/rdcucamc.c",
+      "place": null
+    },
+    {
+      "source": "src/win/wincam.c",
+      "lines": [
+        422,
+        479
+      ],
+      "sha1": "dbde35cf4cabc6573fa1291ca0b820851a671d00",
+      "what": "the frame's pieces as the decoder's input, and the frame decoded a row at a time",
+      "class": "A",
+      "dest": "src/wintools/rdcucam.c",
+      "place": null
+    },
+    {
+      "source": "src/win/wincam.c",
+      "lines": [
+        480,
+        493
+      ],
+      "sha1": "37d79ebb3c59f3e4871a6a93ee271b94d7d25737",
+      "what": "the preview's strips freed",
+      "class": "A",
+      "dest": "src/wintools/rdcucam.c",
+      "place": null
+    },
+    {
+      "source": "src/win/wincam.c",
+      "lines": [
+        494,
+        518
+      ],
+      "sha1": "8c7dfde237575ed523868ecb3e1ce87be1f25609",
+      "what": "the preview's geometry",
+      "class": "A",
+      "dest": "src/wintools/rdcucamc.c",
+      "place": null
+    },
+    {
+      "source": "src/win/wincam.c",
+      "lines": [
+        519,
+        601
+      ],
+      "sha1": "1222c87a31e2cb37159faf7efbd34508aeb21b74",
+      "what": "a decoded row into the preview, the picture and a new frame",
+      "class": "A",
+      "dest": "src/wintools/rdcucam.c",
+      "place": null
+    },
+    {
+      "source": "src/win/wincam.c",
+      "lines": [
+        602,
+        604
+      ],
+      "sha1": "8ad4325c4190a1de668df770003c00b5799f9f3e",
+      "what": "the files' heading",
+      "class": "A",
+      "dest": "src/wintools/rdcucam.c",
+      "place": null
+    },
+    {
+      "source": "src/win/wincam.c",
+      "lines": [
+        605,
+        615
+      ],
+      "sha1": "d63bf890bbb20000600b7a9de50908c4fd5ccc88",
+      "what": "a 16-bit and a 32-bit word written little-endian",
+      "class": "A",
+      "dest": "src/wintools/rdcucamc.c",
+      "place": null
+    },
+    {
+      "source": "src/win/wincam.c",
+      "lines": [
+        616,
+        622
+      ],
+      "sha1": "dd153b877c9a70e11bd396697baf7e767a46ae35",
+      "what": "a 32-bit word to a file",
+      "class": "A",
+      "dest": "src/wintools/rdcucam.c",
+      "place": null
+    },
+    {
+      "source": "src/win/wincam.c",
+      "lines": [
+        623,
+        628
+      ],
+      "sha1": "3c902ac94b3b46a414e48824235dfe0923e74263",
+      "what": "a four-character code to a file",
+      "class": "A",
+      "dest": "src/wintools/rdcucam.c",
+      "place": null
+    },
+    {
+      "source": "src/win/wincam.c",
+      "lines": [
+        629,
+        642
+      ],
+      "sha1": "c9c6427e3be227d7386fcd4fc9cc3816e6c4e152",
+      "what": "a file's name",
+      "class": "A",
+      "dest": "src/wintools/rdcucamc.c",
+      "place": null
+    },
+    {
+      "source": "src/win/wincam.c",
+      "lines": [
+        643,
+        665
+      ],
+      "sha1": "7c11a2ac97c14ef1bc515cbbaed796def53b3df0",
+      "what": "the rows to a file",
+      "class": "A",
+      "dest": "src/wintools/rdcucam.c",
+      "place": null
+    },
+    {
+      "source": "src/win/wincam.c",
+      "lines": [
+        666,
+        676
+      ],
+      "sha1": "682fc0f8ce6b88d2f03a933c2ea523c4274f3d97",
+      "what": "a DIB's information header",
+      "class": "A",
+      "dest": "src/wintools/rdcucamc.c",
+      "place": null
+    },
+    {
+      "source": "src/win/wincam.c",
+      "lines": [
+        677,
+        706
+      ],
+      "sha1": "8ffca2b259afb4946e74bd00a18c70c3021e1d32",
+      "what": "a photo opened, written and closed",
+      "class": "A",
+      "dest": "src/wintools/rdcucam.c",
+      "place": null
+    },
+    {
+      "source": "src/win/wincam.c",
+      "lines": [
+        707,
+        735
+      ],
+      "sha1": "e20dd954ae99b0b172255f7e1cdf50daa0141216",
+      "what": "the AVI's heading, its header's first chunk and the recording's start",
+      "class": "A",
+      "dest": "src/wintools/rdcucam.c",
+      "place": null
+    },
+    {
+      "source": "src/win/wincam.c",
+      "lines": [
+        736,
+        780
+      ],
+      "sha1": "acd96c37161b588ac11d232b9734650c0ab67dbf",
+      "what": "the AVI file's header",
+      "class": "A",
+      "dest": "src/wintools/rdcucamc.c",
+      "place": null
+    },
+    {
+      "source": "src/win/wincam.c",
+      "lines": [
+        781,
+        833
+      ],
+      "sha1": "9f7cbf991aa458e7b313670ba7cda073a1c8ba3a",
+      "what": "a recording started and stopped, its index kept",
+      "class": "A",
+      "dest": "src/wintools/rdcucam.c",
+      "place": null
+    },
+    {
+      "source": "src/win/wincam.c",
+      "lines": [
+        834,
+        850
+      ],
+      "sha1": "8d209044ea0a7f87b90011e526be8d3406c34b45",
+      "what": "the index's entries added",
+      "class": "A",
+      "dest": "src/wintools/rdcucam.c",
+      "place": null
+    },
+    {
+      "source": "src/win/wincam.c",
+      "lines": [
+        851,
+        890
+      ],
+      "sha1": "187c3dec7a37a2accfd0027b42d703b38569b276",
+      "what": "a Motion-JPEG or an uncompressed frame to the movie",
+      "class": "A",
+      "dest": "src/wintools/rdcucam.c",
+      "place": null
+    },
+    {
+      "source": "src/win/wincam.c",
+      "lines": [
+        891,
+        953
+      ],
+      "sha1": "1517fe22e1bf190b6e1d81a74b9d1f8290a93ce4",
+      "what": "a YUY2 frame as it arrives",
+      "class": "A",
+      "dest": "src/wintools/rdcucam.c",
+      "place": null
+    },
+    {
+      "source": "src/win/wincam.c",
+      "lines": [
+        954,
+        993
+      ],
+      "sha1": "2cce719c3dd7d7ebf7f20a0db07a53a26bf3e8cc",
+      "what": "an uncompressed frame's chunk and the totals",
+      "class": "A",
+      "dest": "src/wintools/rdcucam.c",
+      "place": null
+    },
+    {
+      "source": "src/win/wincam.c",
+      "lines": [
+        994,
+        1039
+      ],
+      "sha1": "ba0fdba5ff28e8a60d0611907592ea1ee1e434ae",
+      "what": "the status line, the controls and the camera stopped",
+      "class": "A",
+      "dest": "src/wintools/rdcucam.c",
+      "place": null
+    },
+    {
+      "source": "src/win/wincam.c",
+      "lines": [
+        1040,
+        1045
+      ],
+      "sha1": "c5db93d1e197fed801e8c03f17e1cb527cfdcfeb",
+      "what": "a mode's type named",
+      "class": "A",
+      "dest": "src/wintools/rdcucam.c",
+      "place": null
+    },
+    {
+      "source": "src/win/wincam.c",
+      "lines": [
+        1046,
+        1074
+      ],
+      "sha1": "5e9143b7b61f752e4edb92f18a6a1fea6a429901",
+      "what": "the modes' list and the default",
+      "class": "A",
+      "dest": "src/wintools/rdcucam.c",
+      "place": null
+    },
+    {
+      "source": "src/win/wincam.c",
+      "lines": [
+        1075,
+        1122
+      ],
+      "sha1": "dcf148f4857f62475b3ae241905254fb4c66d3a3",
+      "what": "the cameras' list",
+      "class": "A",
+      "dest": "src/wintools/rdcucam.c",
+      "place": null
+    },
+    {
+      "source": "src/win/wincam.c",
+      "lines": [
+        1123,
+        1140
+      ],
+      "sha1": "2c13a7ecc11a5d8dd3a3daab87b1461fce33342d",
+      "what": "a camera started",
+      "class": "A",
+      "dest": "src/wintools/rdcucam.c",
+      "place": null
+    },
+    {
+      "source": "src/win/wincam.c",
+      "lines": [
+        1141,
+        1167
+      ],
+      "sha1": "9ee58f986a55a49aecda81a7eb91a75b4bf27fe2",
+      "what": "",
+      "class": "replaced",
+      "dest": null,
+      "place": "WINUSB's own test run (/TEST) and its log file are not carried: they are a debugging aid, absent from the record's and the user document's command line"
+    },
+    {
+      "source": "src/win/wincam.c",
+      "lines": [
+        1168,
+        1213
+      ],
+      "sha1": "b046f10fab0bd22ff14e3ad755b59683d41ebff3",
+      "what": "a frame polled while the camera streams, and a frame refused for memory",
+      "class": "A",
+      "dest": "src/wintools/rdcucam.c",
+      "place": null
+    },
+    {
+      "source": "src/win/wincam.c",
+      "lines": [
+        1214,
+        1241
+      ],
+      "sha1": "33bc2b46fdbf3ad90e1e036c339b14bc6a0bc1ec",
+      "what": "the photo, the movie's end and the frame rate",
+      "class": "A",
+      "dest": "src/wintools/rdcucam.c",
+      "place": null
+    },
+    {
+      "source": "src/win/wincam.c",
+      "lines": [
+        1242,
+        1460
+      ],
+      "sha1": "267401d838563849f0cb0ea3518fec2309570223",
+      "what": "the folder's dialog and the window",
+      "class": "A",
+      "dest": "src/wintools/rdcucam.c",
+      "place": null
+    },
+    {
+      "source": "src/win/wincam.c",
+      "lines": [
+        1461,
+        1488
+      ],
+      "sha1": "e84948dc7ad7b6533811a9d4c984b95ec77b3242",
+      "what": "the command line parsed",
+      "class": "A",
+      "dest": "src/wintools/rdcucamc.c",
+      "place": null
+    },
+    {
+      "source": "src/win/wincam.c",
+      "lines": [
+        1489,
+        1553
+      ],
+      "sha1": "bccb372afc16b9f304648cf1293d2ee8791a5eb5",
+      "what": "WinMain: the memory, the window and the message loop",
+      "class": "A",
+      "dest": "src/wintools/rdcucam.c",
+      "place": null
+    }
+  ],
+  "edits": [
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        1,
+        8
+      ],
+      "sha1": "af66a481ef592c332211d2a88c0ca3a7703cebf4",
+      "reason": "the head comment (replaced by this repository's): this repository's edit",
+      "text": "/* rdcucam.c - RDCUCAM.EXE: the camera program (roadmap Phase 9, task 9.2; design\n   record 0036, section 6): a USB camera's live picture, a photo as a 24-bit BMP and a\n   video as an AVI, on Windows 3.0 in real and standard mode and Windows 3.1 in\n   standard mode. Command line: RDCUCAM [/MODE n] [/SNAP] [/REC seconds] [/QUIT]\n     /MODE n   picture size n of the list (0 = first)\n     /SNAP     a photo of the first picture\n     /REC s    a video of s seconds\n     /QUIT     close when that is done\n   Adapted from WINUSB 1.4-pre's src/win/wincam.c (WINCAM.EXE), SHA-256\n   e6535b8fad94543d4742aee381d266d7fae98b3dcc11f26f4d1ebd9142110303, which carries no\n   notice of its own; its lines placed by scripts/arrival/camprog-ranges.json.\n\n   The frames come from RDCUDOS.SYS through INT 2Fh (RDCU_FN_CAM_*), in pieces of the DOS\n   transfer buffer, into a global memory block. The driver is found and called as record\n   0007, section 3.1, has it: INT 2Fh in real mode, DPMI function 0300h in standard mode,\n   the request and its buffer in conventional memory from GlobalDosAlloc. 386 enhanced\n   mode's VxD entry is left to release 2 (record 0036, section 7). The command line's\n   parsing, the colour conversion, the picture's geometry, the file names, the end of a\n   saved file and the DIB and AVI headers are rdcucamc.c, which its host test runs too. */\n"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        16,
+        17
+      ],
+      "sha1": "9d2e1e31fb9048272818dabecd3938b08e15452d",
+      "reason": "the headers rdcuapi.h, rdcujpeg.h and rdcucamc.h: this repository's edit",
+      "text": "#include \"rdcuapi.h\"\n#include \"rdcujpeg.h\"\n#include \"rdcucamc.h\"\n#include \"rdcutitl.h\""
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "insert",
+      "source": "src/win/wincam.c",
+      "at": [
+        "after",
+        43
+      ],
+      "sha1": "479fc7c06b96a0acf32bee5c77ee38370a6414c9",
+      "text": "static unsigned char FAR *pb;   /* the driver's public block (record 0007, section 3.2) */\nstatic unsigned char mplex;     /* its multiplex id */",
+      "reason": "the registers of a real-mode interrupt: this repository's addition"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        52,
+        52
+      ],
+      "sha1": "e4608aae682805c28dcb3468c2fd4a7c254f1ab4",
+      "reason": "the program's state: the windows, the cameras, the modes, the picture: this repository's edit",
+      "text": "static struct rdcu_camdev cams[MAXCAMS];"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        54,
+        54
+      ],
+      "sha1": "40845fcdb65f72f9ce87b60e894bbd54827371dc",
+      "reason": "the program's state: the windows, the cameras, the modes, the picture: this repository's edit",
+      "text": "static struct rdcu_cammode modes[MAXMODES];"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        64,
+        64
+      ],
+      "sha1": "0045bd24066a52d215ce297adaa7c786d947e088",
+      "reason": "the program's state: the windows, the cameras, the modes, the picture: this repository's edit",
+      "text": "static struct rdcu_frame fhdr;"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        80,
+        80
+      ],
+      "sha1": "72d3146e23923fccfabd507359227d6bda75249c",
+      "reason": "the dither tables' and the palette's state: this repository's edit",
+      "text": "/* the dither's tables are rdcucamc.c's (cam_dith, cam_bayer4) */"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "delete",
+      "source": "src/win/wincam.c",
+      "lines": [
+        82,
+        82
+      ],
+      "sha1": "9b793df24afe34f820ba93da52c4956cae7500dd",
+      "reason": "the dither tables' and the palette's state: this repository's edit"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        108,
+        108
+      ],
+      "sha1": "7a9ec2fb260dbed58982da3aa60ad2ca12e33e8f",
+      "reason": "the command line's options: this repository's edit",
+      "text": "static struct cam_opts opt = { -1, 0, 0, 0 };"
+    },
+    {
+      "dest": "src/wintools/rdcucamc.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        110,
+        110
+      ],
+      "sha1": "a05df5b1115e11de4b6482c0168d9d930b3ddeeb",
+      "reason": "the colour conversion's tables and the clamp: this repository's edit",
+      "text": "/* rdcucamc.c - the camera program's parts that call nothing of Windows (roadmap\n   Phase 9, task 9.2; design record 0036, section 6): the command line's options, a\n   file's name, the end of a saved file, the little-endian words and the DIB and AVI\n   headers, the colour conversion and the preview's geometry, shared with\n   tests/wintools/camtest.c.\n   From WINUSB 1.4-pre's src/win/wincam.c (WINCAM.EXE), SHA-256\n   e6535b8fad94543d4742aee381d266d7fae98b3dcc11f26f4d1ebd9142110303, which carries\n   no notice of its own; its lines placed by scripts/arrival/camprog-ranges.json. */\n#include <stdarg.h>\n#include <stdio.h>\n#include <string.h>\n#include \"rdcucamc.h\"\n\n/* color conversion: YUY2 / NV12 (BT.601, 16..235) */"
+    },
+    {
+      "dest": "src/wintools/rdcucamc.c",
+      "kind": "insert",
+      "source": "src/win/wincam.c",
+      "at": [
+        "after",
+        112
+      ],
+      "sha1": "ff23b4b7950896cf7710dd791c19118378972881",
+      "text": "\n/* the dither's tables, written by cam_tables and read by the preview */\nunsigned char cam_dith[16][256];\nsigned char cam_bayer4[16];",
+      "reason": "the colour conversion's tables and the clamp: the dither's tables, which WINUSB defines beside the program's state, are rdcucamc.c's beside the other tables (this repository's addition)"
+    },
+    {
+      "dest": "src/wintools/rdcucamc.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        113,
+        113
+      ],
+      "sha1": "b9c41cc473e9dc78d3e838b6d9d5755e66309e0d",
+      "reason": "the colour conversion's tables and the clamp: this repository's edit",
+      "text": "\nunsigned char cam_clamp(int v)\n{\n    return clampt[(v) + 384];\n}"
+    },
+    {
+      "dest": "src/wintools/rdcucamc.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        83,
+        83
+      ],
+      "sha1": "661c7a107bdb10989cb464377b1c8973c3ee7b57",
+      "reason": "the 16 VGA colors the preview's dither takes: this repository's edit",
+      "text": "\nconst unsigned char cam_vga[16][3] = {"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "delete",
+      "source": "src/win/wincam.c",
+      "lines": [
+        116,
+        116
+      ],
+      "sha1": "bd3fc718b2d7a76604aca8d10b2c276f44feaad9",
+      "reason": "the forward calls and the memory that keeps its address: this repository's edit"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        176,
+        176
+      ],
+      "sha1": "ee18b1d77d5bd12dbcea23711695de507633015c",
+      "reason": "the request and its call: this repository's edit",
+      "text": "    struct rdcu_apireq far *r = (struct rdcu_apireq far *)MK_FP(dos_sel, 0);"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        179,
+        179
+      ],
+      "sha1": "0fc2f145ecc07aa80f53a61159244dc178b0d035",
+      "reason": "the request and its call: this repository's edit",
+      "text": "    if (!dos_sel) return RDCU_E_NOCORE;"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "delete",
+      "source": "src/win/wincam.c",
+      "lines": [
+        188,
+        196
+      ],
+      "sha1": "9d0a93096e2746617e9f72f2136642f2da53103d",
+      "reason": "the request and its call: this repository's edit"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        197,
+        197
+      ],
+      "sha1": "787b5b197d3225dde69c37a73098aa1e430c5950",
+      "reason": "the request and its call: this repository's edit",
+      "text": "    if (realmode) {"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        198,
+        198
+      ],
+      "sha1": "7f35bc06a21b13283b04800beb68e51772f992f9",
+      "reason": "the request and its call: this repository's edit",
+      "text": "        regs.x.ax = ((unsigned)mplex << 8) | RDCU_AL_CALL;"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        204,
+        204
+      ],
+      "sha1": "bafc74d07a16d8f906d6827a2586507284bde1b1",
+      "reason": "the request and its call: this repository's edit",
+      "text": "        rm.eax = ((unsigned long)mplex << 8) | RDCU_AL_CALL;"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        214,
+        214
+      ],
+      "sha1": "acfe88eea38ddc459409129a4350bf50f26b11ec",
+      "reason": "the request and its call: this repository's edit",
+      "text": "    /* the status in AX, where a busy driver answers and leaves the request as it was\n       (record 0007, section 3.3) */\n    if (realmode) return (int)(short)regs.x.ax;\n    if (regs.x.cflag) return RDCU_E_NOCORE;\n    return (int)(short)(rm.eax & 0xFFFF);"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "insert",
+      "source": "src/win/wincam.c",
+      "at": [
+        "after",
+        215
+      ],
+      "sha1": "c2b7df6201fdd3362399091f0a29550df3505b6a",
+      "text": "\n/* a real-mode interrupt: directly in real mode, else through DPMI function 0300h;\n   0, or -1 where DPMI could not make it (its carry set) */\nstatic int rm_int(int n, struct rmcs *rm)\n{\n    union REGS regs;\n    struct SREGS sr;\n    segread(&sr);\n    if (realmode) {\n        regs.x.ax = (unsigned)rm->eax;\n        regs.x.bx = (unsigned)rm->ebx;\n        regs.x.cx = (unsigned)rm->ecx;\n        regs.x.dx = (unsigned)rm->edx;\n        regs.x.di = (unsigned)rm->edi;\n        sr.es = rm->es;\n        int86x(n, &regs, &regs, &sr);\n        rm->eax = regs.x.ax;\n        rm->ebx = regs.x.bx;\n        rm->ecx = regs.x.cx;\n        rm->edx = regs.x.dx;\n        rm->edi = regs.x.di;\n        rm->es = sr.es;\n        return 0;\n    }\n    regs.x.ax = 0x0300;\n    regs.x.bx = n;\n    regs.x.cx = 0;\n    sr.es = FP_SEG((void far *)rm);\n    regs.x.di = FP_OFF((void far *)rm);\n    int86x(0x31, &regs, &regs, &sr);\n    return regs.x.cflag ? -1 : 0;\n}\n\n/* the installation answer at multiplex id id: the public block, through a selector of\n   DPMI function 0002h in protected mode, or NULL */\nstatic unsigned char FAR *detect(unsigned char id)\n{\n    struct rmcs rm;\n    union REGS regs;\n    _fmemset(&rm, 0, sizeof(rm));\n    rm.eax = (unsigned long)id << 8;\n    if (rm_int(0x2F, &rm)) return NULL;\n    if ((rm.eax & 0xFF) != 0xFF || (rm.ebx & 0xFFFF) != RDCU_MX_BX ||\n        (rm.ecx & 0xFFFF) != RDCU_MX_CX) return NULL;\n    if (realmode) return MK_FP(rm.es, (unsigned)rm.edi);\n    regs.x.ax = 0x0002;\n    regs.x.bx = rm.es;\n    int86(0x31, &regs, &regs);\n    if (regs.x.cflag) return NULL;\n    return MK_FP(regs.x.ax, (unsigned)rm.edi);\n}\n\n/* the driver among the ids C0h to FFh: the block with the signature RDCB and this\n   program's major version (record 0007, sections 3.1 and 3.2) */\nstatic unsigned char FAR *find(void)\n{\n    unsigned id;\n    for (id = RDCU_MX_FIRST; id <= 0xFF; id++) {\n        unsigned char FAR *b = detect((unsigned char)id);\n        if (!b || _fmemcmp(b + RDCU_PB_SIG, \"RDCB\", 4)) continue;\n        if (b[RDCU_PB_VERSION + 1] != RDCU_API_MAJOR) continue;\n        mplex = (unsigned char)id;\n        return b;\n    }\n    return NULL;\n}",
+      "reason": "the request and its call: this repository's addition"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        309,
+        309
+      ],
+      "sha1": "221d19093a8320743229e89f632fbbaf18def7c4",
+      "reason": "the newest frame fetched: this repository's edit",
+      "text": "/* fetch the newest frame: RDCU_E_OK, RDCU_E_BUSY (none new) or an error */"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        314,
+        314
+      ],
+      "sha1": "cc610961acddf5e6857711d74f63b12cd66d1227",
+      "reason": "the newest frame fetched: this repository's edit",
+      "text": "    r = wincall(RDCU_FN_CAM_FRAME, cams[cam].id, 0, &ret);"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        315,
+        315
+      ],
+      "sha1": "bc5e0b06a143eb8a16f930d0652d39e0ccf9702a",
+      "reason": "the newest frame fetched: this repository's edit",
+      "text": "    if (r != RDCU_E_OK) return r;"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        316,
+        316
+      ],
+      "sha1": "95306dc4c3f716452584882f19de8cae67ce391f",
+      "reason": "the newest frame fetched: this repository's edit",
+      "text": "    if (ret < sizeof(struct rdcu_frame)) return RDCU_E_IO;"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        323,
+        323
+      ],
+      "sha1": "883432d3e234ffdf4a2e6d0f0490505206b5f819",
+      "reason": "the newest frame fetched: this repository's edit",
+      "text": "        if (fhdr.type == RDCU_CAM_YUY2) return stream_frame(ret);"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        324,
+        324
+      ],
+      "sha1": "88945e3108e58d844040dd85159fff1edbe8b749",
+      "reason": "the newest frame fetched: this repository's edit",
+      "text": "        return RDCU_E_SMALL;"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        327,
+        327
+      ],
+      "sha1": "5695cb2ea3fe3051b920527c6271c1bf04a3e83f",
+      "reason": "the newest frame fetched: this repository's edit",
+      "text": "    if (!fbase) return RDCU_E_SMALL;"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        328,
+        328
+      ],
+      "sha1": "89af55a82578ce58a8db2f69fdf9fc447bb6ec01",
+      "reason": "the newest frame fetched: this repository's edit",
+      "text": "    off = ret - sizeof(struct rdcu_frame);"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        330,
+        330
+      ],
+      "sha1": "d55d54797fda4636fa8b8d7a13b680cc4cbeb5fd",
+      "reason": "the newest frame fetched: this repository's edit",
+      "text": "    fcopy_in(0, dosdata() + sizeof(struct rdcu_frame), off);"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        332,
+        332
+      ],
+      "sha1": "abbc93904e6a035bceb55d44363fc4e48a5d7458",
+      "reason": "the newest frame fetched: this repository's edit",
+      "text": "        r = wincall(RDCU_FN_CAM_FRAME, cams[cam].id, off, &ret);"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        333,
+        333
+      ],
+      "sha1": "8904ea8d9024753ebb1a4d636424f76678491acd",
+      "reason": "the newest frame fetched: this repository's edit",
+      "text": "        if (r != RDCU_E_OK || !ret) break;"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        341,
+        341
+      ],
+      "sha1": "6aea6c2ff3dbfb24ba79978be341040975d7563c",
+      "reason": "the newest frame fetched: this repository's edit",
+      "text": "    return have_frame ? RDCU_E_OK : RDCU_E_IO;"
+    },
+    {
+      "dest": "src/wintools/rdcucamc.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        346,
+        346
+      ],
+      "sha1": "b3fc154a206b6cc317567b040349b8dbacd7b978",
+      "reason": "the tables: the colour conversion, the palette and the dither: this repository's edit",
+      "text": "\nvoid cam_tables(unsigned char *vga_lut)"
+    },
+    {
+      "dest": "src/wintools/rdcucamc.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        360,
+        361
+      ],
+      "sha1": "a2179752bb26be90d8de93adf4eb15b984db7b7f",
+      "reason": "the tables: the colour conversion, the palette and the dither: this repository's edit",
+      "text": "    if (vga_lut)"
+    },
+    {
+      "dest": "src/wintools/rdcucamc.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        366,
+        366
+      ],
+      "sha1": "7e896f00b876298f0b66100cf76b7e3d5287c285",
+      "reason": "the tables: the colour conversion, the palette and the dither: this repository's edit",
+      "text": "                long dr = r - cam_vga[c][0], dg = g - cam_vga[c][1], db = b - cam_vga[c][2];"
+    },
+    {
+      "dest": "src/wintools/rdcucamc.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        375,
+        375
+      ],
+      "sha1": "bcc2a617d18e8f3264ddb4693e1bb846b8cb758b",
+      "reason": "the tables: the colour conversion, the palette and the dither: this repository's edit",
+      "text": "    for (k = 0; k < 16; k++) cam_bayer4[k] = (signed char)((bayer[k] - 8) * 3);"
+    },
+    {
+      "dest": "src/wintools/rdcucamc.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        380,
+        380
+      ],
+      "sha1": "91d4b4b097eefec7c87154444ba614a87146af0a",
+      "reason": "the tables: the colour conversion, the palette and the dither: this repository's edit",
+      "text": "            cam_dith[k][i] = (unsigned char)(v > 5 ? 5 : v);"
+    },
+    {
+      "dest": "src/wintools/rdcucamc.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        389,
+        389
+      ],
+      "sha1": "2bf4092990b7dc04dc8b753efb809752ecfe8565",
+      "reason": "a YUY2 or NV12 row converted to B, G, R: this repository's edit",
+      "text": "\nvoid cam_yuv_row(unsigned char *o, const unsigned char *py, const unsigned char *puv, int w,"
+    },
+    {
+      "dest": "src/wintools/rdcucamc.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        415,
+        415
+      ],
+      "sha1": "6a33f64eb8ee578772f47c9f204241254e18f08a",
+      "reason": "a YUY2 or NV12 row converted to B, G, R: this repository's edit",
+      "text": "        if (x + 1 < w) {"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        444,
+        444
+      ],
+      "sha1": "8b68ca50d15052a671d5c965a64492cc445b0052",
+      "reason": "the frame's pieces as the decoder's input, and the frame decoded a row at a time: this repository's edit",
+      "text": "    if (fhdr.type == RDCU_CAM_MJPEG) {"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        459,
+        459
+      ],
+      "sha1": "bb277b51234fc42fe4f6789f1df08f8e7f20ca65",
+      "reason": "the frame's pieces as the decoder's input, and the frame decoded a row at a time: this repository's edit",
+      "text": "            if (fhdr.type == RDCU_CAM_NV12) {"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        465,
+        465
+      ],
+      "sha1": "0878b2a13b93c3b409c5c2afe2a8e9d639dff39e",
+      "reason": "the frame's pieces as the decoder's input, and the frame decoded a row at a time: this repository's edit",
+      "text": "                cam_yuv_row(rgbrow, rowbuf, rowbuf + 4096, w, 0);"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        470,
+        470
+      ],
+      "sha1": "c955da7c779f9fa3bfe155b705e30290a45921ac",
+      "reason": "the frame's pieces as the decoder's input, and the frame decoded a row at a time: this repository's edit",
+      "text": "                cam_yuv_row(rgbrow, rowbuf, NULL, w, 1);"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "insert",
+      "source": "src/win/wincam.c",
+      "at": [
+        "after",
+        492
+      ],
+      "sha1": "c2b7df6201fdd3362399091f0a29550df3505b6a",
+      "text": "\n/* the preview's strips for a w x h frame: cam_layout's geometry, a fixed block a strip */\nstatic void layout(int w, int h)\n{\n    int aw = prect.right - prect.left, ah = prect.bottom - prect.top, i;\n    unsigned rows, n;\n    struct cam_layout l;\n    free_strips();\n    cam_layout(w, h, aw, ah, bpp, &l);\n    pk = l.pk;\n    pf = l.pf;\n    pw = l.pw;\n    ph = l.ph;\n    stride = l.stride;\n    spr = l.spr;\n    if (!pw) return;        /* no picture area (a minimized window): nothing to show */\n    for (i = 0, rows = 0; rows < (unsigned)ph && i < MAXSTRIP; i++, rows += spr) {\n        n = (unsigned)ph - rows < spr ? (unsigned)ph - rows : spr;\n        strip[i] = (unsigned char far *)galloc((unsigned long)stride * n);\n        if (!strip[i]) break;\n        _fmemset(strip[i], 0, stride * n);\n    }\n    nstrip = i;\n    if ((unsigned long)nstrip * spr < (unsigned long)ph) ph = (int)((unsigned long)nstrip * spr);\n}",
+      "reason": "the preview's scales stay at least 1 where there is no picture or no area to show one in, so a minimized window cannot scale a frame by nothing (roadmap Phase 9)"
+    },
+    {
+      "dest": "src/wintools/rdcucamc.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        494,
+        518
+      ],
+      "sha1": "8c7dfde237575ed523868ecb3e1ce87be1f25609",
+      "reason": "the preview's scales stay at least 1 where there is no picture or no area to show one in, so a minimized window cannot scale a frame by nothing (roadmap Phase 9)",
+      "text": "\n/* the preview's geometry for a w x h frame in an aw x ah area: the scale down (pk),\n   the scale up (pf) only where it is not scaled down, and a strip's rows */\nvoid cam_layout(int w, int h, int aw, int ah, int bpp, struct cam_layout *l)\n{\n    int pk = 1, pf = 1;\n    unsigned stride, spr;\n    /* no picture, or no area to show it in (a minimized window has none): no preview,\n       but the scales stay at least 1, since the program divides a frame's size by pk\n       and steps its rows by it; its test for a preview is pw, not pk */\n    if (w <= 0 || h <= 0 || aw <= 0 || ah <= 0) {\n        l->pk = l->pf = 1;\n        l->pw = l->ph = 0;\n        l->stride = l->spr = 0;\n        return;\n    }\n    while ((w / pk > aw || h / pk > ah) && pk < 16) pk++;\n    while (pk == 1 && w * (pf + 1) <= aw && h * (pf + 1) <= ah && pf < 4) pf++;\n    stride = (unsigned)(((((long)(w / pk) * bpp + 7) / 8) + 3) & ~3L);\n    if (!stride) stride = 4;\n    spr = CAM_STRIPMAX / stride;\n    if (!spr) spr = 1;\n    l->pk = pk;\n    l->pf = pf;\n    l->pw = w / pk;\n    l->ph = h / pk;\n    l->stride = stride;\n    l->spr = spr;\n}"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        538,
+        538
+      ],
+      "sha1": "c129397fb220c9e71825d1bd6f4788c4cc12a354",
+      "reason": "a decoded row into the preview, the picture and a new frame: this repository's edit",
+      "text": "            d0 = cam_dith[row4 + (x & 3)];"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        543,
+        543
+      ],
+      "sha1": "cd68ce081bce9aa49e4d49dbb5f30118419362c8",
+      "reason": "a decoded row into the preview, the picture and a new frame: this repository's edit",
+      "text": "        const signed char *b = cam_bayer4 + (oy & 3) * 4;"
+    },
+    {
+      "dest": "src/wintools/rdcucamc.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        605,
+        605
+      ],
+      "sha1": "37eae211628bd6ae57aad53a3ff9373c4861e0ef",
+      "reason": "a 16-bit and a 32-bit word written little-endian: this repository's edit",
+      "text": "\nvoid cam_put16(unsigned char *p, unsigned v)"
+    },
+    {
+      "dest": "src/wintools/rdcucamc.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        611,
+        611
+      ],
+      "sha1": "a8f7495963f3d03a3d698224c03b7545ccd69c03",
+      "reason": "a 16-bit and a 32-bit word written little-endian: this repository's edit",
+      "text": "void cam_put32(unsigned char *p, unsigned long v)"
+    },
+    {
+      "dest": "src/wintools/rdcucamc.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        613,
+        613
+      ],
+      "sha1": "d6c7b5d64c26b1ca6084a702e1fd6def43cd722e",
+      "reason": "a 16-bit and a 32-bit word written little-endian: this repository's edit",
+      "text": "    cam_put16(p, (unsigned)v);"
+    },
+    {
+      "dest": "src/wintools/rdcucamc.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        614,
+        614
+      ],
+      "sha1": "43142e8264c8438d28caa4f32bf21e0f571a5b96",
+      "reason": "a 16-bit and a 32-bit word written little-endian: this repository's edit",
+      "text": "    cam_put16(p + 2, (unsigned)(v >> 16));"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        620,
+        620
+      ],
+      "sha1": "09f0dfb61d5fa4a3e11cf4b165f6635e7156270d",
+      "reason": "a 32-bit word to a file: this repository's edit",
+      "text": "    cam_put32(b, v);"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "insert",
+      "source": "src/win/wincam.c",
+      "at": [
+        "after",
+        627
+      ],
+      "sha1": "c2b7df6201fdd3362399091f0a29550df3505b6a",
+      "text": "\n/* a free name <folder>\\<base>NNN.<ext>; 0, or -1 with none free */\nstatic int free_name(char *out, const char *base, const char *ext)\n{\n    int n;\n    OFSTRUCT ofs;\n    for (n = 1; n < 1000; n++) {\n        cam_name(out, 160, folder, base, ext, n);\n        if (OpenFile(out, &ofs, OF_EXIST) == -1) return 0;\n    }\n    return -1;\n}",
+      "reason": "a four-character code to a file: this repository's addition"
+    },
+    {
+      "dest": "src/wintools/rdcucamc.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        629,
+        642
+      ],
+      "sha1": "c9c6427e3be227d7386fcd4fc9cc3816e6c4e152",
+      "reason": "a file's name: this repository's edit",
+      "text": "\n/* a file name <folder>\\<base>NNN.<ext>, cut where the buffer is too small */\nvoid cam_name(char *out, unsigned size, const char *folder, const char *base,\n              const char *ext, int n)\n{\n    static const char digits[] = \"0123456789\";\n    char num[4];\n    unsigned l = 0;\n    int k;\n    if (n < 0 || n > 999) n = 999;\n    if (!size) return;\n    size--;\n    for (k = 0; folder[k] && l < size; k++) out[l++] = folder[k];\n    if (l && out[l - 1] != '\\\\' && out[l - 1] != ':' && l < size) out[l++] = '\\\\';\n    for (k = 0; base[k] && l < size; k++) out[l++] = base[k];\n    num[0] = digits[n / 100 % 10];\n    num[1] = digits[n / 10 % 10];\n    num[2] = digits[n % 10];\n    num[3] = 0;\n    for (k = 0; num[k] && l < size; k++) out[l++] = num[k];\n    if (l < size) out[l++] = '.';\n    for (k = 0; ext[k] && l < size; k++) out[l++] = ext[k];\n    out[l] = 0;\n}"
+    },
+    {
+      "dest": "src/wintools/rdcucamc.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        666,
+        666
+      ],
+      "sha1": "8fa98f40a937ed826723313a2f0000adbbfb902a",
+      "reason": "a DIB's information header: this repository's edit",
+      "text": "void cam_dib_header(unsigned char *b, int w, int h, unsigned long comp)"
+    },
+    {
+      "dest": "src/wintools/rdcucamc.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        669,
+        675
+      ],
+      "sha1": "e3a8bf2d0fdb89af7382f7039bf97f89596e3e52",
+      "reason": "a DIB's information header: this repository's edit",
+      "text": "    cam_put32(b, 40);\n    cam_put32(b + 4, (unsigned long)w);\n    cam_put32(b + 8, (unsigned long)h);\n    cam_put16(b + 12, 1);\n    cam_put16(b + 14, 24);\n    cam_put32(b + 16, comp);\n    cam_put32(b + 20, comp ? (unsigned long)w * h * 3 : (unsigned long)cam_stride(w) * (unsigned long)h);"
+    },
+    {
+      "dest": "src/wintools/rdcucamc.c",
+      "kind": "insert",
+      "source": "src/win/wincam.c",
+      "at": [
+        "after",
+        676
+      ],
+      "sha1": "c2b7df6201fdd3362399091f0a29550df3505b6a",
+      "text": "\n/* a 24-bit row's bytes, padded to a multiple of 4 */\nunsigned cam_stride(int w)\n{\n    return (unsigned)(((unsigned long)w * 3 + 3) & ~3UL);\n}",
+      "reason": "a DIB's information header: this repository's addition"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        697,
+        697
+      ],
+      "sha1": "0ae27f611fbf45f28c40aadd385949c0f29e69eb",
+      "reason": "a photo opened, written and closed: this repository's edit",
+      "text": "    s->stride = cam_stride(fhdr.w);"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        701,
+        701
+      ],
+      "sha1": "acbe3824d43f935839790a8eb901018d8d124957",
+      "reason": "a photo opened, written and closed: this repository's edit",
+      "text": "    cam_put32(hdr + 2, 54 + (unsigned long)s->stride * s->h);"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        702,
+        702
+      ],
+      "sha1": "eb38edf7ed5117e1a729a3c4929542de1801394f",
+      "reason": "a photo opened, written and closed: this repository's edit",
+      "text": "    cam_put32(hdr + 10, 54);"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        703,
+        703
+      ],
+      "sha1": "eea5d1cd6b7f2259bf6c75cb1ff01ef7482af9c2",
+      "reason": "a photo opened, written and closed: this repository's edit",
+      "text": "    cam_dib_header(hdr + 14, fhdr.w, fhdr.h, 0);"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "delete",
+      "source": "src/win/wincam.c",
+      "lines": [
+        714,
+        714
+      ],
+      "sha1": "c027a0498ef3b27aae79b9ffa880933ed7e94447",
+      "reason": "the AVI's heading, its header's first chunk and the recording's start: this repository's edit"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        734,
+        734
+      ],
+      "sha1": "dff5e68d77cb7084ef2a31c07534a5a1d3321659",
+      "reason": "the AVI's heading, its header's first chunk and the recording's start: this repository's edit",
+      "text": "#define AVI_HDR     CAM_AVI_HDR"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "insert",
+      "source": "src/win/wincam.c",
+      "at": [
+        "after",
+        734
+      ],
+      "sha1": "dff5e68d77cb7084ef2a31c07534a5a1d3321659",
+      "text": "\nstatic int avi_bad;                 /* a seek in the movie failed: it is not whole */\n\nstatic void avi_seek(long pos, int whence)\n{\n    if (fseek(avi, pos, whence)) avi_bad = 1;\n}\n\nstatic void avi_header(void)\n{\n    unsigned char b[AVI_HDR];\n    struct cam_avi a;\n    unsigned long us = 0;\n    a.frames = avi_frames;\n    a.bytes = avi_bytes;\n    a.maxchunk = avi_maxchunk;\n    a.w = fhdr.w;\n    a.h = fhdr.h;\n    a.mjpg = avi_mjpg;\n    us = cam_frame_us(avi_t1 - avi_t0, avi_frames);\n    if (!us && mode >= 0) us = modes[mode].interval / 10;\n    if (!us) us = 66666UL;\n    a.us = us;\n    cam_avi_header(b, &a);\n    avi_seek(0L, SEEK_SET);\n    fwrite(b, 1, sizeof(b), avi);\n}",
+      "reason": "the AVI's heading, its header's first chunk and the recording's start: this repository's addition"
+    },
+    {
+      "dest": "src/wintools/rdcucamc.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        736,
+        780
+      ],
+      "sha1": "acd96c37161b588ac11d232b9734650c0ab67dbf",
+      "reason": "the AVI file's header: this repository's edit",
+      "linkage": true,
+      "text": "\nvoid cam_avi_header(unsigned char *b, const struct cam_avi *a)\n{\n    unsigned long us = a->us, len = a->frames;\n    int w = a->w, h = a->h;\n    memset(b, 0, CAM_AVI_HDR);\n    memcpy(b, \"RIFF\", 4);\n    cam_put32(b + 4, CAM_AVI_HDR - 8 + a->bytes + (a->frames ? 8 + a->frames * 16 : 8));\n    memcpy(b + 8, \"AVI LIST\", 8);\n    cam_put32(b + 16, 192);\n    memcpy(b + 20, \"hdrlavih\", 8);\n    cam_put32(b + 28, 56);\n    cam_put32(b + 32, us);                                      /* dwMicroSecPerFrame */\n    cam_put32(b + 36, a->maxchunk / (us / 1000 + 1) * 1000);    /* dwMaxBytesPerSec */\n    cam_put32(b + 44, 0x10);                                    /* AVIF_HASINDEX */\n    cam_put32(b + 48, len);\n    cam_put32(b + 56, 1);                                       /* streams */\n    cam_put32(b + 60, a->maxchunk);\n    cam_put32(b + 64, (unsigned long)w);\n    cam_put32(b + 68, (unsigned long)h);\n    memcpy(b + 88, \"LIST\", 4);\n    cam_put32(b + 92, 116);\n    memcpy(b + 96, \"strlstrh\", 8);\n    cam_put32(b + 104, 56);\n    memcpy(b + 108, \"vids\", 4);\n    memcpy(b + 112, a->mjpg ? \"MJPG\" : \"DIB \", 4);\n    cam_put32(b + 128, us);                                     /* dwScale */\n    cam_put32(b + 132, 1000000UL);                              /* dwRate */\n    cam_put32(b + 140, len);\n    cam_put32(b + 144, a->maxchunk);\n    cam_put32(b + 148, 0xFFFFFFFFUL);                           /* dwQuality */\n    cam_put16(b + 160, (unsigned)w);\n    cam_put16(b + 162, (unsigned)h);\n    memcpy(b + 164, \"strf\", 4);\n    cam_put32(b + 168, 40);\n    cam_dib_header(b + 172, w, h, a->mjpg ? 0x47504A4DUL : 0);   /* 'MJPG' */\n    memcpy(b + 212, \"LIST\", 4);\n    cam_put32(b + 216, 4 + a->bytes);\n    memcpy(b + 220, \"movi\", 4);\n}"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        798,
+        798
+      ],
+      "sha1": "97bcb70e4776387455b5fe4693dc3eb59820f908",
+      "reason": "a recording started and stopped, its index kept: this repository's edit",
+      "text": "    avi_mjpg = fhdr.type == RDCU_CAM_MJPEG;"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        846,
+        846
+      ],
+      "sha1": "2dd9a71e14616ea080711f81a7a8d2bd54ab3f14",
+      "reason": "the index's entries added: this repository's edit",
+      "text": "    cam_put32((unsigned char *)q, off);"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        847,
+        847
+      ],
+      "sha1": "380b20c9945ff200fdb8e3e55dd349f38a1f7e2f",
+      "reason": "the index's entries added: this repository's edit",
+      "text": "    cam_put32((unsigned char *)q + 4, size);"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        861,
+        861
+      ],
+      "sha1": "e59888f01a6ac65441870feac95793289d078765",
+      "reason": "a Motion-JPEG or an uncompressed frame to the movie: this repository's edit",
+      "text": "    if (avi_mjpg != (fhdr.type == RDCU_CAM_MJPEG)) return;"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        899,
+        899
+      ],
+      "sha1": "e71a8a7bf1eec6ebf9bd180299b5830a65622464",
+      "reason": "a YUY2 frame as it arrives: this repository's edit",
+      "text": "    int doph = photo_req, dorec = avi && !avi_mjpg, y = 0, r = RDCU_E_OK, x;"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        902,
+        902
+      ],
+      "sha1": "f55374b99c00d0fc598054bfcbe902dbd426bae9",
+      "reason": "a raw frame wider or taller than the row buffers and counters allow, or shorter than its rows, is refused before any row is converted, and a frame that did not decode is not kept in the movie (roadmap Phase 9)",
+      "text": "    if (!cam_raw_ok(1, fhdr.w, fhdr.h, size)) return RDCU_E_SMALL;\n    rowbytes = fhdr.w * 2;"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        912,
+        912
+      ],
+      "sha1": "6eb704ee12a7f52e057a31430106812cd8b3cc6e",
+      "reason": "a YUY2 frame as it arrives: this repository's edit",
+      "text": "    src = dosdata() + sizeof(struct rdcu_frame);"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        913,
+        913
+      ],
+      "sha1": "6cdb8066d28d60681f5a8c66eebfa6bc41d38b70",
+      "reason": "a YUY2 frame as it arrives: this repository's edit",
+      "text": "    n = ret - sizeof(struct rdcu_frame);"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        926,
+        926
+      ],
+      "sha1": "ac5b78f166c731c764e95c90b3e71b46d5d82dac",
+      "reason": "a YUY2 frame as it arrives: this repository's edit",
+      "text": "            cam_yuv_row(rgbrow, rowbuf, NULL, fhdr.w, 1);"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        937,
+        937
+      ],
+      "sha1": "abbc93904e6a035bceb55d44363fc4e48a5d7458",
+      "reason": "a YUY2 frame as it arrives: this repository's edit",
+      "text": "        r = wincall(RDCU_FN_CAM_FRAME, cams[cam].id, off, &ret);"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        938,
+        938
+      ],
+      "sha1": "25a65f628c11a8c448e0397e902f852569323920",
+      "reason": "a YUY2 frame as it arrives: this repository's edit",
+      "text": "        if (r != RDCU_E_OK || !ret) {"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        939,
+        939
+      ],
+      "sha1": "f96f3855e1eb84c3405e5cf784a76ce1197a9e68",
+      "reason": "a YUY2 frame as it arrives: this repository's edit",
+      "text": "            if (r == RDCU_E_OK) r = RDCU_E_IO;"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        952,
+        952
+      ],
+      "sha1": "3ef0799962407833f4aac4d2b897fb3b469420b1",
+      "reason": "a YUY2 frame as it arrives: this repository's edit",
+      "text": "    return y >= fhdr.h ? RDCU_E_OK : r;"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        963,
+        963
+      ],
+      "sha1": "0ae27f611fbf45f28c40aadd385949c0f29e69eb",
+      "reason": "an uncompressed frame's chunk and the totals: this repository's edit",
+      "text": "    s->stride = cam_stride(fhdr.w);"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        1000,
+        1000
+      ],
+      "sha1": "6908c10687cca99f23f45ddf627b462bf14e8ab0",
+      "reason": "the status line, the controls and the camera stopped: this repository's edit",
+      "text": "        SetWindowText(hCtl[6], dos_sel ? \"RDCUDOS.SYS is not loaded.\" : \"Not enough conventional memory.\");"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        1010,
+        1010
+      ],
+      "sha1": "8fad17d301a19e8a7a4dcb0fd667246e952cb165",
+      "reason": "the status line, the controls and the camera stopped: this repository's edit",
+      "text": "                modes[mode].type == RDCU_CAM_MJPEG ? \"MJPEG\" : modes[mode].type == RDCU_CAM_NV12 ? \"NV12\" : \"YUY2\","
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        1036,
+        1036
+      ],
+      "sha1": "6470a2fc13ec5d703e283cdb8c921f44697b4ebf",
+      "reason": "the status line, the controls and the camera stopped: this repository's edit",
+      "text": "    if (streaming && cam >= 0) wincall(RDCU_FN_CAM_STOP, cams[cam].id, 0, NULL);"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        1043,
+        1043
+      ],
+      "sha1": "4fa27cf072ac34f70590923ee4f1eb5532db0047",
+      "reason": "a mode's type named: this repository's edit",
+      "text": "    return t == RDCU_CAM_MJPEG ? \"MJPEG\" : t == RDCU_CAM_NV12 ? \"NV12\" : \"YUY2\";"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        1055,
+        1055
+      ],
+      "sha1": "e94d07455d1fd3c18a95e34044da9af50b5bfa71",
+      "reason": "the modes' list and the default: this repository's edit",
+      "text": "    if (wincall(RDCU_FN_CAM_MODES, cams[cam].id, 0, &ret) == RDCU_E_OK) {"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        1056,
+        1056
+      ],
+      "sha1": "415d8d7a56fc95ff722a22e5237c7df01558c8f5",
+      "reason": "the modes' list and the default: this repository's edit",
+      "text": "        nmodes = (int)(ret / sizeof(struct rdcu_cammode));"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        1058,
+        1058
+      ],
+      "sha1": "a938a1184a6df4859d3b98d2b43cc0d4c988a83d",
+      "reason": "the modes' list and the default: this repository's edit",
+      "text": "        _fmemcpy(modes, dosdata(), nmodes * sizeof(struct rdcu_cammode));"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        1061,
+        1061
+      ],
+      "sha1": "416a47146c6522b38a47fddd04cdc655d8e3c982",
+      "reason": "the modes' list and the default: this repository's edit",
+      "text": "        struct rdcu_cammode *m = &modes[i];"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        1068,
+        1068
+      ],
+      "sha1": "a0fd6a8bf77e91f81ba85e1cb43281ceafe33631",
+      "reason": "the modes' list and the default: this repository's edit",
+      "text": "            ((long)m->w * m->h == (long)modes[best].w * modes[best].h && m->type == RDCU_CAM_MJPEG)))"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        1081,
+        1081
+      ],
+      "sha1": "42860b12429dcdb73a2381c1e7d134717095d11d",
+      "reason": "the cameras' list: this repository's edit",
+      "text": "    struct rdcu_camdev old;"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        1084,
+        1084
+      ],
+      "sha1": "72cbe1e2374baea1a774632ae8eb6c63f1b95856",
+      "reason": "the cameras' list: this repository's edit",
+      "text": "    if (wincall(RDCU_FN_CAM_DEVS, 0, 0, &ret) == RDCU_E_OK) {"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        1085,
+        1085
+      ],
+      "sha1": "599539916ffdffe6ae136a4df0c5544a92197270",
+      "reason": "the cameras' list: this repository's edit",
+      "text": "        n = (int)(ret / sizeof(struct rdcu_camdev));"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        1089,
+        1089
+      ],
+      "sha1": "becbd44c2856f90b35e4821492bf1a90bcb0cca6",
+      "reason": "the cameras' list: this repository's edit",
+      "text": "        struct rdcu_camdev far *d = (struct rdcu_camdev far *)dosdata() + i;"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        1096,
+        1096
+      ],
+      "sha1": "d6fbe11e00fe7b56ae993f1a5060b76ce1bbeaba",
+      "reason": "the cameras' list: this repository's edit",
+      "text": "    _fmemcpy(cams, dosdata(), n * sizeof(struct rdcu_camdev));"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        1128,
+        1128
+      ],
+      "sha1": "bfc67f886bf3267c7bf689bc10586881ca1767fb",
+      "reason": "a camera started: this repository's edit",
+      "text": "    r = wincall(RDCU_FN_CAM_START, cams[cam].id, mode, NULL);"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        1129,
+        1129
+      ],
+      "sha1": "fd22262392bc430cd3d28e7a41d91a17c850b0e9",
+      "reason": "a camera started: this repository's edit",
+      "text": "    if (r == RDCU_E_OK) {"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        1136,
+        1136
+      ],
+      "sha1": "3f53f01d01ac95aab72c8037632c1d182755cf17",
+      "reason": "the message formatters bounded to their buffers, as design record 0036, section 6, requires: this repository's edit",
+      "text": "        lstrcpy(msg, \"Not enough driver memory for this picture size\");"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        1137,
+        1137
+      ],
+      "sha1": "94a33021ef87f8ff0d37c1be2665fb76a31e98f9",
+      "reason": "the message formatters bounded to their buffers, as design record 0036, section 6, requires: this repository's edit",
+      "text": "    } else if (r == RDCU_E_NODEV) {\n        lstrcpy(msg, \"Camera removed\");\n    } else {\n        cam_format(msg, sizeof(msg), \"Camera start failed (%d)\", r);"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        1175,
+        1175
+      ],
+      "sha1": "7f7ec1e5c8c40ef5ca7d98adad3c271fbfab61a1",
+      "reason": "a frame polled while the camera streams, and a frame refused for memory: this repository's edit",
+      "text": "    if (r == RDCU_E_BUSY) return;"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        1176,
+        1176
+      ],
+      "sha1": "4fc26481fa84aafe73791ba45b59c1e1de760649",
+      "reason": "a frame polled while the camera streams, and a frame refused for memory: this repository's edit",
+      "text": "    if (r == RDCU_E_NODEV) {"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        1184,
+        1184
+      ],
+      "sha1": "8252114dc8dfca10c798c1925d2e173e77e3f0f0",
+      "reason": "a frame polled while the camera streams, and a frame refused for memory: this repository's edit",
+      "text": "    if (r == RDCU_E_SMALL) {"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "delete",
+      "source": "src/win/wincam.c",
+      "lines": [
+        1187,
+        1192
+      ],
+      "sha1": "e86b3b0731fe38482cc2ba45e39f3b3f6990b369",
+      "reason": "a frame polled while the camera streams, and a frame refused for memory: this repository's edit"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        1196,
+        1196
+      ],
+      "sha1": "83e07f8d4fdce28c71755d69953f7238d76d8f8a",
+      "reason": "a frame polled while the camera streams, and a frame refused for memory: this repository's edit",
+      "text": "    if (r != RDCU_E_OK) return;"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "delete",
+      "source": "src/win/wincam.c",
+      "lines": [
+        1201,
+        1213
+      ],
+      "sha1": "740a4407c2d6a39cd450033e84a6440236e41d1e",
+      "reason": "a frame polled while the camera streams, and a frame refused for memory: this repository's edit"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        1214,
+        1214
+      ],
+      "sha1": "05c443ac00bf4ca03b864629df68e6a58f2692f6",
+      "reason": "the photo, the movie's end and the frame rate: this repository's edit",
+      "text": "    if (opt.snap) {"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        1215,
+        1215
+      ],
+      "sha1": "39a7d789c8da8a07078f251af1634bbc2a583771",
+      "reason": "the photo, the movie's end and the frame rate: this repository's edit",
+      "text": "        opt.snap = 0;"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        1218,
+        1218
+      ],
+      "sha1": "6a53cc69ebb2cfa2c9fc355b007651eff584285e",
+      "reason": "the photo, the movie's end and the frame rate: this repository's edit",
+      "text": "    if (opt.rec > 0 && !avi) {"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        1220,
+        1220
+      ],
+      "sha1": "b5dae2ce57d14406cc2528d6ecc68252f426c662",
+      "reason": "the photo, the movie's end and the frame rate: this repository's edit",
+      "text": "        opt.rec = -opt.rec;"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        1221,
+        1221
+      ],
+      "sha1": "1820f12e0ba7130f4d23966f84d81c8ab0eb2494",
+      "reason": "the photo, the movie's end and the frame rate: this repository's edit",
+      "text": "    } else if (opt.rec < 0 && avi && avi_frames && avi_t1 - avi_t0 >= (DWORD)-opt.rec * 1000UL) {"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        1223,
+        1223
+      ],
+      "sha1": "e0613b4dc5e4dadeb9456aa936fbdbb404c9fc12",
+      "reason": "the photo, the movie's end and the frame rate: this repository's edit",
+      "text": "        opt.rec = 0;"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "delete",
+      "source": "src/win/wincam.c",
+      "lines": [
+        1224,
+        1225
+      ],
+      "sha1": "5825fc6bd701cb7d8eb502cee1f131b346daf3f6",
+      "reason": "the photo, the movie's end and the frame rate: this repository's edit"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        1227,
+        1227
+      ],
+      "sha1": "470ed095fda31c18d39a135491da345cd98c899c",
+      "reason": "the photo, the movie's end and the frame rate: this repository's edit",
+      "text": "    if (opt.quit && !opt.snap && !photo_req && opt.rec <= 0 && !avi) {"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        1228,
+        1228
+      ],
+      "sha1": "6ff55ee238b92ad0a8158fe82292862cb3191069",
+      "reason": "the photo, the movie's end and the frame rate: this repository's edit",
+      "text": "        opt.quit = 0;"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        1270,
+        1270
+      ],
+      "sha1": "c91ada0c6a7287f2e1e90863f646da56b728e16d",
+      "reason": "the folder's dialog and the window: this repository's edit",
+      "text": "        WriteProfileString(\"RdcUsbCam\", \"RdcUsbCamFolder\", folder);"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        1319,
+        1321
+      ],
+      "sha1": "3a7073f031208316fafe0d452c704d7528bbdfda",
+      "reason": "the folder's dialog and the window: this repository's edit",
+      "text": "            bmi.c[i].rgbRed = cam_vga[i][0];\n            bmi.c[i].rgbGreen = cam_vga[i][1];\n            bmi.c[i].rgbBlue = cam_vga[i][2];"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        1339,
+        1339
+      ],
+      "sha1": "c85c8c5ddb5c7b557648bb8d4b62166e4cac16ec",
+      "reason": "the folder's dialog and the window: this repository's edit",
+      "text": "        const char *t = !dos_sel ? \"Not enough conventional memory for the requests to RDCUDOS.SYS.\" :"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        1340,
+        1340
+      ],
+      "sha1": "f3c4b234f487b2d64ccedd9e90e3c23e8a88fa54",
+      "reason": "the folder's dialog and the window: this repository's edit",
+      "text": "                        !have_usb ? \"RDCUDOS.SYS is not loaded. Load it from CONFIG.SYS.\" :"
+    },
+    {
+      "dest": "src/wintools/rdcucamc.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        1462,
+        1462
+      ],
+      "sha1": "680706cad2165ef19b8c4ef44a82e80fcd199501",
+      "reason": "the command line parsed: this repository's edit",
+      "text": "\nvoid cam_parse(const char *p, struct cam_opts *o)"
+    },
+    {
+      "dest": "src/wintools/rdcucamc.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        1472,
+        1472
+      ],
+      "sha1": "5c673d308526aa92bd72fd482d13be970c206c17",
+      "reason": "the command line parsed: this repository's edit",
+      "text": "        if (!strcmp(w, \"/SNAP\")) o->snap = 1;"
+    },
+    {
+      "dest": "src/wintools/rdcucamc.c",
+      "kind": "delete",
+      "source": "src/win/wincam.c",
+      "lines": [
+        1473,
+        1478
+      ],
+      "sha1": "ece80a973a7806b2a0789c5691697911ae02fc59",
+      "reason": "the command line parsed: this repository's edit"
+    },
+    {
+      "dest": "src/wintools/rdcucamc.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        1479,
+        1479
+      ],
+      "sha1": "7a6c432533cbb55f6fa04a1064485e03577ce02a",
+      "reason": "the command line parsed: this repository's edit",
+      "text": "        else if (!strcmp(w, \"/QUIT\")) o->quit = 1;"
+    },
+    {
+      "dest": "src/wintools/rdcucamc.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        1484,
+        1484
+      ],
+      "sha1": "49acb073952b001fd5c8313cf5cc47451e7c1584",
+      "reason": "the command line parsed: this repository's edit",
+      "text": "            if (rec) o->rec = v > 0 ? v : 10;"
+    },
+    {
+      "dest": "src/wintools/rdcucamc.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        1485,
+        1485
+      ],
+      "sha1": "71faf9fb6b5e7201c2adef712f0baac538fd8c44",
+      "reason": "the command line parsed: this repository's edit",
+      "text": "            else o->mode = v;"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        1497,
+        1497
+      ],
+      "sha1": "b10b84a6fafa800a7c4a1da47c6ebced14b5722e",
+      "reason": "WinMain: the memory, the window and the message loop: this repository's edit",
+      "text": "    cam_parse(cmd, &opt);"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        1501,
+        1501
+      ],
+      "sha1": "b319084c0ee5a9eb118d9d44d244bdefea914895",
+      "reason": "WinMain: the memory, the window and the message loop: this repository's edit",
+      "text": "    vga_lut = (unsigned char far *)galloc(4096);\n    cam_tables(vga_lut);"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        1508,
+        1508
+      ],
+      "sha1": "b070f73f6e14ed6910fbbe4898858252c62e5cb3",
+      "reason": "WinMain: the memory, the window and the message loop: this repository's edit",
+      "text": "    GetProfileString(\"RdcUsbCam\", \"RdcUsbCamFolder\", \"C:\\\\\", folder, sizeof(folder));"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        1516,
+        1516
+      ],
+      "sha1": "668f3582ac35d6ea5180924acc0e5063b436a7a9",
+      "reason": "WinMain: the memory, the window and the message loop: this repository's edit",
+      "text": "        wc.lpszClassName = \"RDCUCAM\";"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        1525,
+        1526
+      ],
+      "sha1": "111196883ceb8a34e75433cc70f7e0be274a1b8b",
+      "reason": "WinMain: the memory, the window and the message loop: this repository's edit",
+      "text": "    pb = dos_sel ? find() : NULL;\n    have_usb = pb != NULL;"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        1529,
+        1529
+      ],
+      "sha1": "881d8e6e3ddaa0194949aac8e4b23cf5dbb6ee18",
+      "reason": "WinMain: the memory, the window and the message loop: this repository's edit",
+      "text": "    hMain = CreateWindow(\"RDCUCAM\", RDCU_TITLE_CAMERA, WS_OVERLAPPEDWINDOW, (cx - w) / 2, (cy - h) / 3, w, h, NULL,"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        1534,
+        1534
+      ],
+      "sha1": "8dc08d0eb26c215f3402c5abb166f42b09e38502",
+      "reason": "WinMain: the memory, the window and the message loop: this repository's edit",
+      "text": "    if (opt.mode >= 0 && opt.mode < nmodes) {"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        1535,
+        1535
+      ],
+      "sha1": "c1d68bad0978f23e7f1f6f56d6c3603e1e508531",
+      "reason": "WinMain: the memory, the window and the message loop: this repository's edit",
+      "text": "        mode = opt.mode;"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        690,
+        690
+      ],
+      "sha1": "ee5c486ec7377d29d3fc863657bc94426160f7da",
+      "reason": "the message formatters bounded to their buffers, as design record 0036, section 6, requires: this repository's edit",
+      "text": "        cam_format(msg, sizeof(msg), \"Cannot create %s\", photoname);"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        712,
+        712
+      ],
+      "sha1": "5553c9eac271e415444a83a1b2788434cc20846a",
+      "reason": "the message formatters bounded to their buffers, as design record 0036, section 6, requires: this repository's edit",
+      "text": "    if (err) cam_format(msg, sizeof(msg), \"%s: %s\", photoname, err);"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        713,
+        713
+      ],
+      "sha1": "0cf7781cd4e180c8934f602f50d5388cc4eedf96",
+      "reason": "the message formatters bounded to their buffers, as design record 0036, section 6, requires: this repository's edit",
+      "text": "    else cam_format(msg, sizeof(msg), \"Saved %s\", photoname);"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        794,
+        794
+      ],
+      "sha1": "9cd133c89a67a62e6ba0219d541d375b53f115d2",
+      "reason": "the message formatters bounded to their buffers, as design record 0036, section 6, requires: this repository's edit",
+      "text": "        cam_format(msg, sizeof(msg), \"Cannot create %s\", aviname);"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        803,
+        803
+      ],
+      "sha1": "7c438699b955b4fb63621e21edc54c13a3441536",
+      "reason": "the message formatters bounded to their buffers, as design record 0036, section 6, requires: this repository's edit",
+      "text": "    cam_format(msg, sizeof(msg), \"Recording %s\", aviname);"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        826,
+        826
+      ],
+      "sha1": "1826821965ce641d20081b88524e24aace7c2fb3",
+      "reason": "a save's close and the bytes it flushes are held to have succeeded before a file is reported saved (roadmap Phase 9)",
+      "text": "    /* the header and the last frames are flushed as the file closes: only a close\n       that succeeds leaves a whole file to report as saved */\n    if (cam_save_close(avi, avi_bad)) cam_format(msg, sizeof(msg), \"%s: write error (disk full?)\", aviname);"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        827,
+        827
+      ],
+      "sha1": "b54ae3a9ed03966d678f815d9299571d12418bc2",
+      "reason": "the message formatters bounded to their buffers, as design record 0036, section 6, requires: this repository's edit",
+      "text": "    else cam_format(msg, sizeof(msg), \"Saved %s, %lu frames\", aviname, avi_frames);"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        998,
+        998
+      ],
+      "sha1": "a90cecf7c6e7483c22f6b58578126a53e7e7545c",
+      "reason": "the message formatters bounded to their buffers, as design record 0036, section 6, requires: this repository's edit",
+      "text": "    char s[256];\n    unsigned n;"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        1009,
+        1009
+      ],
+      "sha1": "74b26242951b85e50e3d02121cd083de3f2b84be",
+      "reason": "the message formatters bounded to their buffers, as design record 0036, section 6, requires: this repository's edit",
+      "text": "        cam_format(s, sizeof(s), \"%ux%u %s, %u.%u fps\", modes[mode].w, modes[mode].h,"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        1016,
+        1016
+      ],
+      "sha1": "10049a46d0722cc42c337fbb43ac8864e48046e5",
+      "reason": "the message formatters bounded to their buffers, as design record 0036, section 6, requires: this repository's edit",
+      "text": "        n = (unsigned)strlen(s);\n        cam_format(s + n, sizeof(s) - n, \"  |  REC %02lu:%02lu, %lu frames\", t / 60, t % 60, avi_frames);"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        1018,
+        1018
+      ],
+      "sha1": "1ab6ef2c8fce07281587cf0c3194b4947e17b800",
+      "reason": "the message formatters bounded to their buffers, as design record 0036, section 6, requires: this repository's edit",
+      "text": "    if (msg[0]) {\n        n = (unsigned)strlen(s);\n        cam_format(s + n, sizeof(s) - n, \"  |  %s\", msg);\n    }"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        1063,
+        1064
+      ],
+      "sha1": "b4ca361ea82e314b1f97b6d2b69942dd64e11115",
+      "reason": "the message formatters bounded to their buffers, as design record 0036, section 6, requires: this repository's edit",
+      "text": "        cam_format(s, sizeof(s), \"%ux%u %s %lu.%lu fps%s\", m->w, m->h, type_name(m->type), f10 / 10, f10 % 10,\n                   m->maxsize ? \"\" : \" (too large)\");"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        1108,
+        1108
+      ],
+      "sha1": "1f434f253ab975383e9b05a1ae0324ec9a6aba65",
+      "reason": "the message formatters bounded to their buffers, as design record 0036, section 6, requires: this repository's edit",
+      "text": "        cam_format(s, sizeof(s), \"%d: %s%s\", i + 1, (char far *)cams[i].name, cams[i].gone ? \" (removed)\" : \"\");"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        1135,
+        1135
+      ],
+      "sha1": "cbecd1703062993e4e6d22ff68b5671c54a74730",
+      "reason": "the message formatters bounded to their buffers, as design record 0036, section 6, requires: this repository's edit",
+      "text": "    } else if (r == RDCU_E_SMALL) {"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        1271,
+        1271
+      ],
+      "sha1": "3e2953ff08799f247d1f19c50c7a8f24c7cded09",
+      "reason": "the message formatters bounded to their buffers, as design record 0036, section 6, requires: this repository's edit",
+      "text": "        cam_format(msg, sizeof(msg), \"Photos and videos go to %s\", folder);"
+    },
+    {
+      "dest": "src/wintools/rdcucamc.c",
+      "kind": "insert",
+      "source": "src/win/wincam.c",
+      "at": [
+        "before",
+        666
+      ],
+      "sha1": "8fa98f40a937ed826723313a2f0000adbbfb902a",
+      "reason": "the bounded text the messages go through, as design record 0036, section 6, requires: this repository's edit",
+      "text": "/* a bounded text: a byte is kept back for the zero, so nothing is written past size - 1 */\nstruct ctext {\n    char *p;\n    unsigned size, n;\n};\n\nstatic void cput(struct ctext *t, char c)\n{\n    if (t->n + 1 < t->size) t->p[t->n++] = c;\n}\n\nstatic void cstr(struct ctext *t, const char *s)\n{\n    while (*s) cput(t, *s++);\n}\n\nstatic void cnum(struct ctext *t, unsigned long v, int width, int neg)\n{\n    char d[24];\n    int k = 0;\n    do {\n        d[k++] = (char)('0' + (int)(v % 10));\n        v /= 10;\n    } while (v);\n    if (neg) width--;               /* the sign counts in the width, as printf's does */\n    while (k < width && k < (int)sizeof(d) - 1) d[k++] = '0';\n    if (neg) d[k++] = '-';\n    while (k) cput(t, d[--k]);\n}\n\nunsigned cam_format(char *out, unsigned size, const char *fmt, ...)\n{\n    struct ctext t;\n    va_list ap;\n    int lng, width;\n    if (!size) return 0;\n    t.p = out;\n    t.size = size;\n    t.n = 0;\n    va_start(ap, fmt);\n    while (*fmt) {\n        char c = *fmt++;\n        if (c != '%') {\n            cput(&t, c);\n            continue;\n        }\n        if (*fmt == '%') {\n            fmt++;\n            cput(&t, '%');\n            continue;\n        }\n        lng = 0;\n        width = 0;\n        while (*fmt >= '0' && *fmt <= '9') width = width * 10 + (*fmt++ - '0');\n        if (*fmt == 'l') {\n            lng = 1;\n            fmt++;\n        }\n        c = *fmt;\n        if (c) fmt++;\n        switch (c) {\n        case 's':\n            cstr(&t, va_arg(ap, const char *));\n            break;\n        case 'c':\n            cput(&t, (char)va_arg(ap, int));\n            break;\n        case 'd':\n            if (lng) {\n                long lv = va_arg(ap, long);\n                if (lv < 0) cnum(&t, (unsigned long)(-(lv + 1)) + 1, width, 1);\n                else cnum(&t, (unsigned long)lv, width, 0);\n            } else {\n                int iv = va_arg(ap, int);\n                if (iv < 0) cnum(&t, (unsigned long)(-(iv + 1)) + 1, width, 1);\n                else cnum(&t, (unsigned long)iv, width, 0);\n            }\n            break;\n        case 'u':\n            if (lng) cnum(&t, va_arg(ap, unsigned long), width, 0);\n            else cnum(&t, (unsigned long)va_arg(ap, unsigned int), width, 0);\n            break;\n        default:                    /* an unknown specifier is kept as it is */\n            cput(&t, '%');\n            if (c) cput(&t, c);\n            break;\n        }\n    }\n    va_end(ap);\n    out[t.n] = 0;\n    return t.n;\n}\n"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        451,
+        451
+      ],
+      "sha1": "f9480a7d96a35367d23f1c4541cf717841e46054",
+      "reason": "a JPEG frame's image is checked against the size the caller's rows are laid out for, before any row is made (roadmap Phase 9)",
+      "text": "        if (r == JPG_SIZE) err = \"JPEG size differs from the frame\";\n        else if (r == JPG_UNSUP) err = \"unsupported JPEG\";"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "insert",
+      "source": "src/win/wincam.c",
+      "at": [
+        "after",
+        449
+      ],
+      "sha1": "f26b8cf6c55dc443016ed68aa599888149fa69f6",
+      "reason": "a JPEG frame's image is checked against the size the caller's rows are laid out for, before any row is made (roadmap Phase 9)",
+      "text": "        in.wantw = w;                   /* the sink's rows are laid out for the frame */\n        in.wanth = h;"
+    },
+    {
+      "dest": "src/wintools/rdcucamc.c",
+      "kind": "insert",
+      "source": "src/win/wincam.c",
+      "at": [
+        "after",
+        642
+      ],
+      "sha1": "c2b7df6201fdd3362399091f0a29550df3505b6a",
+      "reason": "a save's close and the bytes it flushes are held to have succeeded before a file is reported saved (roadmap Phase 9)",
+      "text": "\n/* the end of a saved file: the stream's remaining bytes are written as it closes, so\n   a close that fails is a failed save; an error seen before it is kept */\nint cam_save_close(FILE *f, int err)\n{\n    if (ferror(f)) err = 1;\n    if (fclose(f) != 0) err = 1;\n    return err ? -1 : 0;\n}\n"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        710,
+        711
+      ],
+      "sha1": "aa03b02c8794b34160eabd7a1ce2c55418ccd80b",
+      "reason": "a save's close and the bytes it flushes are held to have succeeded before a file is reported saved (roadmap Phase 9)",
+      "text": "    /* the bytes still in the stream are written as it closes: a failed close is a\n       failed save, and an error already seen is kept */\n    if (cam_save_close(s->f, err != NULL || s->bad) && !err) err = \"write error (disk full?)\";"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "delete",
+      "source": "src/win/wincam.c",
+      "lines": [
+        828,
+        828
+      ],
+      "sha1": "2316df8fa5525ad44bf29aed7a5aed8175339d63",
+      "reason": "a save's close and the bytes it flushes are held to have succeeded before a file is reported saved (roadmap Phase 9)"
+    },
+    {
+      "dest": "src/wintools/rdcucamc.c",
+      "kind": "insert",
+      "source": "src/win/wincam.c",
+      "at": [
+        "after",
+        421
+      ],
+      "sha1": "c2b7df6201fdd3362399091f0a29550df3505b6a",
+      "reason": "a raw frame wider or taller than the row buffers and counters allow, or shorter than its rows, is refused before any row is converted, and a frame that did not decode is not kept in the movie (roadmap Phase 9)",
+      "text": "\nint cam_raw_ok(int yuy2, long w, long h, unsigned long framelen)\n{\n    unsigned long need;\n    if (w < 1 || w > CAM_RAWW || h < 1 || h > CAM_RAWH) return 0;\n    if ((w & 1) || (!yuy2 && (h & 1))) return 0;   /* a pair of pixels shares its chroma */\n    need = (unsigned long)w * (unsigned long)h;\n    need = yuy2 ? need * 2UL : need * 3UL / 2UL;\n    return need <= framelen;\n}\n\nunsigned long cam_frame_us(unsigned long ms, unsigned long frames)\n{\n    unsigned long n;\n    if (frames < 2 || !ms) return 0;\n    n = frames - 1;\n    return ms / n * 1000UL + ms % n * 1000UL / n;\n}"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "insert",
+      "source": "src/win/wincam.c",
+      "at": [
+        "after",
+        455
+      ],
+      "sha1": "2ed2a5e5ee233e990dbb8382ec4013679678d293",
+      "reason": "a raw frame wider than the row buffers, or shorter than its rows, is refused before any row is converted (roadmap Phase 9)",
+      "text": "        if (!cam_raw_ok(fhdr.type == RDCU_CAM_YUY2, w, h, framelen)) {\n            frame_unlock();\n            return \"unsupported frame size\";    /* wider than the row buffers, or short */\n        }"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        898,
+        898
+      ],
+      "sha1": "648604cd14cd61a0355a3145feafbe24229c9443",
+      "reason": "a raw frame wider or taller than the row buffers and counters allow, or shorter than its rows, is refused before any row is converted, and a frame that did not decode is not kept in the movie (roadmap Phase 9)",
+      "text": "    unsigned rowbytes, carry = 0;"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        886,
+        887
+      ],
+      "sha1": "9f08bb183f87f97c5e17519b19233551b9b53c47",
+      "reason": "a raw frame wider or taller than the row buffers and counters allow, or shorter than its rows, is refused before any row is converted, and a frame that did not decode is not kept in the movie (roadmap Phase 9)",
+      "text": "        const char *e;\n        size = rec_open_dib(&s);\n        e = decode(file_row, &s, 1, 1);\n        if (s.bad) avi_bad = 1;\n        if (e) {                    /* the chunk is not committed: the next frame takes its place */\n            lstrcpy(msg, e);\n            return;\n        }"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        946,
+        946
+      ],
+      "sha1": "d44afba4b841fd7b4c3ebb01949cafbb661f4ba5",
+      "reason": "a raw frame wider or taller than the row buffers and counters allow, or shorter than its rows, is refused before any row is converted, and a frame that did not decode is not kept in the movie (roadmap Phase 9)",
+      "text": "    if (dorec && y >= fhdr.h) rec_close(rsize);     /* a frame cut short is not kept */"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        976,
+        976
+      ],
+      "sha1": "2bc7a8a2256ce69b4fd253775c52ce999f1a1ad4",
+      "reason": "a seek that fails, a frame cut short and what a failed frame leaves in the movie are held to be failures, not saved files (roadmap Phase 9)",
+      "text": "    avi_seek((long)(start + 8 + size), SEEK_SET);"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        966,
+        966
+      ],
+      "sha1": "197729f8433e1ba100d87a776b145e3767c3dbd2",
+      "reason": "a seek that fails, a frame cut short and what a failed frame leaves in the movie are held to be failures, not saved files (roadmap Phase 9)",
+      "text": "    avi_seek((long)start, SEEK_SET);"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "insert",
+      "source": "src/win/wincam.c",
+      "at": [
+        "after",
+        960
+      ],
+      "sha1": "7a487168b4e18f2fa5c0dd25afda389a8c01225c",
+      "reason": "a seek that fails, a frame cut short and what a failed frame leaves in the movie are held to be failures, not saved files (roadmap Phase 9)",
+      "text": "    s->bad = 0;"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "insert",
+      "source": "src/win/wincam.c",
+      "at": [
+        "after",
+        945
+      ],
+      "sha1": "580edf35cc42f33cf1f66ae0430c77f1fabfd65c",
+      "reason": "a seek that fails, a frame cut short and what a failed frame leaves in the movie are held to be failures, not saved files (roadmap Phase 9)",
+      "text": "    if (dorec && rs.bad) avi_bad = 1;"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        917,
+        917
+      ],
+      "sha1": "2510d022bc7bd41006d8250a46001fbf05a4179a",
+      "reason": "a seek that fails, a frame cut short and what a failed frame leaves in the movie are held to be failures, not saved files (roadmap Phase 9)",
+      "text": "        while (n && y < fhdr.h) {       /* rows past the declared height are not made */"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        862,
+        862
+      ],
+      "sha1": "197729f8433e1ba100d87a776b145e3767c3dbd2",
+      "reason": "a seek that fails, a frame cut short and what a failed frame leaves in the movie are held to be failures, not saved files (roadmap Phase 9)",
+      "text": "    avi_seek((long)start, SEEK_SET);"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "insert",
+      "source": "src/win/wincam.c",
+      "at": [
+        "after",
+        824
+      ],
+      "sha1": "e266bf187351d458abacf0d6374d1c6659d82428",
+      "reason": "a seek that fails, a frame cut short and what a failed frame leaves in the movie are held to be failures, not saved files (roadmap Phase 9)",
+      "text": "    fflush(avi);\n    if (chsize(fileno(avi), ftell(avi))) avi_bad = 1;"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        810,
+        810
+      ],
+      "sha1": "7f71c80acbdd418a2f4d5f95010108a1272ed42a",
+      "reason": "a seek that fails, a frame cut short and what a failed frame leaves in the movie are held to be failures, not saved files (roadmap Phase 9)",
+      "text": "    /* the index goes where the last whole chunk ends, and what a frame that failed left\n       behind is cut off */\n    avi_seek((long)(AVI_HDR + avi_bytes), SEEK_SET);"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "insert",
+      "source": "src/win/wincam.c",
+      "at": [
+        "after",
+        796
+      ],
+      "sha1": "e266bf187351d458abacf0d6374d1c6659d82428",
+      "reason": "a seek that fails, a frame cut short and what a failed frame leaves in the movie are held to be failures, not saved files (roadmap Phase 9)",
+      "text": "    avi_bad = 0;"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "insert",
+      "source": "src/win/wincam.c",
+      "at": [
+        "after",
+        693
+      ],
+      "sha1": "7a487168b4e18f2fa5c0dd25afda389a8c01225c",
+      "reason": "a seek that fails, a frame cut short and what a failed frame leaves in the movie are held to be failures, not saved files (roadmap Phase 9)",
+      "text": "    s->bad = 0;"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        660,
+        660
+      ],
+      "sha1": "984202fa3ac0d5e55531354b4172b4654481a326",
+      "reason": "a seek that fails, a frame cut short and what a failed frame leaves in the movie are held to be failures, not saved files (roadmap Phase 9)",
+      "text": "    if (y != s->next && fseek(s->f, s->base + (long)(s->h - 1 - y) * s->stride, SEEK_SET)) s->bad = 1;"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "insert",
+      "source": "src/win/wincam.c",
+      "at": [
+        "after",
+        650
+      ],
+      "sha1": "04617da4191326e350a4f2dd736a5fc715f3905b",
+      "reason": "a seek that fails, a frame cut short and what a failed frame leaves in the movie are held to be failures, not saved files (roadmap Phase 9)",
+      "text": "    int bad;                    /* a seek failed: the file is not whole */"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "insert",
+      "source": "src/win/wincam.c",
+      "at": [
+        "after",
+        14
+      ],
+      "sha1": "b955ea26d28914abccdce069ee4603a722544843",
+      "reason": "a seek that fails, a frame cut short and what a failed frame leaves in the movie are held to be failures, not saved files (roadmap Phase 9)",
+      "text": "#include <io.h>"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "insert",
+      "source": "src/win/wincam.c",
+      "at": [
+        "after",
+        866
+      ],
+      "sha1": "cb4e2f3b5309759a5b6d2ef7cb8bde6fdb60eb8e",
+      "reason": "the movie's interval, a command line's numbers and a frame that is no JPEG are held to the limits of the program's 16-bit code (roadmap Phase 9)",
+      "text": "        if (framelen < 4 || fbase[0] != 0xFF || fbase[1] != 0xD8) {    /* no SOI: not a JPEG */\n            frame_unlock();\n            lstrcpy(msg, \"A frame that is no JPEG is not recorded\");\n            return;\n        }"
+    },
+    {
+      "dest": "src/wintools/rdcucamc.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        1483,
+        1483
+      ],
+      "sha1": "ada9b47468a441862eb2224756ff20465a46460f",
+      "reason": "the movie's interval, a command line's numbers and a frame that is no JPEG are held to the limits of the program's 16-bit code (roadmap Phase 9)",
+      "text": "            while (*p >= '0' && *p <= '9') {\n                int d = *p++ - '0';\n                v = v > (32767 - d) / 10 ? 32767 : v * 10 + d;     /* a 16-bit int stays whole */\n            }"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        1198,
+        1199
+      ],
+      "sha1": "c8d9ea72b7df8510bb15ff65de0da0e67148a1cd",
+      "reason": "a recorded frame is one the preview decoded (roadmap Phase 9)",
+      "text": "        if (show_frame() && avi) rec_frame();\n    }\n    if (photo_req && !stream_raw) {     /* asked of a stream that has a whole frame now */\n        photo_req = 0;\n        photo();"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "insert",
+      "source": "src/win/wincam.c",
+      "at": [
+        "after",
+        600
+      ],
+      "sha1": "9dfd7988eaec43c29c6233c2bb6842805145b4be",
+      "reason": "a recorded frame is one the preview decoded (roadmap Phase 9)",
+      "text": "    return 1;"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        592,
+        592
+      ],
+      "sha1": "40a333d542626bf025590f62a6a567fa6363bdf6",
+      "reason": "a recorded frame is one the preview decoded (roadmap Phase 9)",
+      "text": "        return 0;"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        587,
+        587
+      ],
+      "sha1": "d8952f1da090f7a5eeb6ae61c338d1d585f911f0",
+      "reason": "a recorded frame is one the preview decoded (roadmap Phase 9)",
+      "text": "    if (!nstrip) {\n        if (!avi) return 1;\n        return decode(discard_row, NULL, 16, 0) == NULL;\n    }"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "replace",
+      "source": "src/win/wincam.c",
+      "lines": [
+        579,
+        579
+      ],
+      "sha1": "0109549d6551e19de683704f50b3ac8fc29b7e9c",
+      "reason": "a recorded frame is one the preview decoded (roadmap Phase 9)",
+      "text": "static void discard_row(void *ctx, int y, const unsigned char far *bgr)\n{\n    (void)ctx;\n    (void)y;\n    (void)bgr;\n}\n\n/* 1 when the picture was decoded, 0 when the frame would not decode: a frame that does\n   not is not recorded. With nowhere to show a picture the frame is still decoded when\n   a movie is recording, its rows thrown away */\nstatic int show_frame(void)"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "insert",
+      "source": "src/win/wincam.c",
+      "at": [
+        "after",
+        1102
+      ],
+      "sha1": "25821fe0fd8781d215437b7830b45582fe66bc78",
+      "reason": "a photo asked of the next streamed frame is taken from a whole frame or dropped with its stream (roadmap Phase 9)",
+      "text": "        photo_req = 0;"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "insert",
+      "source": "src/win/wincam.c",
+      "at": [
+        "after",
+        1037
+      ],
+      "sha1": "e9e82011346bc7b0feac876e43cf287f6fe18acf",
+      "reason": "a photo asked of the next streamed frame is taken from a whole frame or dropped with its stream (roadmap Phase 9)",
+      "text": "    photo_req = 0;                      /* no stream is left to take it */"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "insert",
+      "source": "src/win/wincam.c",
+      "at": [
+        "after",
+        1179
+      ],
+      "sha1": "1184e31969ff2815bbf0ef0f21b866dbdae54526",
+      "reason": "a quit is not held for work a removed camera can no longer do (roadmap Phase 9)",
+      "text": "        quit_when_gone();"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "insert",
+      "source": "src/win/wincam.c",
+      "at": [
+        "after",
+        1103
+      ],
+      "sha1": "1184e31969ff2815bbf0ef0f21b866dbdae54526",
+      "reason": "a quit is not held for work a removed camera can no longer do (roadmap Phase 9)",
+      "text": "        quit_when_gone();"
+    },
+    {
+      "dest": "src/wintools/rdcucam.c",
+      "kind": "insert",
+      "source": "src/win/wincam.c",
+      "at": [
+        "after",
+        1075
+      ],
+      "sha1": "ac902b71ed18a6df585d2d9c71bcfe3d13f28435",
+      "reason": "a quit is not held for work a removed camera can no longer do (roadmap Phase 9)",
+      "text": "/* a /QUIT is not held for work its camera can no longer do */\nstatic void quit_when_gone(void)\n{\n    if (!opt.quit) return;\n    opt.quit = 0;\n    PostMessage(hMain, WM_CLOSE, 0, 0);\n}\n"
+    }
+  ],
+  "written_new": [
+    {
+      "file": "src/wintools/rdcucamc.h",
+      "reason": "The camera program's pure parts' interface: the command line's options, a file's name, the words and the DIB and AVI headers, the colour conversion, the clamp and the preview's geometry; no Windows call, shared with tests/wintools/camtest.c (design record 0036, section 6; roadmap Phase 9, task 9.2)"
+    },
+    {
+      "file": "src/wintools/rdcucam.rc",
+      "reason": "The camera program's resource script: WINUSB 1.4-pre's src/win/wincam.rc dialog as it is, its icon line naming this repository's own icon, drawn at build time by scripts/mkico.py; a resource script the map does not compare (C and NASM only)"
+    },
+    {
+      "file": "tests/wintools/camtest.c",
+      "reason": "The host test of src/wintools/rdcucamc.c and of rdcucam.c's use of the interface (roadmap Phase 9, task 9.2)"
+    },
+    {
+      "file": "tests/wintools/camalter.py",
+      "reason": "Altered copies of src/wintools/rdcucamc.c, each of which the host test must fail (roadmap Phase 9, task 9.2)"
+    }
+  ]
+}

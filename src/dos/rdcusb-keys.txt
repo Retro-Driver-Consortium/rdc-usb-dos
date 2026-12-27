@@ -1,0 +1,65 @@
+# name | kind | min | max | default | switches | switch text | contract id | group | flags | pass | explanation
+# Change the pool maximum only in the RdcUsbDosPoolKB row, then run
+# scripts/gen-ini-template.py. Never edit RDCU_POOL_MAX in rdcuinit.inc.
+# A dash means absent. Contract values are resolved by the generator.
+# Pass 1 owns pre-core effects, pass 2 owns later effects, and host answers its names.
+# Switch text uses {n}, {list}, or comma-separated value=text choices.
+# A bit mask uses bit=text choices with the bits flag. The clamp flag
+# selects the nearest bound for out-of-range values. The explicit flag
+# keeps an assigned default active because omission behaves differently.
+RdcUsbXhciCommandTimeoutMs|number|-|-|-|/XHCITO:n|/XHCITO:{n}|RDCU_SET_XHCI_COMMAND_TIMEOUT_MS|Controllers|-|2|Sets the xHCI command timeout in milliseconds.
+RdcUsbIsoQueueMs|number|-|-|320|-|-|RDCU_SET_ISO_QUEUE_MS|Controllers|-|2|Requests isochronous queue capacity in milliseconds per pipe. Zero uses the core's usual queue.
+RdcUsbXhciPacketAlign|number|-|-|-|/XPALIGN:n|-|RDCU_SET_XHCI_PACKET_ALIGN|Controllers|-|2|Ends xHCI bulk and interrupt transfers on a whole packet burst where the transfer ring wraps. 0 is off, 1 is on for the Renesas uPD720201 and uPD720202 only, and 2 is on for every xHCI controller, at the user's own risk. A value above 2 is read as 1.
+RdcUsbXhciDoorbellReadback|number|-|-|-|/XDBREAD:n|-|RDCU_SET_XHCI_DOORBELL_READBACK|Controllers|-|2|Reads an xHCI endpoint doorbell back after each write to it. 0 is off, 1 is on for the Renesas uPD720201 and uPD720202 only, and 2 is on for every xHCI controller, at the user's own risk. A value above 2 is read as 1.
+RdcUsbHubMultiTt|flag|-|-|-|/MULTITT|/MULTITT|RDCU_SET_HUB_MULTI_TT|Controllers|-|2|Uses a separate transaction translator for each port of a capable high-speed hub behind EHCI.
+RdcUsbUsb3Hubs|number|-|-|-|-|-|RDCU_SET_USB3_HUBS|Controllers|-|2|Uses the SuperSpeed part of USB 3 hubs at 1 and serves only their USB 2 part at 0.
+RdcUsbVendorConfig|number|-|-|-|-|-|RDCU_SET_VENDOR_CONFIG|Controllers|-|2|At 1, prefers a later vendor-specific configuration when the first is CDC networking.
+RdcUsbDisableControllers|number|0|15|0|/NOUHCI,/NOOHCI,/NOEHCI,/NOXHCI|1=/NOUHCI,2=/NOOHCI,4=/NOEHCI,8=/NOXHCI|-|Controllers|bits|1|Adds the bits for the controller types left to the BIOS: 1 UHCI, 2 OHCI, 4 EHCI and 8 xHCI.
+RdcUsbUseInterrupts|enum|0|1|1|/IRQ,/POLL|0=/POLL,1=/IRQ|-|Controllers|-|2|1 uses controller interrupts alongside polling; 0 polls only.
+RdcUsbDosControllers|list|1|95||/HC:list|/HC:{list}|-|Controllers|-|1|Serves the listed PCI locations, up to sixteen in bb:dd.f form separated by commas.
+RdcUsbDosSkipControllers|list|1|95||/NOHC:list|/NOHC:{list}|-|Controllers|-|1|Leaves the listed PCI locations to the BIOS, up to sixteen in bb:dd.f form separated by commas.
+RdcUsbDosNoRoute|flag|0|1|0|/NOROUTE|/NOROUTE|-|Controllers|-|2|Leaves Intel xHCI port routing as the BIOS set it.
+RdcUsbDosNoTb|flag|0|1|0|/NOTB|/NOTB|-|Controllers|-|1|Leaves Thunderbolt and USB4 host interfaces without a connection manager handle.
+RdcUsbDosNoTbPcie|flag|0|1|0|/NOTBPCIE|/NOTBPCIE|-|Controllers|-|2|Prevents the driver's connection manager from creating PCI Express tunnels.
+RdcUsbDosNoTbUsb|flag|0|1|0|/NOTBUSB|/NOTBUSB|-|Controllers|-|2|Prevents the driver's connection manager from creating USB3 tunnels.
+RdcUsbDosPciHotplug|flag|0|1|0|/PCIHP|/PCIHP|-|Controllers|-|1|Watches eligible PCI Express hot-plug ports even without a Thunderbolt or USB4 host.
+RdcUsbDosPoolKB|number|1536|6720|3840|/POOL:n|/POOL:{n}|-|Memory|clamp|1|Reserves extended memory for USB controllers and devices, in KB rounded down to a multiple of 4.
+RdcUsbDosXferPoolKB|number|128|256|128|/XFERPOOL:n|/XFERPOOL:{n}|-|Memory|clamp|1|Reserves generic USB transfer buffers, in KB rounded down to a multiple of 4.
+RdcUsbDosReserveDrives|number|1|16|2|/R:n|/R:{n}|-|Storage|clamp,explicit|1|Reserves DOS drive letters for USB disks. By default, the driver may reserve more for partitions present at startup.
+RdcUsbDosNoMsc|flag|0|1|0|/NOMSC|/NOMSC|-|Storage|-|2|Leaves USB mass storage devices alone.
+RdcUsbStorageMaxDisks|number|1|8|4|-|-|-|Storage|clamp|2|Sets the number of USB storage unit slots.
+RdcUsbStorageMaxTransferKB|number|0|4294967295|0|-|-|-|Storage|-|2|Limits the size of a storage transfer in KB. Zero uses the transport's normal limit.
+RdcUsbUasNoAtaPassThrough|number|0|1|0|-|-|-|Storage|-|2|Disables ATA PASS-THROUGH on USB Attached SCSI at 1.
+RdcUsbUasFastReset|number|0|1|0|-|-|-|Storage|-|2|Enables faster escalation to a device reset on USB Attached SCSI at 1.
+RdcUsbUasMaxCommands|number|0|4294967295|0|-|-|-|Storage|-|2|Caps the USB Attached SCSI command queue depth. Zero adds no cap.
+RdcUsbUasFixedTag|number|0|1|0|-|-|-|Storage|-|2|Uses a fixed USB Attached SCSI command tag at 1.
+RdcUsbDosPointerSpeed|number|25|400|100|/SPEED:n|/SPEED:{n}|-|Input|clamp|2|Sets pointer speed as a percentage.
+RdcUsbDosNoHid|flag|0|1|0|/NOHID|/NOHID|-|Input|-|2|Leaves USB keyboards, mice and tablets alone.
+RdcUsbDosNoKbc|flag|0|1|0|/NOKBC|/NOKBC|-|Input|-|2|Leaves the keyboard controller's input path alone.
+RdcUsbHidReportWheel|number|0|1|1|-|-|-|Input|-|2|Reports mouse wheel movement at 1.
+RdcUsbHidMouseInterval|number|0|4294967295|0|-|-|-|Input|-|2|Overrides the mouse polling interval in milliseconds, 1 to 32. A larger value is taken as 32. For a high-speed mouse the value is rounded up to 1, 2, 4, 8, 16 or 32. Zero uses the normal interval.
+RdcUsbHidTouchHoldTime|number|0|4294967295|900|-|-|-|Input|-|2|Sets the touch hold time in milliseconds.
+RdcUsbDosNoSerial|flag|0|1|0|/NOSER|/NOSER|-|Serial|-|1|Leaves USB serial devices alone.
+RdcUsbDosNoSound|flag|0|1|0|/NOSND|/NOSND|-|Parts|-|1|Leaves USB sound and MIDI devices alone.
+RdcUsbDosNoCamera|flag|0|1|0|/NOCAM|/NOCAM|-|Parts|-|1|Leaves USB cameras alone.
+RdcUsbDosNoXfer|flag|0|1|0|/NOXFER|/NOXFER|-|Parts|-|1|Reserves no transfer buffers, so programs cannot make USB transfers of their own.
+RdcUsbDosNoBt|flag|0|1|0|/NOBT|/NOBT|-|Parts|-|1|Leaves the Bluetooth bridge for Windows off.
+RdcUsbDosComBase|number|1|8|1|/COM:n|/COM:{n}|-|Serial|-|2|Starts assigning USB serial ports at this COM number.
+RdcUsbSerialRxTransfers|number|1|16|2|-|-|-|Serial|-|2|Sets the number of receive transfers per USB serial port.
+RdcUsbSerialRxSize|number|64|16384|1024|-|-|-|Serial|-|2|Sets the size in bytes of a USB serial receive transfer.
+RdcUsbDosNoRtcCheck|flag|0|1|0|/NORTCCHK|/NORTCCHK|-|Timing|-|2|Disables the real-time clock check for a sped-up timer on processors without a time stamp counter.
+RdcUsbDosRtc|enum|0|2|0|/RTC,/RTC:A,/RTC:C,/NORTC|0=/NORTC,1=/RTC,2=/RTC:C|-|Timing|explicit|2|1 adds polls on the real-time clock. 2 does the same and calls the BIOS handler only when it may have work. Zero, written here, leaves them off even for a polled controller.
+RdcUsbDosWinVxd|enum|0|31|0|/WINVXD:n,/WINVXD:30,/WINVXD:31|0=,30=/WINVXD:30,31=/WINVXD:31|-|Windows|-|1|Selects the companion for Windows 3.0 or 3.1x. Zero leaves the companion unselected.
+RdcUsbDosNoVxd|flag|0|1|0|/NOVXD|/NOVXD|-|Windows|-|1|Suppresses loading the enhanced-mode companion.
+RdcUsbDosWin|flag|0|1|0|/WIN|/WIN|-|Windows|-|1|Leaves USB service off in DOS and requires an enhanced-mode companion and conventional memory.
+RdcUsbDebugLevel|number|-|-|-|/D|-|RDCU_SET_DEBUG_LEVEL|Logging|-|2|Sets the driver's debug level. The switch sets level 3.
+RdcUsbDosQuiet|flag|0|1|0|/Q|/Q|-|Logging|-|1|Suppresses routine startup messages.
+RdcUsbDosVerbose|flag|0|1|0|/V|/V|-|Logging|-|1|Prints additional startup messages.
+RdcUsbDosLogCom1|flag|0|1|0|/COM1|/COM1|-|Logging|-|1|Sends the log to the first serial port instead of the debug port.
+RdcUsbDosLogScreen|flag|0|1|0|/S|/S|-|Logging|-|1|Also writes the log on the text screen.
+RdcUsbOhciOutPackets|number|-|-|-|-|-|RDCU_SET_OHCI_OUT_PACKETS|Tests|test|2|Limits the packets queued at once for an OHCI OUT transfer. Zero leaves the budget unlimited.
+RdcUsbTestEject|flag|0|1|1|-|-|-|Tests|test|2|Enables USB safe removal through the DOS eject call in a test build.
+RdcUsbTestSyncFail|number|0|65535|0|-|-|-|Tests|test|2|Selects a removal step in the low byte and its delay in seconds in the high byte. A zero delay injects a failure.
+RdcUsbMaxPciBus|-|-|-|-|-|-|RDCU_SET_MAX_PCI_BUS|Controllers|answered|host|The driver answers with the last PCI bus the BIOS reports, or a later one a hot-plugged device was found on.
+RdcUsbAmdSmbusRev|-|-|-|-|-|-|RDCU_SET_AMD_SMBUS_REV|Controllers|answered|host|The host contract supplies the AMD SMBus revision or leaves discovery to the core.
+RdcUsbXhciExtendedTbc|-|-|-|-|-|-|RDCU_SET_XHCI_EXTENDED_TBC|Controllers|answered|host|The driver leaves xHCI Extended TBC off.

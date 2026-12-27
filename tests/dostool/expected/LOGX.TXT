@@ -1,0 +1,22 @@
+The driver's log export: 208 bytes, 2 sections
+Log lines 5 to 6, 2 lost before them:
+core: one
+dos: two
+Ring 16384 bytes, 10 records accepted; refused: 20 too long, 30 busy, 40 before the ring; given up 50; cleared 60
+The driver's log export: 240 bytes, 3 sections, shortened to fit
+No log lines.
+Section of kind 3: 16 bytes, not shown
+Log lines 1 to 2:
+a line
+no end
+The driver's log export: 200 bytes, 2 sections
+Section 0 lies outside the export.
+Section of kind 0: 0 bytes, not shown
+The log's export has a header that does not hold.
+The log's export has a header that does not hold.
+The log's export has a header that does not hold.
+The log's export did not begin with its header.
+The log's export did not begin with its header.
+The driver's log export: its header alone; a whole answer needs 16588 bytes
+The driver's log export: 140 bytes, 1 sections
+Ring 4294967295 bytes, 4294967295 records accepted; refused: 4294967295 too long, 4294967295 busy, 4294967295 before the ring; given up 4294967295; cleared 4294967295

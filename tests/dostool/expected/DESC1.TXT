@@ -1,0 +1,76 @@
+-- keyboard, device
+Device descriptor
+  bcdUSB               1.10
+  bDeviceClass         0x00 (defined per interface)
+  bDeviceSubClass      0x00
+  bDeviceProtocol      0x00
+  bMaxPacketSize0      8
+  idVendor             0x0627
+  idProduct            0x0001
+  bcdDevice            0.00
+  iManufacturer        1
+  iProduct             2
+  iSerialNumber        3
+  bNumConfigurations   1
+  0000: 12 01 10 01 00 00 00 08 27 06 01 00 00 00 01 02
+  0010: 03 01
+-- keyboard, configuration
+Configuration descriptor
+  wTotalLength         34
+  bNumInterfaces       1
+  bConfigurationValue  1
+  iConfiguration       0
+  bmAttributes         0xA0 (bus-powered, remote wakeup)
+  bMaxPower            50 (units of 2 mA, 8 mA at SuperSpeed)
+  0000: 09 02 22 00 01 01 00 A0 32
+Interface descriptor
+  bInterfaceNumber     0
+  bAlternateSetting    0
+  bNumEndpoints        1
+  bInterfaceClass      0x03 (Human Interface Device)
+  bInterfaceSubClass   0x01
+  bInterfaceProtocol   0x01
+  iInterface           0
+  0000: 09 04 00 00 01 03 01 01 00
+HID descriptor
+  bcdHID               1.11
+  bCountryCode         0
+  bNumDescriptors      1
+  report descriptor    0x22, 63 bytes
+  0000: 09 21 11 01 00 01 22 3F 00
+Endpoint descriptor
+  bEndpointAddress     0x81 (IN 1)
+  bmAttributes         0x03 (Interrupt)
+  wMaxPacketSize       0x0008 (8 bytes)
+  bInterval            10
+  0000: 07 05 81 03 08 00 0A
+-- stick, configuration
+Configuration descriptor
+  wTotalLength         32
+  bNumInterfaces       1
+  bConfigurationValue  1
+  iConfiguration       0
+  bmAttributes         0x80 (bus-powered)
+  bMaxPower            250 (units of 2 mA, 8 mA at SuperSpeed)
+  0000: 09 02 20 00 01 01 00 80 FA
+Interface descriptor
+  bInterfaceNumber     0
+  bAlternateSetting    0
+  bNumEndpoints        2
+  bInterfaceClass      0x08 (Mass Storage)
+  bInterfaceSubClass   0x06
+  bInterfaceProtocol   0x50
+  iInterface           0
+  0000: 09 04 00 00 02 08 06 50 00
+Endpoint descriptor
+  bEndpointAddress     0x81 (IN 1)
+  bmAttributes         0x02 (Bulk)
+  wMaxPacketSize       0x0200 (512 bytes)
+  bInterval            0
+  0000: 07 05 81 02 00 02 00
+Endpoint descriptor
+  bEndpointAddress     0x02 (OUT 2)
+  bmAttributes         0x02 (Bulk)
+  wMaxPacketSize       0x0200 (512 bytes)
+  bInterval            0
+  0000: 07 05 02 02 00 02 00

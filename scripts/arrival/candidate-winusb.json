@@ -1,0 +1,375 @@
+{
+  "about": "WINUSB 1.2's files that design record 0001 (agreed under D58) places in this repository, whole or in part, brought in as they stand as the unadapted candidate candidate/winusb (proposed name), WINUSB's src tree kept as it is: nothing renamed, split or restructured. The only change on arrival is LF to CRLF. Not in it: the files record 0001 sends to rdc-usb-core or rdc-usb-function-drivers only, the files left out by D4, D14 and D20, the icons and cursors (binary; question 16), WINUSB's root files and its bin folder. candidate/winusb/README.md lists each.",
+  "source_commit": "931b07fed072d1234be0c9c70c0760d43a746722",
+  "dest": "candidate/winusb",
+  "manifest": "candidate/winusb/ARRIVAL.tsv",
+  "design_record": "record 0001, sections 2.2 and 3.2 (proposed); task 0.9",
+  "path_rules": [],
+  "files": [
+    {
+      "source": "src/bin-layout.txt",
+      "dest": "bin-layout.txt",
+      "record": "record 0001, section 2.2 (proposed): scripts; task 0.9"
+    },
+    {
+      "source": "src/build.sh",
+      "dest": "build.sh",
+      "record": "record 0001, section 2.2 (proposed): scripts, written again for this layout; task 0.9"
+    },
+    {
+      "source": "src/buildtools/fixvxd.py",
+      "dest": "buildtools/fixvxd.py",
+      "record": "record 0001, section 2.2 (proposed): scripts; task 0.9"
+    },
+    {
+      "source": "src/buildtools/genicons.py",
+      "dest": "buildtools/genicons.py",
+      "record": "record 0001, section 2.2 (proposed): scripts; task 0.9"
+    },
+    {
+      "source": "src/buildtools/genserv.py",
+      "dest": "buildtools/genserv.py",
+      "record": "record 0001, section 2.2 (proposed): scripts (roadmap question 25); task 0.9"
+    },
+    {
+      "source": "src/buildtools/mkdisk.py",
+      "dest": "buildtools/mkdisk.py",
+      "record": "record 0001, section 2.2 (proposed): tests; task 0.9"
+    },
+    {
+      "source": "src/buildtools/oslayout.py",
+      "dest": "buildtools/oslayout.py",
+      "record": "record 0001, section 2.2 (proposed): scripts; task 0.9"
+    },
+    {
+      "source": "src/core/blk.c",
+      "dest": "core/blk.c",
+      "record": "record 0001, section 2.2 (proposed): src/common; task 0.9"
+    },
+    {
+      "source": "src/core/corent.c",
+      "dest": "core/corent.c",
+      "record": "record 0001, section 2.2 (proposed): src/common, the WINDISK and WINAUDIO branches left out; task 0.9"
+    },
+    {
+      "source": "src/core/core.h",
+      "dest": "core/core.h",
+      "record": "record 0001, section 2.2 (proposed): split (section 4): the types to rdc-usb-core src/include, the seam replaced by the contract, the block layer src/common; task 0.9"
+    },
+    {
+      "source": "src/core/usb.c",
+      "dest": "core/usb.c",
+      "record": "record 0001, section 2.2 (proposed): split (section 4): the interrupt policy to the hosts and usb_api to src/common; the generic layer not the base of rdc-usb-core src/common (D28); task 0.9"
+    },
+    {
+      "source": "src/core/pci.c",
+      "dest": "core/pci.c",
+      "record": "record 0001, section 2.2 (proposed): split (section 4): lines 1-138 and 772-851 to src/dos and src/vxd; 139-771 left out (D4); task 0.9"
+    },
+    {
+      "source": "src/core/cdrom.c",
+      "dest": "core/cdrom.c",
+      "record": "record 0001, section 2.2 (proposed): split (section 4): lines 309-694 src/common; 1-308 rdc-usb-class-drivers; task 0.9"
+    },
+    {
+      "source": "src/core/aeng.c",
+      "dest": "core/aeng.c",
+      "record": "record 0001, section 2.2 (proposed): split (section 4): the rings and API src/common, DirectSound src/win95, the engine rdc-usb-class-drivers, the bridge roadmap question 23; task 0.9"
+    },
+    {
+      "source": "src/core/audio.h",
+      "dest": "core/audio.h",
+      "record": "record 0001, section 2.2 (proposed): split with core/aeng.c; task 0.9"
+    },
+    {
+      "source": "src/core/uvc.c",
+      "dest": "core/uvc.c",
+      "record": "record 0001, section 2.2 (proposed): split: uvc_api src/common; the rest rdc-usb-class-drivers; task 0.9"
+    },
+    {
+      "source": "src/dos/dosent.asm",
+      "dest": "dos/dosent.asm",
+      "record": "record 0001, section 2.2 (proposed): src/dos; task 0.9"
+    },
+    {
+      "source": "src/dos/platdos.c",
+      "dest": "dos/platdos.c",
+      "record": "record 0001, section 2.2 (proposed): src/dos, the WINAUDIO and touchpad parts left out; task 0.9"
+    },
+    {
+      "source": "src/dos/wincd.asm",
+      "dest": "dos/wincd.asm",
+      "record": "record 0001, section 2.2 (proposed): src/cdrom; task 0.9"
+    },
+    {
+      "source": "src/dos/winstor.asm",
+      "dest": "dos/winstor.asm",
+      "record": "record 0001, section 2.2 (proposed): src/dos, the WINDISK and WINAUDIO paths left out; task 0.9"
+    },
+    {
+      "source": "src/dos/win30fix.asm",
+      "dest": "dos/win30fix.asm",
+      "record": "record 0001, section 2.2 (proposed): roadmap question 3; task 0.9"
+    },
+    {
+      "source": "src/dos/win30x.inc",
+      "dest": "dos/win30x.inc",
+      "record": "record 0001, section 2.2 (proposed): roadmap question 3; task 0.9"
+    },
+    {
+      "source": "src/inc/vxdsvc.h",
+      "dest": "inc/vxdsvc.h",
+      "record": "record 0001, section 2.2 (proposed): src/include (roadmap question 25); task 0.9"
+    },
+    {
+      "source": "src/inc/vxdsvc.inc",
+      "dest": "inc/vxdsvc.inc",
+      "record": "record 0001, section 2.2 (proposed): src/include (roadmap question 25); task 0.9"
+    },
+    {
+      "source": "src/inc/wicons.h",
+      "dest": "inc/wicons.h",
+      "record": "record 0001, section 2.2 (proposed): src/wintools; task 0.9"
+    },
+    {
+      "source": "src/inc/winapi.h",
+      "dest": "inc/winapi.h",
+      "record": "record 0001, section 2.2 (proposed): src/include, renamed (section 5); task 0.9"
+    },
+    {
+      "source": "src/inf/OEMSETUP.INF",
+      "dest": "inf/OEMSETUP.INF",
+      "record": "record 0001, section 2.2 (proposed): src/installer; task 0.9"
+    },
+    {
+      "source": "src/inf/WINKBD.INF",
+      "dest": "inf/WINKBD.INF",
+      "record": "record 0001, section 2.2 (proposed): src/installer, the PS/2 part left out (D4); task 0.9"
+    },
+    {
+      "source": "src/inf/WINMOU.INF",
+      "dest": "inf/WINMOU.INF",
+      "record": "record 0001, section 2.2 (proposed): src/installer, the PS/2 part as roadmap question 6 decides; task 0.9"
+    },
+    {
+      "source": "src/inf/WINUSB.INF",
+      "dest": "inf/WINUSB.INF",
+      "record": "record 0001, section 2.2 (proposed): src/installer, the WDM bridge part not here (D20); task 0.9"
+    },
+    {
+      "source": "src/inf/WINUSBA.INF",
+      "dest": "inf/WINUSBA.INF",
+      "record": "record 0001, section 2.2 (proposed): src/installer; task 0.9"
+    },
+    {
+      "source": "src/inf/WINUSBD.INF",
+      "dest": "inf/WINUSBD.INF",
+      "record": "record 0001, section 2.2 (proposed): src/installer; task 0.9"
+    },
+    {
+      "source": "src/inf/WINUSBH.INF",
+      "dest": "inf/WINUSBH.INF",
+      "record": "record 0001, section 2.2 (proposed): src/installer; task 0.9"
+    },
+    {
+      "source": "src/inf/WINUSBS.INF",
+      "dest": "inf/WINUSBS.INF",
+      "record": "record 0001, section 2.2 (proposed): src/installer, the I2C part left out (D4); task 0.9"
+    },
+    {
+      "source": "src/inf/WINUSBV.INF",
+      "dest": "inf/WINUSBV.INF",
+      "record": "record 0001, section 2.2 (proposed): src/installer; task 0.9"
+    },
+    {
+      "source": "src/pdr/pdrent.asm",
+      "dest": "pdr/pdrent.asm",
+      "record": "record 0001, section 2.2 (proposed): src/pdr, the WINDISK paths left out; task 0.9"
+    },
+    {
+      "source": "src/pdr/winpdr.c",
+      "dest": "pdr/winpdr.c",
+      "record": "record 0001, section 2.2 (proposed): src/pdr, the WINDISK paths left out; task 0.9"
+    },
+    {
+      "source": "src/tests/qemu/uredir.py",
+      "dest": "tests/qemu/uredir.py",
+      "record": "record 0001, section 2.2 (proposed): tests; task 0.9"
+    },
+    {
+      "source": "src/tools/audtest.c",
+      "dest": "tools/audtest.c",
+      "record": "record 0001, section 2.2 (proposed): src/dostools; task 0.9"
+    },
+    {
+      "source": "src/tools/dskbench.c",
+      "dest": "tools/dskbench.c",
+      "record": "record 0001, section 2.2 (proposed): src/dostools; task 0.9"
+    },
+    {
+      "source": "src/tools/mkcur.py",
+      "dest": "tools/mkcur.py",
+      "record": "record 0001, section 2.2 (proposed): scripts; task 0.9"
+    },
+    {
+      "source": "src/tools/winfmt.c",
+      "dest": "tools/winfmt.c",
+      "record": "record 0001, section 2.2 (proposed): src/dostools; task 0.9"
+    },
+    {
+      "source": "src/tools/winfmt.h",
+      "dest": "tools/winfmt.h",
+      "record": "record 0001, section 2.2 (proposed): src/dostools; task 0.9"
+    },
+    {
+      "source": "src/tools/winfs.c",
+      "dest": "tools/winfs.c",
+      "record": "record 0001, section 2.2 (proposed): src/dostools; task 0.9"
+    },
+    {
+      "source": "src/tools/winfs.h",
+      "dest": "tools/winfs.h",
+      "record": "record 0001, section 2.2 (proposed): src/dostools; task 0.9"
+    },
+    {
+      "source": "src/tools/wininfo.c",
+      "dest": "tools/wininfo.c",
+      "record": "record 0001, section 2.2 (proposed): src/dostools; task 0.9"
+    },
+    {
+      "source": "src/tools/winsetup.c",
+      "dest": "tools/winsetup.c",
+      "record": "record 0001, section 2.2 (proposed): src/installer; task 0.9"
+    },
+    {
+      "source": "src/vxd/dsvxd.c",
+      "dest": "vxd/dsvxd.c",
+      "record": "record 0001, section 2.2 (proposed): src/win95; task 0.9"
+    },
+    {
+      "source": "src/vxd/platvxd.c",
+      "dest": "vxd/platvxd.c",
+      "record": "record 0001, section 2.2 (proposed): src/vxd and src/win386, the WINDISK and WINAUDIO parts left out; task 0.9"
+    },
+    {
+      "source": "src/vxd/pnp.c",
+      "dest": "vxd/pnp.c",
+      "record": "record 0001, section 2.2 (proposed): src/win95; task 0.9"
+    },
+    {
+      "source": "src/vxd/pnpblk.c",
+      "dest": "vxd/pnpblk.c",
+      "record": "record 0001, section 2.2 (proposed): src/win95; task 0.9"
+    },
+    {
+      "source": "src/vxd/pnpint.h",
+      "dest": "vxd/pnpint.h",
+      "record": "record 0001, section 2.2 (proposed): src/win95; task 0.9"
+    },
+    {
+      "source": "src/vxd/pnpusb.c",
+      "dest": "vxd/pnpusb.c",
+      "record": "record 0001, section 2.2 (proposed): src/win95; task 0.9"
+    },
+    {
+      "source": "src/vxd/vxd.h",
+      "dest": "vxd/vxd.h",
+      "record": "record 0001, section 2.2 (proposed): src/vxd; task 0.9"
+    },
+    {
+      "source": "src/vxd/vxdent.asm",
+      "dest": "vxd/vxdent.asm",
+      "record": "record 0001, section 2.2 (proposed): src/vxd; task 0.9"
+    },
+    {
+      "source": "src/win/camjpeg.c",
+      "dest": "win/camjpeg.c",
+      "record": "record 0001, section 2.2 (proposed): src/wintools; task 0.9"
+    },
+    {
+      "source": "src/win/camjpeg.h",
+      "dest": "win/camjpeg.h",
+      "record": "record 0001, section 2.2 (proposed): src/wintools; task 0.9"
+    },
+    {
+      "source": "src/win/usbtree.c",
+      "dest": "win/usbtree.c",
+      "record": "record 0001, section 2.2 (proposed): src/wintools; task 0.9"
+    },
+    {
+      "source": "src/win/usbtree.rc",
+      "dest": "win/usbtree.rc",
+      "record": "record 0001, section 2.2 (proposed): src/wintools; task 0.9"
+    },
+    {
+      "source": "src/win/winbeep.c",
+      "dest": "win/winbeep.c",
+      "record": "record 0001, section 2.2 (proposed): src/sound; task 0.9"
+    },
+    {
+      "source": "src/win/wincam.c",
+      "dest": "win/wincam.c",
+      "record": "record 0001, section 2.2 (proposed): src/wintools; task 0.9"
+    },
+    {
+      "source": "src/win/wincam.rc",
+      "dest": "win/wincam.rc",
+      "record": "record 0001, section 2.2 (proposed): src/wintools; task 0.9"
+    },
+    {
+      "source": "src/win/windrvci.asm",
+      "dest": "win/windrvci.asm",
+      "record": "record 0001, section 2.2 (proposed): src/wintools; task 0.9"
+    },
+    {
+      "source": "src/win/windrvci.rc",
+      "dest": "win/windrvci.rc",
+      "record": "record 0001, section 2.2 (proposed): src/wintools; task 0.9"
+    },
+    {
+      "source": "src/win/wingrp.c",
+      "dest": "win/wingrp.c",
+      "record": "record 0001, section 2.2 (proposed): src/wintools; task 0.9"
+    },
+    {
+      "source": "src/win/wingrp.rc",
+      "dest": "win/wingrp.rc",
+      "record": "record 0001, section 2.2 (proposed): src/wintools; task 0.9"
+    },
+    {
+      "source": "src/win/winmix.c",
+      "dest": "win/winmix.c",
+      "record": "record 0001, section 2.2 (proposed): src/wintools; task 0.9"
+    },
+    {
+      "source": "src/win/winmix.rc",
+      "dest": "win/winmix.rc",
+      "record": "record 0001, section 2.2 (proposed): src/wintools; task 0.9"
+    },
+    {
+      "source": "src/win/winmouse.asm",
+      "dest": "win/winmouse.asm",
+      "record": "record 0001, section 2.2 (proposed): src/mouse, the OLDWIN build left out (D14); task 0.9"
+    },
+    {
+      "source": "src/win/winsndlb.asm",
+      "dest": "win/winsndlb.asm",
+      "record": "record 0001, section 2.2 (proposed): src/sound; task 0.9"
+    },
+    {
+      "source": "src/win/winsound.c",
+      "dest": "win/winsound.c",
+      "record": "record 0001, section 2.2 (proposed): src/sound; task 0.9"
+    },
+    {
+      "source": "src/win/winwheel.c",
+      "dest": "win/winwheel.c",
+      "record": "record 0001, section 2.2 (proposed): src/wintools; task 0.9"
+    },
+    {
+      "source": "src/win/winwheel.rc",
+      "dest": "win/winwheel.rc",
+      "record": "record 0001, section 2.2 (proposed): src/wintools; task 0.9"
+    }
+  ]
+}

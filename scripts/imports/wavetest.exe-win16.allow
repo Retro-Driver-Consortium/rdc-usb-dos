@@ -1,0 +1,43 @@
+# The import list of WAVETEST.EXE, a Windows test program of the sound guest readings
+# (tests/wintools/wavetest.c; design record 0035, section 14): never installed or shipped, kept so
+# that the import check passes on the binary the runner builds. Read with check-imports.py
+# --report from the image the runner's docstring builds.
+
+KERNEL!#107      all   used by wavetest.c
+KERNEL!#15       all   used by wavetest.c
+KERNEL!#166      all   used by wavetest.c
+KERNEL!#17       all   used by wavetest.c
+KERNEL!#18       all   used by wavetest.c
+KERNEL!#19       all   used by wavetest.c
+KERNEL!#29       all   used by wavetest.c
+KERNEL!#3        all   used by wavetest.c
+KERNEL!#30       all   used by wavetest.c
+KERNEL!#49       all   used by wavetest.c
+KERNEL!#50       all   used by wavetest.c
+KERNEL!#57       all   used by wavetest.c
+KERNEL!#74       all   used by wavetest.c
+KERNEL!#81       all   used by wavetest.c
+KERNEL!#83       all   used by wavetest.c
+KERNEL!#86       all   used by wavetest.c
+KERNEL!#91       all   used by wavetest.c
+KERNEL!#95       all   used by wavetest.c
+KERNEL!#96       all   used by wavetest.c
+USER!#104        all   used by wavetest.c
+USER!#107        all   used by wavetest.c
+USER!#109        all   used by wavetest.c
+USER!#111        all   used by wavetest.c
+USER!#113        all   used by wavetest.c
+USER!#114        all   used by wavetest.c
+USER!#13         all   used by wavetest.c
+USER!#22         all   used by wavetest.c
+USER!#35         all   used by wavetest.c
+USER!#41         all   used by wavetest.c
+USER!#42         all   used by wavetest.c
+USER!#420        all   used by wavetest.c
+USER!#5          all   used by wavetest.c
+USER!#50         all   used by wavetest.c
+USER!#53         all   used by wavetest.c
+USER!#57         all   used by wavetest.c
+USER!#63         all   used by wavetest.c
+USER!#7          all   used by wavetest.c
+USER!#91         all   used by wavetest.c

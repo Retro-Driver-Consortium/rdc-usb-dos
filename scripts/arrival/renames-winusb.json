@@ -1,0 +1,10 @@
+{
+  "about": "The rename map of WINUSB's arrival: empty. The candidate arrives unadapted, so nothing is renamed; the names the naming rules would change are listed in candidate/winusb/README.md as proposals, for the maintainers (record 0001, section 5; question 27).",
+  "source": {
+    "project": "WINUSB",
+    "repository": "https://github.com/ages2001/WINUSB",
+    "version": "1.2",
+    "commit": "931b07fed072d1234be0c9c70c0760d43a746722"
+  },
+  "rows": []
+}

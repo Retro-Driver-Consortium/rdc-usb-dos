@@ -1,0 +1,9 @@
+configuration of 4096 bytes: 115714 bytes of text, CRC-32 7E43FD06, 8 and 238 chunks
+no sink, 512 bytes: 508 bytes kept, ending:
+
+[cut: the text did not fit]
+configuration of 32768 bytes: 926827 bytes of text, CRC-32 0BC552BD, 57 and 1900 chunks
+no sink, 512 bytes: 509 bytes kept, ending:
+
+[cut: the text did not fit]
+sbuf of 8 bytes: "0123456"

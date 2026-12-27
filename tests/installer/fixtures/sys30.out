@@ -1,0 +1,12 @@
+[boot]
+shell=msdos.exe
+mouse.drv=rdcumous.drv
+display.drv=vga.drv
+
+[boot.description]
+mouse.drv=USB mouse with wheel (RDC)
+display.drv=VGA
+
+[RdcUsb]
+RdcUsbOldMouse=lmouse.drv
+RdcUsbOldMouseDesc=Logitech serial mouse

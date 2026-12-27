@@ -1,0 +1,66 @@
+# The commit of rdc-usb-core whose src/include, src/common, src/uhci, src/ohci,
+# src/ehci and src/xhci RDCUCORE.BIN is built from (design record
+# 0002, sections 4.3, 4.4 and 4.6), and whose src/usb4 the host test of
+# design record 0034 (lane D1) is built with: for now a
+# sibling checkout, rdc-usb-core beside this repository, as rdc-usb-windows's
+# src/nt/core.commit has it. Lane D0b of design record 0034 (section 11.7)
+# moved it to a commit at the contract's 0.18, which holds the connection
+# manager's view (rdcutbv.c, cm_status.c) and the SMBIOS half (cm_oscs.c).
+#
+# scripts\build.ps1 -Target src reads `git -C <core> rev-parse HEAD` and stops
+# when it is not the commit below, unless those folders at HEAD are that
+# commit's. Changes in the core's working tree under them are warned about and
+# built as they are: such a build is not one of that commit.
+#
+# Design record 0037's step 2 moved it to rdc-usb-core's dev at contract 0.24, whose
+# src/xhci the image on the contract builds in the interim core's place and whose
+# RdcuCoreXhci fills the five pipe entries (PipeOpen, PipeClose, PipeReset,
+# DevSelectAlt and DevReset), so the class side's pipes on an xHCI can be checked
+# (record 0037, section 4); the interim core is not built.
+#
+# Design record 0040 moved it to rdc-usb-core's dev at contract 0.25
+# (its record 0073), whose RDCU_START carries Firmware, which this host leaves 0.
+#
+# Design record 0042 moved it to rdc-usb-core's main at contract 0.38, the
+# commit rdc-usb-windows' drivers pin; it is not a descendant of the commit
+# before (that line is squashed), and src\dos\rdcusvc.c gives the four services
+# the contract added that the image calls.
+#
+# The pin moved to rdc-usb-core's 0.1.5.0 branch head at contract 0.39
+# (record 0107, RdcuXhciPswBind).
+#
+# The pin moved to rdc-usb-core's 0.1.5.0 commit 1c173c31 at contract 0.40
+# (record 0108, the xHCI restart's Bus Master Enable grant).
+#
+# The pin moved to rdc-usb-core's main at e2e4f52f, whose tree was the
+# tree of 1c173c31 at contract 0.40.
+#
+# One line that is not a comment: the full commit.
+# Contract 0.41 added interrupt mask proof at stop (core record 0109).
+# The earlier 0.2.0.0 pin 4e47f1d4 carried contract 0.42 and the xHCI Gone-port
+# ticket sweep (task 4.14, core record 0114). Contract 0.42 was the Phase 7 build pin
+# (design record 0010, section 20.2).
+# The pin moved to the 0.2.0.0 commit cad2e732 (core record 0115, the service
+# clock) at the same contract version.
+# rdc-usb-core 0.2.2.0, contract 0.46 and settings table version 5: deep
+# isochronous queues on xHCI, OHCI and EHCI, clamped so that a setting never
+# refuses a pipe setting zero opens (core record 0063, sections 15 and 16),
+# device-scoped xHCI Set TR Dequeue refusal recovery (core record 0118) and
+# no finished status for a transfer polled during its cancel (0120).
+# The 0.2.2.0 branch was rebased; its former pin 70ff46a0 is now 9897e8e0 (the
+# same tree), and the pin moved to the branch head a4db21a3, which adds docs
+# only, so the sources under the pin's folders are those of 9897e8e0.
+# rdc-usb-core's 0.2.2.0 branch at 1703a411, contract 0.47 and settings
+# table version 6, twelve entries (core record 0121): xHCI bulk and
+# interrupt TDs end on a whole burst before a Link TRB, and the endpoint
+# doorbell is read back, each rule a setting (RdcUsbXhciPacketAlign and
+# RdcUsbXhciDoorbellReadback).
+# rdc-usb-core 0.2.4.0 at contract 0.48: an xHCI pipe at an interval of 125 us
+# is granted up to 1,024 isochronous packets (510 at 1703a411, for two TRBs a
+# packet). One commit on the core's main; its src folders are those of the branch head pinned before it,
+# 8c2f7ba0.
+# The pin moved to the commit that lets a failed allocation refuse a device and
+# give its pages back (core record 0122), at the same contract version.
+# rdc-usb-core 0.2.5.0 (core record 0122, a failed allocation refuses one
+# thing), contract 0.48: the core's main, the tree of e5e9a04c.
+b33af5ffa1576ed507727e0777f7ad803eec5ad1

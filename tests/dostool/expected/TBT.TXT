@@ -1,0 +1,57 @@
+-- a software connection manager, /B
+Thunderbolt / USB4
+  Tiger Lake, 8086:9a1b at 0a:1a.2, host interface version ?
+  the driver's connection manager
+  router route 0000000000000000: USB4, 12 adapters
+    adapter  1: lane      up (USB4)
+    adapter  2: lane      unplugged, router #3 (USB4)
+    adapter  3: lane      ? (USB4)
+    adapter  9: PCIe down in use
+    adapter 12: USB3 down
+    Acme Dock 4 route 0000000000000001: USB4, 10 adapters
+  router route ?: Thunderbolt, ? adapters, not configured
+  PCIe tunnel to route 0000000000000001: adapter 9 of the host -> adapter 9 (set up by the firmware)
+  USB3 tunnel to route 0000000000000201: adapter ? of the ? -> adapter 4, ?/5000 Mb/s
+-- the same, the status's summary
+Thunderbolt / USB4
+  Tiger Lake, 8086:9a1b at 0a:1a.2, host interface version ?
+  the driver's connection manager
+  router route 0000000000000000: USB4, 12 adapters
+    adapter  1: lane      up (USB4)
+    adapter  9: PCIe down in use
+    adapter 12: USB3 down
+    Acme Dock 4 route 0000000000000001: USB4, 10 adapters
+  router route ?: Thunderbolt, ? adapters, not configured
+  PCIe tunnel to route 0000000000000001: adapter 9 of the host -> adapter 9 (set up by the firmware)
+  USB3 tunnel to route 0000000000000201: adapter ? of the ? -> adapter 4, ?/5000 Mb/s
+-- a firmware connection manager; a second host interface, busy
+Thunderbolt / USB4
+  Alpine Ridge, 8086:15eb at 05:00.0, host interface version ?
+  the firmware's connection manager, security level 1 (user authorization)
+  device short id 1a2b: link 1 depth 1 route 0000000000000001, approved, boot
+  device ?: link ? depth ? route ?, NOT approved
+  USB4 host interface, 1022:162e at c3:00.0, host interface version ? (not active)
+  (its view: its connection manager is busy; ask again)
+Thunderbolt / USB4
+  Barlow Ridge, 8086:5781 at 00:00.0, host interface version ? (not active)
+  (its view: its connection manager is busy; ask again)
+Thunderbolt / USB4
+  Barlow Ridge, 8086:5781 at 00:00.0, host interface version ? (not active)
+  (its view: not in this driver)
+Thunderbolt / USB4
+  Barlow Ridge, 8086:5781 at 00:00.0, host interface version ? (not active)
+  (its view: no connection manager runs)
+Thunderbolt / USB4
+  Barlow Ridge, 8086:5781 at 00:00.0, host interface version ? (not active)
+  (its view: cut short)
+Thunderbolt / USB4
+  Barlow Ridge, 8086:5781 at 00:00.0, host interface version ? (not active)
+  (its view: no memory for it)
+Thunderbolt / USB4
+  Barlow Ridge, 8086:5781 at 00:00.0, host interface version ? (not active)
+  (its view: not readable)
+Thunderbolt / USB4
+  Barlow Ridge, 8086:5781 at 00:00.0, host interface version ? (not active)
+  (its view: ?)
+-- no node
+Thunderbolt / USB4

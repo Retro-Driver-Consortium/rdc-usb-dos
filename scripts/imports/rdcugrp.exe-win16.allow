@@ -1,0 +1,53 @@
+# The import list of RDCUGRP.EXE, the installer's program group helper for Windows 3.x (design
+# record 0009, section 4.11), an NE program (roadmap task 0.13, question 17), read by
+# scripts/check-imports.py. Drafted with `check-imports.py --report` from the image the build
+# makes of src/installer/rdcugrp.c: it uses exactly these 43 rows: those of the candidate's
+# WINGRP.EXE but GetWindowsDirectory, which only its Windows 95 shortcuts used, and those of
+# the retries, the question to Program Manager and the line in RDCUINS.LOG, each of Windows 3.0. A DRAFT for
+# the maintainers: which of these each system provides is not read here.
+# Each row an import, MODULE!#ordinal; the name is the one Open Watcom 2's import
+# library (lib286/win) gives that ordinal, or the link's own import line.
+
+KERNEL!#15      all   GLOBALALLOC (windows.lib)
+KERNEL!#17      all   GLOBALFREE (windows.lib)
+KERNEL!#18      all   GLOBALLOCK (windows.lib)
+KERNEL!#19      all   GLOBALUNLOCK (windows.lib)
+KERNEL!#20      all   GLOBALSIZE (windows.lib)
+KERNEL!#3       all   GETVERSION (windows.lib)
+KERNEL!#30      all   WAITEVENT (windows.lib)
+KERNEL!#47      all   GETMODULEHANDLE (windows.lib)
+KERNEL!#49      all   GETMODULEFILENAME (windows.lib)
+KERNEL!#50      all   GETPROCADDRESS (windows.lib)
+KERNEL!#57      all   GETPROFILEINT (windows.lib)
+KERNEL!#58      all   GETPROFILESTRING (windows.lib)
+KERNEL!#59      all   WRITEPROFILESTRING (windows.lib)
+KERNEL!#81      all   _LCLOSE (windows.lib)
+KERNEL!#84      all   _LLSEEK (windows.lib)
+KERNEL!#85      all   _LOPEN (windows.lib)
+KERNEL!#86      all   _LWRITE (windows.lib)
+KERNEL!#88      all   LSTRCPY (windows.lib)
+KERNEL!#89      all   LSTRCAT (windows.lib)
+KERNEL!#90      all   LSTRLEN (windows.lib)
+KERNEL!#91      all   INITTASK (windows.lib)
+USER!#1         all   MESSAGEBOX (windows.lib)
+USER!#107       all   DEFWINDOWPROC (windows.lib)
+USER!#109       all   PEEKMESSAGE (windows.lib)
+USER!#110       all   POSTMESSAGE (windows.lib)
+USER!#111       all   SENDMESSAGE (windows.lib)
+USER!#113       all   TRANSLATEMESSAGE (windows.lib)
+USER!#114       all   DISPATCHMESSAGE (windows.lib)
+USER!#13        all   GETTICKCOUNT (windows.lib)
+USER!#268       all   GLOBALADDATOM (windows.lib)
+USER!#269       all   GLOBALDELETEATOM (windows.lib)
+USER!#31        all   ISICONIC (windows.lib)
+USER!#35        all   ISWINDOWENABLED (windows.lib)
+USER!#41        all   CREATEWINDOW (windows.lib)
+USER!#42        all   SHOWWINDOW (windows.lib)
+USER!#420       all   _WSPRINTF (windows.lib)
+USER!#430       all   LSTRCMP (windows.lib)
+USER!#431       all   ANSIUPPER (windows.lib)
+USER!#5         all   INITAPP (windows.lib)
+USER!#50        all   FINDWINDOW (windows.lib)
+USER!#53        all   DESTROYWINDOW (windows.lib)
+USER!#57        all   REGISTERCLASS (windows.lib)
+USER!#7         all   EXITWINDOWS (windows.lib)

@@ -1,0 +1,14 @@
+# sound
+
+The Windows sound drivers, thin front ends: Windows 3.x with the multimedia system, the Windows 3.0 real mode sound driver, and Windows 95 (roadmap tasks 8.3, 8.6 and 11.8). The folder name is proposed (`docs/architecture.md`, "The layout"). Of their code this is here yet:
+
+| File | What it is | From |
+|---|---|---|
+| `rdcuar16.asm` | The 32-bit multiply and divide helpers Open Watcom 2's `wcc` calls from 16-bit code of the large model (`__U4M`, `__I4M`, `__U4D`, `__I4D`), 8086 instructions only, in place of `clibl.lib`'s: no C runtime in a driver (roadmap task 0.14; design record 0005, section 3); linked into the candidate's `WINSOUND.DRV` and `WINBEEP.DRV` and into `RDCUSND.DRV` and `RDCUBEEP.DRV` | Written new |
+| `rdcusnd.c` | `RDCUSND.DRV`, module `RDCUSND`: the wave, MIDI and aux driver of Windows 3.1 and Windows 3.0 with the Multimedia Extensions in standard mode (design record 0035, section 6, step S5): wave output and input, MIDI output and input, auxiliary volumes through `RDCUDOS.SYS`'s sound calls, with the two reserved places of task 8.5; the volumes are `RDCUSND.VOL`'s, kept by the DOS driver and written by the programs | WINUSB 1.4-pre's `src/win/winsound.c`, its lines placed by `scripts/arrival/sound-ranges.json` |
+| `rdcusndd.c`, `rdcusndd.h` | The parts of `RDCUSND.DRV` that call nothing of Windows, shared by the driver and its host test `tests/sound/sndmodel.c`: the wave format's check, the ring's size, the position, MIDI running status, the silence's messages, the device count and the close at the driver's end | WINUSB 1.4-pre's `src/win/winsound.c`, its lines placed by `scripts/arrival/sound-ranges.json` |
+| `rdcubeep.c` | `RDCUBEEP.DRV`, module `SOUND`: Windows 3.0's SOUND driver for real and standard mode (design record 0035, section 6, step S6): MessageBeep and the voice calls on the General MIDI synthesizer through `RDCUDOS.SYS`'s sound calls, the system sounds of `WIN.INI` `[sounds]` in real mode, MMSYSTEM's `sndPlaySound` where it is there, a PC speaker beep as the last resort | WINUSB 1.4-pre's `src/win/winbeep.c`, its lines placed by `scripts/arrival/sound-ranges.json` |
+| `rdcubep.c`, `rdcubep.h` | The parts of `RDCUBEEP.DRV` that call nothing of Windows, shared by the driver and its host test `tests/sound/beepmodel.c`: the note and frequency arithmetic, the sounding part of a note, the velocity, the noise notes, the `[sounds]` value's cut and test, and the checks of a WAV file's format and length | WINUSB 1.4-pre's `src/win/winbeep.c`, its lines placed by `scripts/arrival/sound-ranges.json` |
+| `rdcusndl.asm` | The library entry and `WEP` of `RDCUSND.DRV` and `RDCUBEEP.DRV` | WINUSB 1.4-pre's `src/win/winsndlb.asm`, its lines placed by `scripts/arrival/sound-ranges.json` |
+
+`RDCUSND.DRV` and `RDCUBEEP.DRV` are not read in a guest yet; design record 0035, section 9, gives the readings they need.

@@ -1,0 +1,14 @@
+[boot]
+shell=progman.exe
+mouse.drv=rdcumous.drv
+display.drv=vga.drv
+
+[386Enh]
+mouse=*vmd
+
+[RdcUsb]
+RdcUsbOldMouse=mouse.drv
+RdcUsbOldMouseDesc=
+
+[boot.description]
+mouse.drv=USB mouse with wheel (RDC)

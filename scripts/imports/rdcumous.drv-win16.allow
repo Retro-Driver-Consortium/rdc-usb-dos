@@ -1,0 +1,12 @@
+# The import list of RDCUMOUS.DRV, the Windows 3.x mouse driver of real and standard
+# mode (design record 0006), an NE module (roadmap task 0.13, question 17), read by
+# scripts/check-imports.py. Drafted with `check-imports.py --report` from the image
+# scripts/build.ps1 -Target src builds. A DRAFT for the maintainers: which of these each
+# system provides is not read here.
+# Each row an import, MODULE!#ordinal; the name is the one Open Watcom 2's import
+# library (lib286/win) gives that ordinal, or the link's own import line.
+
+KERNEL!#132     all   GETWINFLAGS (windows.lib)
+KERNEL!#3       all   GETVERSION (windows.lib)
+KERNEL!#47      all   GETMODULEHANDLE (windows.lib)
+KERNEL!#50      all   GETPROCADDRESS (windows.lib)

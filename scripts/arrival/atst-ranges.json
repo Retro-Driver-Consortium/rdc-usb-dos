@@ -1,0 +1,1669 @@
+{
+  "about": "Step S4b of design record 0035. Every line of WINUSB 1.4-pre's audtest.c is placed once or left out with its reason. The ranges and edits pin LF text. Check the placed C files by tokens with dosranges.py.",
+  "source_project": "WINUSB 1.4-pre, the snapshot design record 0013 names",
+  "source_files": {
+    "src/tools/audtest.c": "25ff43a2e43934aec5d423cfa0d53e2c18e87728b9bd060dd27ddcd3932667b7"
+  },
+  "source_env": "RDCU_WINUSB14PRE",
+  "sources": [
+    "src/tools/audtest.c"
+  ],
+  "programs": {
+    "sound test": [
+      "src/dostools/rdcuatst.c",
+      "src/dostools/rdcuatc.c"
+    ]
+  },
+  "destinations": [
+    "src/dostools/rdcuatst.c",
+    "src/dostools/rdcuatc.c"
+  ],
+  "ranges": [
+    {
+      "source": "src/tools/audtest.c",
+      "lines": [
+        1,
+        26
+      ],
+      "sha1": "09035a2eb803fad144e1c1e272f0c4b6e5061aa5",
+      "what": "Use the DOS interface and the settled sound helpers, with a DOS block for the ring.",
+      "dest": "src/dostools/rdcuatst.c",
+      "place": null,
+      "class": "A"
+    },
+    {
+      "source": "src/tools/audtest.c",
+      "lines": [
+        27,
+        38
+      ],
+      "sha1": "4b5c739f14b603b925f691cd6ae425ba5279c53f",
+      "what": "Use rdcucall for request packing and busy retries, and AX for the answer.",
+      "dest": "src/dostools/rdcuatst.c",
+      "place": null,
+      "class": "A"
+    },
+    {
+      "source": "src/tools/audtest.c",
+      "lines": [
+        39,
+        54
+      ],
+      "sha1": "2b96eda4896479388cc3fd7b0ff4e54a5ce5a5da",
+      "what": "The Windows VxD entry belongs to another host.",
+      "dest": null,
+      "place": "The Windows VxD entry belongs to another host.",
+      "class": "replaced"
+    },
+    {
+      "source": "src/tools/audtest.c",
+      "lines": [
+        55,
+        63
+      ],
+      "sha1": "a5ce2d38b9fa8a48bcafa1f90b19db37eaa45b59",
+      "what": "Use record 0007's ES:BX call with AL 01h.",
+      "dest": "src/dostools/rdcuatst.c",
+      "place": null,
+      "class": "A"
+    },
+    {
+      "source": "src/tools/audtest.c",
+      "lines": [
+        64,
+        84
+      ],
+      "sha1": "982367b9f89c80ee708c532f18ce6ef813071564",
+      "what": "Use the DOS tools' multiplex scan and require interface 0.6 or newer for sound.",
+      "dest": "src/dostools/rdcuatst.c",
+      "place": null,
+      "class": "A"
+    },
+    {
+      "source": "src/tools/audtest.c",
+      "lines": [
+        85,
+        101
+      ],
+      "sha1": "47d5bb65b81f26c56693e635a1da180ba42a5a44",
+      "what": "Leave out the Windows enhanced-mode VxD search.",
+      "dest": null,
+      "place": "Leave out the Windows enhanced-mode VxD search.",
+      "class": "replaced"
+    },
+    {
+      "source": "src/tools/audtest.c",
+      "lines": [
+        102,
+        113
+      ],
+      "sha1": "9b4ae82d0b527cbe58c313f81bffd075cbc3a973",
+      "what": "Keep the BIOS timer and any-key stop, with the DOS tools' wait across midnight.",
+      "dest": "src/dostools/rdcuatst.c",
+      "place": null,
+      "class": "A"
+    },
+    {
+      "source": "src/tools/audtest.c",
+      "lines": [
+        114,
+        129
+      ],
+      "sha1": "9e78b2f3d7c3cd1f234bb4a200c8ebd4f2fd32fd",
+      "what": "Report the interface status and handle NODEV as a successful empty list.",
+      "dest": "src/dostools/rdcuatst.c",
+      "place": null,
+      "class": "A"
+    },
+    {
+      "source": "src/tools/audtest.c",
+      "lines": [
+        130,
+        136
+      ],
+      "sha1": "da632f68bd67c54d7f2224d6e3afcd0ec5452534",
+      "what": "The device type is always USB Audio here.",
+      "dest": null,
+      "place": "The device type is always USB Audio here.",
+      "class": "replaced"
+    },
+    {
+      "source": "src/tools/audtest.c",
+      "lines": [
+        137,
+        149
+      ],
+      "sha1": "de5ff9d648747aab28c74a1f6e3b54f83a5f2b00",
+      "what": "Move recording-source names to the DOS-independent file.",
+      "dest": "src/dostools/rdcuatc.c",
+      "place": null,
+      "class": "A"
+    },
+    {
+      "source": "src/tools/audtest.c",
+      "lines": [
+        150,
+        170
+      ],
+      "sha1": "6ab6d2cca7bbab4cbd38cb2920a5279ff745320c",
+      "what": "Use the sound API's USB device structure and output its capabilities.",
+      "dest": "src/dostools/rdcuatst.c",
+      "place": null,
+      "class": "A"
+    },
+    {
+      "source": "src/tools/audtest.c",
+      "lines": [
+        171,
+        235
+      ],
+      "sha1": "6da539c1c71842a7f82c58481074529944163e33",
+      "what": "Leave out ISA discovery and display (D4).",
+      "dest": null,
+      "place": "Leave out ISA discovery and display (D4).",
+      "class": "replaced"
+    },
+    {
+      "source": "src/tools/audtest.c",
+      "lines": [
+        236,
+        548
+      ],
+      "sha1": "3a0f76435f7a24f679ab671e056a8c6e8f2c3cb0",
+      "what": "Leave out Sound Blaster emulation and diagnostics (D4).",
+      "dest": null,
+      "place": "Leave out Sound Blaster emulation and diagnostics (D4).",
+      "class": "replaced"
+    },
+    {
+      "source": "src/tools/audtest.c",
+      "lines": [
+        549,
+        583
+      ],
+      "sha1": "9a31db5459e77cc8cfc3f75999e13530c93037ac",
+      "what": "Allocate at offset zero in a DOS-owned block and hold it through the close.",
+      "dest": "src/dostools/rdcuatst.c",
+      "place": null,
+      "class": "A"
+    },
+    {
+      "source": "src/tools/audtest.c",
+      "lines": [
+        584,
+        610
+      ],
+      "sha1": "0ef36a796c5dad6363e059a36df04443ba37e80d",
+      "what": "Copy at most two pieces on wrap and publish the cursor once; bound waits on the device.",
+      "dest": "src/dostools/rdcuatst.c",
+      "place": null,
+      "class": "A"
+    },
+    {
+      "source": "src/tools/audtest.c",
+      "lines": [
+        611,
+        618
+      ],
+      "sha1": "106461197261ee2e24ffa90c6d40d77884375e89",
+      "what": "The parabolic sine already arrived in rdcuawav.c (questions 858 and 859).",
+      "dest": null,
+      "place": "The parabolic sine already arrived in rdcuawav.c (questions 858 and 859).",
+      "class": "replaced"
+    },
+    {
+      "source": "src/tools/audtest.c",
+      "lines": [
+        619,
+        644
+      ],
+      "sha1": "90414d02370d371e558b39ad2348e89890f29224",
+      "what": "Use the existing tone generator and the same playback loop as WAV, including prefill.",
+      "dest": "src/dostools/rdcuatst.c",
+      "place": null,
+      "class": "A"
+    },
+    {
+      "source": "src/tools/audtest.c",
+      "lines": [
+        645,
+        677
+      ],
+      "sha1": "06f65a18af399e1b4b00431a0fc20e53df667b85",
+      "what": "The RIFF reader already arrived in rdcuawav.c (questions 858 and 859).",
+      "dest": null,
+      "place": "The RIFF reader already arrived in rdcuawav.c (questions 858 and 859).",
+      "class": "replaced"
+    },
+    {
+      "source": "src/tools/audtest.c",
+      "lines": [
+        678,
+        717
+      ],
+      "sha1": "75fa5212f22e8c21063318440560292763ce1bfa",
+      "what": "Use the PCM reader and shared playback path; close on truncation and driver errors.",
+      "dest": "src/dostools/rdcuatst.c",
+      "place": null,
+      "class": "A"
+    },
+    {
+      "source": "src/tools/audtest.c",
+      "lines": [
+        718,
+        737
+      ],
+      "sha1": "9c68e8a5f2960c3339fc2b4373f0c2a1885b91c2",
+      "what": "The PCM header already arrived in rdcuawav.c (questions 858 and 859).",
+      "dest": null,
+      "place": "The PCM header already arrived in rdcuawav.c (questions 858 and 859).",
+      "class": "replaced"
+    },
+    {
+      "source": "src/tools/audtest.c",
+      "lines": [
+        738,
+        776
+      ],
+      "sha1": "2ac17e56e89e1954dde7f126925ee351a2a4fd98",
+      "what": "Record whole frames up to the exact requested length and fix the header on exit.",
+      "dest": "src/dostools/rdcuatst.c",
+      "place": null,
+      "class": "A"
+    },
+    {
+      "source": "src/tools/audtest.c",
+      "lines": [
+        777,
+        832
+      ],
+      "sha1": "01356fab6f2ff1cb843cce2bee7fb33f1ec98705",
+      "what": "Keep WINUSB's MIDI sequence and send note cleanup even after a failed message.",
+      "dest": "src/dostools/rdcuatst.c",
+      "place": null,
+      "class": "A"
+    },
+    {
+      "source": "src/tools/audtest.c",
+      "lines": [
+        833,
+        860
+      ],
+      "sha1": "e99556836904f45af8e75c53e88eba5f2061a4cf",
+      "what": "Keep the MIDI byte display and echo, validate reply length and close after the final read.",
+      "dest": "src/dostools/rdcuatst.c",
+      "place": null,
+      "class": "A"
+    },
+    {
+      "source": "src/tools/audtest.c",
+      "lines": [
+        861,
+        864
+      ],
+      "sha1": "25efc758e23cdbae050d21c0ce915625bfd7ddaf",
+      "what": "The mixer names are shared with the DOS-independent parser.",
+      "dest": "src/dostools/rdcuatc.c",
+      "place": null,
+      "class": "A"
+    },
+    {
+      "source": "src/tools/audtest.c",
+      "lines": [
+        865,
+        876
+      ],
+      "sha1": "041e8abf09b7ab2e51edaee036367f93bd43118a",
+      "what": "Report mixer read failures and show the source along with the six volumes.",
+      "dest": "src/dostools/rdcuatst.c",
+      "place": null,
+      "class": "A"
+    },
+    {
+      "source": "src/tools/audtest.c",
+      "lines": [
+        877,
+        902
+      ],
+      "sha1": "1f5d395f0749a3a2dbb98b824271638ec5eb51a8",
+      "what": "Save the driver's records through rdcuacfg beside the reported path (question 967).",
+      "dest": "src/dostools/rdcuatst.c",
+      "place": null,
+      "class": "A"
+    },
+    {
+      "source": "src/tools/audtest.c",
+      "lines": [
+        903,
+        926
+      ],
+      "sha1": "972964c556f04e65b54c75483c51005711c62897",
+      "what": "Set an accepted recording source or volume, then save the snapshot.",
+      "dest": "src/dostools/rdcuatst.c",
+      "place": null,
+      "class": "A"
+    },
+    {
+      "source": "src/tools/audtest.c",
+      "lines": [
+        927,
+        935
+      ],
+      "sha1": "a1462c6eb531102844f1df460edc0662015c0a3f",
+      "what": "Read the ordinary driver log even when the sound API is unavailable.",
+      "dest": "src/dostools/rdcuatst.c",
+      "place": null,
+      "class": "A"
+    },
+    {
+      "source": "src/tools/audtest.c",
+      "lines": [
+        936,
+        954
+      ],
+      "sha1": "10bfd7826129579b2a7fb4e83a68b2dc6fe38561",
+      "what": "List only the RDCU commands and the PCM formats the reader accepts.",
+      "dest": "src/dostools/rdcuatst.c",
+      "place": null,
+      "class": "A"
+    },
+    {
+      "source": "src/tools/audtest.c",
+      "lines": [
+        955,
+        992
+      ],
+      "sha1": "1b5dfa564804c0ecb3264686aa6ae293655828f6",
+      "what": "Parse before scanning; handle LOG independently and give empty lists exit code zero.",
+      "dest": "src/dostools/rdcuatst.c",
+      "place": null,
+      "class": "A"
+    },
+    {
+      "source": "src/tools/audtest.c",
+      "lines": [
+        993,
+        999
+      ],
+      "sha1": "990eccec5e0de7b03fb5b98337a677f607a6ccf0",
+      "what": "Move command arguments and defaults into the host-tested parser.",
+      "dest": "src/dostools/rdcuatc.c",
+      "place": null,
+      "class": "A"
+    },
+    {
+      "source": "src/tools/audtest.c",
+      "lines": [
+        1000,
+        1001
+      ],
+      "sha1": "653971a8a4121fde98525ee05b0cd067c6e07091",
+      "what": "Leave out Sound Blaster command dispatch (D4).",
+      "dest": null,
+      "place": "Leave out Sound Blaster command dispatch (D4).",
+      "class": "replaced"
+    },
+    {
+      "source": "src/tools/audtest.c",
+      "lines": [
+        1002,
+        1009
+      ],
+      "sha1": "29a165a006f37c1799a1ea3e0e49d5991e2e46a9",
+      "what": "Dispatch the parsed commands and propagate status to DOS.",
+      "dest": "src/dostools/rdcuatst.c",
+      "place": null,
+      "class": "A"
+    }
+  ],
+  "edits": [
+    {
+      "dest": "src/dostools/rdcuatst.c",
+      "kind": "replace",
+      "source": "src/tools/audtest.c",
+      "reason": "Use the DOS interface and the settled sound helpers, with a DOS block for the ring. Includes the follow-up changes in design record 0035, section 13.6.",
+      "lines": [
+        1,
+        3
+      ],
+      "sha1": "0875a28218448bab7b3ae9e5ebf90e249eb4ad5a",
+      "text": "/* rdcuatst.c - RDCUATST.EXE, the DOS sound test (record 0035, step S4b).\n   From WINUSB 1.4-pre's src/tools/audtest.c, SHA-256\n   25ff43a2e43934aec5d423cfa0d53e2c18e87728b9bd060dd27ddcd3932667b7,\n   which carries no notice of its own; placed by scripts/arrival/atst-ranges.json. */"
+    },
+    {
+      "dest": "src/dostools/rdcuatst.c",
+      "kind": "insert",
+      "source": "src/tools/audtest.c",
+      "reason": "Apply the sound test corrections in design record 0035, section 13.7.",
+      "at": [
+        "before",
+        4
+      ],
+      "sha1": "d42248803e602b7ee4448ae8d372f0f95421205f",
+      "text": "#include <errno.h>"
+    },
+    {
+      "dest": "src/dostools/rdcuatst.c",
+      "kind": "delete",
+      "source": "src/tools/audtest.c",
+      "reason": "Use the DOS interface and the settled sound helpers, with a DOS block for the ring. Includes the follow-up changes in design record 0035, section 13.6.",
+      "lines": [
+        6,
+        6
+      ],
+      "sha1": "6e183dc53626a042e90417e74b1c041878e771bc"
+    },
+    {
+      "dest": "src/dostools/rdcuatst.c",
+      "kind": "insert",
+      "source": "src/tools/audtest.c",
+      "reason": "Apply the sound test corrections in design record 0035, section 13.7.",
+      "at": [
+        "after",
+        7
+      ],
+      "sha1": "54a9d755b3d8f1a1d53a35356016ee8e9690d545",
+      "text": "#include <sys/stat.h>"
+    },
+    {
+      "dest": "src/dostools/rdcuatst.c",
+      "kind": "insert",
+      "source": "src/tools/audtest.c",
+      "reason": "Use the DOS interface and the settled sound helpers, with a DOS block for the ring. Includes the follow-up changes in design record 0035, section 13.6.",
+      "at": [
+        "after",
+        7
+      ],
+      "sha1": "54a9d755b3d8f1a1d53a35356016ee8e9690d545",
+      "text": "#ifndef RDCU_ATST_MODEL"
+    },
+    {
+      "dest": "src/dostools/rdcuatst.c",
+      "kind": "replace",
+      "source": "src/tools/audtest.c",
+      "reason": "Use the DOS interface and the settled sound helpers, with a DOS block for the ring. Includes the follow-up changes in design record 0035, section 13.6.",
+      "lines": [
+        11,
+        13
+      ],
+      "sha1": "a5a235a91fa0f914a3889e640fb6a45a045fd8cc",
+      "text": "#endif\n#include \"rdcucall.h\"\n#include \"rdcuatc.h\"\n#include \"rdcuawav.h\"\n#include \"rdcuacfg.h\"\n#include \"../installer/rdcuver.h\""
+    },
+    {
+      "dest": "src/dostools/rdcuatst.c",
+      "kind": "delete",
+      "source": "src/tools/audtest.c",
+      "reason": "Use the DOS interface and the settled sound helpers, with a DOS block for the ring. Includes the follow-up changes in design record 0035, section 13.6.",
+      "lines": [
+        15,
+        15
+      ],
+      "sha1": "ecba2a50c354bc2f501f77e4794308494acdfd08"
+    },
+    {
+      "dest": "src/dostools/rdcuatst.c",
+      "kind": "insert",
+      "source": "src/tools/audtest.c",
+      "reason": "Use the DOS interface and the settled sound helpers, with a DOS block for the ring. Includes the follow-up changes in design record 0035, section 13.6.",
+      "at": [
+        "after",
+        16
+      ],
+      "sha1": "8384acb91b1da90d408f1bf71c1b2ccdd8977569",
+      "text": "#define STALL_TICKS 55U"
+    },
+    {
+      "dest": "src/dostools/rdcuatst.c",
+      "kind": "replace",
+      "source": "src/tools/audtest.c",
+      "reason": "Use the DOS interface and the settled sound helpers, with a DOS block for the ring. Includes the follow-up changes in design record 0035, section 13.6.",
+      "lines": [
+        18,
+        23
+      ],
+      "sha1": "7c2c4d9d6648ea7e8e35ca477a96914027f89dab",
+      "text": "static struct rdcu_apireq req;\nstatic unsigned ringseg;\nstatic volatile struct rdcu_ring __far *ring;\nstatic struct rdcu_auddev devs[256];"
+    },
+    {
+      "dest": "src/dostools/rdcuatst.c",
+      "kind": "insert",
+      "source": "src/tools/audtest.c",
+      "reason": "Use the DOS interface and the settled sound helpers, with a DOS block for the ring. Includes the follow-up changes in design record 0035, section 13.6.",
+      "at": [
+        "after",
+        26
+      ],
+      "sha1": "da39a3ee5e6b4b0d3255bfef95601890afd80709",
+      "text": "static unsigned long ticks(void);\nstatic void tick_wait(void *ctx);\n\nstatic unsigned char mplex;\n\n"
+    },
+    {
+      "dest": "src/dostools/rdcuatst.c",
+      "kind": "replace",
+      "source": "src/tools/audtest.c",
+      "reason": "Use rdcucall for request packing and busy retries, and AX for the answer.",
+      "lines": [
+        27,
+        28
+      ],
+      "sha1": "b08dc6b61163140b3e2067a029122b2b82713566",
+      "text": "static unsigned call_intr(struct rdcu_apireq *q, void *ctx)"
+    },
+    {
+      "dest": "src/dostools/rdcuatst.c",
+      "kind": "replace",
+      "source": "src/tools/audtest.c",
+      "reason": "Use rdcucall for request packing and busy retries, and AX for the answer.",
+      "lines": [
+        32,
+        38
+      ],
+      "sha1": "0e04d9f6b773e12331e29db61e4297a0d0de55b9",
+      "text": "    (void)ctx;"
+    },
+    {
+      "dest": "src/dostools/rdcuatst.c",
+      "kind": "replace",
+      "source": "src/tools/audtest.c",
+      "reason": "Use record 0007's ES:BX call with AL 01h.",
+      "lines": [
+        58,
+        59
+      ],
+      "sha1": "75f4e0624a75b894c29f3a1a48271e3807c38ac9",
+      "text": "    sr.es = FP_SEG((void __far *)q);\n    r.x.bx = FP_OFF((void __far *)q);"
+    },
+    {
+      "dest": "src/dostools/rdcuatst.c",
+      "kind": "replace",
+      "source": "src/tools/audtest.c",
+      "reason": "Use record 0007's ES:BX call with AL 01h.",
+      "lines": [
+        61,
+        61
+      ],
+      "sha1": "a870b32f24191fd439fd8caaa4e5e57ffef76d28",
+      "text": "    return r.x.ax;"
+    },
+    {
+      "dest": "src/dostools/rdcuatst.c",
+      "kind": "insert",
+      "source": "src/tools/audtest.c",
+      "reason": "Use record 0007's ES:BX call with AL 01h. Run the same wrapper in the host model, with the interrupt stubbed.",
+      "at": [
+        "after",
+        63
+      ],
+      "sha1": "da39a3ee5e6b4b0d3255bfef95601890afd80709",
+      "text": "static int call_api(unsigned fn, unsigned long a0, unsigned long a1, unsigned long a2,\n                    void __far *buf, unsigned len)\n{\n    return rc_call(&req, fn, a0, a1, a2, buf ? ((unsigned long)FP_SEG(buf) << 16) | FP_OFF(buf) : 0,\n                   len, call_intr, tick_wait, NULL);\n}\n"
+    },
+    {
+      "dest": "src/dostools/rdcuatst.c",
+      "kind": "replace",
+      "source": "src/tools/audtest.c",
+      "reason": "Use the DOS tools' multiplex scan and require interface 0.6 or newer for sound.",
+      "lines": [
+        64,
+        68
+      ],
+      "sha1": "4a1489990aa584da6ddb451be8ffe91b957ed351",
+      "text": "static int detect(unsigned minimum)"
+    },
+    {
+      "dest": "src/dostools/rdcuatst.c",
+      "kind": "replace",
+      "source": "src/tools/audtest.c",
+      "reason": "Use the DOS tools' multiplex scan and require interface 0.6 or newer for sound.",
+      "lines": [
+        70,
+        83
+      ],
+      "sha1": "fd2e9d95316e939d7ab52128159f2287004e03c4",
+      "text": "    unsigned id;\n    int old = 0;\n    for (id = RDCU_MX_FIRST; id <= 0xFF; id++) {\n        union REGS r;\n        struct SREGS sr;\n        unsigned char __far *b;\n        segread(&sr);\n        r.h.ah = (unsigned char)id;\n        r.h.al = 0;\n        r.x.bx = 0;\n        r.x.cx = 0;\n        int86x(0x2F, &r, &r, &sr);\n        if (r.h.al != 0xFF || r.x.bx != RDCU_MX_BX || r.x.cx != RDCU_MX_CX) continue;\n        b = MK_FP(sr.es, r.x.di);\n        if (_fmemcmp(b + RDCU_PB_SIG, \"RDCB\", 4)) continue;\n        if (b[RDCU_PB_VERSION + 1] != RDCU_API_MAJOR || b[RDCU_PB_VERSION] < minimum) {\n            old = 1;\n            continue;\n        }\n        mplex = (unsigned char)id;\n        return 1;"
+    },
+    {
+      "dest": "src/dostools/rdcuatst.c",
+      "kind": "insert",
+      "source": "src/tools/audtest.c",
+      "reason": "Use the DOS tools' multiplex scan and require interface 0.6 or newer for sound.",
+      "at": [
+        "after",
+        84
+      ],
+      "sha1": "e266bf187351d458abacf0d6374d1c6659d82428",
+      "text": "    return old ? -1 : 0;\n}"
+    },
+    {
+      "dest": "src/dostools/rdcuatst.c",
+      "kind": "delete",
+      "source": "src/tools/audtest.c",
+      "reason": "Apply the sound test corrections in design record 0035, section 13.7.",
+      "lines": [
+        102,
+        104
+      ],
+      "sha1": "cca0255e99d4fac2c845f8fe7c4b6594b94f9826"
+    },
+    {
+      "dest": "src/dostools/rdcuatst.c",
+      "kind": "insert",
+      "source": "src/tools/audtest.c",
+      "reason": "Keep the BIOS timer and any-key stop, with the DOS tools' wait across midnight. Apply the sound test corrections in design record 0035, section 13.7.",
+      "at": [
+        "after",
+        104
+      ],
+      "sha1": "af5212766cc48560a1637d4bf1a108b1a47f3b6e",
+      "text": "#ifndef RDCU_ATST_MODEL\nstatic void tick_wait(void *ctx)\n{\n    unsigned long t = ticks();\n    (void)ctx;\n    while (ticks() == t)\n        ;"
+    },
+    {
+      "dest": "src/dostools/rdcuatst.c",
+      "kind": "replace",
+      "source": "src/tools/audtest.c",
+      "reason": "Report the interface status and handle NODEV as a successful empty list. Includes the follow-up changes in design record 0035, section 13.6.",
+      "lines": [
+        114,
+        115
+      ],
+      "sha1": "33dabd3ca49b0dd618c7dc442f5e1264a08d6a97",
+      "text": "#endif"
+    },
+    {
+      "dest": "src/dostools/rdcuatst.c",
+      "kind": "replace",
+      "source": "src/tools/audtest.c",
+      "reason": "Report the interface status and handle NODEV as a successful empty list. Includes the follow-up changes in design record 0035, section 13.6.",
+      "lines": [
+        117,
+        117
+      ],
+      "sha1": "eea28741f7a2d775b9fb70e66d6222652f384807",
+      "text": "static int error(const char *what, int st)"
+    },
+    {
+      "dest": "src/dostools/rdcuatst.c",
+      "kind": "replace",
+      "source": "src/tools/audtest.c",
+      "reason": "Report the interface status and handle NODEV as a successful empty list. Includes the follow-up changes in design record 0035, section 13.6.",
+      "lines": [
+        119,
+        120
+      ],
+      "sha1": "16fefb40d804ef3f07dd9253698e2b3091102c3b",
+      "text": "    printf(\"RDCUATST: %s: %s (%d)\\n\", what, at_error(st), st);\n    return 1;"
+    },
+    {
+      "dest": "src/dostools/rdcuatst.c",
+      "kind": "replace",
+      "source": "src/tools/audtest.c",
+      "reason": "Report the interface status and handle NODEV as a successful empty list. Includes the follow-up changes in design record 0035, section 13.6.",
+      "lines": [
+        123,
+        123
+      ],
+      "sha1": "963ec4d6d080b23eee9f0c486ca91444b0d4c747",
+      "text": "static int load_devs(void)"
+    },
+    {
+      "dest": "src/dostools/rdcuatst.c",
+      "kind": "replace",
+      "source": "src/tools/audtest.c",
+      "reason": "Report the interface status and handle NODEV as a successful empty list. Includes the follow-up changes in design record 0035, section 13.6.",
+      "lines": [
+        125,
+        127
+      ],
+      "sha1": "af7241e8c9b5103fcaeba0b7cec829b7d1589dda",
+      "text": "    int st = call_api(RDCU_FN_AUD_DEVS, 0, 0, 0, devs, sizeof(devs));\n    return at_devcount(st, req.retlen, sizeof(devs) / sizeof(devs[0]), &ndev);"
+    },
+    {
+      "dest": "src/dostools/rdcuatc.c",
+      "kind": "replace",
+      "source": "src/tools/audtest.c",
+      "reason": "Move recording-source names to the DOS-independent file.",
+      "lines": [
+        137,
+        137
+      ],
+      "sha1": "a91230c569a6c26d4840154ab70f858e8d815fbf",
+      "text": "/* rdcuatc.c - the parts of RDCUATST.EXE that need neither DOS nor the driver.\n   From WINUSB 1.4-pre's src/tools/audtest.c, SHA-256\n   25ff43a2e43934aec5d423cfa0d53e2c18e87728b9bd060dd27ddcd3932667b7,\n   which carries no notice of its own; placed by scripts/arrival/atst-ranges.json. */\n#include <ctype.h>\n#include <string.h>\n#include \"rdcuatc.h\"\n\nvoid at_srcnames(unsigned s, char *out)"
+    },
+    {
+      "dest": "src/dostools/rdcuatc.c",
+      "kind": "insert",
+      "source": "src/tools/audtest.c",
+      "reason": "Move recording-source names to the DOS-independent file.",
+      "at": [
+        "after",
+        149
+      ],
+      "sha1": "da39a3ee5e6b4b0d3255bfef95601890afd80709",
+      "text": "const char *at_error(int st)\n{\n    static const char *const names[] = {\n        \"ok\", \"bad function\", \"no device\", \"I/O error\", \"buffer too small\",\n        \"busy\", \"core not active\", \"core unavailable\", \"denied\", \"bad argument\",\n        \"pending\", \"USB stall\", \"timed out\", \"cancelled\", \"unsupported\"\n    };\n    return st >= 0 && (unsigned)st < sizeof(names) / sizeof(names[0]) ? names[st] : \"error\";\n}\n"
+    },
+    {
+      "dest": "src/dostools/rdcuatst.c",
+      "kind": "replace",
+      "source": "src/tools/audtest.c",
+      "reason": "Use the sound API's USB device structure and output its capabilities.",
+      "lines": [
+        155,
+        155
+      ],
+      "sha1": "5e09aee69dbf5d5e3479cee2ee719ada5dada24e",
+      "text": "        puts(\"No USB sound device is present.\");"
+    },
+    {
+      "dest": "src/dostools/rdcuatst.c",
+      "kind": "replace",
+      "source": "src/tools/audtest.c",
+      "reason": "Use the sound API's USB device structure and output its capabilities.",
+      "lines": [
+        159,
+        164
+      ],
+      "sha1": "fad287ee89e239181226e60d1735b93bb9f55de4",
+      "text": "        struct rdcu_auddev *d = &devs[i];\n        at_srcnames(d->insrcs, s);\n        at_srcnames(d->insrc, cur);\n        printf(\"%u: %.48s [USB Audio] %04X:%04X, %lu Hz%s%s%s%s%s\\n\", d->id, d->name, d->vid, d->pid,\n               d->rate, (d->caps & RDCU_AC_OUT) ? \", play\" : \"\", (d->caps & RDCU_AC_IN) ? \", record\" : \"\",\n               (d->caps & RDCU_AC_SYNTH) ? \", synth\" : \"\", (d->caps & RDCU_AC_MIDI) ? \", MIDI out\" : \"\","
+    },
+    {
+      "dest": "src/dostools/rdcuatst.c",
+      "kind": "replace",
+      "source": "src/tools/audtest.c",
+      "reason": "Use the sound API's USB device structure and output its capabilities.",
+      "lines": [
+        166,
+        167
+      ],
+      "sha1": "8563f76276acf840bf485ed0a7525eae870a27d8",
+      "text": "        if (d->caps & RDCU_AC_MIDIIN) printf(\"   MIDI in\\n\");\n        if (d->caps & RDCU_AC_IN) printf(\"   inputs: %s (selected: %s)\\n\", s, cur);"
+    },
+    {
+      "dest": "src/dostools/rdcuatst.c",
+      "kind": "replace",
+      "source": "src/tools/audtest.c",
+      "reason": "Allocate at offset zero in a DOS-owned block and hold it through the close. Includes the follow-up changes in design record 0035, section 13.6.",
+      "lines": [
+        549,
+        549
+      ],
+      "sha1": "4aab8a8fc1ae95c21aff8990f960a484d193a8fb",
+      "text": "static int open_stream(int dev, int dir, unsigned long rate, int bits, int ch, unsigned *sid)"
+    },
+    {
+      "dest": "src/dostools/rdcuatst.c",
+      "kind": "replace",
+      "source": "src/tools/audtest.c",
+      "reason": "Allocate at offset zero in a DOS-owned block and hold it through the close. Includes the follow-up changes in design record 0035, section 13.6.",
+      "lines": [
+        551,
+        555
+      ],
+      "sha1": "cbccd3514f97c36079b3aebc259db8f1634f6930",
+      "text": "    int st;\n    if (_dos_allocmem((AT_RINGDATA + RDCU_RING_BYTES + 15U) / 16U, &ringseg)) return RDCU_E_SMALL;\n    ring = MK_FP(ringseg, 0);\n    _fmemset((void __far *)ring, 0, RDCU_RING_BYTES);\n    ring->magic = RDCU_RING_MAGIC;\n    ring->size = AT_RINGDATA;\n    st = call_api(RDCU_FN_AUD_OPEN, (unsigned long)dev | ((unsigned long)dir << 8), rate,\n                  (unsigned long)bits | ((unsigned long)ch << 8), (void __far *)ring, AT_RINGDATA + RDCU_RING_BYTES);\n    if (st) {\n        _dos_freemem(ringseg);\n        return st;"
+    },
+    {
+      "dest": "src/dostools/rdcuatst.c",
+      "kind": "replace",
+      "source": "src/tools/audtest.c",
+      "reason": "Allocate at offset zero in a DOS-owned block and hold it through the close. Includes the follow-up changes in design record 0035, section 13.6.",
+      "lines": [
+        557,
+        558
+      ],
+      "sha1": "c050f74318544351cfc21b67fc939a4c6a098343",
+      "text": "    *sid = (unsigned)req.retlen;"
+    },
+    {
+      "dest": "src/dostools/rdcuatst.c",
+      "kind": "replace",
+      "source": "src/tools/audtest.c",
+      "reason": "Allocate at offset zero in a DOS-owned block and hold it through the close. Includes the follow-up changes in design record 0035, section 13.6.",
+      "lines": [
+        564,
+        564
+      ],
+      "sha1": "a4e6c5cd901d38e2ae29456604b22f05788ad393",
+      "text": "    return (unsigned char __far *)ring + RDCU_RING_BYTES;"
+    },
+    {
+      "dest": "src/dostools/rdcuatst.c",
+      "kind": "replace",
+      "source": "src/tools/audtest.c",
+      "reason": "Allocate at offset zero in a DOS-owned block and hold it through the close. Includes the follow-up changes in design record 0035, section 13.6.",
+      "lines": [
+        567,
+        567
+      ],
+      "sha1": "4ab712250b2f1f48ed1f845c26cc3378800a7762",
+      "text": "static int ctl(unsigned sid, int c, unsigned long v)"
+    },
+    {
+      "dest": "src/dostools/rdcuatst.c",
+      "kind": "replace",
+      "source": "src/tools/audtest.c",
+      "reason": "Allocate at offset zero in a DOS-owned block and hold it through the close. Includes the follow-up changes in design record 0035, section 13.6.",
+      "lines": [
+        569,
+        576
+      ],
+      "sha1": "317180a94b865f36dee19e3840d0acd19210b5fc",
+      "text": "    return call_api(RDCU_FN_AUD_CTL, sid, (unsigned long)c, v, NULL, 0);"
+    },
+    {
+      "dest": "src/dostools/rdcuatst.c",
+      "kind": "replace",
+      "source": "src/tools/audtest.c",
+      "reason": "Allocate at offset zero in a DOS-owned block and hold it through the close. Includes the follow-up changes in design record 0035, section 13.6. Apply the sound test corrections in design record 0035, section 13.7.",
+      "lines": [
+        579,
+        579
+      ],
+      "sha1": "e182bce388743ef0d4042528b31af97661e051e6",
+      "text": "static unsigned long load_long(volatile unsigned long __far *p)\n{\n#ifdef RDCU_ATST_MODEL\n    return model_load(p);\n#else\n    return *p;\n#endif\n}\n\n/* A timer service may split a 16-bit load (record 0035, section 3). */\nstatic unsigned long whole(volatile unsigned long __far *p)"
+    },
+    {
+      "dest": "src/dostools/rdcuatst.c",
+      "kind": "replace",
+      "source": "src/tools/audtest.c",
+      "reason": "Allocate at offset zero in a DOS-owned block and hold it through the close. Includes the follow-up changes in design record 0035, section 13.6. Apply the sound test corrections in design record 0035, section 13.7.",
+      "lines": [
+        581,
+        581
+      ],
+      "sha1": "50340aaafaf29b6170765291193b351fdd1f86a2",
+      "text": "    unsigned long a, b;\n    do {\n        a = load_long(p);\n        b = load_long(p);\n    } while (a != b);\n    return b;"
+    },
+    {
+      "dest": "src/dostools/rdcuatst.c",
+      "kind": "insert",
+      "source": "src/tools/audtest.c",
+      "reason": "Allocate at offset zero in a DOS-owned block and hold it through the close. Includes the follow-up changes in design record 0035, section 13.6. Apply the sound test corrections in design record 0035, section 13.7. Sample the played position before a cancellation reset discards queued samples.",
+      "at": [
+        "after",
+        583
+      ],
+      "sha1": "da39a3ee5e6b4b0d3255bfef95601890afd80709",
+      "text": "static unsigned long ticks(void)\n{\n    volatile unsigned long __far *p = MK_FP(0x40, 0x6C);\n    /* A torn read at a low-word rollover can add nearly an hour. */\n    return whole(p);\n}\n\nstatic unsigned irqsave(void);\nstatic void irqrestore(unsigned flags);\n#ifndef RDCU_ATST_MODEL\n#pragma aux irqsave = \"pushf\" \"pop ax\" \"cli\" value [ax];\n#pragma aux irqrestore = \"push ax\" \"popf\" parm [ax];\n#endif\n\n/* Keep the timer service from seeing a half-published cursor. */\nstatic void publish(volatile unsigned long __far *p, unsigned long value)\n{\n    unsigned flags = irqsave();\n#ifdef RDCU_ATST_MODEL\n    model_store(p, value);\n#else\n    *p = value;\n#endif\n    irqrestore(flags);\n}\n\nstatic int close_stream(unsigned sid, int st, int reset, unsigned long *flags, unsigned long *pos)\n{\n    int close;\n    *flags = 0;\n    if (reset) {\n        /* Reset can clear the underrun and advance past discarded samples. */\n        int stopped;\n        *flags = whole(&ring->flags);\n        *pos = whole(&ring->pos);\n        stopped = ctl(sid, RDCU_AC_RESET, 0);\n        if (!st) st = stopped;\n    }\n    close = ctl(sid, RDCU_AC_CLOSE, 0);\n    *flags |= whole(&ring->flags);\n    if (!st && (*flags & RDCU_RF_GONE)) st = RDCU_E_NODEV;\n    if (!reset) *pos = whole(&ring->pos);\n    if (close) {\n        /* The host must see an invalid ring before DOS reclaims the process's block. */\n        publish(&ring->magic, 0);\n        close = ctl(sid, RDCU_AC_CLOSE, 0);\n    }\n    if (!close) _dos_freemem(ringseg);\n    return st ? st : close;\n}"
+    },
+    {
+      "dest": "src/dostools/rdcuatst.c",
+      "kind": "replace",
+      "source": "src/tools/audtest.c",
+      "reason": "Copy at most two pieces on wrap and publish the cursor once; bound waits on the device.",
+      "lines": [
+        587,
+        594
+      ],
+      "sha1": "39e43f28d988c7b1b4f24a25c7cff86d9eb212b7",
+      "text": "    unsigned long wr = ring->wr;\n    unsigned off = at_offset(wr);\n    unsigned k = MIN_U(n, AT_RINGDATA - off);\n    _fmemcpy(rdata() + off, p, k);\n    if (k < n) _fmemcpy(rdata(), p + k, n - k);\n    publish(&ring->wr, wr + n);"
+    },
+    {
+      "dest": "src/dostools/rdcuatst.c",
+      "kind": "replace",
+      "source": "src/tools/audtest.c",
+      "reason": "Copy at most two pieces on wrap and publish the cursor once; bound waits on the device.",
+      "lines": [
+        597,
+        597
+      ],
+      "sha1": "24fabc63224bf1abcd83977db1f4f184af371be9",
+      "text": "static unsigned ring_free(void)"
+    },
+    {
+      "dest": "src/dostools/rdcuatst.c",
+      "kind": "replace",
+      "source": "src/tools/audtest.c",
+      "reason": "Copy at most two pieces on wrap and publish the cursor once; bound waits on the device.",
+      "lines": [
+        599,
+        599
+      ],
+      "sha1": "99be0affd2ea51d1d4a39a3022d8ea4a940c8dd7",
+      "text": "    return AT_RINGDATA - at_used(ring->wr, whole(&ring->rd));"
+    },
+    {
+      "dest": "src/dostools/rdcuatst.c",
+      "kind": "replace",
+      "source": "src/tools/audtest.c",
+      "reason": "Copy at most two pieces on wrap and publish the cursor once; bound waits on the device.",
+      "lines": [
+        602,
+        602
+      ],
+      "sha1": "d13e0f89d3ac3ebda43a695838cc88677e59fdf5",
+      "text": "static int wait_drain(int *reset)"
+    },
+    {
+      "dest": "src/dostools/rdcuatst.c",
+      "kind": "replace",
+      "source": "src/tools/audtest.c",
+      "reason": "Copy at most two pieces on wrap and publish the cursor once; bound waits on the device. Apply the sound test corrections in design record 0035, section 13.7.",
+      "lines": [
+        604,
+        605
+      ],
+      "sha1": "9e9ceabe98a51fa644737f6aa42e2a98dafa946a",
+      "text": "    struct rc_ticks elapsed;\n    unsigned long pos = whole(&ring->pos);\n    rc_tick_start(&elapsed, ticks());\n    while (pos != ring->wr) {\n        unsigned long now, next;\n        if (whole(&ring->flags) & RDCU_RF_GONE) return RDCU_E_NODEV;"
+    },
+    {
+      "dest": "src/dostools/rdcuatst.c",
+      "kind": "replace",
+      "source": "src/tools/audtest.c",
+      "reason": "Request a reset when a key stops playback with data still queued (record 0035, section 13.7).",
+      "lines": [
+        606,
+        606
+      ],
+      "sha1": "1cb8762946b89b43820391e734951c1644f5676b",
+      "text": "        if (keyhit()) {\n            /* The caller samples the position before the reset discards queued data. */\n            *reset = 1;\n            return 0;\n        }"
+    },
+    {
+      "dest": "src/dostools/rdcuatst.c",
+      "kind": "insert",
+      "source": "src/tools/audtest.c",
+      "reason": "Copy at most two pieces on wrap and publish the cursor once; bound waits on the device. Apply the sound test corrections in design record 0035, section 13.7.",
+      "at": [
+        "after",
+        606
+      ],
+      "sha1": "1cb8762946b89b43820391e734951c1644f5676b",
+      "text": "        now = ticks();\n        next = whole(&ring->pos);\n        /* Give progress observed at the deadline a fresh interval. */\n        if (next != pos) rc_tick_start(&elapsed, now);\n        else if (rc_tick_past(&elapsed, now) >= STALL_TICKS) return RDCU_E_XFERTIMEOUT;\n        pos = next;"
+    },
+    {
+      "dest": "src/dostools/rdcuatst.c",
+      "kind": "insert",
+      "source": "src/tools/audtest.c",
+      "reason": "Copy at most two pieces on wrap and publish the cursor once; bound waits on the device.",
+      "at": [
+        "after",
+        607
+      ],
+      "sha1": "e266bf187351d458abacf0d6374d1c6659d82428",
+      "text": "    return 0;"
+    },
+    {
+      "dest": "src/dostools/rdcuatst.c",
+      "kind": "delete",
+      "source": "src/tools/audtest.c",
+      "reason": "Copy at most two pieces on wrap and publish the cursor once; bound waits on the device.",
+      "lines": [
+        609,
+        610
+      ],
+      "sha1": "d646c5404405308d23ce568ee2905c0b6a9b9042"
+    },
+    {
+      "dest": "src/dostools/rdcuatst.c",
+      "kind": "replace",
+      "source": "src/tools/audtest.c",
+      "reason": "Use the existing tone generator and the same playback loop as WAV, including prefill. Apply the sound test corrections in design record 0035, section 13.7. Return whether a started stream needs a reset on cancellation.",
+      "lines": [
+        619,
+        619
+      ],
+      "sha1": "a93968fe7a579e2ff20d02507edfd1ae64a5a70b",
+      "text": "static int playback(unsigned sid, FILE *f, struct auw_tone *tonegen, unsigned long len,\n                    unsigned align, int *reset)"
+    },
+    {
+      "dest": "src/dostools/rdcuatst.c",
+      "kind": "replace",
+      "source": "src/tools/audtest.c",
+      "reason": "Use the existing tone generator and the same playback loop as WAV, including prefill. Apply the sound test corrections in design record 0035, section 13.7. Check ring space after sampling the clock at the stall deadline.",
+      "lines": [
+        621,
+        634
+      ],
+      "sha1": "8fd3d9133b3d402023c7f9cce162a8fba5fb297f",
+      "text": "    static union { unsigned char bytes[4096]; short samples[2048]; } buf;\n    struct rc_ticks stalled;\n    int started = 0;\n    *reset = 0;\n    rc_tick_start(&stalled, ticks());\n    while (len) {\n        unsigned long now;\n        unsigned n;\n        if (whole(&ring->flags) & RDCU_RF_GONE) return RDCU_E_NODEV;\n        if (keyhit()) {\n            *reset = started;\n            return 0;\n        }\n        /* A frame freed on the deadline tick still counts as progress. */\n        now = ticks();\n        n = at_chunk(len, ring_free(), sizeof(buf.bytes), align);\n        if (!n) {\n            if (!started) {\n                int st = ctl(sid, RDCU_AC_START, 0);\n                if (st) return st;\n                started = 1;\n                rc_tick_start(&stalled, ticks());\n                continue;\n            }\n            if (rc_tick_past(&stalled, now) >= STALL_TICKS) return RDCU_E_XFERTIMEOUT;\n            continue;"
+    },
+    {
+      "dest": "src/dostools/rdcuatst.c",
+      "kind": "replace",
+      "source": "src/tools/audtest.c",
+      "reason": "Use the existing tone generator and the same playback loop as WAV, including prefill.",
+      "lines": [
+        636,
+        637
+      ],
+      "sha1": "65f91964e0f8116f8ac0dfd27ec816440c35e03d",
+      "text": "        if (f) {\n            if (fread(buf.bytes, 1, n, f) != n) return RDCU_E_IO;\n        } else {\n            auw_tone_fill(tonegen, buf.samples, n / align);\n        }\n        put(buf.bytes, n);\n        len -= n;\n        rc_tick_start(&stalled, ticks());"
+    },
+    {
+      "dest": "src/dostools/rdcuatst.c",
+      "kind": "replace",
+      "source": "src/tools/audtest.c",
+      "reason": "Use the existing tone generator and the same playback loop as WAV, including prefill.",
+      "lines": [
+        639,
+        641
+      ],
+      "sha1": "25c79a7fa64bb7dbcd2d9ba515f7c0a03129a704",
+      "text": "    if (!started && ring->wr) {\n        int st = ctl(sid, RDCU_AC_START, 0);\n        if (st) return st;\n    }\n    return wait_drain(reset);"
+    },
+    {
+      "dest": "src/dostools/rdcuatst.c",
+      "kind": "replace",
+      "source": "src/tools/audtest.c",
+      "reason": "Use the existing tone generator and the same playback loop as WAV, including prefill. Apply the sound test corrections in design record 0035, section 13.7. Reset a cancelled tone while closing its stream.",
+      "lines": [
+        644,
+        644
+      ],
+      "sha1": "9875df0d39a066d24764008b32af8206a57ff416",
+      "text": "static int tone(int dev, unsigned long rate, unsigned hz, unsigned secs)\n{\n    struct auw_tone gen;\n    unsigned long flags, pos;\n    unsigned sid;\n    int reset, st = open_stream(dev, 0, rate, 16, 2, &sid);\n    if (st) return error(\"open\", st);\n    printf(\"Playing %u Hz on device %d (%lu Hz 16-bit stereo, %u s), any key stops.\\n\", hz, dev, rate, secs);\n    auw_tone_init(&gen, rate, hz, 2);\n    st = playback(sid, NULL, &gen, rate * secs * 4UL, 4, &reset);\n    st = close_stream(sid, st, reset, &flags, &pos);\n    if (flags & RDCU_RF_UNDERRUN) printf(\"(underrun reported)\\n\");\n    return st ? error(\"tone\", st) : 0;\n}"
+    },
+    {
+      "dest": "src/dostools/rdcuatst.c",
+      "kind": "replace",
+      "source": "src/tools/audtest.c",
+      "reason": "Use the PCM reader and shared playback path; close on truncation and driver errors.",
+      "lines": [
+        678,
+        678
+      ],
+      "sha1": "a13c05ec8a59ae8c425b29a0167ec65d3c73825e",
+      "text": "static int play(int dev, const char *name)"
+    },
+    {
+      "dest": "src/dostools/rdcuatst.c",
+      "kind": "replace",
+      "source": "src/tools/audtest.c",
+      "reason": "Use the PCM reader and shared playback path; close on truncation and driver errors.",
+      "lines": [
+        680,
+        682
+      ],
+      "sha1": "2de211790e612b3a2f6ee3cec32302f5cc731294",
+      "text": "    struct auw_fmt fm;\n    unsigned long len, flags, pos;"
+    },
+    {
+      "dest": "src/dostools/rdcuatst.c",
+      "kind": "replace",
+      "source": "src/tools/audtest.c",
+      "reason": "Use the PCM reader and shared playback path; close on truncation and driver errors. Apply the sound test corrections in design record 0035, section 13.7. Keep whether playback needs a reset when it closes.",
+      "lines": [
+        684,
+        688
+      ],
+      "sha1": "30b682eb49170cfc8b2bcb6e472a3557140e3d32",
+      "text": "    unsigned sid;\n    int reset, st;\n    if (!f) return error(name, RDCU_E_IO);\n    st = auw_open(f, &fm, &len);\n    if (st || len % fm.align) {\n        fclose(f);\n        printf(\"RDCUATST: %s: %s\\n\", name, at_wav_error(st));\n        return 1;"
+    },
+    {
+      "dest": "src/dostools/rdcuatst.c",
+      "kind": "replace",
+      "source": "src/tools/audtest.c",
+      "reason": "Use the PCM reader and shared playback path; close on truncation and driver errors.",
+      "lines": [
+        690,
+        693
+      ],
+      "sha1": "c93a95e61aa8005336560ffa2daabb5389e5bede",
+      "text": "    st = open_stream(dev, 0, fm.rate, fm.bits, fm.ch, &sid);\n    if (st) {\n        fclose(f);\n        return error(\"open\", st);"
+    },
+    {
+      "dest": "src/dostools/rdcuatst.c",
+      "kind": "replace",
+      "source": "src/tools/audtest.c",
+      "reason": "Use the PCM reader and shared playback path; close on truncation and driver errors. Apply the sound test corrections in design record 0035, section 13.7. Close the stream with its cancellation state before reporting bytes played.",
+      "lines": [
+        695,
+        715
+      ],
+      "sha1": "edc8c2d5dcf21d851e65a91a84cc29a10e3052e5",
+      "text": "    printf(\"%s: %lu Hz, %u bit, %u channel(s), %lu bytes. Any key stops.\\n\",\n           name, fm.rate, fm.bits, fm.ch, len);\n    st = playback(sid, f, NULL, len, fm.align, &reset);\n    st = close_stream(sid, st, reset, &flags, &pos);\n    if (fclose(f) && !st) st = RDCU_E_IO;\n    printf(\"played %lu bytes%s\\n\", pos, (flags & RDCU_RF_UNDERRUN) ? \" (underruns)\" : \"\");\n    return st ? error(\"playback\", st) : 0;"
+    },
+    {
+      "dest": "src/dostools/rdcuatst.c",
+      "kind": "replace",
+      "source": "src/tools/audtest.c",
+      "reason": "Reserve and verify a sibling WAV before replacing the destination. Design record 0035, sections 13.6 and 13.7. Keep both WAVs on failed publication and rollback. Count confirmed frames in the capture loop.",
+      "lines": [
+        738,
+        738
+      ],
+      "sha1": "d0898937141f764213c3020b2226b48fec79ee5b",
+      "text": "/* An inaccessible or non-file path cannot be treated as a vacant name. */\nstatic int vol_exists(const char *path)\n{\n    struct stat info;\n    if (!stat(path, &info)) return S_ISREG(info.st_mode) ? 1 : -1;\n    return errno == ENOENT ? 0 : -1;\n}\n\n/* Reserve a sibling name before opening it for stdio. The paired backup\n   name lets DOS hold the old recording while the final rename is attempted. */\nstatic FILE *record_stage(const char *name, char *stage, char *backup)\n{\n    const char *base = name + strlen(name);\n    unsigned dir, i;\n    int handle;\n    FILE *f;\n    if (base - name >= _MAX_PATH) return NULL;\n    while (base != name && !strchr(\"\\\\/:\", base[-1])) base--;\n    dir = (unsigned)(base - name);\n    if (dir + sizeof(\"RDCU0000.TMP\") > _MAX_PATH) return NULL;\n    memcpy(stage, name, dir);\n    memcpy(backup, name, dir);\n    for (i = 0; i < 256; i++) {\n        sprintf(stage + dir, \"RDCU%04X.TMP\", i);\n        sprintf(backup + dir, \"RDCU%04X.BAK\", i);\n        if (!strnicmp(base, stage + dir, sizeof(\"RDCU0000.TMP\") - 1) ||\n            !strnicmp(base, backup + dir, sizeof(\"RDCU0000.BAK\") - 1) ||\n            vol_exists(backup) != 0) continue;\n        if (!_dos_creatnew(stage, _A_NORMAL, &handle)) {\n            f = _dos_close(handle) ? NULL : fopen(stage, \"wb\");\n            if (!f) remove(stage);\n            return f;\n        }\n        if (vol_exists(stage) == 0) break;\n    }\n    return NULL;\n}\n\nstatic int publish_recording(const char *name, const char *stage, const char *backup)\n{\n    int old = vol_exists(name);\n    if (old >= 0 && (!old || (vol_exists(backup) == 0 && !rename(name, backup)))) {\n        if (!rename(stage, name)) {\n            if (old && remove(backup)) error(backup, RDCU_E_IO);\n            return 0;\n        }\n        if (old && rename(backup, name)) {\n            printf(\"RDCUATST: previous recording kept in %s\\n\", backup);\n            printf(\"RDCUATST: new recording kept in %s\\n\", stage);\n            return RDCU_E_IO;\n        }\n    }\n    remove(stage);\n    return RDCU_E_IO;\n}\n\nstatic int wav_header(FILE *f, unsigned long rate, unsigned long len)\n{\n    unsigned char h[AUW_HEADER];\n    return auw_header(h, rate, 16, 2, len) || fseek(f, 0, SEEK_SET) ||\n           fwrite(h, 1, sizeof(h), f) != sizeof(h);\n}\n\nstatic int verify_recording(const char *path, unsigned long rate, unsigned long len)\n{\n    unsigned char expected[AUW_HEADER], actual[AUW_HEADER];\n    FILE *f;\n    int bad;\n    if (auw_header(expected, rate, 16, 2, len)) return RDCU_E_IO;\n    f = fopen(path, \"rb\");\n    if (!f) return RDCU_E_IO;\n    bad = fread(actual, 1, sizeof(actual), f) != sizeof(actual) ||\n          memcmp(expected, actual, sizeof(actual)) ||\n          fseek(f, 0, SEEK_END) || ftell(f) != (long)(AUW_HEADER + len);\n    if (fclose(f)) bad = 1;\n    return bad ? RDCU_E_IO : 0;\n}\n\nstatic void get(unsigned char *buf, unsigned long rd, unsigned n)\n{\n    unsigned off = at_offset(rd);\n    unsigned k = MIN_U(n, AT_RINGDATA - off);\n    _fmemcpy(buf, rdata() + off, k);\n    if (k < n) _fmemcpy(buf + k, rdata(), n - k);\n    publish(&ring->rd, rd + n);\n}\n\nstatic int record_frames(FILE *f, unsigned long want, unsigned long *got)\n{\n    static unsigned char buf[4096];\n    struct rc_ticks stalled;\n    rc_tick_start(&stalled, ticks());\n    while (*got < want && !keyhit()) {\n        unsigned long now, rd = ring->rd;\n        unsigned n;\n        if (whole(&ring->flags) & RDCU_RF_GONE) return RDCU_E_NODEV;\n        /* A frame received on the deadline tick still counts as progress. */\n        now = ticks();\n        n = at_chunk(want - *got, at_used(whole(&ring->wr), rd), sizeof(buf), 4);\n        if (!n) {\n            if (rc_tick_past(&stalled, now) >= STALL_TICKS) return RDCU_E_XFERTIMEOUT;\n            continue;\n        }\n        get(buf, rd, n);\n        if (fwrite(buf, 1, n, f) != n || fflush(f) || ferror(f)) return RDCU_E_IO;\n        *got += n;\n        rc_tick_start(&stalled, ticks());\n    }\n    return 0;\n}\n\nstatic int record(int dev, const char *name, unsigned secs, unsigned long rate)"
+    },
+    {
+      "dest": "src/dostools/rdcuatst.c",
+      "kind": "replace",
+      "source": "src/tools/audtest.c",
+      "reason": "Open a sibling stage after requesting the start. Design record 0035, sections 13.6 and 13.7.",
+      "lines": [
+        740,
+        746
+      ],
+      "sha1": "6f5cbf4fb473b36664e3e58426b834dc6728c94f",
+      "text": "    char stage[_MAX_PATH], backup[_MAX_PATH];\n    unsigned long want = rate * 4UL * secs, got = 0, flags, pos;\n    FILE *f;\n    unsigned sid;\n    int st = open_stream(dev, 1, rate, 16, 2, &sid);\n    if (st) return error(\"open\", st);\n    /* START may succeed before the engine can deliver any frames. */\n    st = ctl(sid, RDCU_AC_START, 0);\n    if (st) {\n        st = close_stream(sid, st, 0, &flags, &pos);\n        return error(\"recording\", st);\n    }\n    f = record_stage(name, stage, backup);\n    if (!f) {\n        close_stream(sid, 0, 0, &flags, &pos);\n        return error(name, RDCU_E_IO);\n    }"
+    },
+    {
+      "dest": "src/dostools/rdcuatst.c",
+      "kind": "replace",
+      "source": "src/tools/audtest.c",
+      "reason": "Use the capture loop, which checks available frames after sampling the clock and counts them after flushing. Design record 0035, sections 13.6 and 13.7.",
+      "lines": [
+        748,
+        770
+      ],
+      "sha1": "83410a18e05f805c2e25f82ae51e97da12251cbf",
+      "text": "    st = wav_header(f, rate, 0) ? RDCU_E_IO : 0;\n    if (!st) st = record_frames(f, want, &got);"
+    },
+    {
+      "dest": "src/dostools/rdcuatst.c",
+      "kind": "replace",
+      "source": "src/tools/audtest.c",
+      "reason": "Close the stream, finalize and verify the staged WAV, then publish it on success. Design record 0035, sections 13.6 and 13.7.",
+      "lines": [
+        771,
+        774
+      ],
+      "sha1": "1162e6a2939f96a97e1efb3a228ddc65d587a970",
+      "text": "    st = close_stream(sid, st, 0, &flags, &pos);\n    if (!st && got && (wav_header(f, rate, got) || fflush(f) || ferror(f))) st = RDCU_E_IO;\n    if (fclose(f) && !st) st = RDCU_E_IO;\n    if (!st && got) st = verify_recording(stage, rate, got);\n    if (!st && got) st = publish_recording(name, stage, backup);\n    else remove(stage);\n    printf(\"%lu bytes recorded%s\\n\", st ? 0UL : got, (flags & RDCU_RF_OVERRUN) ? \" (overruns)\" : \"\");\n    return st ? error(\"recording\", st) : 0;"
+    },
+    {
+      "dest": "src/dostools/rdcuatst.c",
+      "kind": "insert",
+      "source": "src/tools/audtest.c",
+      "reason": "Keep WINUSB's MIDI sequence and send note cleanup even after a failed message. Apply the sound test corrections in design record 0035, section 13.7. Keep the MIDI channels used by the test.",
+      "at": [
+        "after",
+        779
+      ],
+      "sha1": "8787a60c8892b3c275382d231d026345e634e7ed",
+      "text": "static int midi_status;\nstatic unsigned midi_channels;"
+    },
+    {
+      "dest": "src/dostools/rdcuatst.c",
+      "kind": "replace",
+      "source": "src/tools/audtest.c",
+      "reason": "Keep WINUSB's MIDI sequence and send note cleanup even after a failed message. Apply the sound test corrections in design record 0035, section 13.7. Track each MIDI channel used, including a message that may have failed partway.",
+      "lines": [
+        783,
+        785
+      ],
+      "sha1": "ccbdaae2ee7e6bfa719225226b285f6c8ef05311",
+      "text": "    if (!midi_status) {\n        midi_channels |= 1U << (a & 15);\n        midi_status = call_api(RDCU_FN_AUD_MIDI, (unsigned long)mdev, at_midi(a, b, c), 0, NULL, 0);\n    }"
+    },
+    {
+      "dest": "src/dostools/rdcuatst.c",
+      "kind": "replace",
+      "source": "src/tools/audtest.c",
+      "reason": "Keep WINUSB's MIDI sequence and send note cleanup even after a failed message.",
+      "lines": [
+        790,
+        791
+      ],
+      "sha1": "8ebfdcebcc9b87b470f099c8aa3ecdc9f8c51947",
+      "text": "    struct rc_ticks elapsed;\n    rc_tick_start(&elapsed, ticks());\n    while (rc_tick_past(&elapsed, ticks()) < n)\n        ;"
+    },
+    {
+      "dest": "src/dostools/rdcuatst.c",
+      "kind": "replace",
+      "source": "src/tools/audtest.c",
+      "reason": "Keep WINUSB's MIDI sequence and send note cleanup even after a failed message.",
+      "lines": [
+        794,
+        794
+      ],
+      "sha1": "540b176c46e1a5bc141a0aec4e37676447615f85",
+      "text": "static int miditest(int dev)"
+    },
+    {
+      "dest": "src/dostools/rdcuatst.c",
+      "kind": "insert",
+      "source": "src/tools/audtest.c",
+      "reason": "Keep WINUSB's MIDI sequence and send note cleanup even after a failed message. Apply the sound test corrections in design record 0035, section 13.7. Start each MIDI test with no channels used.",
+      "at": [
+        "after",
+        799
+      ],
+      "sha1": "4399e993b98057df8e6dc5ed74c31b7a278bc660",
+      "text": "    midi_status = 0;\n    midi_channels = 0;"
+    },
+    {
+      "dest": "src/dostools/rdcuatst.c",
+      "kind": "insert",
+      "source": "src/tools/audtest.c",
+      "reason": "Keep WINUSB's MIDI sequence and send note cleanup even after a failed message.",
+      "at": [
+        "after",
+        805
+      ],
+      "sha1": "e1d0394156edcbd04b183f61e524db7a7fa0f350",
+      "text": "            if (midi_status) goto out;"
+    },
+    {
+      "dest": "src/dostools/rdcuatst.c",
+      "kind": "replace",
+      "source": "src/tools/audtest.c",
+      "reason": "Keep WINUSB's MIDI sequence and send note cleanup even after a failed message.",
+      "lines": [
+        808,
+        808
+      ],
+      "sha1": "0c25d36fee59729faf1c1ecded111a56662d403a",
+      "text": "            if (midi_status || keyhit()) goto out;"
+    },
+    {
+      "dest": "src/dostools/rdcuatst.c",
+      "kind": "insert",
+      "source": "src/tools/audtest.c",
+      "reason": "Check for cancellation immediately after the first drum Note On (record 0035, section 13.7).",
+      "at": [
+        "after",
+        818
+      ],
+      "sha1": "1e12ff8e82a871f2d84a82e3253f71b956edce30",
+      "text": "            if (midi_status || keyhit()) goto out;"
+    },
+    {
+      "dest": "src/dostools/rdcuatst.c",
+      "kind": "insert",
+      "source": "src/tools/audtest.c",
+      "reason": "Keep WINUSB's MIDI sequence and send note cleanup even after a failed message.",
+      "at": [
+        "after",
+        819
+      ],
+      "sha1": "bdfd2ffbd1e8d113938b0922acef41a40f2e15c8",
+      "text": "            if (midi_status) goto out;"
+    },
+    {
+      "dest": "src/dostools/rdcuatst.c",
+      "kind": "replace",
+      "source": "src/tools/audtest.c",
+      "reason": "Keep WINUSB's MIDI sequence and send note cleanup even after a failed message. Poll for cancellation during the final drum hit (record 0035, section 13.7).",
+      "lines": [
+        828,
+        828
+      ],
+      "sha1": "24403d9cd8728729a634e9743d995103f37269da",
+      "text": "    if (!midi_status) {\n        struct rc_ticks elapsed;\n        rc_tick_start(&elapsed, ticks());\n        /* A key cuts the final drum hit short by falling through to All Sound Off. */\n        while (rc_tick_past(&elapsed, ticks()) < 30 && !keyhit())\n            ;\n    }"
+    },
+    {
+      "dest": "src/dostools/rdcuatst.c",
+      "kind": "replace",
+      "source": "src/tools/audtest.c",
+      "reason": "Keep WINUSB's MIDI sequence and send note cleanup even after a failed message. Apply the sound test corrections in design record 0035, section 13.7. Use All Sound Off on the channels used so percussion stops on exit.",
+      "lines": [
+        830,
+        830
+      ],
+      "sha1": "5b61df6bbc8612abad26ae5300e28a3f3e8473ea",
+      "text": "    for (i = 0; i < 16; i++) {\n        int st;\n        if (!(midi_channels & (1U << i))) continue;\n        /* Soft release skips percussion in the synthesizer. */\n        st = call_api(RDCU_FN_AUD_MIDI, dev, at_midi((unsigned char)(0xB0 + i), 120, 0), 0, NULL, 0);\n        if (!midi_status) midi_status = st;\n    }\n    return midi_status ? error(\"MIDI\", midi_status) : 0;"
+    },
+    {
+      "dest": "src/dostools/rdcuatst.c",
+      "kind": "insert",
+      "source": "src/tools/audtest.c",
+      "reason": "Track pedals and complete positive-velocity Note Ons across reads, clearing running status and partial messages on System Reset as the synthesizer does. Retry busy controls in rounds, then busy Note Off messages, reserving two ticks for input close under the limit of design record 0035, section 13.6.",
+      "at": [
+        "before",
+        833
+      ],
+      "sha1": "7dd170d94f1159c9181db35a67ba400b0af8430a",
+      "text": "struct echo_notes {\n    unsigned channels, sustain;\n    unsigned char status, pending, first;\n    unsigned char started[16][16];\n};\n\nstatic void echo_track(struct echo_notes *notes, const unsigned char *b, unsigned n, int sent)\n{\n    unsigned i;\n    for (i = 0; i < n; i++) {\n        unsigned char byte = b[i];\n        /* Other realtime bytes leave the message intact. The synth clears it on FFh. */\n        if (byte >= 0xF8 && byte != 0xFF) continue;\n        if (byte & 0x80) {\n            notes->status = byte == 0xFF ? 0 : byte;\n            notes->pending = 0;\n            if (byte == 0xFF && sent) {\n                /* A confirmed reset has already released the synth's notes and pedals. */\n                notes->channels = notes->sustain = 0;\n                memset(notes->started, 0, sizeof(notes->started));\n            }\n        } else {\n            unsigned kind = notes->status & 0xF0;\n            unsigned ch = notes->status & 15;\n            unsigned channel = 1U << ch;\n            if (kind != 0x90 && kind != 0xB0) continue;\n            if (!notes->pending) notes->first = byte;\n            else if (kind == 0x90 && byte) {\n                notes->channels |= channel;\n                notes->started[ch][notes->first / 8] |= 1U << (notes->first % 8);\n            } else if (kind == 0xB0 && (notes->first == 64 || notes->first == 121)) {\n                if (notes->first == 64 && byte >= 64) notes->sustain |= channel;\n                else if (sent) notes->sustain &= ~channel;\n            }\n            notes->pending ^= 1;\n        }\n    }\n}\n\n#define ECHO_STOP_TICKS 18U\n/* Leave time for the first input close and a retry on the next tick. */\n#define ECHO_OUTPUT_TICKS (ECHO_STOP_TICKS - 2U)\n\n/* The usual call waits on BUSY per message, which could spend the entire cleanup\n   on the first channel. The caller owns the one deadline here. */\nstatic int echo_once(unsigned fn, unsigned dev, unsigned long arg)\n{\n    memset(&req, 0, sizeof(req));\n    req.fn = fn;\n    req.arg0 = dev;\n    req.arg1 = arg;\n    return (int)(call_intr(&req, NULL) & 0xFFFFU);\n}\n\nstatic void echo_wait(const struct rc_ticks *limit)\n{\n    /* Wait from the tick already checked so a rollover cannot add another wait. */\n    while (ticks() == limit->last)\n        ;\n}\n\nstatic int echo_stop(const struct echo_notes *notes, struct rc_ticks *limit, int st)\n{\n    /* All Sound Off is needed because Note Off skips percussion voices. */\n    static const unsigned char controls[] = { 64, 120 };\n    unsigned owed[2];\n    int group, i, note, stop;\n\n    owed[0] = notes->sustain;\n    owed[1] = notes->channels;\n    while (owed[0] || owed[1]) {\n        for (group = 0; group < 2; group++) {\n            for (i = 0; i < 16; i++) {\n                unsigned channel = 1U << i;\n                if (!(owed[group] & channel)) continue;\n                if (rc_tick_past(limit, ticks()) >= ECHO_OUTPUT_TICKS)\n                    return st ? st : RDCU_E_BUSY;\n                stop = echo_once(RDCU_FN_AUD_MIDI, 0xFF,\n                                 at_midi((unsigned char)(0xB0 + i), controls[group], 0));\n                if (stop == RDCU_E_BUSY) continue;\n                owed[group] &= ~channel;\n                if (stop && (!st || st == RDCU_E_BUSY)) st = stop;\n            }\n        }\n        if (owed[0] || owed[1]) echo_wait(limit);\n    }\n    for (i = 0; i < 16; i++) {\n        if (!(notes->channels & (1U << i))) continue;\n        for (note = 0; note < 128; note++) {\n            if (!(notes->started[i][note / 8] & (1U << (note % 8)))) continue;\n            for (;;) {\n                if (rc_tick_past(limit, ticks()) >= ECHO_OUTPUT_TICKS)\n                    return st ? st : RDCU_E_BUSY;\n                stop = echo_once(RDCU_FN_AUD_MIDI, 0xFF,\n                                 at_midi((unsigned char)(0x80 + i), (unsigned char)note, 0));\n                if (stop != RDCU_E_BUSY) {\n                    if (stop && (!st || st == RDCU_E_BUSY)) st = stop;\n                    break;\n                }\n                echo_wait(limit);\n            }\n        }\n    }\n    return st;\n}"
+    },
+    {
+      "dest": "src/dostools/rdcuatst.c",
+      "kind": "replace",
+      "source": "src/tools/audtest.c",
+      "reason": "Keep the MIDI byte display and echo, validate reply length and close after the final read. Includes the follow-up changes in design record 0035, section 13.6.",
+      "lines": [
+        835,
+        835
+      ],
+      "sha1": "d08c520c0675e90c0a40c7a48e65c020add1a4bd",
+      "text": "static int midiin(int dev, unsigned secs, int echo)"
+    },
+    {
+      "dest": "src/dostools/rdcuatst.c",
+      "kind": "replace",
+      "source": "src/tools/audtest.c",
+      "reason": "Keep the MIDI byte display and echo, validate reply length and close after the final read. Includes the follow-up changes in design record 0035, section 13.6. Apply the sound test corrections in design record 0035, section 13.7.",
+      "lines": [
+        838,
+        844
+      ],
+      "sha1": "fa4375889d15fb6ec34bec8c3268b17595bd1d66",
+      "text": "    struct rc_ticks elapsed;\n    struct echo_notes notes = { 0 };\n    unsigned long n = 0;\n    int st, close, i, col = 0;\n    st = call_api(RDCU_FN_AUD_MIDIIN, (unsigned long)dev, 1, 0, NULL, 0);\n    if (st) return error(\"MIDI in\", st);\n    printf(\"MIDI input of device %d for %u s:\\n\", dev, secs);\n    rc_tick_start(&elapsed, ticks());\n    while (rc_tick_past(&elapsed, ticks()) < (unsigned long)secs * 182UL / 10UL && !keyhit()) {\n        unsigned len;\n        st = call_api(RDCU_FN_AUD_MIDIIN, (unsigned long)dev, 0, 0, b, sizeof(b));"
+    },
+    {
+      "dest": "src/dostools/rdcuatst.c",
+      "kind": "replace",
+      "source": "src/tools/audtest.c",
+      "reason": "Keep the MIDI byte display and echo, validate reply length and close after the final read. Includes the follow-up changes in design record 0035, section 13.6.",
+      "lines": [
+        846,
+        847
+      ],
+      "sha1": "e8eb03a2e10a510bf525312d547436b8fc086c8a",
+      "text": "        if (req.retlen > sizeof(b)) {\n            st = RDCU_E_IO;\n            break;\n        }\n        len = (unsigned)req.retlen;\n        for (i = 0; i < (int)len; i++) {\n            if (((b[i] & 0x80) || col == 16) && col) {"
+    },
+    {
+      "dest": "src/dostools/rdcuatst.c",
+      "kind": "replace",
+      "source": "src/tools/audtest.c",
+      "reason": "Keep the MIDI byte display and echo, validate reply length and close after the final read. Includes the follow-up changes in design record 0035, section 13.6.",
+      "lines": [
+        854,
+        855
+      ],
+      "sha1": "7782ac1fd3261d852954205ba62e2df46702716f",
+      "text": "        n += len;\n        if (echo && len) {\n            st = call_api(RDCU_FN_AUD_MIDI, 0xFF, 0, 0, b, len);\n            /* A failed call may have sent a prefix, including a pedal down or Note On. */\n            echo_track(&notes, b, len, !st);\n            if (st) break;\n        }\n        if (!len) tick_wait(NULL);"
+    },
+    {
+      "dest": "src/dostools/rdcuatst.c",
+      "kind": "replace",
+      "source": "src/tools/audtest.c",
+      "reason": "Clean up MIDI echo and close input under the shared deadline in design record 0035, section 13.6.",
+      "lines": [
+        857,
+        857
+      ],
+      "sha1": "0c4ed70f6caeb33e7283e3d7b2ab0a828eef6f3b",
+      "text": "    if (echo) {\n        rc_tick_start(&elapsed, ticks());\n        st = echo_stop(&notes, &elapsed, st);\n        /* A tick that passes during the close is enough to retry. */\n        rc_tick_past(&elapsed, ticks());\n        close = echo_once(RDCU_FN_AUD_MIDIIN, dev, 2);\n        while (close == RDCU_E_BUSY && elapsed.n < ECHO_STOP_TICKS) {\n            echo_wait(&elapsed);\n            if (rc_tick_past(&elapsed, ticks()) >= ECHO_STOP_TICKS) break;\n            close = echo_once(RDCU_FN_AUD_MIDIIN, dev, 2);\n        }\n    } else {\n        close = call_api(RDCU_FN_AUD_MIDIIN, (unsigned long)dev, 2, 0, NULL, 0);\n    }"
+    },
+    {
+      "dest": "src/dostools/rdcuatst.c",
+      "kind": "insert",
+      "source": "src/tools/audtest.c",
+      "reason": "Report the first MIDI input or echo cleanup error other than busy, including one from input close (design record 0035, section 13.6).",
+      "at": [
+        "after",
+        858
+      ],
+      "sha1": "29aa6c1548a4e61dc0b2dc91835edd01a18c3cba",
+      "text": "    /* A close error takes precedence over busy left by echo or its cleanup. */\n    if (echo && st == RDCU_E_BUSY && close && close != RDCU_E_BUSY) st = 0;\n    if (st) return error(\"MIDI in\", st);\n    return close ? error(\"MIDI in close\", close) : 0;"
+    },
+    {
+      "dest": "src/dostools/rdcuatc.c",
+      "kind": "replace",
+      "source": "src/tools/audtest.c",
+      "reason": "The mixer names are shared with the DOS-independent parser.",
+      "lines": [
+        863,
+        863
+      ],
+      "sha1": "d58e03adb371a0d10b7443c6d714f7508a14c4d8",
+      "text": "const char *const at_mxname[] = { \"master\", \"wave\", \"synth\", \"input\", \"cd\", \"line\" };"
+    },
+    {
+      "dest": "src/dostools/rdcuatst.c",
+      "kind": "replace",
+      "source": "src/tools/audtest.c",
+      "reason": "Report mixer read failures and show the source along with the six volumes.",
+      "lines": [
+        865,
+        865
+      ],
+      "sha1": "1f7ba98bec3a677187c6d6956c5b911eeab5a428",
+      "text": "static int mixer_show(int dev)"
+    },
+    {
+      "dest": "src/dostools/rdcuatst.c",
+      "kind": "replace",
+      "source": "src/tools/audtest.c",
+      "reason": "Report mixer read failures and show the source along with the six volumes.",
+      "lines": [
+        867,
+        868
+      ],
+      "sha1": "eca9bad18475741a7b9ef56013d7e5e4f49586ec",
+      "text": "    int i, st, shown = 0, first = 0;\n    char src[40];\n    for (i = 0; i < RDCU_MX_COUNT; i++) {"
+    },
+    {
+      "dest": "src/dostools/rdcuatst.c",
+      "kind": "replace",
+      "source": "src/tools/audtest.c",
+      "reason": "Report mixer read failures and show the source along with the six volumes.",
+      "lines": [
+        870,
+        870
+      ],
+      "sha1": "7afa079987d5cd0677a915386b62934667e07317",
+      "text": "        st = call_api(RDCU_FN_AUD_MIX, (unsigned long)dev, (unsigned long)i, 0, NULL, 0);\n        if (st) {\n            if (!first) first = st;\n            continue;\n        }"
+    },
+    {
+      "dest": "src/dostools/rdcuatst.c",
+      "kind": "replace",
+      "source": "src/tools/audtest.c",
+      "reason": "Report mixer read failures and show the source along with the six volumes.",
+      "lines": [
+        872,
+        873
+      ],
+      "sha1": "ffea595c9d333b09e16c5520afe0e682fe8d32c9",
+      "text": "        printf(\"  %-7s %3lu%% / %3lu%%\\n\", at_mxname[i], at_percent((unsigned)(v & 0xFFFF)),\n               at_percent((unsigned)(v >> 16)));\n        shown = 1;"
+    },
+    {
+      "dest": "src/dostools/rdcuatst.c",
+      "kind": "insert",
+      "source": "src/tools/audtest.c",
+      "reason": "Report mixer read failures and show the source along with the six volumes. Show the device mute control from design record 0035.",
+      "at": [
+        "after",
+        874
+      ],
+      "sha1": "e266bf187351d458abacf0d6374d1c6659d82428",
+      "text": "    st = call_api(RDCU_FN_AUD_MIX, dev, RDCU_MX_SRC, 0, NULL, 0);\n    if (!st) {\n        at_srcnames((unsigned)req.retlen, src);\n        printf(\"  source  %s\\n\", src);\n        shown = 1;\n    }\n    st = call_api(RDCU_FN_AUD_MIX, dev, RDCU_MX_MUTE, 0, NULL, 0);\n    if (!st) {\n        printf(\"  mute    %s\\n\", req.retlen ? \"on\" : \"off\");\n        shown = 1;\n    }\n    return shown ? 0 : error(\"mixer\", first ? first : st);"
+    },
+    {
+      "dest": "src/dostools/rdcuatst.c",
+      "kind": "replace",
+      "source": "src/tools/audtest.c",
+      "reason": "Save the driver's records through rdcuacfg beside the reported path (question 967). Includes the follow-up changes in design record 0035, section 13.6.",
+      "lines": [
+        877,
+        879
+      ],
+      "sha1": "899a0e3661a8c9d57d213ba5c290e630e43e066a",
+      "text": "/* RDCUATST uses its own file beside the driver's settings (question 967). */\nstatic int mixer_path(char *path, unsigned size)"
+    },
+    {
+      "dest": "src/dostools/rdcuatst.c",
+      "kind": "replace",
+      "source": "src/tools/audtest.c",
+      "reason": "Save the driver's records through rdcuacfg beside the reported path (question 967). Includes the follow-up changes in design record 0035, section 13.6.",
+      "lines": [
+        881,
+        900
+      ],
+      "sha1": "41bc32a3d2787aa409cc21ce5ee17eba3eba00b9",
+      "text": "    char dir[128];\n    int st;\n    memset(dir, 0, sizeof(dir));\n    st = call_api(RDCU_FN_AUD_VOLS, RDCU_VOLS_PATH, 0, 0, dir, sizeof(dir));\n    if (st) return st;\n    if (!memchr(dir, 0, sizeof(dir))) return RDCU_E_IO;\n    if (!*dir) {\n        *path = 0;\n        return 0;\n    }\n    at_directory(dir);\n    return auc_path(path, size, dir) ? RDCU_E_SMALL : 0;"
+    },
+    {
+      "dest": "src/dostools/rdcuatst.c",
+      "kind": "insert",
+      "source": "src/tools/audtest.c",
+      "reason": "Save and restore the driver's records through rdcuacfg beside the reported path (question 967). Keep the previous settings until publication, and stop if a stage or backup is already there. Design record 0035, sections 13.6 to 13.8. Report the backup path's error unless it names a regular file or is vacant.",
+      "at": [
+        "after",
+        902
+      ],
+      "sha1": "da39a3ee5e6b4b0d3255bfef95601890afd80709",
+      "text": "static int restore_vols(void)\n{\n    static struct auc_vol in[AUC_MAX];\n    static struct rdcu_volrec recs[RDCU_VOLS_MAX];\n    char path[128];\n    int i, n, j, st = mixer_path(path, sizeof(path));\n    if (st) return error(\"mixer settings path\", st);\n    if (!*path) return 0;\n    st = auc_read(path, in, AUC_MAX, &n);\n    if (st == AUC_ENOENT) return 0;\n    if (st) return error(\"mixer settings\", RDCU_E_IO);\n    if (!n) return 0;\n    for (i = 0; i < n; i++) {\n        recs[i].key = in[i].key;\n        for (j = 0; j < AUC_VOLS; j++) recs[i].vol[j] = in[i].vol[j];\n        recs[i].insrc = in[i].src;\n        recs[i].mute = in[i].mute;\n    }\n    st = call_api(RDCU_FN_AUD_VOLS, RDCU_VOLS_SET, 0, 0, recs, n * sizeof(recs[0]));\n    return st ? error(\"mixer settings\", st) : 0;\n}\n\nstatic int replace_vols(const char *path, const struct auc_vol *out, unsigned n)\n{\n    char stage[128], backup[128];\n    const char *kept = NULL;\n    int had_old, handle, backup_state;\n    strcpy(stage, path);\n    at_directory(stage);\n    strcpy(backup, stage);\n    strcat(stage, \"RDCUAUD.TMP\");\n    strcat(backup, \"RDCUAUD.BAK\");\n\n    /* The live file cannot tell us whether a backup still needs recovery. */\n    backup_state = vol_exists(backup);\n    if (backup_state < 0) return error(backup, RDCU_E_IO);\n    if (backup_state) {\n        kept = backup;\n        goto previous;\n    }\n    /* Reserve the stage before touching either settings file. */\n    if (_dos_creatnew(stage, _A_NORMAL, &handle)) return error(stage, RDCU_E_IO);\n    if (_dos_close(handle)) goto failed;\n    had_old = vol_exists(path);\n    if (had_old < 0) goto failed;\n    if (had_old) kept = path;\n    if (auc_write(stage, out, n)) goto failed;\n    if (had_old && rename(path, backup)) goto failed;\n    if (rename(stage, path)) {\n        if (had_old && rename(backup, path)) kept = backup;\n        goto failed;\n    }\n    if (had_old && remove(backup)) return error(backup, RDCU_E_IO);\n    printf(\"Saved to %s.\\n\", path);\n    return 0;\n\nfailed:\n    remove(stage);\n    printf(\"RDCUATST: cannot write %s\\n\", path);\nprevious:\n    if (kept) printf(\"RDCUATST: previous settings kept in %s\\n\", kept);\n    return 1;\n}\n\nstatic int save_vols(void)\n{\n    static struct rdcu_volrec recs[RDCU_VOLS_MAX];\n    static struct auc_vol out[AUC_MAX];\n    char path[128];\n    unsigned i, n, j;\n    int st = mixer_path(path, sizeof(path));\n    if (st || !*path) return error(\"mixer settings path\", st ? st : RDCU_E_IO);\n    st = call_api(RDCU_FN_AUD_VOLS, RDCU_VOLS_GET, 0, 0, recs, sizeof(recs));\n    if (st) return error(\"mixer settings\", st);\n    if (req.retlen > sizeof(recs) || req.retlen % sizeof(recs[0])) return error(\"mixer settings\", RDCU_E_IO);\n    n = (unsigned)(req.retlen / sizeof(recs[0]));\n    for (i = 0; i < n; i++) {\n        out[i].key = recs[i].key;\n        for (j = 0; j < AUC_VOLS; j++) out[i].vol[j] = recs[i].vol[j];\n        out[i].src = recs[i].insrc;\n        out[i].mute = recs[i].mute;\n    }\n    return replace_vols(path, out, n);\n}"
+    },
+    {
+      "dest": "src/dostools/rdcuatst.c",
+      "kind": "replace",
+      "source": "src/tools/audtest.c",
+      "reason": "Set an accepted recording source or volume, then save the snapshot.",
+      "lines": [
+        903,
+        903
+      ],
+      "sha1": "c165dc235cc1e4df7041e4d819247f3971a4a486",
+      "text": "static int mixer_set(const struct at_args *a)"
+    },
+    {
+      "dest": "src/dostools/rdcuatst.c",
+      "kind": "replace",
+      "source": "src/tools/audtest.c",
+      "reason": "Set an accepted recording source or volume, then save the snapshot.",
+      "lines": [
+        905,
+        924
+      ],
+      "sha1": "b8e0e4516085f17acb026c092db6ba87c5d10ad7",
+      "text": "    int st = call_api(RDCU_FN_AUD_MIX, a->dev, a->control | RDCU_AUD_SET, a->value, NULL, 0);\n    if (st) return error(\"mixer\", st);\n    if (a->control == RDCU_MX_SRC && req.retlen != a->value)\n        return error(\"record source\", RDCU_E_UNSUPPORTED);\n    return save_vols();"
+    },
+    {
+      "dest": "src/dostools/rdcuatst.c",
+      "kind": "replace",
+      "source": "src/tools/audtest.c",
+      "reason": "Read the ordinary driver log even when the sound API is unavailable. Includes the follow-up changes in design record 0035, section 13.6.",
+      "lines": [
+        927,
+        927
+      ],
+      "sha1": "3db209d6295e60f751d13e87ea1556b671b4fffb",
+      "text": "static int showlog(void)"
+    },
+    {
+      "dest": "src/dostools/rdcuatst.c",
+      "kind": "replace",
+      "source": "src/tools/audtest.c",
+      "reason": "Read the ordinary driver log even when the sound API is unavailable. Includes the follow-up changes in design record 0035, section 13.6.",
+      "lines": [
+        929,
+        932
+      ],
+      "sha1": "c83a06ec3ca2bb172fc01d1ae4c22ac4b15542a1",
+      "text": "    unsigned i;\n    int st = call_api(RDCU_FN_LOG, 0, 0, 0, logbuf, sizeof(logbuf));\n    if (st) return error(\"log\", st);\n    if (req.retlen > sizeof(logbuf)) return error(\"log\", RDCU_E_IO);\n    for (i = 0; i < (unsigned)req.retlen; i++)\n        if (logbuf[i] != '\\r' && putchar(logbuf[i]) == EOF) return error(\"log\", RDCU_E_IO);\n    if (fflush(stdout) == EOF || ferror(stdout)) return error(\"log\", RDCU_E_IO);\n    return 0;"
+    },
+    {
+      "dest": "src/dostools/rdcuatst.c",
+      "kind": "delete",
+      "source": "src/tools/audtest.c",
+      "reason": "Read the ordinary driver log even when the sound API is unavailable. Includes the follow-up changes in design record 0035, section 13.6.",
+      "lines": [
+        934,
+        935
+      ],
+      "sha1": "a6de88a02aef58ad146a82f7e0c2d59d9bfbf7dd"
+    },
+    {
+      "dest": "src/dostools/rdcuatst.c",
+      "kind": "insert",
+      "source": "src/tools/audtest.c",
+      "reason": "List only the RDCU commands and the PCM formats the reader accepts.",
+      "at": [
+        "before",
+        936
+      ],
+      "sha1": "60ba4b2daa4ed4d070fec06687e249e0e6f9ee45",
+      "text": "static void usage(void)"
+    },
+    {
+      "dest": "src/dostools/rdcuatst.c",
+      "kind": "replace",
+      "source": "src/tools/audtest.c",
+      "reason": "List only the RDCU commands and the PCM formats the reader accepts. Document the mute control from design record 0035.",
+      "lines": [
+        937,
+        953
+      ],
+      "sha1": "b64a8891f08083a84f567b4dc3a604e59205b7f0",
+      "text": "    puts(\"RDC USB Sound Test \" RDCU_PKG_VERSION \"\\n\"\n         \"  RDCUATST                         list USB sound devices\\n\"\n         \"  RDCUATST TONE [hz] [dev] [s]      play a test tone (default 440 Hz, 2 s)\\n\"\n         \"  RDCUATST PLAY file.wav [dev]      play mono or stereo PCM (8 or 16 bit)\\n\"\n         \"  RDCUATST REC file.wav [s] [dev] [rate]  record 16-bit stereo (default 5 s, 44100 Hz)\\n\"\n         \"  RDCUATST MIDI [dev]               test MIDI output (default synthesizer)\\n\"\n         \"  RDCUATST MIDIIN dev [s] [ECHO]    show MIDI input (default 10 s)\\n\"\n         \"  RDCUATST MIX [dev]                show the mixer\\n\"\n         \"  RDCUATST MIX dev control 0..100   MASTER WAVE SYNTH INPUT CD LINE\\n\"\n         \"  RDCUATST MIX dev SRC MIC|LINE|CD|AUX|MIX  set recording source\\n\"\n         \"  RDCUATST MIX dev MUTE 0|1         0 unmutes the device, 1 mutes it\\n\"\n         \"                                    save mixer changes to RDCUAUD.VOL\\n\"\n         \"  RDCUATST LOG                      show the driver log\\n\"\n         \"  RDCUATST /?                       show this help\");"
+    },
+    {
+      "dest": "src/dostools/rdcuatst.c",
+      "kind": "delete",
+      "source": "src/tools/audtest.c",
+      "reason": "Parse before scanning; handle LOG independently and give empty lists exit code zero.",
+      "lines": [
+        955,
+        955
+      ],
+      "sha1": "da39a3ee5e6b4b0d3255bfef95601890afd80709"
+    },
+    {
+      "dest": "src/dostools/rdcuatst.c",
+      "kind": "replace",
+      "source": "src/tools/audtest.c",
+      "reason": "Parse before scanning; handle LOG independently and give empty lists exit code zero.",
+      "lines": [
+        958,
+        969
+      ],
+      "sha1": "93d64b2ce15cbb2c9e95258b7c9d0a8114f6d3b4",
+      "text": "    struct at_args a;\n    int st;\n    if (!at_parse(argc, argv, &a)) {\n        usage();"
+    },
+    {
+      "dest": "src/dostools/rdcuatst.c",
+      "kind": "replace",
+      "source": "src/tools/audtest.c",
+      "reason": "Parse before scanning; handle LOG independently and give empty lists exit code zero.",
+      "lines": [
+        972,
+        973
+      ],
+      "sha1": "5aecb4a13b3014bf52b2dedbc9099be2dffccc1a",
+      "text": "    if (a.cmd == AT_HELP) {\n        usage();"
+    },
+    {
+      "dest": "src/dostools/rdcuatst.c",
+      "kind": "replace",
+      "source": "src/tools/audtest.c",
+      "reason": "Parse before scanning; handle LOG independently and give empty lists exit code zero.",
+      "lines": [
+        976,
+        990
+      ],
+      "sha1": "83de9be6a104fa5e92bfb6585d1801aeba018ade",
+      "text": "    st = detect(a.cmd == AT_LOG ? 3 : 6);\n    if (!st) {\n        puts(\"RDCUATST: RDCUDOS.SYS is not loaded.\");"
+    },
+    {
+      "dest": "src/dostools/rdcuatst.c",
+      "kind": "insert",
+      "source": "src/tools/audtest.c",
+      "reason": "Parse before scanning; handle LOG independently and give empty lists exit code zero.",
+      "at": [
+        "after",
+        992
+      ],
+      "sha1": "e266bf187351d458abacf0d6374d1c6659d82428",
+      "text": "    if (a.cmd == AT_LOG && st > 0) return showlog();\n    if (st < 0) {\n        puts(a.cmd == AT_LOG ? \"RDCUATST: requires RDCUDOS.SYS with interface 0.3 or later.\" :\n                              \"RDCUATST: requires RDCUDOS.SYS with interface 0.6 or later.\");\n        return 1;\n    }\n    st = load_devs();\n    if (st) return error(\"device list\", st);\n    if (a.cmd == AT_LIST || !ndev) {\n        list();\n        return a.cmd == AT_LIST ? 0 : 1;\n    }"
+    },
+    {
+      "dest": "src/dostools/rdcuatc.c",
+      "kind": "replace",
+      "source": "src/tools/audtest.c",
+      "reason": "Move command arguments and defaults into the host-tested parser. Refuse a tone at or above half its stream's rate. Accept 0 or 1 for the mute control from design record 0035.",
+      "lines": [
+        993,
+        999
+      ],
+      "sha1": "990eccec5e0de7b03fb5b98337a677f607a6ccf0",
+      "text": "static int equal(const char *a, const char *b)\n{\n    while (*a && toupper((unsigned char)*a) == toupper((unsigned char)*b)) {\n        a++;\n        b++;\n    }\n    return toupper((unsigned char)*a) == toupper((unsigned char)*b);\n}\n\nstatic int number(const char *s, unsigned long lo, unsigned long hi, unsigned long *out)\n{\n    unsigned long n = 0;\n    if (!*s) return 0;\n    for (; *s; s++) {\n        unsigned digit = (unsigned)(*s - '0');\n        if (digit > 9 || n > hi / 10 || (n == hi / 10 && digit > hi % 10)) return 0;\n        n = n * 10 + digit;\n    }\n    if (n < lo) return 0;\n    *out = n;\n    return 1;\n}\n\n#define ARG(i, lo, hi, field) do { \\\n    if (argc > (i)) { \\\n        if (!number(argv[i], lo, hi, &v)) return 0; \\\n        a->field = v; \\\n    } \\\n} while (0)\n\nint at_parse(int argc, char **argv, struct at_args *a)\n{\n    static const char *const srcs[] = { \"MIC\", \"LINE\", \"CD\", \"AUX\", \"MIX\" };\n    unsigned long v;\n    unsigned i;\n    memset(a, 0, sizeof(*a));\n    a->rate = 44100;\n    a->dev = AT_DEFAULT_DEV;\n    if (argc == 1) {\n        a->cmd = AT_LIST;\n    } else if (argc == 2 && equal(argv[1], \"/?\")) {\n        a->cmd = AT_HELP;\n    } else if (argc == 2 && equal(argv[1], \"LOG\")) {\n        a->cmd = AT_LOG;\n    } else if (argc <= 5 && equal(argv[1], \"TONE\")) {\n        a->cmd = AT_TONE;\n        a->hz = 440;\n        a->secs = 2;\n        ARG(2, 1, 65535UL, hz);\n        if (2UL * a->hz >= a->rate) return 0;\n        ARG(3, 0, 255, dev);\n        ARG(4, 1, 65535UL, secs);\n    } else if (argc >= 3 && argc <= 4 && equal(argv[1], \"PLAY\")) {\n        a->cmd = AT_PLAY;\n        a->file = argv[2];\n        ARG(3, 0, 255, dev);\n    } else if (argc >= 3 && argc <= 6 && equal(argv[1], \"REC\")) {\n        a->cmd = AT_REC;\n        a->file = argv[2];\n        a->secs = 5;\n        ARG(3, 1, 65535UL, secs);\n        ARG(4, 0, 255, dev);\n        ARG(5, 1, 0xFFFFFFFFUL / 4, rate);\n    } else if (argc <= 3 && equal(argv[1], \"MIDI\")) {\n        a->cmd = AT_MIDI;\n        a->dev = 255;\n        ARG(2, 0, 255, dev);\n    } else if (argc >= 3 && argc <= 5 && equal(argv[1], \"MIDIIN\")) {\n        a->cmd = AT_MIDIIN;\n        a->secs = 10;\n        ARG(2, 0, 255, dev);\n        ARG(3, 1, 65535UL, secs);\n        if (argc == 5) {\n            if (!equal(argv[4], \"ECHO\")) return 0;\n            a->echo = 1;\n        }\n    } else if ((argc <= 3 || argc == 5) && equal(argv[1], \"MIX\")) {\n        a->cmd = argc == 5 ? AT_SET : AT_MIX;\n        ARG(2, 0, 255, dev);\n        if (a->cmd == AT_SET) {\n            if (equal(argv[3], \"SRC\")) {\n                for (i = 0; i < 5 && !equal(argv[4], srcs[i]); i++)\n                    ;\n                if (i == 5) return 0;\n                a->control = RDCU_MX_SRC;\n                a->value = 1UL << i;\n            } else if (equal(argv[3], \"MUTE\")) {\n                if (!number(argv[4], 0, 1, &v)) return 0;\n                a->control = RDCU_MX_MUTE;\n                a->value = v;\n            } else {\n                for (i = 0; i < RDCU_MX_COUNT && !equal(argv[3], at_mxname[i]); i++)\n                    ;\n                if (i == RDCU_MX_COUNT || !number(argv[4], 0, 100, &v)) return 0;\n                a->control = i;\n                v = v * 65535UL / 100;\n                a->value = v | (v << 16);\n            }\n        }\n    } else {\n        return 0;\n    }\n    if ((a->cmd == AT_REC || a->cmd == AT_TONE) &&\n        a->rate > (0x7FFFFFFFUL - 44) / 4 / a->secs) return 0;\n    return !a->file || *a->file;\n}\n\nunsigned long at_percent(unsigned v)\n{\n    return (v * 100UL + 32767) / 65535;\n}\n\nunsigned long at_midi(unsigned char a, unsigned char b, unsigned char c)\n{\n    return (unsigned long)a | ((unsigned long)b << 8) | ((unsigned long)c << 16);\n}\n\nint at_devcount(int status, unsigned long bytes, unsigned max, int *count)\n{\n    *count = 0;\n    if (status == RDCU_E_NODEV) return 0;\n    if (status) return status;\n    if (bytes % RDCU_AUDDEV_BYTES || bytes / RDCU_AUDDEV_BYTES > max) return RDCU_E_IO;\n    *count = (int)(bytes / RDCU_AUDDEV_BYTES);\n    return 0;\n}\n\nunsigned at_offset(unsigned long cursor)\n{\n    return (unsigned)(cursor & (AT_RINGDATA - 1UL));\n}\n\nunsigned at_used(unsigned long wr, unsigned long rd)\n{\n    unsigned long used = (wr - rd) & 0xFFFFFFFFUL;\n    return used > AT_RINGDATA ? AT_RINGDATA : (unsigned)used;\n}\n\nunsigned at_chunk(unsigned long left, unsigned avail, unsigned cap, unsigned align)\n{\n    unsigned n = avail < cap ? avail : cap;\n    if (left < n) n = (unsigned)left;\n    return n - n % align;\n}\n\nvoid at_directory(char *path)\n{\n    char *base = path;\n    for (; *path; path++)\n        if (*path == '\\\\' || *path == ':') base = path + 1;\n    *base = '\\0';\n}\n\nconst char *at_wav_error(int status)\n{\n    static const char *const messages[] = {\n        \"WAV data length is not a whole number of frames\", \"not a RIFF WAV file\",\n        \"WAV format chunk missing before data\", \"WAV data chunk missing\", \"malformed WAV format\",\n        \"WAV format must be PCM\", \"WAV samples must be 8 or 16 bit\",\n        \"WAV must have one or two channels\", \"cannot read WAV file\"\n    };\n    return status <= 0 && status >= -8 ? messages[-status] : messages[8];\n}"
+    },
+    {
+      "dest": "src/dostools/rdcuatst.c",
+      "kind": "replace",
+      "source": "src/tools/audtest.c",
+      "reason": "Dispatch the parsed commands and propagate status to DOS. Includes the follow-up changes in design record 0035, section 13.6.",
+      "lines": [
+        1002,
+        1008
+      ],
+      "sha1": "82ee02c8a6b353952d79cebd57c2410a3f0eeb1c",
+      "text": "    if (a.dev == AT_DEFAULT_DEV) {\n        unsigned cap = a.cmd == AT_REC ? RDCU_AC_IN :\n                       (a.cmd == AT_PLAY || a.cmd == AT_TONE) ? RDCU_AC_OUT : 0;\n        int i;\n        for (i = 0; i < ndev; i++)\n            if (!devs[i].gone && (!cap || (devs[i].caps & cap))) break;\n        if (i == ndev) return error(\"device\", RDCU_E_NODEV);\n        a.dev = devs[i].id;\n    }\n    if ((a.cmd == AT_MIX || a.cmd == AT_SET) && restore_vols()) return 1;\n    switch (a.cmd) {\n    case AT_TONE: return tone(a.dev, a.rate, a.hz, a.secs);\n    case AT_PLAY: return play(a.dev, a.file);\n    case AT_REC: return record(a.dev, a.file, a.secs, a.rate);\n    case AT_MIDI: return miditest(a.dev);\n    case AT_MIDIIN: return midiin(a.dev, a.secs, a.echo);\n    case AT_MIX:\n        printf(\"Mixer of device %d:\\n\", a.dev);\n        return mixer_show(a.dev);\n    case AT_SET: return mixer_set(&a);\n    }\n    return 1;"
+    }
+  ],
+  "written_new": [
+    {
+      "file": "src/dostools/rdcuatc.h",
+      "reason": "Private declarations for the sound test and its host test."
+    },
+    {
+      "file": "tests/dostool/atsttest.c",
+      "reason": "Host tests of command parsing, ring arithmetic and publication, and modeled DOS command results."
+    },
+    {
+      "file": "tests/dostool/atstalter.py",
+      "reason": "Run the host test on altered copies of the DOS program and its DOS-independent code."
+    }
+  ],
+  "revised_arrivals": {
+    "src/dostools/rdcuatst.c": "551644fbde7605aa2ff7ef29c6269642f94e30c8a6fd693df5fc05dbcdce3bdc",
+    "src/dostools/rdcuatc.c": "a3bce66bdc564b09cd0dffa56ddfd82b8d04f287edefe2ef7f6321e6b6093337"
+  }
+}

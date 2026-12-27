@@ -1,0 +1,75 @@
+# The import list of WINUSB.VXD, the Windows 95 VxD of the candidate (WINUSB 1.2 src/vxd), an LE VxD
+# (roadmap task 0.13, question 17), read by scripts/check-imports.py. Drafted with `check-imports.py --report` from the image
+# scripts/build.ps1 builds from candidate/winusb with WINUSB_SRC set: it uses exactly
+# these 66 rows. A DRAFT for the maintainers: which of these each system provides is
+# not read here.
+# Each row a VxD service call, VXD!DEVICE.SERVICE; the name from WINUSB 1.2's generated
+# src/inc/vxdsvc.inc (the Windows 3.1 DDK's service tables) where it has one, else the
+# line of WINUSB 1.2's source that makes the call.
+
+VXD!0001.0000   all   Get_VMM_Version (WINUSB 1.2 src/inc/vxdsvc.inc, from the Windows 3.1 DDK)
+VXD!0001.0001   all   Get_Cur_VM_Handle (WINUSB 1.2 src/inc/vxdsvc.inc, from the Windows 3.1 DDK)
+VXD!0001.0003   all   Get_Sys_VM_Handle (WINUSB 1.2 src/inc/vxdsvc.inc, from the Windows 3.1 DDK)
+VXD!0001.000B   all   Allocate_V86_Call_Back (WINUSB 1.2 src/inc/vxdsvc.inc, from the Windows 3.1 DDK)
+VXD!0001.000E   all   Schedule_Global_Event (WINUSB 1.2 src/inc/vxdsvc.inc, from the Windows 3.1 DDK)
+VXD!0001.0014   all   Call_Priority_VM_Event (WINUSB 1.2 src/inc/vxdsvc.inc, from the Windows 3.1 DDK)
+VXD!0001.001F   all   Begin_Critical_Section (WINUSB 1.2 src/inc/vxdsvc.inc, from the Windows 3.1 DDK)
+VXD!0001.0020   all   End_Critical_Section (WINUSB 1.2 src/inc/vxdsvc.inc, from the Windows 3.1 DDK)
+VXD!0001.003C   all   Set_Global_Time_Out (WINUSB 1.2 src/inc/vxdsvc.inc, from the Windows 3.1 DDK)
+VXD!0001.003E   all   Cancel_Time_Out (WINUSB 1.2 src/inc/vxdsvc.inc, from the Windows 3.1 DDK)
+VXD!0001.003F   all   Get_System_Time (WINUSB 1.2 src/inc/vxdsvc.inc, from the Windows 3.1 DDK)
+VXD!0001.0041   all   Hook_V86_Int_Chain (WINUSB 1.2 src/inc/vxdsvc.inc, from the Windows 3.1 DDK)
+VXD!0001.0048   all   Simulate_Far_Call (WINUSB 1.2 src/inc/vxdsvc.inc, from the Windows 3.1 DDK)
+VXD!0001.004A   all   Simulate_Far_Ret (WINUSB 1.2 src/inc/vxdsvc.inc, from the Windows 3.1 DDK)
+VXD!0001.004F   all   _HeapAllocate (WINUSB 1.2 src/inc/vxdsvc.inc, from the Windows 3.1 DDK)
+VXD!0001.0051   all   _HeapFree (WINUSB 1.2 src/inc/vxdsvc.inc, from the Windows 3.1 DDK)
+VXD!0001.0053   all   _PageAllocate (WINUSB 1.2 src/inc/vxdsvc.inc, from the Windows 3.1 DDK)
+VXD!0001.0055   all   _PageFree (WINUSB 1.2 src/inc/vxdsvc.inc, from the Windows 3.1 DDK)
+VXD!0001.0061   all   _CopyPageTable (WINUSB 1.2 src/inc/vxdsvc.inc, from the Windows 3.1 DDK)
+VXD!0001.006C   all   _MapPhysToLinear (WINUSB 1.2 src/inc/vxdsvc.inc, from the Windows 3.1 DDK)
+VXD!0001.0082   all   Begin_Nest_V86_Exec (WINUSB 1.2 src/inc/vxdsvc.inc, from the Windows 3.1 DDK)
+VXD!0001.0083   all   Begin_Nest_Exec (WINUSB 1.2 src/inc/vxdsvc.inc, from the Windows 3.1 DDK)
+VXD!0001.0084   all   Exec_Int (WINUSB 1.2 src/inc/vxdsvc.inc, from the Windows 3.1 DDK)
+VXD!0001.0085   all   Resume_Exec (WINUSB 1.2 src/inc/vxdsvc.inc, from the Windows 3.1 DDK)
+VXD!0001.0086   all   End_Nest_Exec (WINUSB 1.2 src/inc/vxdsvc.inc, from the Windows 3.1 DDK)
+VXD!0001.008D   all   Save_Client_State (WINUSB 1.2 src/inc/vxdsvc.inc, from the Windows 3.1 DDK)
+VXD!0001.008E   all   Restore_Client_State (WINUSB 1.2 src/inc/vxdsvc.inc, from the Windows 3.1 DDK)
+VXD!0001.0090   all   Hook_Device_Service (WINUSB 1.2 src/inc/vxdsvc.inc, from the Windows 3.1 DDK)
+VXD!0001.00B1   all   Get_Profile_Boolean (WINUSB 1.2 src/inc/vxdsvc.inc, from the Windows 3.1 DDK)
+VXD!0001.00B3   all   Get_Profile_String (WINUSB 1.2 src/inc/vxdsvc.inc, from the Windows 3.1 DDK)
+VXD!0001.00B6   all   Get_Exec_Path (WINUSB 1.2 src/inc/vxdsvc.inc, from the Windows 3.1 DDK)
+VXD!0001.0111   all   VMM_GetSystemInitState, called by _vmm_init_state, WINUSB 1.2 src/pdr/pdrent.asm line 193 (VMMCALL 00010111h)
+VXD!0001.0146   all   Get_DDB (WINUSB 1.2 src/inc/vxdsvc.inc, from the Windows 3.1 DDK)
+VXD!0001.0148   all   called by _vmm_reg_open, WINUSB 1.2 src/vxd/vxdent.asm line 822
+VXD!0001.0149   all   called by _vmm_reg_close, WINUSB 1.2 src/vxd/vxdent.asm line 823
+VXD!0001.014C   all   called by _vmm_reg_enum, WINUSB 1.2 src/vxd/vxdent.asm line 824
+VXD!0001.0151   all   called by _vmm_reg_query, WINUSB 1.2 src/vxd/vxdent.asm line 825
+VXD!0003.0001   all   VPICD_Virtualize_IRQ (WINUSB 1.2 src/inc/vxdsvc.inc, from the Windows 3.1 DDK)
+VXD!0003.0004   all   VPICD_Phys_EOI (WINUSB 1.2 src/inc/vxdsvc.inc, from the Windows 3.1 DDK)
+VXD!0003.0008   all   VPICD_Physically_Mask (WINUSB 1.2 src/inc/vxdsvc.inc, from the Windows 3.1 DDK)
+VXD!0003.0009   all   VPICD_Physically_Unmask (WINUSB 1.2 src/inc/vxdsvc.inc, from the Windows 3.1 DDK)
+VXD!0003.0011   all   VPICD_Force_Default_Behavior (WINUSB 1.2 src/inc/vxdsvc.inc, from the Windows 3.1 DDK)
+VXD!0005.0003   all   VTD_Begin_Min_Int_Period (WINUSB 1.2 src/inc/vxdsvc.inc, from the Windows 3.1 DDK)
+VXD!000D.0007   all   VKD_Force_Keys (WINUSB 1.2 src/inc/vxdsvc.inc, from the Windows 3.1 DDK)
+VXD!000D.0008   all   VKD_Get_Kbd_Owner (WINUSB 1.2 src/inc/vxdsvc.inc, from the Windows 3.1 DDK)
+VXD!0027.0001   all   VXDLDR_LoadDevice, called by _vxdldr_load, WINUSB 1.2 src/vxd/vxdent.asm line 875
+VXD!0033.0000   all   called by _cm_get_version, WINUSB 1.2 src/vxd/vxdent.asm line 781
+VXD!0033.0002   all   called by _cm_locate_devnode, WINUSB 1.2 src/vxd/vxdent.asm line 782
+VXD!0033.0003   all   called by _cm_get_parent, WINUSB 1.2 src/vxd/vxdent.asm line 783
+VXD!0033.0004   all   called by _cm_get_child, WINUSB 1.2 src/vxd/vxdent.asm line 784
+VXD!0033.0005   all   called by _cm_get_sibling, WINUSB 1.2 src/vxd/vxdent.asm line 785
+VXD!0033.0007   all   called by _cm_get_device_id, WINUSB 1.2 src/vxd/vxdent.asm line 786
+VXD!0033.000B   all   called by _cm_create_devnode, WINUSB 1.2 src/vxd/vxdent.asm line 787
+VXD!0033.000D   all   called by _cm_remove_subtree, WINUSB 1.2 src/vxd/vxdent.asm line 788
+VXD!0033.000E   all   called by _cm_register_device_driver, WINUSB 1.2 src/vxd/vxdent.asm line 789
+VXD!0033.000F   all   called by _cm_register_enumerator, WINUSB 1.2 src/vxd/vxdent.asm line 790
+VXD!0033.0036   all   called by _cm_get_devnode_status, WINUSB 1.2 src/vxd/vxdent.asm line 792
+VXD!0033.003B   all   called by _cm_get_alloc_log_conf, WINUSB 1.2 src/vxd/vxdent.asm line 793
+VXD!0033.003E   all   called by _cm_read_registry_value, WINUSB 1.2 src/vxd/vxdent.asm line 794
+VXD!0033.003F   all   called by _cm_write_registry_value, WINUSB 1.2 src/vxd/vxdent.asm line 795
+VXD!0033.004E   all   called by _cm_call_at_appy_time, WINUSB 1.2 src/vxd/vxdent.asm line 791
+VXD!0033.0050   all   called by _cm_set_private_problem, WINUSB 1.2 src/vxd/vxdent.asm line 796
+VXD!0040.0032   all   IFSMgr_Ring0_FileIO, WINUSB 1.2 src/vxd/vxdent.asm line 597
+VXD!044A.0000   all   MMDEVLDR_Register_Device_Driver, called by _mmdevldr_register, WINUSB 1.2 src/vxd/vxdent.asm line 827
+VXD!357E.0001   all   DSOUND.VXD service, called by _dsound_register, WINUSB 1.2 src/vxd/vxdent.asm line 915
+VXD!357E.0002   all   DSOUND.VXD service, called by _dsound_deregister, WINUSB 1.2 src/vxd/vxdent.asm line 916
