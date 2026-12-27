@@ -37,3 +37,4 @@ __pycache__/
 
 # Published release files are tracked as shipped.
 !/releases/*/**
+/temp/

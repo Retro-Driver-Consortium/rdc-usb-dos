@@ -35,11 +35,28 @@ Not every device works in every Windows mode: see [What works on which system](#
 
 For Windows 95 and later and Windows NT, use [rdc-usb-windows](https://github.com/Retro-Driver-Consortium/rdc-usb-windows).
 
-**Contents:** [Motivation](#motivation) - [What works on which system](#what-works-on-which-system) - [Screenshots](#screenshots) - [Installation](#installation) - [Switches](#switches) - [Programs and tools](#programs-and-tools) - [Programming interface](#programming-interface) - [Reporting a bug](#reporting-a-bug) - [Known limitations](#known-limitations) - [Planned](#planned) - [Architecture](#architecture) - [Building](#building) - [Repository layout](#repository-layout) - [Documentation](#documentation) - [AI usage](#ai-usage) - [Credits](#credits) - [Licence](#licence)
+**Contents:** [Motivation](#motivation) - [Screenshots](#screenshots) - [What works on which system](#what-works-on-which-system) - [Installation](#installation) - [Switches](#switches) - [Programs and tools](#programs-and-tools) - [Programming interface](#programming-interface) - [Reporting a bug](#reporting-a-bug) - [Known limitations](#known-limitations) - [Planned](#planned) - [Architecture](#architecture) - [Building](#building) - [Repository layout](#repository-layout) - [Documentation](#documentation) - [AI usage](#ai-usage) - [Credits](#credits) - [Licence](#licence)
 
 ## Motivation
 
 The project started from [WINUSB](https://github.com/ages2001/WINUSB/) and takes elements from [xHCI98](https://github.com/yeokm1/xhci98/).
+
+## Screenshots
+
+<table>
+<tr>
+<td width="50%" valign="top"><img src="docs/using/images/setup-parts.png" alt="RDC USB for DOS Setup, list of optional parts." width="100%"><br>Setup: choose the optional parts.</td>
+<td width="50%" valign="top"><img src="docs/using/images/setup-complete.png" alt="Setup is complete: the files copied and the lines written to CONFIG.SYS and AUTOEXEC.BAT." width="100%"><br>Setup shows what it changed.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/using/images/driver-start.png" alt="DOS start messages of the driver: the USB devices found and the stick as drive E:." width="100%"><br>The driver at DOS start: the USB stick gets a drive letter.</td>
+<td width="50%" valign="top"><img src="docs/using/images/usb-tool.png" alt="Output of RDCUTRDO in DOS: one controller, a USB disk as drive E: and a USB mouse." width="100%"><br>RDCUTRDO lists controllers, disks, drive letters and devices.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/using/images/win31-file-manager.png" alt="File Manager on Windows 3.1 showing the folders and files of the USB stick E:." width="100%"><br>Windows 3.1 in 386 enhanced mode: a USB stick in File Manager.</td>
+<td width="50%" valign="top"><img src="docs/using/images/win31-usb-tree.png" alt="RDC USB Tree on Windows 3.1: the controller, the stick and the mouse, with the disk details." width="100%"><br>The USB Tree in Windows 3.1.</td>
+</tr>
+</table>
 
 ## What works on which system
 
@@ -86,23 +103,6 @@ The project started from [WINUSB](https://github.com/ages2001/WINUSB/) and takes
 Serial ports, sound, MIDI, cameras, Thunderbolt and USB4, your own transfers and Bluetooth are parts you choose in Setup.
 
 <!-- /matrix -->
-
-## Screenshots
-
-<table>
-<tr>
-<td width="50%" valign="top"><img src="docs/using/images/setup-parts.png" alt="RDC USB for DOS Setup, list of optional parts." width="100%"><br>Setup: choose the optional parts.</td>
-<td width="50%" valign="top"><img src="docs/using/images/setup-complete.png" alt="Setup is complete: the files copied and the lines written to CONFIG.SYS and AUTOEXEC.BAT." width="100%"><br>Setup shows what it changed.</td>
-</tr>
-<tr>
-<td width="50%" valign="top"><img src="docs/using/images/driver-start.png" alt="DOS start messages of the driver: the USB devices found and the stick as drive E:." width="100%"><br>The driver at DOS start: the USB stick gets a drive letter.</td>
-<td width="50%" valign="top"><img src="docs/using/images/usb-tool.png" alt="Output of RDCUTRDO in DOS: one controller, a USB disk as drive E: and a USB mouse." width="100%"><br>RDCUTRDO lists controllers, disks, drive letters and devices.</td>
-</tr>
-<tr>
-<td width="50%" valign="top"><img src="docs/using/images/win31-file-manager.png" alt="File Manager on Windows 3.1 showing the folders and files of the USB stick E:." width="100%"><br>Windows 3.1 in 386 enhanced mode: a USB stick in File Manager.</td>
-<td width="50%" valign="top"><img src="docs/using/images/win31-usb-tree.png" alt="RDC USB Tree on Windows 3.1: the controller, the stick and the mouse, with the disk details." width="100%"><br>The USB Tree in Windows 3.1.</td>
-</tr>
-</table>
 
 ## Installation
 
