@@ -937,16 +937,25 @@ ptr_span:
         cmp ecx, edx
         ja .bad
         shr eax, 16
+        push ax
         shl eax, 4
         add eax, edi
+        pop di
         cmp eax, 500h
         jb .bad
         mov edx, eax
         add edx, ecx
-        cmp edx, 0A0000h
+        cmp di, [cs:lap_seg]            ; RDCULAP.SYS's own memory, wherever it was loaded
+        jne .low
+        shl edi, 4
+        add edi, [cs:lap_end]
+        cmp edx, edi
+        jbe .placed
+.low:   cmp edx, 0A0000h
         ja .bad
         cmp edx, ebp
         ja .bad
+.placed:
         cmp edx, [cs:api_shell_lo]
         jbe .image
         cmp eax, [cs:api_shell_hi]
@@ -1143,8 +1152,8 @@ ptr_register:
         je .busy
 .aux:   test dl, RDCU_PTR_F_AUX
         jz .capture
-        cmp byte [ptr_res+RDCU_PTR_RES_AUX_COMMITTED], 0
-        je ptr_dispatch.denied
+        cmp byte [ptr_res+RDCU_PTR_RES_AUX_COMMITTED], 1
+        jne ptr_dispatch.denied
 .capture:
         cmp byte [ps2_state], 0
         je .token
@@ -1251,8 +1260,8 @@ ptr_relay_op:
         je ptr_dispatch.away
         cmp cl, RDCU_PTR_OP_START
         je ptr_register.busy
-.aux:   cmp byte [ptr_res+RDCU_PTR_RES_AUX_COMMITTED], 0
-        je ptr_dispatch.denied
+.aux:   cmp byte [ptr_res+RDCU_PTR_RES_AUX_COMMITTED], 1
+        jne ptr_dispatch.denied
         ; Mask off the adjacent byte when loading the 24-bit serial.
         mov eax, [ptr_res+RDCU_PTR_RES_RELAY_SERIAL]
         and eax, 0FFFFFFh
@@ -1297,6 +1306,8 @@ ptr_relay_op:
         mov [c2_tail], bl
         jmp .renew_relay
 .start:
+        cmp byte [c2_on], 0             ; /NOKBC, /NOHID: no packet of a USB mouse follows
+        je ptr_dispatch.denied
         test eax, eax
         jz .fresh
         cmp eax, edx
@@ -1341,6 +1352,8 @@ ptr_relay_op:
         mov [ptr_res+RDCU_PTR_RES_RELAY_DEADLINE], eax
         jmp ptr_renew
 ptr_relay_read  db 0
+lap_seg         dw 0                    ; RDCULAP.SYS's segment (rdcublt.inc); 0 none
+lap_end         dd 0                    ; and its resident size
 
 ptr_now:
         push es

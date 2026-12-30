@@ -39,7 +39,9 @@ static int rdcu_slot_flush(int slot)
         kprintf("slot %d: the device flushed its cache\n", slot);
         return 0;
     }
-    fl.failed++;
+    /* one that went during the command is gone, not one that failed */
+    if (r == USB_ERR_NODEV) fl.absent++;
+    else fl.failed++;
     kprintf("slot %d: the device did not flush its cache (%d)\n", slot, r);
     return r == USB_ERR_NODEV ? -2 : -1;
 }

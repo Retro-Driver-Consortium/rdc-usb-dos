@@ -19,10 +19,11 @@
 #else
 #include <io.h>
 #endif
-#ifdef __DOS__
-#include <dos.h>
+#if defined(__DOS__) || (defined(__WINDOWS__) && defined(__I86__))
+#include <dos.h>                    /* _dos_creatnew, in Windows too */
 #endif
 #include "rdcuedit.h"
+#include "rdcugrpf.h"
 #include "rdcuver.h"
 #include "rdcupkg.h"
 #include "../dos/rdcuikey.h"
@@ -32,6 +33,13 @@
 #define printf scr_printf
 #define fprintf scr_fprintf
 #define vprintf scr_vprintf
+#endif
+#ifdef RDCU_WINSETUP
+/* In SETUP.EXE (design record 0053, section 11) what is printed is kept for the window. */
+#include "rdcuwrun.h"
+#define printf w_printf
+#define fprintf w_fprintf
+#define vprintf w_vprintf
 #endif
 
 #ifndef O_BINARY
@@ -49,6 +57,12 @@
 #endif
 
 #define SP(c) isspace((unsigned char)(c))
+
+/* every look at a file by its name goes to where the run keeps its new content */
+const struct ed_hold *ed_hold;
+#define SEEN(p) (ed_hold ? ed_hold->seen(p) : (p))
+#define fopen(p, m) fopen(SEEN(p), m)
+#define stat(p, b)  stat(SEEN(p), b)
 
 /* ---------------------------------------------------------------- strings */
 
@@ -200,6 +214,21 @@ static int fault(int op)
    also refuses control characters in a line */
 enum { LOAD_TEXT, LOAD_MARKED, LOAD_STRICT };
 
+int ed_dox;
+
+static void dox_lines(TEXT *t)
+{
+    static const char name[] = "RDCUDOX.SYS";
+    char *p;
+    int i;
+
+    for (i = 0; i < t->n; i++)
+        if (dev_line(t->l[i], name, NULL, NULL))
+            for (p = t->l[i]; *p; p++)
+                if (!strnicmp(p, name, sizeof(name) - 1))
+                    p[6] = (char)((p[6] & 0x20) | 'S');
+}
+
 static int text_load(TEXT *t, const char *path, int mode)
 {
     static char line[LMAX];
@@ -261,6 +290,8 @@ static int text_load(TEXT *t, const char *path, int mode)
         }
     }
     fclose(f);
+    if (ed_dox)
+        dox_lines(t);
     return 0;
 }
 
@@ -304,7 +335,7 @@ int t_same(TEXT *a, TEXT *b)
     return 1;
 }
 
-static TEXT *t_copy(TEXT *t)
+TEXT *t_copy(TEXT *t)
 {
     TEXT *c = t_new();
     int i;
@@ -410,13 +441,22 @@ void f_stage(char *out, const char *path, const char *ext)
     const char *dot = strrchr(p, '.');
     int n = dot && dot > p ? (int)(dot - p) : (int)strlen(p);
 
-    if (dot && dot > p && dot[1] && n < 8) {
+    if (ed_hold && !stricmp(p, "RDCULAP.INI")) {
+        /* RDCULAPI.MOD's files wait beside its own in a run for the next start */
+        sprintf(out, "%.*sRDCULAPJ.%s", (int)(p - path), path, ext);
+    } else if (ed_hold && !stricmp(p, LAPTMP)) {
+        sprintf(out, "%.*sRDCULAPQ.%s", (int)(p - path), path, ext);     /* LAPANS has the A */
+    } else if (dot && dot > p && dot[1] && n < 8) {
         memcpy(b, p, n);
         b[n] = (char)toupper((unsigned char)dot[1]);
         b[n + 1] = 0;
         sprintf(out, "%.*s%s.%s", (int)(p - path), path, b, ext);
     } else if (!stricmp(p, "FDCONFIG.RDU")) {
         sprintf(out, "%.*sFDCONFIR.%s", (int)(p - path), path, ext);
+    } else if (ed_hold && !stricmp(p, "AUTOEXEC.RDU")) {
+        /* its files wait side by side with AUTOEXEC.BAT's, where any other run takes one after
+           the other */
+        sprintf(out, "%.*sAUTOEXER.%s", (int)(p - path), path, ext);
     } else {
         f_aside(out, path, ext);
     }
@@ -472,11 +512,16 @@ static int stg_at(char *out, const char *path, const char *ext, int ver)
 /* 0 when path is confirmed not there after the call */
 static int f_gone(const char *path)
 {
+    int k;
+
     if (tx_look) {
         if (f_state(path))
             tx_acts = 1;
         return 0;
     }
+    /* held: gone for this run, the file itself at the next start */
+    if (ed_hold && (k = ed_hold->drop(path)) != 0)
+        return k < 0 ? -1 : 0;
     if (!fault(ED_REMOVE))
         remove(path);
     return f_state(path) == 0 ? 0 : -1;
@@ -488,7 +533,7 @@ static int f_move(const char *from, const char *to)
         tx_acts = 1;
         return 0;
     }
-    if (fault(ED_RENAME))
+    if (fault(ED_RENAME) || (ed_hold && (ed_hold->own(from) || ed_hold->own(to))))
         return -1;
     if (rename(from, to))
         return -1;
@@ -506,7 +551,7 @@ FILE *f_create(const char *path)
     FILE *f;
     int h;
     fault(ED_CREATE);
-#ifdef __DOS__
+#if defined(__DOS__) || (defined(__WINDOWS__) && defined(__I86__))
     /* the handle of create-new is DOS's own, which the C library's streams do not take:
        it is closed and the file, now this run's and empty, opened again without O_CREAT */
     if (_dos_creatnew(path, _A_NORMAL, &h))
@@ -573,6 +618,16 @@ static int f_match(const char *path, long size, unsigned long crc)
     long s;
     unsigned long c;
     return size >= 0 && f_print(path, &s, &c) == 0 && s == size && c == crc;
+}
+
+int f_changed(const char *path, long size, unsigned long crc)
+{
+    return size >= 0 && !f_match(path, size, crc);
+}
+
+int f_sum(const char *path, long *size, unsigned long *crc)
+{
+    return f_print(path, size, crc);
 }
 
 /* the files one journal holds, and the staged and rollback names of one, each made where it
@@ -701,6 +756,12 @@ static int replace_all(const char *jn, int n, const char *const *path, int save_
     int i, k, st, bad = 0, keep = 0;
     unsigned attr;
 
+    if (ed_hold) {
+        if (!ed_hold->take(n, path))
+            return 0;
+        printf("  Cannot keep the new files for the next start\n");
+        return -1;
+    }
     if (n > TXMAX)
         return -1;
     for (i = 0; i < n; i++) {
@@ -809,38 +870,42 @@ int f_replace_all(const char *jn, int n, const char *const *path)
    root; SYSTEM.INI,
    WIN.INI, PROGMAN.INI, SYSTEM.RDU, WIN.RDU, PROGMAN.RDU, IOS.INI and IOS.RDU in a folder; the
    package's files in a folder */
+/* the names a transaction may record in any folder; doxtest.c holds rdcudox.c's list against it */
+const char *const tx_any[] = {
+    "SYSTEM.INI", "WIN.INI", "SYSTEM.RDU", "WIN.RDU", "IOS.INI", "IOS.RDU", "RDCUDOS.SYS", "RDCUCORE.BIN",
+    "RDCUCD.SYS", "RDCUMOUS.DRV", "RDCUWHL.EXE", "RDCUTRDO.EXE", "RDCUBNCH.EXE", "RDCUXFER.EXE",
+    DOSINI, "RDCUSBD.RDU", DOSINILOG,
+    "RDCUSERP.EXE",
+    "RDCUINS.EXE", "RDCUUNI.EXE", "RDCUMKB.EXE", "RDCUBOOT.BIN",
+    "RDCUSND.DRV", "RDCUBEEP.DRV", "RDCUMIX.EXE", "RDCUATST.EXE", "RDCUCAM.EXE", "RDCUSND.VOL",
+    "PROGMAN.INI", "PROGMAN.RDU", GRPEXE, MANUAL, COMMDRV, COMMHELP,
+    "RDCULAP.SYS", "RDCULAP.BIN", "RDCULAPI.MOD",     /* the built-in part, record 0058 */
+    "RDCULAPC.EXE", "PLATDRV.SYS", "PLATCORE.BIN", "PLAT.386", "RDCULAP.386", "RDCULAP.INI", "RDCULAP.NEW", LAPANS, LAPTMP,
+    TREE16, "RDCUTR12.EXE", "RDCUTRFS.EXE", "OEMSETUP.INF", WAPICOM,
+#if PKG_HAS_ENH
+    PKG_IMG_ENH,
+#endif
+#if PKG_HAS_W30
+    PKG_IMG_W30,
+#endif
+#if PKG_HAS_ENH
+    "RDCUENHB.386",
+#endif
+#if PKG_HAS_W30
+    "RDCUW30B.386",
+#endif
+#if PKG_HAS_BT
+    PKG_BT_VXD,
+#endif
+    STFILE, STLOG,
+    NULL
+};
+
 int tx_name_ok(const char *path)
 {
     static const char *const root[] = {
         "CONFIG.SYS", "AUTOEXEC.BAT", "CONFIG.RDU", "AUTOEXEC.RDU",
         "FDCONFIG.SYS", "FDCONFIG.RDU", "FDAUTO.BAT", "FDAUTO.RDU", NULL
-    };
-    static const char *const any[] = {
-        "SYSTEM.INI", "WIN.INI", "SYSTEM.RDU", "WIN.RDU", "IOS.INI", "IOS.RDU", "RDCUDOS.SYS", "RDCUCORE.BIN",
-        "RDCUCD.SYS", "RDCUMOUS.DRV", "RDCUWHL.EXE", "RDCUTRDO.EXE", "RDCUBNCH.EXE", "RDCUXFER.EXE",
-        DOSINI, "RDCUSBD.RDU", DOSINILOG,
-        "RDCUSERP.EXE",
-        "RDCUINS.EXE", "RDCUUNI.EXE", "RDCUMKB.EXE", "RDCUBOOT.BIN",
-        "RDCUSND.DRV", "RDCUBEEP.DRV", "RDCUMIX.EXE", "RDCUATST.EXE", "RDCUCAM.EXE", "RDCUSND.VOL",
-        "PROGMAN.INI", "PROGMAN.RDU", GRPEXE, MANUAL, COMMDRV, COMMHELP,
-        TREE16, "RDCUTR12.EXE", "RDCUTRFS.EXE", "OEMSETUP.INF", WAPICOM,
-#if PKG_HAS_ENH
-        PKG_IMG_ENH,
-#endif
-#if PKG_HAS_W30
-        PKG_IMG_W30,
-#endif
-#if PKG_HAS_ENH
-        "RDCUENHB.386",
-#endif
-#if PKG_HAS_W30
-        "RDCUW30B.386",
-#endif
-#if PKG_HAS_BT
-        PKG_BT_VXD,
-#endif
-        STFILE, STLOG,
-        NULL
     };
     const char *p, *b = base(path), *dot;
     int i, n;
@@ -863,8 +928,8 @@ int tx_name_ok(const char *path)
     for (i = 0; i < PKG_MANUALS; i++)
         if (!strcmp(b, pkg_manual(i)))
             return b - path > 11 && !strncmp(b - 9, "\\" PKG_MANDIR "\\", 9);
-    for (i = 0; any[i]; i++)
-        if (!strcmp(b, any[i]))
+    for (i = 0; tx_any[i]; i++)
+        if (!strcmp(b, tx_any[i]))
             return 1;
     return 0;
 }
@@ -1066,9 +1131,9 @@ static int tx_group_rollback(int n, char *const *path, const long *ss,
 int tx_recover(const char *jn, int (*ok)(const char *path), const char *const *fixed)
 {
     char *const j = jbuf;
-    static char *fp[TXMAX];
-    static long ss[TXMAX], rs[TXMAX], attrs[TXMAX];
-    static unsigned long sc[TXMAX], rc[TXMAX];
+    static char *EDIT_FAR fp[TXMAX];
+    static long EDIT_FAR ss[TXMAX], EDIT_FAR rs[TXMAX], EDIT_FAR attrs[TXMAX];
+    static unsigned long EDIT_FAR sc[TXMAX], EDIT_FAR rc[TXMAX];
     static char sp[PMAX + 4], rp[PMAX + 4], a2[PMAX + 4], b2[PMAX + 4];
     FILE *f;
     char *l, *e, *q[7];
@@ -1631,11 +1696,13 @@ int un_swap(const char *jn)
 {
     static const char *p[TXMAX];
     char f[PMAX + 4];
-    int k, r, gone = 0;
+    int k, r, n = 0, gone = 0;
 
+    /* CONFIG.SYS and PROGMAN.INI were in the preview, and with ed_hold get no new text */
     for (k = 0; k < nun; k++)
-        p[k] = un[k].path;
-    r = nun ? replace_all(jn, nun, p, ed_attrs != NULL, TX_NORMAL) : 0;
+        if (!ed_hold || un[k].staged)
+            p[n++] = un[k].path;
+    r = n ? replace_all(jn, n, p, ed_attrs != NULL, TX_NORMAL) : 0;
     if (r) {
         printf("  Cannot replace the files\n");
         return -1;
@@ -1644,6 +1711,8 @@ int un_swap(const char *jn)
     if (f_gone(f))
         warn("cannot delete %s", f);
     for (k = 0; k < nun; k++) {
+        if (ed_hold && !un[k].staged)
+            continue;
         f_aside(f, un[k].path, "RDU");
         lg(un[k].back ? "put back %s" : "edited %s", un[k].path);
         if (!un[k].back) {
@@ -1657,7 +1726,7 @@ int un_swap(const char *jn)
                 gone = 1;
             continue;
         }
-        if (ed_clear)
+        if (ed_clear && !ed_hold)
             ed_clear(f);
         if (f_gone(f))
             warn("cannot delete %s", f);
@@ -1876,6 +1945,9 @@ int un_recover(const char *jn, int (*ok)(const char *path))
            note_recover(jn, "PSG", ok) ? -1 : 0;
 }
 #undef printf
+#ifdef RDCU_WINSETUP
+#define printf w_printf
+#endif
 
 int tx_state(const char *jn, int (*ok)(const char *path), const char *const *fixed)
 {
@@ -1998,12 +2070,49 @@ static const char *load_arg(const char *ln, int *chain, const char **end, int pa
  * 1 if the line loads driver 'name' with DEVICE= or DEVICEHIGH=. The path of
  * the driver and the options after it are returned when the buffers are given.
  */
+/* the forms DOS takes for a line of our own drivers: a path in quotes, and a switch or a
+   comment attached to the name. s to *end is the argument as load_arg reads it: the file's
+   path into s and end */
+static const char *own_arg(const char *s, const char **end, const char *name)
+{
+    size_t n = strlen(name);
+    const char *p, *q;
+
+    if (*s == '"') {
+        q = strchr(s + 1, '"');
+        if (q) {
+            *end = q;
+            return s + 1;
+        }
+    }
+    for (p = s; p + n <= *end; p++)
+        if (!strnicmp(p, name, n) && (p == s || p[-1] == '\\' || p[-1] == '/' || p[-1] == ':') &&
+            (p[n] == '/' || p[n] == ';')) {
+            *end = p + n;
+            break;
+        }
+    return s;
+}
+
+static int own_name(const char *name)
+{
+    /* and the mouse drivers lap_mouse asks for, which take a switch the same way */
+    return !strnicmp(name, "RDCU", 4) || !stricmp(name, "PLATDRV.SYS") ||
+           strstr(name, "MOUSE") != NULL;
+}
+
 const char *dev_tail(const char *ln, const char *name, char *path)
 {
     char tok[PMAX];
     const char *p, *s = load_arg(ln, NULL, &p, 0);
-    int n;
+    int n, k, quoted = 0;
 
+    if (s && name && own_name(name)) {
+        const char *a = own_arg(s, &p, name);
+
+        quoted = a != s;
+        s = a;
+    }
     if (!s || p - s >= PMAX)
         return 0;
     n = p - s;
@@ -2011,9 +2120,13 @@ const char *dev_tail(const char *ln, const char *name, char *path)
     tok[n] = 0;
     if (name && stricmp(base(tok), name))
         return 0;
-    if (path)
+    if (path) {
+        for (k = 0; k < n; k++)
+            if (tok[k] == '/')
+                tok[k] = '\\';
         strcpy(path, tok);
-    return skipws(p);
+    }
+    return skipws(p + quoted);
 }
 
 int dev_line(const char *ln, const char *name, char *path, char *opts)
@@ -2366,6 +2479,21 @@ static int winaudio_ends(TEXT *t, const int *seq, int k, int n)
     return 1;
 }
 
+int cfg_disk_line(TEXT *t)
+{
+    static const char *const disk[] = {
+        "RAMDRIVE.SYS", "RAMDISK.SYS", "XMSDSK.EXE", "VDISK.SYS", "DRVSPACE.SYS", "DBLSPACE.SYS",
+        "ASPIDISK.SYS", "DRIVER.SYS", "STACKER.COM", "STACHIGH.SYS", "SSWAP.COM", "SSTORDRV.SYS", "DEVSWAP.COM", NULL
+    };
+    int i, k;
+
+    for (k = 0; k < t->n; k++)
+        for (i = 0; disk[i]; i++)
+            if (dev_line(cfg_prefix(t->l[k]), disk[i], NULL, NULL))
+                return 1;
+    return 0;
+}
+
 /* the position in seq after which the driver goes for that configuration: its last XMS
    driver or memory manager, then the last DEVICE line after it but RDCUCD.SYS,
    which comes after the driver, and short of WINAUDIO.SYS; -1 where the configuration loads no XMS driver */
@@ -2535,14 +2663,1070 @@ int cfg_tail(TEXT *t, char *tail)
     return 0;
 }
 
+int driver_line(const char *ln, const char *name, char *path);
+
+static const char *lap_named(const char *ln, const char *name);
+/* A line of ours that was switched off by writing ';' in the place of its first character: what
+   follows reads as a DEVICE line once a 'D' stands there, or as one of FreeDOS's menu numbers once
+   a digit does, and loads name from dir. Text behind ';' that is a line by itself is the user's. */
+static int dead_line(const char *l, const char *name, const char *dir)
+{
+    static char EDIT_FAR b[LMAX];
+    static char at[LMAX];
+    char path[PMAX], d[PMAX];
+    const char *p = skipws(l), *q;
+    int h = (int)(p - l);
+
+    if (*p != ';' || strlen(l) >= sizeof(b))
+        return 0;
+    for (q = p + 1; *q >= '0' && *q <= '9'; q++)
+        ;
+    if (*q != '?' && p[1] != 'e' && p[1] != 'E')
+        return 0;
+    _fstrcpy(b, l);
+    b[h] = (char)(*q == '?' ? '1' : 'D');
+    _fstrcpy(at, b);
+    if (!driver_line(at, name, path))
+        return 0;
+    dir_of(d, path);
+    return !stricmp(d, dir) || (d[0] == '\\' && dir[0] && !stricmp(d, dir + 2));
+}
+
+/* the lines that a removal in the window turned off by their first character (design record 0053,
+   section 12.3) go as new ones come */
+static void cfg_dead(TEXT *t, const char *dir)
+{
+    char b[32];
+    char *p;
+    int i, n = 0;
+
+    for (i = 0; i < t->n;) {
+        p = skipws(t->l[i]);
+        if (*p == ';' && (dead_line(t->l[i], "RDCUDOX.SYS", dir) || dead_line(t->l[i], CDSYS, dir) ||
+                          dead_line(t->l[i], "RDCULAP.SYS", dir) ||
+                          (dead_line(t->l[i], "PLATDRV.SYS", dir) && lap_named(t->l[i], "RDCULAPI")))) {
+            say("  removing: %s\n", t->l[i]);
+            t_del(t, i);
+            n++;
+        } else
+            i++;
+    }
+    /* the LASTDRIVE=Z that was turned off with them: Setup's one, before any menu block */
+    for (i = 0; n && i < t->n && !is_section(t->l[i]); i++) {
+        p = skipws(t->l[i]);
+        if (*p != ';' || strlen(p) >= sizeof(b))
+            continue;
+        strcpy(b, p);
+        b[0] = 'L';
+        rtrim(b);
+        if (!stricmp(b, "LASTDRIVE=Z")) {
+            say("  removing: %s\n", t->l[i]);
+            t_del(t, i);
+            break;
+        }
+    }
+}
+
+/* design record 0058, section 8: the built-in part's lines. Ours are any line that loads
+   RDCULAP.SYS and a PLATDRV.SYS line that loads its I2C module */
+#define LAPSYS  "RDCULAP.SYS"
+#define PLATSYS "PLATDRV.SYS"
+#define LAPPLAT "/NOPS2 /NOTP /NOKBC /NOSMB /NORELOC /M:RDCULAPI"
+
+/* where name stands in ln as a file's name, NULL where it does not */
+static const char *lap_named(const char *ln, const char *name)
+{
+    size_t n = strlen(name);
+    const char *p;
+
+    for (p = ln; *p; p++)
+        if (!strnicmp(p, name, n) && p > ln && strchr("\\/:= \t\"", p[-1]) &&
+            (!p[n] || strchr(" \t/\";", p[n])))
+            return p;
+    return NULL;
+}
+
+/* the switches of a line that loads name, into o of 256 bytes */
+static void lap_tail(const char *ln, const char *name, char *o)
+{
+    const char *p = lap_named(ln, name);
+
+    o[0] = 0;
+    if (!p)
+        return;
+    p += strlen(name);
+    if (*p == '"')
+        p++;
+    strncpy(o, skipws(p), 255);
+    o[255] = 0;
+    rtrim(o);
+}
+
+static int lap_plat(const char *ln)
+{
+    char up[256];
+
+    if (!driver_line(ln, PLATSYS, NULL))
+        return 0;
+    lap_tail(ln, PLATSYS, up);
+    strupr(up);
+    return strstr(up, "/M:RDCULAPI") != NULL;
+}
+
+/* 1 where line ln of the startup file t will stand below the part's lines, which go before
+   the driver's as cfg_add places it: in every configuration that runs ln */
+static int lap_below(const TEXT *t, const char *ln)
+{
+    static char names[MAXCFG][MAXNAME + 1];
+    TEXT *x = t_copy((TEXT *)t);
+    int quiet = cfg_quiet, n, c, nc = 1, i, k, driver, at = -1, below = 0;
+    int *seq;
+
+    cfg_quiet = 1;
+    n = cfg_add(x, "C:\\RDCUSB", NULL);
+    cfg_quiet = quiet;
+    for (i = 0; i < x->n && at < 0; i++)
+        if (!strcmp(x->l[i], ln))
+            at = i;
+    if (at >= 0 && n >= 0 && n != CFG_NOXMS && n != CFG_NOPLACE && n != CFG_LIMIT) {
+        seq = seq_buf();
+        names[0][0] = 0;
+        if (!cfg_fdos)
+            nc = cfg_names(x, names);
+        below = 1;
+        for (c = 0; below && c < nc; c++) {
+            if (cfg_fdos)
+                for (n = 0; n < x->n && n < MAXSEQ; n++)
+                    seq[n] = n;
+            else
+                n = cfg_seq(x, names[c], seq);
+            for (k = 0, driver = 0; k < n; k++) {
+                if (seq[k] == at) {
+                    below = driver;
+                    break;
+                }
+                driver |= driver_line(x->l[seq[k]], SYSFILE, NULL);
+            }
+        }
+        free(seq);
+    }
+    t_free(x);
+    return below;
+}
+
+/* a mouse driver that AUTOEXEC.BAT or an INSTALL line loads comes after ours and serves the
+   pad through it. One that a DEVICE line loads before ours takes the device first */
+const char *lap_mouse(const TEXT *t)
+{
+    static const char *const known[] = {
+        "CTMOUSE", "CUTEMOUS", "MOUSE", "GMOUSE", "AMOUSE", "IMOUSE", "LMOUSE", NULL
+    };
+    int i, k;
+
+    for (i = 0; i < t->n; i++) {
+        const char *p = cfg_prefix(t->l[i]);
+
+        if (strnicmp(p, "DEVICE", 6))
+            continue;
+        for (k = 0; known[k]; k++) {
+            char name[16];
+            static const char *const ext[] = { ".COM", ".EXE", ".SYS", NULL };
+            int e;
+
+            for (e = 0; ext[e]; e++) {
+                sprintf(name, "%s%s", known[k], ext[e]);
+                if (driver_line(t->l[i], name, NULL) && !lap_below(t, t->l[i]))
+                    return known[k];
+            }
+        }
+    }
+    return NULL;
+}
+
+/* as src/builtin/dos/rdculapu.c parses it: the port, then in any order the controller, a
+   rate from 300 to 38400 that divides 115200, and IRQn */
+int lap_serial_ok(const char *s)
+{
+    static const char *const kind[] = {
+        "elo", "elo4b", "elo3b", "elo6b", "mtouch", "penmount", "penmount6000", "penmount3000",
+        "egalax", NULL
+    };
+    char word[16];
+    unsigned long value;
+    int part, n, k, proto = 0, rate = 0;
+
+    if (strlen(s) >= LAP_SERMAX)
+        return 0;
+    for (part = 0; ; part++) {
+        for (n = 0; *s && *s != ','; s++) {
+            if (n == sizeof(word) - 1 || *s == ' ' || *s == '\t' || *s == '/')
+                return 0;
+            word[n++] = *s;
+        }
+        word[n] = 0;
+        for (value = 0, n = 0; word[n] >= '0' && word[n] <= '9' && n < 6; n++)
+            value = value * 10 + (unsigned)(word[n] - '0');
+        if (!part) {
+            if (strnicmp(word, "COM", 3) || word[3] < '1' || word[3] > '4' || word[4])
+                return 0;
+        } else if (n && !word[n]) {
+            if (rate || value < 300 || value > 38400UL || 115200UL % value)
+                return 0;
+            rate = 1;
+        } else if (!strnicmp(word, "IRQ", 3)) {
+            for (value = 0, n = 3; word[n] >= '0' && word[n] <= '9' && n < 5; n++)
+                value = value * 10 + (unsigned)(word[n] - '0');
+            if (n == 3 || word[n] || value < 3 || value > 11 || (value >= 6 && value <= 8))
+                return 0;
+        } else {
+            for (k = 0; kind[k] && stricmp(word, kind[k]); k++)
+                ;
+            if (!kind[k] || proto)
+                return 0;
+            proto = 1;
+        }
+        if (*s != ',')
+            break;
+        s++;
+    }
+    return proto;
+}
+
+/* "/SERIAL:" or "-SERIAL:" at p, as the driver finds it */
+static int at_serial(const char *p)
+{
+    return (*p == '/' || *p == '-') && !strnicmp(p + 1, "SERIAL:", 7);
+}
+
+int lap_none(const char *s)
+{
+    return !stricmp(s, "none");
+}
+
+int lap_serial_take(char *opts, char *out)
+{
+    char *p, *e;
+    size_t n;
+
+    out[0] = 0;
+    for (p = opts; *p; p++)
+        if (at_serial(p)) {
+            for (e = p + 8; *e && *e != ' ' && *e != '\t' && *e != '/'; e++)
+                ;
+            n = (size_t)(e - p - 8);
+            if (n >= LAP_SERMAX)
+                n = LAP_SERMAX - 1;
+            memcpy(out, p + 8, n);
+            out[n] = 0;
+            memmove(p, skipws(e), strlen(skipws(e)) + 1);
+            rtrim(opts);
+            return 1;
+        }
+    return 0;
+}
+
+const char *cfg_lap_keys;
+
+/* a record's answer agrees with the switches it holds */
+void lap_keys_agree(struct lapans *a)
+{
+    char o[sizeof(a->opts)], digits[5];
+
+    strcpy(o, a->opts);
+    if (lap_keys_take(o, digits))
+        a->keys = LAP_KEYS_ON;
+}
+
+int lap_keys_word(const char *s)
+{
+    return !stricmp(s, "on") ? KEYS_ON : !stricmp(s, "off") ? KEYS_OFF :
+           !stricmp(s, "ask") ? KEYS_ASK : 0;
+}
+
+void lap_opts_keep(char *to, size_t size, const char *from)
+{
+    const char *p, *e;
+    size_t n, len;
+    int pass;
+
+    if (strlen(from) < size) {
+        strcpy(to, from);
+        return;
+    }
+    to[0] = 0;
+    /* the keyboard's and the serial screen's first, then the others, each whole or not at all */
+    for (pass = 0; pass < 2; pass++)
+        for (p = skipws(from); *p; p = skipws(e)) {
+            for (e = p + 1; *e && *e != ' ' && *e != '\t' && *e != '/'; e++)
+                ;
+            if ((!strnicmp(p + 1, "I2CKBD", 6) || !strnicmp(p + 1, "SERIAL:", 7)) != !pass)
+                continue;
+            n = (size_t)(e - p);
+            len = strlen(to);
+            if (len + (len != 0) + n >= size)
+                continue;
+            if (len)
+                to[len++] = ' ';
+            memcpy(to + len, p, n);
+            to[len + n] = 0;
+        }
+}
+
+/* the next of t's lines from i that loads name, or t->n */
+static int lap_next(const TEXT *t, const char *name, int i)
+{
+    while (i < t->n && !driver_line(t->l[i], name, NULL))
+        i++;
+    return i;
+}
+
+int lap_lines_same(const TEXT *a, const TEXT *b)
+{
+    static const char *const names[] = { LAPSYS, PLATSYS };
+    int k, i, j;
+
+    for (k = 0; k < 2; k++)
+        for (i = j = 0; ; i++, j++) {
+            i = lap_next(a, names[k], i);
+            j = lap_next(b, names[k], j);
+            if (i == a->n || j == b->n) {
+                if (i != a->n || j != b->n)
+                    return 0;
+                break;
+            }
+            if (strcmp(a->l[i], b->l[j]))
+                return 0;
+        }
+    return 1;
+}
+
+static int lap_head(const char *l)
+{
+    return (int)(skipws(l) - l);
+}
+
+/* a line of the built-in part's drivers, ours of the platform's */
+static int lap_of_part(const char *l)
+{
+    return driver_line(l, LAPSYS, NULL) || lap_plat(l);
+}
+
+/* how many of t's lines before i are line */
+static int lap_nth(const TEXT *t, int i, const char *line)
+{
+    int k, n = 0;
+
+    for (k = 0; k < i; k++)
+        n += !strcmp(t->l[k], line);
+    return n;
+}
+
+int lap_pending(TEXT *is, const TEXT *was, struct lapflip *f, int max, const char *dir)
+{
+    static char EDIT_FAR line[LMAX];
+    int i, j, k, at, n = 0, gone = 0, came = 0;
+    char *stays = calloc(was->n + 1, 1), *kept;
+
+    if (!stays)
+        return -1;
+    /* switched-off lines of an earlier change go: the next start could not tell them from its own */
+    for (i = 0; i < is->n; i++)
+        if (dead_line(is->l[i], LAPSYS, dir) || (dead_line(is->l[i], PLATSYS, dir) && lap_named(is->l[i], "RDCULAPI")))
+            t_del(is, i--);
+    kept = calloc(is->n + 1, 1);
+    if (!kept) {
+        free(stays);
+        return -1;
+    }
+    for (i = 0; i < is->n; i++) {
+        if (!lap_of_part(is->l[i]))
+            continue;
+        for (j = 0; j < was->n && (stays[j] || strcmp(is->l[i], was->l[j])); j++)
+            ;
+        if (j < was->n)
+            stays[j] = kept[i] = 1;
+        else
+            came++;
+    }
+    for (j = 0; j < was->n; j++)
+        gone += !stays[j] && lap_of_part(was->l[j]);
+    if (!gone && !came)
+        goto done;
+    /* a line that goes and one that comes or stays that differ in their first character alone
+       could not be told apart */
+    for (j = 0; j < was->n; j++) {
+        if (stays[j] || !lap_of_part(was->l[j]))
+            continue;
+        for (i = 0; i < is->n; i++)
+            if (lap_of_part(is->l[i]) &&
+                !strcmp(is->l[i] + lap_head(is->l[i]) + 1, was->l[j] + lap_head(was->l[j]) + 1)) {
+                n = -1;
+                goto done;
+            }
+    }
+    /* the lines that come are switched off, each keeping the character it had */
+    for (i = 0; i < is->n; i++) {
+        int h;
+        char first;
+
+        if (kept[i] || !lap_of_part(is->l[i]))
+            continue;
+        h = lap_head(is->l[i]);
+        first = is->l[i][h];
+        /* one that begins with '!' or '?' would read switched off as the user's comment */
+        if (first == '!' || first == '?' || n == max || strlen(is->l[i]) >= LMAX) {
+            n = -1;
+            goto done;
+        }
+        _fstrcpy(line, is->l[i]);
+        line[h] = ';';
+        t_set(is, i, line);
+        f[n].rest = is->l[i] + h + 1;
+        f[n].first = first;
+        f[n++].on = 1;
+    }
+    /* each that goes stands where it stood: before the next line that was there and still is */
+    for (j = 0; j < was->n; j++) {
+        if (stays[j] || !lap_of_part(was->l[j]))
+            continue;
+        for (k = j + 1; k < was->n && lap_of_part(was->l[k]) && !stays[k]; k++)
+            ;
+        at = is->n;
+        if (k < was->n) {
+            int nth = lap_nth(was, k, was->l[k]);
+
+            for (at = 0; at < is->n; at++)
+                if (!strcmp(is->l[at], was->l[k]) && !nth--)
+                    break;
+            if (at == is->n) {
+                n = -1;
+                goto done;
+            }
+        }
+        _fstrcpy(line, was->l[j]);
+        if (t_ins(is, at, line)) {
+            n = -1;
+            goto done;
+        }
+    }
+    /* what the next start switches, the texts as they now stand */
+    for (j = 0; j < was->n; j++) {
+        if (stays[j] || !lap_of_part(was->l[j]))
+            continue;
+        if (n == max) {
+            n = -1;
+            goto done;
+        }
+        k = lap_head(was->l[j]);
+        if (was->l[j][k] == '!' || was->l[j][k] == '?') {
+            n = -1;
+            goto done;
+        }
+        f[n].rest = was->l[j] + k + 1;
+        f[n].first = was->l[j][k];
+        f[n++].on = 0;
+    }
+    /* how many lines have each text, on or off.  One that comes may share it with no line that is
+       not switched on with it, and with its first character: the start could not give each its own */
+    for (j = 0; j < n; j++) {
+        int same = 0, off = 0;
+
+        f[j].lines = 0;
+        for (i = 0; i < is->n; i++) {
+            k = lap_head(is->l[i]);
+            if (!is->l[i][k] || strcmp(is->l[i] + k + 1, f[j].rest))
+                continue;
+            f[j].lines += is->l[i][k] == ';' || is->l[i][k] == f[j].first;
+            off += is->l[i][k] == ';';
+        }
+        for (i = 0; i < n; i++)
+            if (f[i].on && f[j].on && !strcmp(f[i].rest, f[j].rest)) {
+                if (f[i].first != f[j].first) {
+                    n = -1;
+                    goto done;
+                }
+                same++;
+            }
+        if (f[j].lines > 255 || (f[j].on && off != same)) {
+            n = -1;
+            goto done;
+        }
+    }
+done:
+    free(stays);
+    free(kept);
+    return n;
+}
+
+/* 1 where the two files are byte for byte one */
+static int same_file(const char *a, const char *b)
+{
+    static char x[512], y[512];
+    FILE *f = fopen(a, "rb"), *g = fopen(b, "rb");
+    size_t n = 1;
+    int same = f && g;
+
+    while (same && n) {
+        n = fread(x, 1, sizeof(x), f);
+        same = fread(y, 1, sizeof(y), g) == n && !memcmp(x, y, n) && !ferror(f) && !ferror(g);
+    }
+    if (f)
+        fclose(f);
+    if (g)
+        fclose(g);
+    return same;
+}
+
+/* 1 where root\COMMAND.COM is there and every SHELL= line of t names a file that is byte for byte
+   that one, on the drive drv: a start without the startup file then runs the same command
+   processor.  root is the drive's name, and a folder in the host test. */
+int shell_same(const TEXT *t, char drv, const char *root)
+{
+    char com[PMAX], path[PMAX];
+    const char *p;
+    int i, n;
+
+    if (strlen(root) + 14 >= sizeof(com))
+        return 0;
+    sprintf(com, "%s\\COMMAND.COM", root);
+    if (!same_file(com, com))
+        return 0;
+    for (i = 0; i < t->n; i++) {
+        /* what DOS and FreeDOS allow before the word: menu numbers, '?' and '!' */
+        for (p = t->l[i]; *p && strchr(" \t0123456789?!", *p); p++)
+            ;
+        if (strnicmp(p, "SHELL", 5))
+            continue;
+        p += 5;
+        if (!strnicmp(p, "HIGH", 4))
+            p += 4;
+        if (*p != '=' && *p != ' ' && *p != '\t')
+            return 0;
+        while (*p == '=' || *p == ' ' || *p == '\t')
+            p++;
+        if (p[0] && p[1] == ':') {
+            if (toupper((unsigned char)p[0]) != toupper((unsigned char)drv))
+                return 0;
+            p += 2;
+        }
+        /* a full name from the root, of characters a name has, and nothing to be read otherwise */
+        if (*p != '\\')
+            return 0;
+        for (n = 0; p[n] && (isalnum((unsigned char)p[n]) || strchr("\\._-$~#&@^{}()'`%!", p[n])); n++)
+            ;
+        if ((p[n] && !strchr(" \t/", p[n])) || strlen(root) + n >= sizeof(path) || !memchr(p, '.', n))
+            return 0;
+        sprintf(path, "%s%.*s", root, n, p);
+        if (!same_file(path, com))
+            return 0;
+    }
+    return 1;
+}
+
+int lap_keys_take(char *opts, char *out)
+{
+    char *p, *e, *d;
+    int n, found = 0;
+
+    out[0] = 0;
+    for (p = opts; *p; )
+        if ((*p == '/' || *p == '-') && !strnicmp(p + 1, "I2CKBD", 6) &&
+            (!p[7] || strchr(": \t/", p[7]))) {
+            e = p + 7;
+            if (*e == ':')
+                for (d = ++e, n = 0; *e && !strchr(" \t/", *e); e++)
+                    if (n < 4) {
+                        out[n++] = *d++;
+                        out[n] = 0;
+                    }
+            memmove(p, skipws(e), strlen(skipws(e)) + 1);
+            rtrim(opts);
+            found = 1;
+        } else
+            p++;
+    return found;
+}
+
+/* the switches of a line with cfg_lap_keys, in o of size bytes */
+static void lap_keys_set(char *o, size_t size, const char *gap)
+{
+    char was[5];
+
+    if (!cfg_lap_keys)
+        return;
+    lap_keys_take(o, was);
+    if (*cfg_lap_keys && strlen(o) + strlen(cfg_lap_keys) + 2 <= size)
+        sprintf(o + strlen(o), "%s%s", gap ? gap : o[0] ? " " : "", cfg_lap_keys);
+}
+
+int cfg_lap_ours(const char *ln)
+{
+    return lap_plat(ln);
+}
+
+int cfg_lap_look(const TEXT *t)
+{
+    int i, r = 0;
+
+    for (i = 0; i < t->n; i++)
+        if (driver_line(t->l[i], LAPSYS, NULL)) {
+            char up[256];
+
+            lap_tail(t->l[i], LAPSYS, up);
+            strupr(up);
+            r |= LAP_LINE | (strstr(up, "/SERIAL:") || strstr(up, "-SERIAL:") ? LAP_SERIAL : 0);
+            r |= strstr(up, "/I2CKBD") || strstr(up, "-I2CKBD") ? LAP_KEYS : 0;
+        }
+        else if (lap_plat(t->l[i]))
+            r |= LAP_I2C;
+        else if (driver_line(t->l[i], PLATSYS, NULL))
+            r |= LAP_PLAT_OTHER;
+        else if (driver_line(t->l[i], "RDCHDRV.SYS", NULL))
+            r |= LAP_WINHID;
+    return r;
+}
+
+int cfg_lap_differ, cfg_lap_plat;
+char cfg_lap_popts[256];
+
+int cfg_lap_take(TEXT *t, char *opts, int tell)
+{
+    char o[256], first[256], up[256], keys[16], digits[5];
+    int i = 0, n = 0, lines = 0, screen = 0;
+
+    keys[0] = 0;
+    cfg_lap_differ = cfg_lap_plat = 0;
+    cfg_lap_popts[0] = 0;
+    first[0] = 0;
+    if (opts)
+        opts[0] = 0;
+    while (i < t->n) {
+        if (driver_line(t->l[i], LAPSYS, NULL)) {
+            lap_tail(t->l[i], LAPSYS, o);
+            /* one set stands for them all: the first line's that names a serial screen,
+               else the first that has any */
+            strcpy(up, o);
+            strupr(up);
+            if (opts && !screen && (strstr(up, "/SERIAL:") || strstr(up, "-SERIAL:"))) {
+                screen = 1;
+                strcpy(opts, o);
+            } else if (opts && !opts[0])
+                strcpy(opts, o);
+            strcpy(up, o);
+            if (!keys[0] && lap_keys_take(up, digits))
+                sprintf(keys, digits[0] ? "/I2CKBD:%s" : "/I2CKBD", digits);
+            if (lines++ && stricmp(first, o))
+                cfg_lap_differ = 1;
+            else
+                strcpy(first, o);
+        } else if (!lap_plat(t->l[i])) {
+            i++;
+            continue;
+        } else if (!cfg_lap_plat++)
+            lap_tail(t->l[i], PLATSYS, cfg_lap_popts);
+        if (tell)
+            say("  removing: %s\n", t->l[i]);
+        n++;
+        t_del(t, i);
+    }
+    /* a keyboard typed in one configuration is typed by what stands for all of them; in front,
+       where a shorter record does not cut it */
+    if (opts && keys[0]) {
+        strcpy(up, opts);
+        lap_keys_take(up, digits);      /* from wherever it stood */
+        if (strlen(keys) + strlen(up) + 2 <= sizeof(up)) {
+            strcpy(o, up);
+            sprintf(opts, "%s%s%s", keys, o[0] ? " " : "", o);
+        }
+    }
+    return n;
+}
+
+/* the platform's switches: those the line had, with each one it needs */
+static void lap_popts(char *out, const char *had)
+{
+    static const char *const need[] = {
+        "/NOPS2", "/NOTP", "/NOKBC", "/NOSMB", "/NORELOC", "/M:RDCULAPI", NULL
+    };
+    char up[256];
+    int i;
+
+    strcpy(out, had);
+    for (i = 0; need[i]; i++) {
+        strcpy(up, out);
+        strupr(up);
+        if (!strstr(up, need[i]) && strlen(out) + strlen(need[i]) + 2 < sizeof(up)) {
+            if (out[0])
+                strcat(out, " ");
+            strcat(out, need[i]);
+        }
+    }
+}
+
+/* our line: what goes in front of its DEVICE, the file in dir and its switches, with a
+   serial screen named (serial), dropped ("") or left (NULL) */
+static int lap_line_text(char *line, const char *from, const char *dir, const char *name,
+                         const char *opts, const char *serial)
+{
+    char o[256], was[LAP_SERMAX];
+    int n = (int)(cfg_prefix(from) - from);
+
+    if (strlen(opts) >= sizeof(o))
+        return CFG_NOROOM;
+    strcpy(o, opts);
+    if (serial) {
+        lap_serial_take(o, was);
+        if (*serial && strlen(o) + strlen(serial) + 10 < sizeof(o))
+            sprintf(o + strlen(o), "%s/SERIAL:%s", o[0] ? " " : "", serial);
+    }
+    if (!stricmp(name, LAPSYS))
+        lap_keys_set(o, sizeof(o), NULL);
+    if (n + strlen(dir) + strlen(name) + strlen(o) + 16 > LMAX)
+        return CFG_NOROOM;
+    sprintf(line, "%.*sDEVICE=%s\\%s%s%s", n, from, dir, name, *o ? " " : "", o);
+    return 0;
+}
+
+/* a line that is there, at i of t, with our file in dir: its command, its own switches and
+   the rest of it stay; serial as above, and add the platform's switches that are missing.
+   0, or CFG_NOROOM */
+static int lap_edit(TEXT *t, int i, const char *dir, const char *name, const char *serial,
+                    int plat)
+{
+    static char EDIT_FAR line[LMAX];
+    char tail[256], was[LAP_SERMAX], with[256];
+    const char *ln = t->l[i], *f = lap_named(ln, name), *start, *rest;
+    size_t n;
+
+    if (!f) {
+        warn("%s: the line is left as it is", ln);
+        return 0;
+    }
+    for (start = f; start > ln && !strchr("= \t\"", start[-1]); start--)
+        ;
+    /* inside quotes a blank is the path's: from the quote that opens them */
+    {
+        const char *q, *open = NULL;
+
+        for (q = ln; q < f; q++)
+            if (*q == '"')
+                open = open ? NULL : q + 1;
+        if (open)
+            start = open;
+    }
+    rest = f + strlen(name);
+    n = (size_t)(start - ln);
+    if (n + strlen(dir) + strlen(name) + strlen(rest) + 200 > LMAX || strlen(rest) >= sizeof(tail))
+        return CFG_NOROOM;
+    strcpy(tail, rest);
+    if (serial) {
+        lap_serial_take(tail, was);
+        if (*serial && strlen(tail) + strlen(serial) + 10 < sizeof(tail))
+            sprintf(tail + strlen(tail), " /SERIAL:%s", serial);
+    }
+    if (!plat)
+        lap_keys_set(tail, sizeof(tail), " ");
+    if (plat) {
+        lap_popts(with, tail);
+        if (strlen(with) >= sizeof(tail))
+            return CFG_NOROOM;
+        strcpy(tail, with);
+    }
+    sprintf(line, "%.*s%s\\%s%s", (int)n, ln, dir, name, tail);
+    if (stricmp(line, ln)) {
+        if (!cfg_quiet)
+            say("  %s\n", line);
+        t_set(t, i, line);
+    }
+    return 0;
+}
+
+/* FreeDOS's menu numbers: 1 where two lines can run in one menu choice */
+static int lap_same_menu(const char *a, const char *b)
+{
+    const char *p = skipws(a), *pe = cfg_prefix(a), *q = skipws(b), *qe = cfg_prefix(b), *x, *y;
+
+    if (p == pe || q == qe)
+        return 1;
+    for (x = p; x < pe; x++)
+        for (y = q; y < qe; y++)
+            if (isdigit((unsigned char)*x) && *x == *y)
+                return 1;
+    return 0;
+}
+
+/* the block a line stands in, "" above the first */
+static void lap_in_block(TEXT *t, int at, char *name)
+{
+    int i;
+
+    for (i = at; i >= 0; i--)
+        if (blk_name(t->l[i], name))
+            return;
+    name[0] = 0;
+}
+
+/* a line of ours that stands after the driver's in its own block goes before it */
+static void lap_raise(TEXT *t)
+{
+    char a[MAXNAME + 1], b[MAXNAME + 1];
+    int i, j;
+
+    for (i = 0; i < t->n; i++) {
+        if (!driver_line(t->l[i], SYSFILE, NULL))
+            continue;
+        lap_in_block(t, i, a);
+        for (j = i + 1; j < t->n && !blk_name(t->l[j], b); j++) {
+            static char EDIT_FAR line[LMAX];
+            int plat = lap_plat(t->l[j]);
+
+            if ((!plat && !driver_line(t->l[j], LAPSYS, NULL)) || !lap_same_menu(t->l[i], t->l[j]))
+                continue;
+            _fstrcpy(line, t->l[j]);
+            if (!cfg_quiet)
+                say("  moved before %s's line: %s\n", SYSFILE, t->l[j]);
+            t_del(t, j);
+            t_ins(t, i, line);
+            i++;
+        }
+    }
+}
+
+/* 1 where every configuration that runs our line and the driver's runs ours first */
+static int lap_in_order(TEXT *t)
+{
+    static char names[MAXCFG][MAXNAME + 1];
+    int *seq = seq_buf();
+    int c, nc = 1, n, i, j, ok = 1;
+
+    names[0][0] = 0;
+    if (!cfg_fdos)
+        nc = cfg_names(t, names);
+    for (c = 0; ok && c < nc; c++) {
+        if (cfg_fdos)
+            for (n = 0; n < t->n && n < MAXSEQ; n++)
+                seq[n] = n;
+        else
+            n = cfg_seq(t, names[c], seq);
+        for (i = 0; ok && i < n; i++) {
+            const char *ln = t->l[seq[i]];
+
+            if (!driver_line(ln, LAPSYS, NULL) && !lap_plat(ln))
+                continue;
+            /* an earlier driver line of the same menu choice */
+            for (j = 0; j < i; j++)
+                if (driver_line(t->l[seq[j]], SYSFILE, NULL) && lap_same_menu(t->l[seq[j]], ln))
+                    ok = 0;
+        }
+    }
+    free(seq);
+    return ok;
+}
+
+const char *cfg_lap_missing(TEXT *t)
+{
+    static char names[MAXCFG][MAXNAME + 1];
+    int *seq = seq_buf();
+    const char *found = NULL;
+    int c, nc, n, i, ours, drv;
+
+    names[0][0] = 0;
+    nc = cfg_fdos ? 1 : cfg_names(t, names);
+    for (c = 0; !found && c < nc; c++) {
+        if (cfg_fdos)
+            for (n = 0; n < t->n && n < MAXSEQ; n++)
+                seq[n] = n;
+        else
+            n = cfg_seq(t, names[c], seq);
+        for (i = 0, ours = drv = 0; i < n; i++) {
+            ours |= driver_line(t->l[seq[i]], LAPSYS, NULL);
+            drv |= driver_line(t->l[seq[i]], SYSFILE, NULL);
+        }
+        if (drv && !ours)
+            found = names[c];
+    }
+    free(seq);
+    return found;
+}
+
+static int lap_put(TEXT *t, const char *dir, const char *opts, int i2c, const char *serial)
+{
+    static char EDIT_FAR line[LMAX];
+    char po[256];
+    int i, had = 0;
+
+    for (i = 0; i < t->n; i++)
+        had |= driver_line(t->l[i], LAPSYS, NULL);
+    /* a platform line left without ours would be a second one: it goes, and comes back before
+       ours with the switches it had */
+    for (i = 0; !had && i < t->n; i++)
+        if (lap_plat(t->l[i])) {
+            lap_tail(t->l[i], PLATSYS, cfg_lap_popts);
+            if (!i2c)
+                i2c = 1;
+            if (!cfg_quiet)
+                say("  removing: %s\n", t->l[i]);
+            t_del(t, i--);
+        }
+    for (i = 0; i < t->n; i++) {
+        if (had && driver_line(t->l[i], LAPSYS, NULL)) {
+            if (lap_edit(t, i, dir, LAPSYS, serial, 0))
+                return CFG_NOROOM;
+        } else if (had && lap_plat(t->l[i])) {
+            if (i2c < 0) {
+                if (!cfg_quiet)
+                    say("  removing: %s\n", t->l[i]);
+                t_del(t, i--);
+            } else if (lap_edit(t, i, dir, PLATSYS, NULL, 1))
+                return CFG_NOROOM;
+        } else if (!had && driver_line(t->l[i], SYSFILE, NULL)) {
+            if (i2c > 0) {
+                lap_popts(po, cfg_lap_popts);
+                if (lap_line_text(line, t->l[i], dir, PLATSYS, po, NULL) || t_ins(t, i, line))
+                    return CFG_NOROOM;
+                if (!cfg_quiet)
+                    say("  %s\n", line);
+                i++;
+            }
+            if (lap_line_text(line, t->l[i], dir, LAPSYS, opts, serial) || t_ins(t, i, line))
+                return CFG_NOROOM;
+            if (!cfg_quiet)
+                say("  %s\n", line);
+            i++;
+        }
+    }
+    lap_raise(t);
+    return lap_in_order(t) ? 0 : CFG_NOPLACE;
+}
+
+int cfg_lap_put(TEXT *t, const char *dir, const char *opts, int i2c, const char *serial)
+{
+    TEXT *w = t_copy(t);        /* all the lines or none */
+    int r = lap_put(w, dir, opts, i2c, serial);
+
+    if (r)
+        t_free(w);
+    else
+        t_take(t, w);
+    return r;
+}
+
+/* The answer about the built-in part, in a file of Setup's own beside the driver (record
+   0058, section 8): written before the first change and again, as done, once the startup
+   file shows it */
+int lap_ans_read(const char *dir, struct lapans *a)
+{
+    char p[PMAX];
+    TEXT *t;
+    int i, seen = 0;
+
+    memset(a, 0, sizeof(*a));
+    if (!path_join(p, dir, LAPANS))
+        return 0;
+    /* a write cut between its two steps leaves the new file under its second name */
+    {
+        FILE *f = fopen(p, "rb");
+
+        if (f)
+            fclose(f);
+        else if (!path_join(p, dir, LAPTMP))
+            return 0;
+    }
+    t = t_new();
+    if (!t_load(t, p))
+        for (i = 0; i < t->n; i++) {
+            const char *l = t->l[i];
+
+            if (!strncmp(l, "Part=", 5))
+                a->part = l[5] == '1', seen |= 1;
+            else if (!strncmp(l, "Done=", 5))
+                a->done = l[5] == '2' ? 2 : l[5] == '1', seen |= 2;
+            else if (!strncmp(l, "Screen=", 7) && strlen(l + 7) < sizeof(a->screen))
+                strcpy(a->screen, l + 7);
+            else if (!strncmp(l, "Keys=", 5))
+                a->keys = l[5] == '1' ? LAP_KEYS_ON : l[5] == '0' ? LAP_KEYS_OFF : 0;
+            else if (!strncmp(l, "KeysMark=", 9)) {
+                const char *d;
+
+                for (d = l + 9; isxdigit((unsigned char)*d); d++)
+                    a->mark = a->mark * 16 + (unsigned)(isdigit((unsigned char)*d) ? *d - '0' :
+                                                        (*d | 32) - 'a' + 10);
+            }
+            else if (!strncmp(l, "Plat=", 5))
+                a->plat = l[5] == '1';
+            else if (!strncmp(l, "PlatSwitches=", 13) && strlen(l + 13) < sizeof(a->popts))
+                strcpy(a->popts, l + 13);
+            else if (!strncmp(l, "Switches=", 9) && strlen(l + 9) < sizeof(a->opts))
+                strcpy(a->opts, l + 9);
+            else if (!strcmp(l, "End"))
+                seen |= 4;
+        }
+    t_free(t);
+    return seen == 7;
+}
+
+int lap_ans_write(const char *dir, const struct lapans *a)
+{
+    char p[PMAX], tmp[PMAX], keys[32];
+    FILE *f;
+    int bad;
+
+    keys[0] = 0;
+    if (a->keys == LAP_KEYS_ON)
+        strcpy(keys, "Keys=1\r\n");
+    else if (a->keys == LAP_KEYS_OFF)
+        sprintf(keys, "Keys=0\r\nKeysMark=%04X\r\n", a->mark & 0xFFFFu);
+    if (!path_join(p, dir, LAPANS) || !path_join(tmp, dir, LAPTMP) || (f = fopen(tmp, "wb")) == NULL)
+        return -1;
+    bad = fprintf(f, "Part=%d\r\nDone=%d\r\nScreen=%s\r\nSwitches=%s\r\nPlat=%d\r\n"
+                  "PlatSwitches=%s\r\n%sEnd\r\n", !!a->part, a->done == 2 ? 2 : !!a->done, a->screen, a->opts,
+                  !!a->plat, a->popts, keys) < 0;
+    bad |= fclose(f) != 0;
+    if (bad) {
+        remove(tmp);
+        return -1;
+    }
+    remove(p);
+    return rename(tmp, p) ? -1 : 0;
+}
+
+/* whether the record, and not the lines, says what the user wants: a change begun and not
+   finished, or an installation that no startup line loads */
+int lap_recorded(const struct lapans *a, int driver)
+{
+    return a && (!a->done || !driver);
+}
+
+/* the box: the record where it decides; else a line there ticks it, whatever else is
+   loaded; else, where the user was never asked, what was found */
+/* a change asked for in the window is not seen made: where no line shows the part, it is the
+   record's to say, so that one taken back does not lose the answer */
+int lap_decides(const struct lapans *a, int line, int driver)
+{
+    return lap_recorded(a, driver) || (a && a->done == 2 && !line);
+}
+
+int lap_box(const struct lapans *a, int line, int driver, int found)
+{
+    return lap_decides(a, line, driver) ? a->part : line || (!a && found);
+}
+
+/* with no question: the same, but a part is added only to a new installation */
+int lap_unasked(const struct lapans *a, int line, int driver, int found, int fresh)
+{
+    return lap_decides(a, line, driver) ? a->part : line || (!a && fresh && found);
+}
+
 int cfg_add(TEXT *t, const char *dir, const char *uopts)
 {
-    int *seq = seq_buf(), r;
+    int *seq, r;
     char (*sel)[SELMAX] = malloc(MAXCFG * SELMAX);
     if (!sel) {
         printf("Out of memory.\n");
         exit(3);
     }
+    cfg_dead(t, dir);
+    seq = seq_buf();
     r = cfg_add2(t, dir, uopts, seq, sel);
     free(sel);
     free(seq);
@@ -2957,8 +4141,15 @@ void say(const char *fmt, ...)
 {
     va_list ap;
 
-    if (ed_quiet)
+    if (ed_quiet) {
+#ifdef RDCU_WINSETUP
+        /* the window keeps the line for its page of a run that failed */
+        va_start(ap, fmt);
+        w_done(fmt, ap);
+        va_end(ap);
+#endif
         return;
+    }
     va_start(ap, fmt);
     vprintf(fmt, ap);
     va_end(ap);
@@ -3018,6 +4209,9 @@ int cfg_del(TEXT *t, char *dir, char drv)
         } else
             i++;
     }
+    /* an earlier change's switched-off lines name files that are to go */
+    if (dir[0])
+        cfg_dead(t, dir);
     return n;
 }
 
@@ -3214,7 +4408,7 @@ int cfg_lastdrive_del(TEXT *t, TEXT *orig)
     int i, n = 0;
     if (!orig || ld_letter(orig))
         return 0;
-    for (i = 0; i < t->n;) {
+    for (i = 0; i < t->n && !n && !is_section(t->l[i]); i++) {
         strncpy(b, skipws(t->l[i]), sizeof(b) - 1);
         b[sizeof(b) - 1] = 0;
         rtrim(b);
@@ -3222,8 +4416,7 @@ int cfg_lastdrive_del(TEXT *t, TEXT *orig)
             say("  removing: %s\n", t->l[i]);
             t_del(t, i);
             n++;
-        } else
-            i++;
+        }
     }
     return n;
 }
@@ -4574,7 +5767,7 @@ int snd_beside(TEXT *t, const char *snd, int (*replace)(const char *file))
         /* Windows 3.0 takes one sound driver: nobody's is replaced without a yes, and none
            named by a path, which the removal could not give back */
         if (cur[0] && (strpbrk(cur, "\\:") || names_file(cur, "WINBEEP.DRV") || !replace || !replace(cur))) {
-            say("  [boot] sound.drv=%s is kept: no USB sound there\n", cur);
+            printf("  [boot] sound.drv=%s is kept: no USB sound there\n", cur);      /* said under /Q too */
             return 0;
         }
         if (ini_set(t, OWNSEC, OLDSND, cur) || ini_set(t, "boot", "sound.drv", BEEPDRV))
@@ -5030,7 +6223,7 @@ int comm_file_state(const char *path)
 
     if (fault(ED_STAT))
         return -1;
-    rc = _dos_getfileattr(path, &attr);
+    rc = _dos_getfileattr(SEEN(path), &attr);
     if (rc)
         return rc == 2 || rc == 3 ? 0 : -1;
     return attr & _A_SUBDIR ? -1 : 1;
@@ -5460,8 +6653,11 @@ static int un_package_save_note(const char *jn, const char *ext, const char *dir
 {
     char path[PMAX + 4], tmp[PMAX + 4], saved[PMAX];
     FILE *f;
-    int state = un_package_note(jn, ext, saved), bad;
+    int state, bad;
 
+    if (ed_hold)
+        return 0;               /* no file goes in this run, and one cut short leaves all */
+    state = un_package_note(jn, ext, saved);
     if (state)
         return state < 0 || strcmp(saved, dir) ? -1 : 0;
     f_aside(path, jn, ext);
@@ -5497,6 +6693,8 @@ int un_package_finish(const char *jn, int keep)
     char note[PMAX + 4];
     int i;
 
+    if (ed_hold)
+        return 0;
     /* The keep decision must survive until the deletion records are gone. */
     for (i = keep ? 0 : 1; i < (keep ? 3 : 2); i++) {
         f_aside(note, jn, ext[i]);
@@ -5588,11 +6786,13 @@ int un_apply(const char *jn, const char *cfg, const char *dir, int keep, int def
 
 int comm_delete(const char *path)
 {
-    int state = comm_file_state(path);
+    int state = comm_file_state(path), k;
     unsigned attr = 0;
 
     if (state <= 0)
         return state;
+    if (ed_hold && (k = ed_hold->drop(path)) != 0)
+        return k < 0 ? -1 : 0;
     if (ed_clear)
         attr = ed_clear(path);
     if (!fault(ED_REMOVE))
@@ -5635,6 +6835,7 @@ static int sav_check(const char *win, int slot, const char *sec, const char *key
 }
 
 #define OWNBT "RdcUsbBtVxd"     /* the mark that the RDCUBTB.386 line is Setup's */
+static void own_drop(TEXT *t, const char *keep);
 
 /* 1 where the file of a device= value, a comment behind it left out, is file */
 static int dev_is(const char *v, const char *file)
@@ -5693,7 +6894,7 @@ int bt_install(TEXT *t, const char *vxd)
     const char *p;
 
     if (bt_dev(t, 0, "USBWIN.386") >= 0) {
-        warn("SYSTEM.INI loads %s: Bluetooth for Windows is not set up there", "USBWIN.386");
+        warn("SYSTEM.INI loads %s: Bridge to Bluetooth App is not set up there", "USBWIN.386");
         bt_lines_out(t);
         return 0;
     }
@@ -5873,15 +7074,30 @@ int sys_remove(TEXT *t, const char *win)
         return -1;
     /* a line bt_remove had to keep stays marked, so that a later removal takes it: the
        section then keeps the mark alone, and the file does not grow */
-    if (ini_find(t, OWNSEC, OWNBT, NULL) >= 0) {
-        int h = ini_sec(t, OWNSEC), j;
-
-        for (j = ini_end(t, h) - 1; j > h; j--)
-            if (*skipws(t->l[j]) && !ini_value(t->l[j], OWNBT))
-                t_del(t, j);
-    } else
-        ini_del_sec(t, OWNSEC);
+    own_drop(t, ini_find(t, OWNSEC, OWNBT, NULL) >= 0 ? OWNBT : NULL);
     return 0;
+}
+
+/* The keys Setup keeps in SYSTEM.INI's [RdcUsb] go, but keep (NULL none): a key or a comment of
+   the user's stays, and the heading with it */
+static void own_drop(TEXT *t, const char *keep)
+{
+    static const char *const ours[] = {
+        "RdcUsbOldMouse", "RdcUsbOldMouseDesc", OLDSND, MADESND, "RdcUsbOldWave", "RdcUsbOldMidi",
+        "RdcUsbOldAux", "RdcUsbAddedWave", "RdcUsbAddedMidi", "RdcUsbAddedAux", OWNBT, NULL
+    };
+    int h = ini_sec(t, OWNSEC), j, k;
+
+    if (h < 0)
+        return;
+    for (j = ini_end(t, h) - 1; j > h; j--)
+        for (k = 0; ours[k]; k++)
+            if ((!keep || stricmp(ours[k], keep)) && ini_value(t->l[j], ours[k])) {
+                t_del(t, j);
+                break;
+            }
+    if (!keep && ini_empty(t, OWNSEC))
+        ini_del_sec(t, OWNSEC);
 }
 
 /* The empty keys left of Setup's own: load= where this edit took the wheel helper out of it
@@ -6194,6 +7410,23 @@ int grp_named_by(const char *win, const char *file, int was)
 int grp_cmd_ok(const char *command)
 {
     return strlen(command) < 128 && !strpbrk(command, ",()[]\";|");
+}
+
+static int grp_read(void *ctx, unsigned at, void *b, unsigned n)
+{
+    return fseek(ctx, (long)at, SEEK_SET) || fread(b, 1, n, ctx) != n ? -1 : 0;
+}
+
+int grp_made(const char *file)
+{
+    FILE *f = fopen(file, "rb");
+    int r;
+
+    if (!f)
+        return 0;
+    r = grpf_kind(grp_read, f, GRPNAME) == GRPF_OURS;
+    fclose(f);
+    return r;
 }
 
 /* a group file: "PMCC", then at 22 the offset of the group's name, ended by a NUL */
@@ -6933,6 +8166,9 @@ static int win_group(const char *win, const char *val)
     r = ferror(f) ? -1 : grp_named(b, n, GRPNAME);
     fclose(f);
     free(b);
+    /* a group of the name with an item of the user's own is not the package's to remove */
+    if (r == 1 && !grp_made(file))
+        r = 0;
     return r;
 }
 
@@ -7845,16 +9081,23 @@ int parts_list(const char *s, unsigned *mask)
     unsigned m = 0;
     int i, n;
 
-    if (!stricmp(s, "ALL")) {
-        *mask = PART_ALL;
+    if (!stricmp(s, "ALL") || !stricmp(s, "ALL,LAP")) {
+        *mask = PART_ALL | (s[3] ? PART_LAP : 0);
         return 0;
     }
-    if (!stricmp(s, "NONE")) {
-        *mask = 0;
+    if (!stricmp(s, "NONE") || !stricmp(s, "NONE,LAP")) {
+        *mask = s[4] ? PART_LAP : 0;
         return 0;
     }
     for (;;) {
         n = strcspn(s, ",");
+        if (n == 3 && !strnicmp(s, "LAP", 3)) {
+            m |= PART_LAP;
+            if (!s[n])
+                break;
+            s += n + 1;
+            continue;
+        }
         for (i = 0; i < PART_COUNT; i++)
             if (n == (int)strlen(part_word[i]) && !strnicmp(s, part_word[i], n))
                 break;
@@ -7872,10 +9115,13 @@ int parts_list(const char *s, unsigned *mask)
 void parts_text(unsigned mask, char *out)
 {
     int i;
+    unsigned lap = mask & PART_LAP;
 
     mask &= PART_ALL;
     if (mask == PART_ALL || !mask) {
         strcpy(out, mask ? "ALL" : "NONE");
+        if (lap)
+            strcat(out, ",LAP");
         return;
     }
     out[0] = 0;
@@ -7885,6 +9131,8 @@ void parts_text(unsigned mask, char *out)
                 strcat(out, ",");
             strcat(out, part_word[i]);
         }
+    if (lap)
+        strcat(out, out[0] ? ",LAP" : "LAP");
 }
 
 int parts_answer(const char *line, unsigned now, unsigned *mask)
@@ -7900,7 +9148,7 @@ int parts_answer(const char *line, unsigned now, unsigned *mask)
             none = 1;
         else if (*p == 'a' || *p == 'A')
             all = 1;
-        else if (*p >= '1' && *p <= '0' + PART_COUNT)
+        else if (*p >= '1' && *p <= '0' + PART_ROWS)
             m |= 1u << (*p - '1');
         else
             return -1;
@@ -7908,8 +9156,37 @@ int parts_answer(const char *line, unsigned now, unsigned *mask)
     }
     if ((none || all) && given != 1)
         return -1;
-    *mask = !given ? now : all ? PART_ALL : m;
+    *mask = !given ? now : all ? PART_ALL | PART_LAP : m;
     return 0;
+}
+
+unsigned parts_ext_kb(unsigned long e801, unsigned kb88, unsigned long pages, unsigned xms)
+{
+    if (e801)
+        return e801 > 0xFFFFUL ? 0xFFFFU : (unsigned)e801;
+    if (kb88)
+        return kb88;
+    if (pages > 256 && pages != 0xFFFFFFFFUL) {
+        unsigned long kb = pages * 4 - 1024;
+        return kb > 0xFFFFUL ? 0xFFFFU : (unsigned)kb;
+    }
+    return xms;
+}
+
+unsigned parts_new_install(unsigned ext_kb, int tb)
+{
+    return PART_SER | PART_BT | (ext_kb >= PARTS_BIG_KB ? PART_SND | PART_CAM : 0) |
+           (tb ? PART_TB : 0);
+}
+
+int parts_small_pc(unsigned ext_kb)
+{
+    return ext_kb < 5120U;
+}
+
+int parts_no_load(unsigned ext_kb, unsigned mask)
+{
+    return (mask & (PART_SND | PART_CAM)) && ext_kb < 7168U;
 }
 
 unsigned parts_implied(unsigned mask, int std, int comm, int wapi)

@@ -1434,8 +1434,9 @@ def installer_writes(files, problems):
             name_args.update(positions[offset:offset + 2])
         for api, offset, args, positions in calls:
             deletes = api in ("ini_del", "ini_del_sec")
-            if api == "WriteProfileString" and [x.strip() for x in args] == ["NULL"] * 3:
-                continue    # Windows' cached WIN.INI written out: no setting is written.
+            if (api == "WriteProfileString" and [x.strip() for x in args] == ["NULL"] * 3 or
+                    api == "WritePrivateProfileString" and [x.strip() for x in args[:3]] == ["NULL"] * 3):
+                continue    # Windows' cached INI file written out: no setting is written.
             sec = installer_name(path, sources, files, text, args[offset], positions[offset], name_args)
             if sec is None:
                 problems.append("%s: %s names a section the check cannot read: %s"

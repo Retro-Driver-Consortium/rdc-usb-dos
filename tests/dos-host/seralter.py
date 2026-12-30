@@ -732,7 +732,7 @@ def main():
          "            if (!b->present)\n                passed |= 1u << i;",
          "            if (!b->present)\n                passed &= ~(1u << i);",
          "removal between mark and pass retires the wake"),
-        ("late-session-input", "        p->Owner->StaleInput = 1;\n",
+        ("late-session-input", "        p->Own.Owner->StaleInput = 1;\n",
          "",
          "old IN completion cannot enter the new RX ring"),
         ("closed-release-applies-latest",

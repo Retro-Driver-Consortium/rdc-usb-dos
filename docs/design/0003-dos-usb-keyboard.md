@@ -627,6 +627,26 @@ A click's bytes go into the queue all together, leaving the room kept for releas
 
 The maintainers left autoscroll for a future release: it needs a program that runs inside Windows to know the window under the pointer and to change the cursor, and Windows 1.x and 2.x start such a program only by hand or by a line in `WIN.INI`.
 
+### 6.12 The PC's own keyboard beside the injected bytes
+
+The queue's bytes for a USB keyboard or wheel reach the BIOS as the PC's own do, one at a time, and the BIOS holds an `E0h` as a flag (`40:96h` bit 1) until the next byte. A byte of the PC's keyboard between the two took the flag: a release read so left its key, Shift, Ctrl or Alt among them, down.
+
+- The data byte of the last keyboard byte written (command `D2h`) is kept in the queue's block (`kq_e0`). Where the BIOS holds our `E0h` and a byte of the keyboard waits, not an auxiliary one, the flag is cleared and the tail goes back one entry, so the `E0h` is written again after that byte. Both drains do it, and the INT 09h hook does it before the BIOS reads, for a pair left open by an IBF time-out or by the pointing device's calls.
+- The shell's block keeps one entry more free for the tail going back, and the software ring is one entry longer for it.
+- No byte of the queue goes while an `E0h` of the PC's own is held. So that a second byte that never comes does not stop the queue, the image's drain drops such a flag once it has come to it with a byte to send and the controller free for half a second, without a gap over 400 ms.
+- A USB Pause key goes as its six bytes, `E1h` among them, as before, and nothing guards them. Ctrl+Num Lock in their place was tried and given up: on QEMU with SeaBIOS it toggled Num Lock, and MS-DOS 6.22's `KEYB US` did not pause on it.
+
+Possible losses that stay, none of them seen:
+
+- **A byte overwritten in the controller.** A byte of the PC's keyboard that arrives after the drain's read of the status and before the controller takes command `D2h` is lost on a controller that holds one output byte and replaces it. A lost release leaves its key down until it is pressed again. The image's drain reads the status once more directly before the command, so that the window is no wider than without this section's changes, which have it too. QEMU keeps both bytes, so no guest shows it, and no real controller was tried. **Estimate,** with a window of 5 to 20 microseconds (supposed, not measured), a wheel turned at 30 notches a second (120 injected bytes a second) and 10 keys a second typed on the PC's keyboard: about one byte lost in 20 seconds or more of doing both at once, half of them releases. A real PC could show it: type on the PC's keyboard while a USB wheel turns, and watch for a character missed or a Shift, Ctrl or Alt that stays down. Closing it would take the keyboard's interface off (`ADh`) around each write and on again (`AEh`), in both drains: about 14 resident bytes, and a new way to leave the PC's keyboard off. It is not done.
+- A byte of the PC's keyboard between the bytes of a USB Pause, or a byte of the queue inside the PC's own Pause.
+- The half second is timed by the flag, not by the prefix: a new `E0h` of the PC's own seen where an older one was still being timed can be dropped with it.
+- A drain that interrupts an INT 09h handler after it has read the PC's `E0h` from port `60h` and before it has set the flag sees no `E0h`, and can write into the PC's pair. The drain without these changes can too.
+- A program that takes a USB `E0h` away before the BIOS records it (the keyboard intercept, a scan code filter) leaves `kq_e0` saying `E0h`. Where the second byte is then held back and an `E0h` of the PC's own arrives, the hook can clear that one.
+- A release refused by a full queue is tried again for Alt and the Left and Right arrows only.
+
+**Tests:** `tests/dos-host/e0split.py` (the shell's drain and INT 09h hook, a byte of the PC's keyboard at each step; a second byte held back; an auxiliary byte) and the prefix cases of `tests/dos-host/kqmodel.c`.
+
 ## 7. How it is tested
 
 `tests/dos-host/hostrun.py --part 6`, on QEMU, each configuration an emulator reading: MS-DOS 6.22 and FreeDOS 1.4; `piix3-usb-uhci`, `pci-ohci`, `usb-ehci` alone (QEMU's keyboard there at high speed on a root port, since EHCI alone does not take QEMU's hub, a full-speed device), ICH9's EHCI with its UHCI companions (QEMU's keyboard stays on the EHCI itself there, at high speed), `qemu-xhci`, and the keyboard behind a `usb-hub` on UHCI and xHCI; QEMU's `usb-kbd` with its packets captured by QEMU (its `pcap` property). QEMU routes the keys sent by QMP (`send-key`) to the USB keyboard once the guest has set it up, so every command of the reading is typed on the USB keyboard:

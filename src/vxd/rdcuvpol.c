@@ -152,22 +152,37 @@ int rdcu_pool_adopt(RDCU_VXD_POOL *pool, u32 linear, u32 phys, u32 bytes)
     return 1;
 }
 
-void *rdcu_pool_dma(RDCU_VXD_POOL *pool, const RDCU_VPOOL_BLOCK *need, u32 *phys)
+/* A block at or above page first. */
+static void *dma_from(RDCU_VXD_POOL *pool, u32 first, const RDCU_VPOOL_BLOCK *need, u32 *phys)
 {
     int page;
     u32 i, offset;
     unsigned char *ptr;
     if (!pool->heap_handle || !pool->dma_handle)
         return NULL;
-    page = place(pool->map, pool->dma_pages, pool->dma_phys, need);
+    page = place(pool->map + first, pool->dma_pages - first, pool->dma_phys + first * RDCU_PAGE_SIZE, need);
     if (page < 0)
         return NULL;
+    page += (int)first;
     offset = (u32)page * RDCU_PAGE_SIZE;
     *phys = pool->dma_phys + offset;
     ptr = (unsigned char *)(pool->dma_linear + offset);
     for (i = 0; i < pool->map[page] * RDCU_PAGE_SIZE; ++i)
         ptr[i] = 0;
     return ptr;
+}
+
+void *rdcu_pool_dma(RDCU_VXD_POOL *pool, const RDCU_VPOOL_BLOCK *need, u32 *phys)
+{
+    return dma_from(pool, 0, need, phys);
+}
+
+void *rdcu_pool_dma_for(RDCU_VXD_POOL *pool, const RDCU_VPOOL_BLOCK *need, u32 *phys, int plugged)
+{
+    u32 share = pool->dma_pages > RDCU_POOL_OWN_PAGES ? pool->dma_pages - RDCU_POOL_OWN_PAGES
+                                                      : RDCU_POOL_PLUG_SMALL;
+
+    return dma_from(pool, plugged && share < pool->dma_pages ? pool->dma_pages - share : 0, need, phys);
 }
 
 static int allocation_head(const RDCU_VXD_POOL *pool, u32 phys)

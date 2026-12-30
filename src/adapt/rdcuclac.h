@@ -88,13 +88,14 @@ RDCUCL_STATUS RdcuClAcBindCollected(RDCU_HOST *host, RDCU_DEV *dev, const UCHAR 
 
 #define RDCUCL_AC_UAS_ENDPOINTS 4
 typedef struct RdcuClAcUasConfig {
-    UCHAR Bytes[9 + 9 + RDCUCL_AC_UAS_ENDPOINTS * (7 + 4)];
+    /* an endpoint, its SuperSpeed companion, its pipe usage */
+    UCHAR Bytes[9 + 9 + RDCUCL_AC_UAS_ENDPOINTS * (7 + 6 + 4)];
     UCHAR Length;
     UCHAR Offset[RDCUCL_AC_UAS_ENDPOINTS];
     const UCHAR *Endpoint[RDCUCL_AC_UAS_ENDPOINTS];
 } RDCUCL_AC_UAS_CONFIG;
 
-/* Publish the collected alternate for the pinned high-speed UAS engine.
+/* Publish the collected alternate for the pinned UAS engine.
    The caller keeps config until engine detach. NULL restores the
    original configuration for native fallback. */
 void RdcuClAcUasView(RDCUCL_DEV *dev, const RDCUCL_AC_UAS_CONFIG *config);
@@ -232,6 +233,11 @@ ULONG RdcuClAcPipeLimits(void);
 
 /* No pipe still owes a class completion, including retired pipes. */
 BOOLEAN RdcuClAcSevered(const RDCUCL_DEV *dev);
+
+/* A stream query answered fewer than 2, or an open was refused with the
+   endpoint as it was, since this was last asked, and no alternate setting
+   failed to be selected after it. */
+BOOLEAN RdcuClAcStreamsRefused(RDCUCL_DEV *dev);
 
 /* A core has retained a transfer from any pipe of this function. */
 BOOLEAN RdcuClAcKept(const RDCUCL_DEV *dev);

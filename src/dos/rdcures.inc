@@ -939,98 +939,118 @@ rdcu_int19:
         jmp far [cs:old19]
 
 ; INT 19h starts DOS again with the vectors as they are, and the new DOS loads
-; over the memory this driver's code is in (design record 0019, question 543): each
-; vector the driver hooked is put back to what it found, in the reverse order of
-; the hooks, where it still points at the driver's own handler; one a later
-; program hooked is left, and said. Logged, one line a vector. Flags and every
-; register kept; interrupts off while the vectors are written. INT 70h is
-; rdcu_rtc_end's, put back before this where it is still the driver's.
-rst_vecs:       ; the vector, the handler's offset, the offset of the vector found
-                db 14h
-                dw int14, old14
-                db 16h
-                dw int16, old16
-                db 28h
-                dw int28, old28
-                db 13h
-                dw int13, old13
-                db 33h
-                dw int33, old33
-                db 15h
-                dw int15, old15
-                db 74h
-                dw int74, old74
-                db 09h
-                dw int09, old09
-                db 2Fh
-                dw rdcu_int2f, old2f
-                db 19h
-                dw rdcu_int19, old19
-                db 13h
-                dw int13s, old13s
-                db 08h
-                dw int08, old08
-RST_NVEC        equ ($ - rst_vecs) / 5
+; over the memory this driver's code is in (design record 0019, question 543). So every
+; far pointer to a handler of this driver in DOS's memory gets what that handler found:
+; the vectors, and the copies other programs keep of them. MS-DOS's stacks (STACKS=, on by
+; default) take INT 08h, 09h, 70h, 74h and a controller's line over after this driver, and
+; DOS's own INT 19h puts back what they found. A pointer is one of these only where its
+; segment is CS and its offset a handler's entry; a later program's vector stays. While
+; Windows runs in enhanced mode the vectors alone: they are the DOS box's own, the rest of
+; that memory is every box's. Logged, one line a pointer. Flags and every register kept;
+; interrupts off throughout.
+rst_vecs:       ; the handler's offset, 8000h added so that a row
+                ; is no pointer itself; the offset of the vector found
+                dw int14 + 8000h, old14
+                dw int16 + 8000h, old16
+                dw int28 + 8000h, old28
+                dw int13 + 8000h, old13
+                dw int33 + 8000h, old33
+                dw int15 + 8000h, old15
+                dw int74 + 8000h, old74
+                dw int09 + 8000h, old09
+                dw rdcu_int2f + 8000h, old2f
+                dw rdcu_int19 + 8000h, old19
+                dw int13s + 8000h, old13s
+                dw int08 + 8000h, old08
+                dw int70u + 8000h, old70u
+RST_NVEC        equ ($ - rst_vecs) / 4
 
 rdcu_rst_unhook:
         pushf
         cli
+        cld
         pushad
         push ds
         push es
         push cs
         pop ds
-        xor ax, ax
-        mov es, ax
+        xor bx, bx
+        mov es, bx
+        mov bp, [es:0413h]              ; DOS's memory in KB; the BIOS's data lies above
+        shl bp, 6
+        dec bp                          ; no pointer read or written reaches beyond
+        cmp byte [win_on], 0
+        je .para
+        mov bp, 40h
+.para:  mov es, bx
+        mov di, 15
+.byte:  cmp byte [win_on], 0
+        je .any
+        test di, 3                      ; whole vectors alone
+        jnz .next
+.any:   mov ax, cs
+        cmp [es:di+2], ax
+        jne .next
         mov si, rst_vecs
         mov cx, RST_NVEC
-.l:     movzx di, byte [si]
-        shl di, 2
-        mov bx, [si+3]
-        mov ax, [si+1]
-        cmp [es:di], ax
-        jne .not
-        mov ax, cs
-        cmp [es:di+2], ax
-        jne .not
-        mov eax, [bx]
+.own:   lodsw
+        sub ax, 8000h
+        cmp ax, [es:di]
+        lodsw
+        je .ours
+        loop .own
+        ; one of the lines' stubs, where they are resident
+        cmp byte [irq_kept], 0
+        je .next
+        mov ax, [es:di]
+        sub ax, irqs0
+        xor dx, dx
+        mov cx, IRQSTUB_BYTES
+        div cx
+        test dx, dx
+        jnz .next
+        cmp ax, 16
+        jae .next
+        shl ax, 5
+        add ax, irq_blk + IB_LINE + IL_OLD
+.ours:  xchg ax, si
+        mov eax, [si]                   ; 0 as well, where that was the vector found
+        cmp eax, [es:di]                ; found itself: left, not for ever
+        je .next
         mov [es:di], eax
-        push si
         mov si, e9_rs6
-        jmp .log
-.not:   cmp dword [bx], 0               ; never hooked (INT 70h without /RTC, int13s with no BIOS disk)
-        je .n
-        push si
-        mov si, e9_rs7
-.log:   call e9_str
-        pop si
-        mov al, [si]
-        call e9_hex2
-        push si
+        call e9_str
+        mov ax, bx
+        call .hex
+        mov al, ':'
+        call e9_chr
+        mov ax, di
+        call .hex
         mov si, e9_rs8
         call e9_str
         mov ax, [es:di+2]
-        xchg al, ah
-        call e9_hex2
-        xchg al, ah
-        call e9_hex2
+        call .hex
         mov al, ':'
         call e9_chr
         mov ax, [es:di]
-        xchg al, ah
-        call e9_hex2
-        xchg al, ah
-        call e9_hex2
+        call .hex
         mov si, e9_crlf
         call e9_str
-        pop si
-.n:     add si, 5
-        loop .l
+        jmp .byte                       ; what it found may be this driver's too (INT 13h)
+.next:  dec di
+        jns .byte
+        inc bx
+        cmp bx, bp
+        jb .para
         pop es
         pop ds
         popad
         popf
         ret
+.hex:   xchg al, ah
+        call e9_hex2
+        xchg al, ah
+        jmp e9_hex2
 
 ; ---------------------------------------------------------------------------
 ; The stop at a restart (design record 0019; record 0002, section 7.3; roadmap
@@ -1178,9 +1198,8 @@ e9_rs1          db 'shell: restart: stopping for a restart', 13, 10, 0
 e9_rs2          db 'shell: restart: INT 19h: stopping the controllers', 13, 10, 0
 e9_rs3          db 'shell: restart: stopped; the gate closed', 13, 10, 0
 e9_rs5          db 'shell: restart: none followed in 18 ticks: the gate open, the start owed', 13, 10, 0
-e9_rs6          db 'shell: restart: put back, INT ', 0
-e9_rs7          db 'shell: restart: not this driver', 27h, 's, left, INT ', 0
-e9_rs8          db 'h, now ', 0
+e9_rs6          db 'shell: restart: put back at ', 0
+e9_rs8          db ', now ', 0
 e9_rs9          db 'shell: restart: INT 19h after the stop: the gate closed for good', 13, 10, 0
 e9_rs10         db 'shell: restart: image entry refused; DMA not fenced, restart proceeds', 13, 10, 0
 

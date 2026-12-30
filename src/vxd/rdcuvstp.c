@@ -7,6 +7,7 @@
 #include "rdcuclac.h"
 #endif
 #include "rdcuvdsk.h"
+#include "rdcuvnvm.h"
 #ifdef RDCU_TEST_TRANSFER
 #include "rdcuvfig.h"
 #ifdef RDCU_TEST_HOLD
@@ -18,7 +19,11 @@ typedef struct {
     RDCU_HOST *host;
     RDCU_CTL *ctl;
     int clean, busy;    /* busy: a start or the stop is inside the core */
+    int dropping;       /* stopped and closed, its release owed */
+    unsigned tries;
 } STOP_ROW;
+#define DROP_WORK_MS 2000UL
+#define DROP_TRIES   1000U
 
 static STOP_ROW rows[RDCU_VXD_CONTROLLERS];
 static volatile RDHO_BLOCK *offer;
@@ -129,6 +134,8 @@ static void retain(RDCU_STATUS status, int halt)
         rdcv_log(host->fenced ? "USB controller cut off from memory\n" :
                                 "USB controller NOT cut off from memory\n");
     }
+    if (rdcu_vnvm)
+        rdcu_vnvm->fence();
     rdcu_irq_settle();
     if (ours)
         publish(0, status);
@@ -162,6 +169,113 @@ void rdcu_stop_poll(void)
         rdcu_stop_retain(reason);
 }
 
+void rdcu_stop_dropped(const RDCU_HOST *host)
+{
+    STOP_ROW *row = &rows[host->slot];
+
+    if (row->host == host) {
+        row->busy = 0;
+        row->clean = 1;
+    }
+}
+
+/* A controller taken out while Windows runs (record 0034, section 4.5): a dock
+ * pulled, or a controller the hot plug added that failed. Present, it loses
+ * memory access first; absent, it can start none. It is stopped as gone, so
+ * that its devices are reported absent. The row ends clean whatever is kept of
+ * it. 1 done, 0 to be asked again, -1 its memory access is not proven ended. */
+static int drop(STOP_ROW *row)
+{
+    RDCU_HOST *host = row->host;
+    RDCU_CTL *ctl = row->ctl;
+    RDCU_U32 next = 0, began;
+
+    if (!row->dropping) {
+        if (RdcuSvcBusMasterOff(host) != RDCU_OK)
+            return -1;
+        RdcuSvcWaitCancel(host, RDCU_CANCEL_GONE);
+        (void)rdcu_sync_cancel(host);
+        began = rdcv_ms();
+        for (;;) {
+            if (RdcuCtlWork(ctl, &next) == RDCU_WORK_IDLE)
+                break;
+            if (rdcv_ms() - began >= DROP_WORK_MS) {
+                /* never entered again, and all of it kept */
+                if (!rdcu_exec_detach(host->slot))
+                    return 0;
+                row->clean = 1;
+                rdcv_log("USB controller gone, its memory kept\n");
+                return 1;
+            }
+            (void)rdcu_exec_wait(NULL, 0, 1, NULL);
+        }
+        host->stop_wait = 1;
+        (void)RdcuCtlStop(ctl, RDCU_TRUE);
+        rdcu_exec_end_poll(host->slot);
+        if (host->irq_mode)
+            (void)RdcuCtlDelivery(ctl, RDCU_IRQ_NONE);
+        (void)rdcu_irq_disconnect(host);
+        RdcuCtlClose(ctl);
+        row->dropping = 1;
+    }
+    if (!rdcu_exec_detach(host->slot))
+        return 0;
+#ifdef RDCU_POLL_CLASSES
+    if (RdcuClAcSetCtl(host, NULL) != RDCUCL_OK && ++row->tries < DROP_TRIES)
+        return 0;
+    if (row->tries >= DROP_TRIES) {
+        row->clean = 1;
+        rdcv_log("USB controller gone, its memory kept\n");
+        return 1;
+    }
+#endif
+    RdcuCtlRelease(ctl);
+    rdcu_sync_reap(host);
+    if (!(host->request || host->kept || host->dma_kept) && host->kept_done)
+        RdcuCtlDestroy(ctl);
+    host->stop_wait = 0;
+    row->clean = 1;
+    rdcv_log("USB controller gone\n");
+    return 1;
+}
+
+static int drop_all(STOP_ROW *row)
+{
+    int result;
+
+    while (!(result = drop(row)))
+        (void)rdcu_exec_wait(NULL, 0, 1, NULL);
+    return result > 0;
+}
+
+/* Work stack, before each pass: one look at each controller's configuration. */
+void rdcu_stop_watch(void)
+{
+    unsigned i;
+
+    /* a stop of the whole, asked or running, has every row */
+    if (!generation || terminal || pending || failed)
+        return;
+    for (i = 0; i < RDCU_VXD_CONTROLLERS; ++i) {
+        STOP_ROW *row = &rows[i];
+
+        if (!row->host || row->clean || row->busy)
+            continue;
+        if (row->dropping || row->host->lost || rdcu_host_gone(row->host)) {
+            int result;
+
+            row->busy = 1;
+            result = drop(row);
+            row->busy = 0;
+            if (result < 0) {
+                /* its memory access could not be ended */
+                rdcu_stop_request(RDCU_E_FAILED);
+                return;
+            }
+        }
+    }
+}
+
 /* A cancelled answer is not a failure here: the release settles or keeps
  * every transfer, and says so. */
 static int stop_one(STOP_ROW *row)
@@ -172,6 +286,8 @@ static int stop_one(STOP_ROW *row)
     RDCU_STATUS status;
     int halted;
 
+    if (row->dropping || host->lost || rdcu_host_gone(host))
+        return drop_all(row);
     if (host->cancel == RDCU_CANCEL_NONE)
         host->cancel = RDCU_CANCEL_STOPPING;
     status = rdcu_sync_cancel(host);
@@ -191,6 +307,12 @@ static int stop_one(STOP_ROW *row)
         status = RdcuCtlDelivery(ctl, RDCU_IRQ_NONE);
     if (status == RDCU_OK)
         status = rdcu_irq_disconnect(host);
+    if ((!halted || status != RDCU_OK) && rdcu_host_gone(host)) {
+        /* pulled during the stop */
+        RdcuCtlClose(ctl);
+        row->dropping = 1;
+        return drop_all(row);
+    }
     if (!halted || status != RDCU_OK) {
         rdcv_log(halted ? "USB stop: the interrupt was not withdrawn\n" :
                           "USB stop: no proof of a halt\n");
@@ -234,6 +356,8 @@ void rdcu_stop_work(void)
     while (rdcu_test_hold == 1)
         rdcv_sleep(100);
 #endif
+    if (rdcu_vnvm && !rdcu_vnvm->stop())
+        failed = 1;
     while (i--) {
         if (!rows[i].host || rows[i].clean)
             continue;
@@ -267,7 +391,7 @@ void rdcu_poll_exit(void)
     if (generation && !terminal && !running && !failed && (flags & 0x200)) {
         /* The disks write their caches while the controllers still run. */
         cpu_restore(flags);
-        flushed = rdcu_vdisk_flush();
+        flushed = rdcu_vdisk_flush();   /* 1, 2 or 0 (rdcuvdsk.h) */
         flags = cpu_save_cli();
     }
     if (!generation || terminal || running) {
@@ -305,6 +429,10 @@ void rdcu_poll_exit(void)
         rdcu_stop_retain(RDCU_E_FAILED);
         return;
     }
+    /* a disk pulled just before, or with its dock, could not write its cache: no fault
+       of the stop's (2), and DOS is told of its loss by the marks (record 0002, section
+       4.55). Only what was missed on disks that are gone is so: another disk's failed
+       flush, or what DOS still held, is not (record 0034, section 4.5) */
     if (rdcv_stop() != RDCV_OK || failed || !flushed || !offer_is_ours()) {
         rdcu_stop_retain(RDCU_E_FAILED);
         return;

@@ -71,6 +71,7 @@ void dir_of(char *out, const char *path);
 
 TEXT *t_new(void);
 void t_free(TEXT *t);
+TEXT *t_copy(TEXT *t);
 void t_room(TEXT *t, int need);    /* before a line is set past n */
 int t_load(TEXT *t, const char *path);
 /* t_load for an INI file Setup edits and writes back: a Ctrl-Z that ends the file is kept
@@ -88,6 +89,15 @@ unsigned long t_sum(TEXT *t);
 void f_aside(char *out, const char *path, const char *ext);
 void f_stage(char *out, const char *path, const char *ext);
 FILE *f_create(const char *path);
+/* a file's size and CRC-32: 0, or -1 where it cannot be read */
+int f_sum(const char *path, long *size, unsigned long *crc);
+/* 1 where path, of which size and crc were taken, is another now or is not there; 0 also where
+   none were taken (size -1) */
+int f_changed(const char *path, long size, unsigned long crc);
+/* memory above 1 MB in KB from what each way of asking answered, 0 for no answer: INT 15h
+   E801h, its AH=88h, DPMI's count of physical pages, the XMS driver's free memory. Where none
+   answers 0, which is taken for a small PC */
+unsigned parts_ext_kb(unsigned long e801, unsigned kb88, unsigned long pages, unsigned xms);
 int f_replace(const char *jn, const char *path);
 int f_replace_all(const char *jn, int n, const char *const *path);
 /* the staged and rollback names a run may make beside path (with kept, those of its kept
@@ -97,6 +107,7 @@ int f_derived(char (*out)[PMAX + 4], const char *path, int kept);
 int f_put(const char *src, const char *path, int (*copy)(const char *src, const char *dst),
           int (*swap)(const char *path));
 int tx_name_ok(const char *path);
+extern const char *const tx_any[];
 int tx_recover(const char *jn, int (*ok)(const char *path), const char *const *fixed);
 
 /* the uninstaller's files, all replaced or none (design record 0009, section 5.3): un_plan
@@ -125,6 +136,20 @@ extern int ed_moved;    /* a file was renamed: cleared by the caller before a re
 /* the program's flush of DOS's buffers and the disk cache, after the journal is closed and
    after each file's two renames; NULL on the build host */
 extern void (*ed_flush)(void);
+/* a run that replaces nothing (design record 0053, section 12.8; rdcuheld.h), or NULL. seen: the
+   name under which a file's newest content is; take: the staged files of n paths kept for the next
+   start, in place of the swap; drop: a file deleted at the next start, 0 where it is none of the
+   run's; own: 1 for a file that the run may not touch itself */
+struct ed_hold {
+    const char *(*seen)(const char *path);
+    int (*take)(int n, const char *const *path);
+    int (*drop)(const char *path);
+    int (*own)(const char *path);
+};
+extern const struct ed_hold *ed_hold;
+/* a change made in Windows could not be finished, and this Setup writes every file anew: the
+   driver's lines that run RDCUDOX.SYS are read as the driver's (record 0053, section 12.9) */
+extern int ed_dox;
 
 /* a test's failure injected: ED_READ a read, ED_RENAME a rename, ED_WRITE a write of the
    journal, ED_REMOVE a delete, ED_STAT an error looking for a file; ED_CREATE is only told
@@ -141,6 +166,8 @@ extern int (*ed_fault)(int op);
 
 const char *dev_tail(const char *ln, const char *name, char *path);
 int dev_line(const char *ln, const char *name, char *path, char *opts);
+/* 1 where a line of t loads a driver that makes or compresses disks */
+int cfg_disk_line(TEXT *t);
 /* 1 where a line with FreeDOS's menu number, ! or ? loads driver name */
 int menu_loads(const char *ln, const char *name);
 int driver_line(const char *ln, const char *name, char *path);
@@ -166,6 +193,120 @@ int cfg_tail(TEXT *t, char *tail);
                                name than the installer reads, or an INCLUDE= cycle: nothing
                                written */
 int cfg_add(TEXT *t, const char *dir, const char *uopts);
+/* the built-in part's lines (design record 0058, section 8). What t holds: */
+#define LAP_LINE        1       /* a line loads RDCULAP.SYS */
+#define LAP_I2C         2       /* and PLATDRV.SYS with its module */
+#define LAP_PLAT_OTHER  4       /* a PLATDRV.SYS line that is not ours */
+#define LAP_WINHID      8       /* RDC WinHID's old DOS driver */
+#define LAP_SERIAL      16      /* our line names a serial touch screen */
+#define LAP_KEYS        32      /* our line has /I2CKBD */
+int cfg_lap_look(const TEXT *t);
+/* 1 for our PLATDRV.SYS line: no other package's */
+int cfg_lap_ours(const char *ln);
+/* the name of another maker's mouse driver that a DEVICE line of t loads above the place of
+   the built-in part's lines, NULL where none does */
+const char *lap_mouse(const TEXT *t);
+/* 1 where s is what /SERIAL: takes: COM1 to COM4, a comma and the controller's name, then
+   optionally a rate and an IRQn (record 0062, section 8) */
+#define LAP_SERMAX 32
+int lap_serial_ok(const char *s);
+int lap_none(const char *s);     /* 1 for the word that drops a serial screen */
+/* the /SERIAL: of opts taken out of them, its value into out of LAP_SERMAX bytes: 1 where
+   there was one */
+int lap_serial_take(char *opts, char *out);
+/* Setup's record of the answer, beside the driver (name DRAFT): whether the part was
+   chosen, whether the startup file shows it yet, and the switches of its line */
+#define LAPANS "RDCULAP.ANS"
+#define LAPTMP "RDCULAP.AN$"    /* the same file while it is written */
+struct lapans {
+    int part, done;             /* done 2: asked for the next start, not seen made */
+    char screen[32];            /* a change not done: the serial screen asked for, "none",
+                                   or "" where none was asked */
+    char opts[128];
+    int keys;                   /* the built-in I2C keyboard: LAP_KEYS_ON, _OFF or 0 */
+    unsigned mark;              /* the BIOS's mark as _OFF was answered, 0 where unknown */
+    int plat;                   /* the platform's line was there, */
+    char popts[128];            /* with these switches */
+};
+int lap_ans_read(const char *dir, struct lapans *a);     /* 1 where there is one, whole */
+int lap_ans_write(const char *dir, const struct lapans *a);      /* 0 or -1 */
+#define LAP_KEYS_ON  1
+#define LAP_KEYS_OFF 2
+/* the value of /I2CKBD: on Setup's line, 0 for another */
+#define KEYS_ON  1
+#define KEYS_OFF 2
+#define KEYS_ASK 3
+int lap_keys_word(const char *s);
+/* the /I2CKBD of opts taken out of them: 1 where there was one, its digits into out of 5
+   bytes, "" where it has none */
+int lap_keys_take(char *opts, char *out);
+/* switches kept in size bytes: as they are where they fit, else /I2CKBD and /SERIAL first and
+   whole switches only, a blank between */
+void lap_opts_keep(char *to, size_t size, const char *from);
+/* a change made at the next start (record 0053, section 12): is, the new startup file's text, is
+   made what stands until then: each line of the built-in part's that is new in it is switched off
+   by a ';' in the place of its first character, and each line of was's that goes stays in it, on.
+   f gets what the next start switches: rest points at what follows that character. How many, or
+   -1 where it cannot be said this way, is then not to be saved */
+struct lapflip {
+    const char *rest;
+    char first, on;
+    int lines;                  /* how many of the file's lines have that text */
+};
+int lap_pending(TEXT *is, const TEXT *was, struct lapflip *f, int max, const char *dir);
+/* 1 where \COMMAND.COM is there and every SHELL= line of t names a file that is byte for byte that
+   one, on the drive drv; root is that drive's name */
+int shell_same(const TEXT *t, char drv, const char *root);
+/* 1 where a and b have the same lines of the built-in part's two drivers, in the same order */
+int lap_lines_same(const TEXT *a, const TEXT *b);
+/* a record's answer agrees with the switches it holds */
+void lap_keys_agree(struct lapans *a);
+/* what cfg_lap_put makes of the lines' /I2CKBD: NULL as they have it, "" dropped, else in
+   its place */
+extern const char *cfg_lap_keys;
+/* 1 where the record a, NULL for none, decides and not the lines; driver: a startup file
+   loads RDCUDOS.SYS */
+int lap_recorded(const struct lapans *a, int driver);
+/* whether the part is ticked, and whether a run with no question takes it: line, a line of
+   ours is there; found, a device was found and no other mouse driver stands in the way */
+/* 1 where the record a says whether the part is chosen: recorded as above, or a change asked for
+   that no line shows */
+int lap_decides(const struct lapans *a, int line, int driver);
+int lap_box(const struct lapans *a, int line, int driver, int found);
+int lap_unasked(const struct lapans *a, int line, int driver, int found, int fresh);
+/* rdcuscan.c: a PS/2 pad by the identification its maker answers through the BIOS's pointing
+   device calls; 0 also where a mouse driver is there, and in Windows */
+int scan_pad_bios(void);
+/* the built-in I2C keyboard (record 0061): the BIOS's mark for /I2CKBD:hhhh; 0 where the PC
+   has no keyboard controller; and 1 where the K key arrives within 15 seconds, by its letter
+   or its place, left called with each second that is left (DOS only, else 0) */
+unsigned scan_bios_mark(void);
+int scan_kbc(void);
+/* 1 where the RDCULAP.SYS in memory types an I2C keyboard now (DOS only, else 0) */
+int scan_typed(void);
+int scan_letter(void (*left)(int seconds));
+/* our lines out of t: how many, each said where tell; opts, of 256 bytes, the switches of
+   the first RDCULAP.SYS line that has any */
+int cfg_lap_take(TEXT *t, char *opts, int tell);
+/* of the last take: the lines of ours had different switches; how many lines of the
+   platform's there were, with the first one's switches, which cfg_lap_put gives a new one */
+extern int cfg_lap_differ, cfg_lap_plat;
+extern char cfg_lap_popts[256];
+/* the part's lines after cfg_add. Lines that are there stay, each with its own switches and
+   the file in dir, and none is added; where none is, opts and, where i2c is 1, the
+   platform's line go before each line of the driver. i2c -1: our platform lines out.
+   serial: NULL as the lines have it, "" dropped, else in its place. 0, CFG_NOROOM, or
+   CFG_NOPLACE where some configuration would load the driver first; t is then as it was */
+int cfg_lap_put(TEXT *t, const char *dir, const char *opts, int i2c, const char *serial);
+/* the first configuration that loads the driver without our line, "" for a file with none,
+   NULL where each has it */
+const char *cfg_lap_missing(TEXT *t);
+/* rdcuscan.c: a built-in pad or I2C HID device that the ACPI tables name, SCAN_PAD a PS/2
+   pad by its id, SCAN_I2C a HID over I2C device; and memory above 1 MB in KB */
+#define SCAN_PAD 1
+#define SCAN_I2C 2
+unsigned scan_lap(void);
+unsigned scan_ext_kb(void);
 /* the run's plan for the selectors (design record 0048, section 10.4): 1 where a line of the
    driver that t keeps after cfg_add's plan (edit 1; t as it is, 0) carries a selector of its
    own that selects an image, plus 2 where one carries none; t is not changed. cfg_quiet set:
@@ -261,10 +402,27 @@ int ini_apply_pair(TEXT *t, TEXT *sample, const char *pair, int *written);
 #define PART_BT    32
 #define PART_ALL   63
 #define PART_COUNT 6
+/* the built-in part (record 0058): in the list, the question and the window beside the six,
+   with no key in the settings file; it is its lines in CONFIG.SYS */
+#define PART_LAP   64
+#define PART_ROWS  7
+
+/* The parts a new installation starts with (design record 0055, section 9): every part the
+   computer can use, ext_kb being its memory above 1 MB and tb 1 where it has a Thunderbolt
+   or USB4 host interface. The programs' own transfers start clear. A part added to the
+   table above gets its rule here */
+#define PARTS_BIG_KB 15360U     /* sound and cameras: 16 MB of memory */
+unsigned parts_new_install(unsigned ext_kb, int tb);
+/* 1 where Windows 3.x in 386 enhanced mode may no longer start with the driver loaded: below
+   6 MB of memory, whatever parts are chosen, since the driver takes what is free there
+   (record 0055, section 11) */
+int parts_small_pc(unsigned ext_kb);
+/* 1 where the DOS driver does not load with these parts: sound or cameras below 8 MB */
+int parts_no_load(unsigned ext_kb, unsigned mask);
 
 /* "ALL", "NONE" or SER,SND,CAM,TB,XFER,BT: 0, or -1 for anything else */
 int parts_list(const char *s, unsigned *mask);
-/* the choice as /PARTS: takes it, into out of 24 bytes */
+/* the choice as /PARTS: takes it, into out of 28 bytes */
 void parts_text(unsigned mask, char *out);
 /* the answer to Setup's question: Enter keeps now, 0 none, A all, else the numbers 1 to 6 */
 int parts_answer(const char *line, unsigned now, unsigned *mask);
@@ -392,6 +550,9 @@ int grp_named_by(const char *win, const char *file, int was);
 int grp_named(const unsigned char *b, unsigned n, const char *name);
 int grp_key(TEXT *t, int i, char *key, char *val);
 int grp_cmd_ok(const char *command);
+/* 1 where a group file is of the package's name and every one of its items is Setup's own
+   (rdcugrpf.h): else it is not deleted */
+int grp_made(const char *file);
 /* IOS.INI: the driver's line in [SafeList] (design record 0009, section 4.2); ios_has 1 where
    it is there */
 #define IOSSEC    "SafeList"

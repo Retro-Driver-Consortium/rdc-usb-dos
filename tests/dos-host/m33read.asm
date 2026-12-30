@@ -2,7 +2,7 @@
 ; of tests/dos-host/hostrun.py --part 7 (design record 0003, section 6).
 ;
 ; Test code, not a driver of this project; written new in rdc-usb-dos.
-; Copyright (c) 2026 Retro Driver Consortium. Original author: Yeo Kheng Meng.
+; Copyright (c) 2026 Retro Driver Consortium.
 ;
 ; MREAD R   INT 33h function 00h (reset) first, its AX and BX printed
 ; MREAD     INT 33h function 03h (buttons in BX, position in CX, DX) and

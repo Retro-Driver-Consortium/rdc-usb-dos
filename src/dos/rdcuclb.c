@@ -118,10 +118,16 @@ const RDCUCL_CB_ROW rdcu_cls_stor_row = {
    overhead (65 KB), and reserve room
    for native storage. The per-pipe allocations still test contiguity
    and leave controller-specific costs to the core allocator. */
-int rdcu_uas_pool_room(void)
+/* streams: 0 before a UAS binding without them, 1 with them (their rings and
+   staging counted), 2 after one with them: a Bulk-Only drive's room left,
+   whatever the core's layout took */
+int rdcu_uas_pool_room(int streams)
 {
+    if (streams == 2)
+        return rdcu_os.heap_size - rdcu_os.heap_used >= 8 * 1024UL &&
+               rdcu_os.dma_pages - rdcu_os.dma_used >= 17;
     return rdcu_os.heap_size - rdcu_os.heap_used >= (36 + 65 + 8) * 1024UL &&
-           rdcu_os.dma_pages - rdcu_os.dma_used >= 35 + 17;
+           rdcu_os.dma_pages - rdcu_os.dma_used >= 35 + 17 + (streams ? 12U : 0U);
 }
 
 /* The DOS request stays on the worker's stack across a park, including

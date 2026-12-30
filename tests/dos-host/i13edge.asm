@@ -2,7 +2,7 @@
 ; the readings of tests/dos-host/edgerun.py (design record 0018, section 8, idea 1).
 ;
 ; Test code, not a driver of this project; written new in rdc-usb-dos.
-; Copyright (c) 2026 Retro Driver Consortium. Original author: Yeo Kheng Meng.
+; Copyright (c) 2026 Retro Driver Consortium.
 ;
 ;   I13EDGE dd      dd the drive number in hex. Sectors 10 to 12 of the disk are written and
 ;                   put back as they were; nothing else is written, and nothing at all

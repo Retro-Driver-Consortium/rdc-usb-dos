@@ -100,7 +100,9 @@ irqs%1: pushf
 IRQSTUB i
 %assign i i + 1
 %endrep
+IRQSTUB_BYTES   equ irqs1 - irqs0       ; each stub's (rdcu_rst_unhook, rdcures.inc)
 irq_stubs:
+                times -(((irq_stubs - irqs0) != 16 * IRQSTUB_BYTES) & 1) db 0
 %assign i 0
 %rep 16
         dw irqs %+ i

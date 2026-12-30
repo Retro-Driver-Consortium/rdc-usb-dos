@@ -64,6 +64,7 @@ RDCU_E_SHUT = 3
 RDCU_TA_BOOT = 1
 RDCU_TA_STOP = 5
 RDCU_TA_STOPRS = 10
+RDCU_TA_NVSTOP = 32                 # INIT's rollback: the NVMe controllers' ordered stops
 RDCU_TA_NEWSTOP = 0x100
 RDCU_TA_SLOWOK = 0x200
 RDCU_TR_BOOTED = 4
@@ -71,6 +72,14 @@ RDCU_TR_NOUSB = 8
 RDCU_TR_STOPPED = 16
 RDCU_SR_KEPT = -10
 KEPT = RDCU_SR_KEPT & 0xFFFFFFFF
+NVSTOPPED = (RDCU_E_TIMER, RDCU_TA_NVSTOP)
+
+
+def kept(n, ebx):
+    """the image's answers in rdcu_fail: every NVMe stop ended, then its shut down not proven"""
+    return RDCU_TR_STOPPED if ebx == RDCU_TA_NVSTOP else KEPT
+
+
 REFUSED = 0xFFFFFFFF                # rdcu_timed's -1: the timer entry refused the call
 MIDNIGHT = 0x1800B0                 # the BIOS's ticks in a day
 
@@ -114,6 +123,7 @@ RDCU_E_TIMER    equ 2
 RDCU_E_SHUT     equ 3
 RDCU_TA_BOOT    equ 1
 RDCU_TA_STOP    equ 5
+RDCU_TA_NVSTOP  equ 32
 RDCU_TR_BOOTED  equ 4
 RDCU_TR_NOUSB   equ 8
 RDCU_TR_STOPPED equ 16
@@ -176,6 +186,7 @@ bh_start:       cmp dword [old19], 0            ; section 4.7's restart: after t
                 inc byte [bh_starts]
 .x:             ret
 bh_starts       db 0
+stop_arg db 0
 pathbuf times 96 db 0
 drv_lin dd 10000h
 p_set_path_lin dd 0
@@ -356,13 +367,13 @@ def sources():
         "fail": "\n".join(cut(lines, "RDCU_SR_KEPT", "; ---") + ["rdcu_indos_code"]),
         "boot": "\n".join(cut(lines, "rdcu_usbboot:", "; EAX: the init entry")),
         "init": "\n".join(["init_safety:"] + cut(shell, "        mov byte [core_ok], 1", "        call rdcu_params") +
-                          ["        ret", "hole_bits dw 0"]),
+                          ["        ret", "hole_bits dd 0"]),
         "timer": "\n".join(cut(shell, "int08:", "int28:") + cut(shell, "dos_safe:", "int09:")),
         "irq": "\n".join(resident_lines("rdcuirqs.inc")).replace(
             "rdcu_irq_hook:", "rdcu_irq_hook: call rdcu_irq_hook_count"),
         "keyboard": "\n".join(cut(shell, "int15:", ".other:") +
                               [".other: popf", "        jmp far [cs:old15]"]),
-        "restart": "\n".join(["int14: ret", "old14 dd 0"] + cut(resident, "irq_kept ", "; The driver's interface") +
+        "restart": "\n".join(["int14: ret", "old14 dd 0", "int70u: ret", "old70u dd 0"] + cut(resident, "irq_kept ", "; The driver's interface") +
                              cut(resident, "apm_noxms ", "; The image leaves")),
     }
 
@@ -512,6 +523,11 @@ def altered(parts):
          alter(parts, "fail", "        cmp dword [shut_ret_v], RDCU_SR_KEPT\n        je .kept\n", "")),
         ("fail: the block kept already not seen",
          alter(parts, "fail", "        jne .kept\n", "        nop\n")),
+        ("fail: the NVMe controllers not stopped before the shut down",
+         alter(parts, "fail", "        mov bx, 66 << 8 | RDCU_TA_NVSTOP ; the NVMe controllers' ordered stops before the shut down entry\n"
+                              "        call stop_loop\n", "")),
+        ("drvstop: the loop's timer argument not the caller's",
+         alter(parts, "hand", "        movzx ebx, byte [stop_arg]\n", "        mov ebx, RDCU_TA_STOP\n")),
         ("fail: the freed handle not cleared",
          alter(parts, "fail", "        mov word [emb_handle], 0\n.x:     pop dx\n",
                "        nop\n.x:     pop dx\n")),
@@ -644,6 +660,7 @@ class Suite:
         c.s = [0x5555, BASE, SSEG, BASE, 0, 0]
         c.put(SP, 16, 0x0800)
         self.set_tick(c, st.get("tick0", 0x1000))
+        c.mem[0x413:0x415] = (1).to_bytes(2, "little")  # DOS's memory in KB: the vectors alone
         st.setdefault("i13", [])
         st.setdefault("timed", [])
         st.setdefault("text", [])
@@ -1060,7 +1077,7 @@ class Suite:
                      "boot loop kept the planned stubs once: %r" % err)
 
     def t_fail(self):
-        st = {"answer": KEPT}
+        st = {"answer": kept}
         c = self.fresh(st)
         self.wr8(c, self.off["irq_kept"], 1)
         self.wr8(c, self.off["irq_blk"] + 16 + 11 * 32 + 3, 1)  # IL_VEC on IRQ11
@@ -1076,7 +1093,7 @@ class Suite:
         err = self.interrupt(c, "int08")
         self.chk(err is None and self.rd8(c, self.off["timer_chains"]) == 1 and
                  self.rd32(c, self.off["st_irq0"]) == 1 and
-                 self.rd32(c, self.off["st_unsafe"]) == 1 and st["timed"] == [(RDCU_E_SHUT, 0)],
+                 self.rd32(c, self.off["st_unsafe"]) == 1 and st["timed"] == [NVSTOPPED, (RDCU_E_SHUT, 0)],
                  "the first retained IRQ0 chains and observes the DOS critical-error flag: %r" % err)
         self.chk(self.rd32(c, self.off["indos_ptr"]) == (INDOS << 16) | INDOS_OFF,
                  "retained INIT obtained the DOS safety pointer")
@@ -1084,10 +1101,10 @@ class Suite:
         err = self.interrupt(c, "int08")
         self.chk(err is None and self.rd8(c, self.off["timer_chains"]) == 2 and
                  self.rd32(c, self.off["st_irq0"]) == 2 and
-                 st["timed"] == [(RDCU_E_SHUT, 0), (RDCU_E_TIMER, 0)],
+                 st["timed"] == [NVSTOPPED, (RDCU_E_SHUT, 0), (RDCU_E_TIMER, 0)],
                  "the next safe IRQ0 polls the retained image: %r" % err)
         # the block kept already (ldr_keep 1): no free, the keep line
-        st = {"answer": 0}
+        st = {"answer": 0, "iflag": 0}
         c = self.fresh(st)
         self.wr8(c, self.off["ldr_on"], 2)
         self.wr32(c, self.off["ldr_blk"], (LOADER << 16) | 0)
@@ -1100,10 +1117,14 @@ class Suite:
                                                             self.rd16(c, self.off["emb_handle"])))
         self.chk(self.xms_calls(c) == [], "fail, ldr_keep: the calls %r" % self.xms_calls(c))
         self.chk(st["text"] == [MSG_LDRBACK, MSG_KEPT, MSG_NOTINST], "fail, ldr_keep: %r" % st["text"])
-        self.chk(st["timed"] == [(RDCU_E_SHUT, 0)], "fail, ldr_keep: the shut down %r" % st["timed"])
+        # the NVMe stops never told ended: asked for 66 BIOS ticks, then the shut down all the same
+        self.chk(len(st["timed"]) == 68 and all(t == NVSTOPPED for t in st["timed"][:-1]) and
+                 st["timed"][-1] == (RDCU_E_SHUT, 0),
+                 "fail, ldr_keep: the NVMe stops' bound, then the shut down: %d calls, the last %r" %
+                 (len(st["timed"]), st["timed"][-1]))
         self.chk(st["dos"] == [(0x25, 0x08, 0x2222, 0x1111)], "fail, ldr_keep: INT 21h %r" % st["dos"])
         # the image's shut down said a halt was not proven: kept as well
-        st = {"answer": KEPT}
+        st = {"answer": kept}
         c = self.fresh(st)
         self.wr8(c, self.off["ldr_on"], 2)
         self.wr32(c, self.off["ldr_blk"], (LOADER << 16) | 0)
@@ -1117,11 +1138,11 @@ class Suite:
         self.chk(st["text"] == [MSG_LDRLOST, MSG_KEPT, MSG_NOTINST] and not any(i[0] == 0xF7 for i in st["i13"]),
                  "fail, shut kept: the loader not started again: %r" % st["text"])
         # A cold INIT with a non-idle controller has no loader to keep the block for it.
-        st = {"answer": KEPT}
+        st = {"answer": kept}
         c = self.fresh(st)
         self.wr16(c, self.off["emb_handle"], 0x5678)
         err = self.run_fail(c)
-        self.chk(err is None and st["timed"] == [(RDCU_E_SHUT, 0)],
+        self.chk(err is None and st["timed"] == [NVSTOPPED, (RDCU_E_SHUT, 0)],
                  "cold INIT asks for the inline unwind once: %r" % err)
         self.chk(self.xms_calls(c) == [] and MSG_KEPT in st["text"],
                  "cold INIT leaves the XMS block allocated and locked")
@@ -1467,11 +1488,11 @@ def startup_options(nasm, work, jobs):
     constants = cut(lines, "OPT_VERBOSE", "SEL_CODE32")
     params = cut(lines, "p_mspeed", "p_api_lin")
     parser = (cut(lines, "rdcu_driver_path:", "vcpi_detect:") +
-              cut(lines, "parse_cmdline:", "        rdcu_indos_code"))
+              cut(lines, "parse_cmdline:", "ini_workspace_end:"))
     stub = [
         "bits 16", "cpu 386", "org 0",
         "start: call command_options", "hlt",
-        "dw p_opts, command, p_mspeed",
+        "dw p_opts, command, p_mspeed, ini_rows",
         "cmdline dw command, 1000h",
         "quiet db 0", "pathbuf times 96 db 0", "fp_want db 0", "rtc_cond db 0",
         "corename db 'RDCUCORE.BIN', 0",
@@ -1501,6 +1522,14 @@ def startup_options(nasm, work, jobs):
         ("/SPEED:150 /SPEED:", 0, 75, 0), ("/SPEED:0", 0, 12, 0), ("/SPEED:9999", 0, 200, 0),
     ]
 
+    # /BOTID:vvvv:pppp: the settings row of RdcUsbDosBotDrive (record 0046, section 9.5)
+    ids = [("/BOTID:0781:5581", 0x07815581), ("/botid:AbCd:EF09", 0xABCDEF09),
+           ("/BOTID:0781:5581/SPEED:150", 0x07815581), ("/BOTID:0781-5581", 0),
+           ("/BOTID:07815581", 0), ("/BOTID:0781:558", 0), ("/BOTID:0781:55811", 0),
+           ("/BOTID:07G1:5581", 0), ("/BOTID:0781:5581 /BOTID:x", 0x07815581)]
+    keys = Path(DOS, "rdcuikey.inc").read_text(encoding="ascii")
+    botrow = 12 * int(re.search(r"^RDCU_INI_DOSBOTDRIVE_ID equ (\d+)", keys, re.M)[1])
+
     def run(lines_, name, folder=work):
         binary = assemble("\n".join(stub + constants + params + lines_ + [""]), nasm, folder, name)
         opts = int.from_bytes(binary[4:6], "little")
@@ -1528,6 +1557,25 @@ def startup_options(nasm, work, jobs):
             if packed != (timeout << 16) | speed:
                 fails.append("%r gave packed speed/timeout %08X, expected %08X" %
                              (switches, packed, (timeout << 16) | speed))
+        rows = int.from_bytes(binary[10:12], "little")
+        for switches, expected in ids:
+            cpu = rm386.CPU()
+            cpu.s = [BASE, BASE, SSEG, BASE, 0, 0]
+            cpu.put(SP, 16, 0x0800)
+            cpu.mem[BASE * 16:BASE * 16 + len(binary)] = binary
+            cmd = ("C:\\RDCU\\RDCUDOS.SYS " + switches + "\r").encode("ascii")
+            addr = BASE * 16 + command
+            cpu.mem[addr:addr + len(cmd)] = cmd
+            # the row as the file's pass leaves it: a switch then replaces the value
+            cpu.mem[BASE * 16 + rows + botrow + 6] = 1
+            try:
+                cpu.run()
+            except rm386.Halt:
+                if cpu.ip != 4:
+                    raise
+            value = Suite.rd32(cpu, rows + botrow)
+            if value != expected:
+                fails.append("%r gave the Bulk-Only drive %08X, expected %08X" % (switches, value, expected))
         return fails
 
     fails = run(parser, "route-options")
@@ -1535,6 +1583,8 @@ def startup_options(nasm, work, jobs):
         print("FAIL " + failure)
     parts = {"parser": "\n".join(parser)}
     changes = [
+        ("the colon of /BOTID not asked", "        cmp byte [di], ':'\n        jne .o\n        inc di\n",
+         "        inc di\n"),
         ("route option missing", "        ini_flag OPT_NOROUTE, NOROUTE\n", ""),
         ("case folding lost", "        sub al, 20h\n", ""),
         ("route option sets the wrong bit", "        ini_flag OPT_NOROUTE, NOROUTE\n", "        ini_flag OPT_NOXHCI, NOROUTE\n"),
@@ -1696,20 +1746,20 @@ def part_holes(nasm, work):
         lines = f.read().replace("\r\n", "\n").split("\n")
     code = "\n".join(cut(lines, "rdcu_in_hole:", "load_core:"))
     stub = "\n".join([
-        "bits 16", "cpu 386", "HOLE_MAX equ 20", "OPT2_NOTB equ 1", "OPT2_PCIHP equ 8",
-        "SW_NOSER equ 20h", "SW_NOSND equ 40h", "SW_NOCAM equ 80h", "SW_SNDOUT equ 800h", "SW_CAMOUT equ 1000h", "SW_TBOUT equ 400h", "SW_SEROUT equ 2000h", "p_own dd 0", "hole_bits dw 0",
+        "bits 16", "cpu 386", "HOLE_MAX equ 25", "OPT2_NOTB equ 1", "OPT2_PCIHP equ 8", "OPT2_NVME equ 10h", "SW_NVOUT equ 10000h",
+        "SW_NOSER equ 20h", "SW_NOSND equ 40h", "SW_NOCAM equ 80h", "SW_SNDOUT equ 800h", "SW_CAMOUT equ 1000h", "SW_TBOUT equ 400h", "SW_SEROUT equ 2000h", "p_own dd 0", "hole_bits dd 0",
         "go_holes: call rdcu_holes", "hlt", "go_in: call rdcu_in_hole", "hlt",
         "ibuf dw buf", "p_opts2 dd 0", "holes dd 0", "holes_file dd 0", "hole_end dw 0",
-        "hole_tab times 40 dw 0", "filesize dd 0", "buf times 448 db 0", ""])
+        "hole_tab times 50 dw 0", "filesize dd 0", "buf times 528 db 0", ""])
     dest = os.path.join(work, "holes")
     os.makedirs(dest, exist_ok=True)
     base = 0x80000000
     # start page, end page from 80000000h, the part (1: Thunderbolt and USB4, 2: sound and
-    # MIDI, 3: cameras, 4: serial) and the kind: text, const, an empty one, data, bss, each of
-    # all four parts
+    # MIDI, 3: cameras, 4: serial, 5: NVMe) and the kind: text, const, an empty one, data,
+    # bss, each of all five parts
     ranges = []
-    for start, sizes, kind in ((0xE2, (8, 26, 7, 13), 0), (0x127, (3, 1, 1, 1), 0), (0x132, (0, 0, 0, 0), 0),
-                               (0x134, (1, 1, 0, 1), 0), (0x15B, (2, 5, 2, 1), 1)):
+    for start, sizes, kind in ((0xE2, (8, 26, 7, 13, 2), 0), (0x127, (3, 1, 1, 1, 1), 0), (0x132, (0, 0, 0, 0, 0), 0),
+                               (0x134, (1, 1, 0, 1, 1), 0), (0x15B, (2, 5, 2, 1, 2), 1)):
         for part, size in enumerate(sizes, 1):
             ranges.append((start, start + size, part, kind))
             start += size
@@ -1723,8 +1773,8 @@ def part_holes(nasm, work):
     refused = (("not ascending", [ranges[3], ranges[1], ranges[2], ranges[0]] + ranges[4:]),
                ("outside the window", [(0x100E2, 0xEA, 1, 0)] + ranges[1:]),
                ("at the entry's page", [(4, 0x20, 1, 0)] + ranges[1:]),
-               ("past 4 MB", ranges[:last] + [(0x3FF, 0x401, 4, 1)]),
-               ("ending before it starts", ranges[:last] + [(0x164, 0x163, 4, 1)]))
+               ("past 4 MB", ranges[:last] + [(0x3FF, 0x401, 5, 1)]),
+               ("ending before it starts", ranges[:last] + [(0x3FF, 0x3FE, 5, 1)]))
 
     def run(source, name):
         path = os.path.join(dest, name)
@@ -1748,10 +1798,13 @@ def part_holes(nasm, work):
 
         # (p_opts2, p_own, the parts left out): Thunderbolt and USB4 under /NOTB without
         # /PCIHP, serial under /NOSER, neither needing the other
-        cases = [(o, w, parts, table, "") for o, w, parts in
+        cases = [(o | 0x10, w, parts, table, "") for o, w, parts in
                  ((1, 0, (1,)), (0, 0, ()), (9, 0, ()), (8, 0, ()), (7, 0, (1,)),
                   (0, 0x20, (4,)), (9, 0x20, (4,)), (1, 0x20, (1, 4)), (0, 0x40, (2,)), (0, 0x80, (3,)),
                   (0, 0xC0, (2, 3)), (1, 0x60, (1, 2, 4)), (1, 0xE0, (1, 2, 3, 4)), (9, 0xA0, (3, 4)))]
+        # without /NVME the NVMe part is left out, alone or beside the others
+        cases += [(o, w, parts, table, "") for o, w, parts in
+                  ((0, 0, (5,)), (1, 0, (1, 5)), (9, 0xE0, (2, 3, 4, 5)), (1, 0xE0, (1, 2, 3, 4, 5)))]
         # the file ends twelve bytes into the serial part's data, as the image's does
         end = 0x136000 + 12
         cases += [(1, 0x20, (), packed(rs), why) for why, rs in refused]
@@ -1759,7 +1812,7 @@ def part_holes(nasm, work):
             cpu = rm386.CPU()
             cpu.s = [BASE, BASE, SSEG, BASE, 0, 0]
             cpu.mem[BASE * 16:BASE * 16 + len(binary)] = binary
-            cpu.mem[BASE * 16 + sym["buf"] + 128:BASE * 16 + sym["buf"] + 448] = listed
+            cpu.mem[BASE * 16 + sym["buf"] + 128:BASE * 16 + sym["buf"] + 528] = listed
             cpu.limit = 80000
             taken = [r for r in ranges if r[2] in parts]
             try:
@@ -1768,10 +1821,10 @@ def part_holes(nasm, work):
                 cpu.wr(DS, sym["filesize"], 32, end - 0x4000)
                 go(cpu, "go_holes")
                 got = (cpu.rd(DS, sym["holes"], 32), cpu.rd(DS, sym["holes_file"], 32),
-                       cpu.rd(DS, sym["hole_bits"], 16))
+                       cpu.rd(DS, sym["hole_bits"], 32))
                 want = (sum(b - a for a, b, _, _ in taken) * 4096,
                         sum(max(0, min(b * 4096, end) - a * 4096) for a, b, _, _ in taken),
-                        sum(0x200 << n for n in parts))
+                        sum(0x10000 if n == 5 else 0x200 << n for n in parts))
                 if got != want:
                     fails.append("opts2 %d own %x %s: %x %x %x, want %x %x %x" % (opts2, own, why, *got, *want))
                 for page in sorted({0, 0x400} | {p for a, b, _, _ in ranges for p in (a - 1, a, b - 1, b)}):
@@ -1796,10 +1849,12 @@ def part_holes(nasm, work):
               ("no 4 MB bound", "        ja .bad\n", ""),
               ("serial left out without /NOSER", "test byte [p_own], SW_NOSER\n        jz .snd\n", ""),
               ("serial kept under /NOSER", "        or bp, SW_SEROUT\n", ""),
+              ("NVMe kept without /NVME", "        mov ebp, SW_NVOUT\n", ""),
+              ("NVMe left out under /NVME", "        jnz .tb\n", ""),
               ("sound kept under /NOSND", "        or bp, SW_SNDOUT\n", ""),
               ("cameras kept under /NOCAM", "        or bp, SW_CAMOUT\n", ""),
               ("sound left out without /NOSND", "test byte [p_own], SW_NOSND\n        jz .cam\n", ""),
-              ("the image not told of serial", "or [hole_bits], si\n", ""),
+              ("the image not told of serial", "or [hole_bits], esi\n", ""),
               ("order not held", "        cmp ax, [di-2]                  ; ascending\n        jb .bad\n", ""),
               ("the entry's page taken", "        jbe .bad\n", ""),
               ("the window not looked at", "        cmp eax, 80000000h\n        jne .bad\n        mov eax, [bx+128+4]",
@@ -2797,10 +2852,10 @@ def serial_options(nasm, work, contract, settings_count, parsers, bridges=None, 
                     m.put(AX, 16, 5)
                 elif ah == 0x3F:
                     # the header and the list of left-out ranges after it (record 0055, 6)
-                    assert m.get(BX, 16) == 5 and m.get(CX, 16) == 448
+                    assert m.get(BX, 16) == 5 and m.get(CX, 16) == 528
                     start = m.lin(DS, m.get(DX, 16))
-                    m.mem[start:start + 448] = header + bytes(448 - len(header))
-                    m.put(AX, 16, 448)
+                    m.mem[start:start + 528] = header + bytes(528 - len(header))
+                    m.put(AX, 16, 528)
                 else:
                     assert ah == 0x3E and m.get(BX, 16) == 5
 
@@ -2987,20 +3042,22 @@ def serial_options(nasm, work, contract, settings_count, parsers, bridges=None, 
             original_wr = c.wr
 
             def write_vector(seg, off, bits, value):
-                if c.s[seg] == 0 and bits == 32 and off // 4 in vectors:
-                    restored.append(off // 4)
+                at = c.s[seg] * 16 + off
+                if bits == 32 and at < 0x400 and at // 4 in vectors:
+                    restored.append(at // 4)
                 original_wr(seg, off, bits, value)
 
             c.wr = write_vector
             if later:
                 c.mem[0x50:0x54] = bytes.fromhex("AD DE 34 12")
+            c.mem[0x413:0x415] = (1).to_bytes(2, "little")
             assert run("rdcu_rst_unhook") == "return"
             if ports and not later:
-                assert restored[0] == 0x14, "INT 14h not restored first"
+                assert 0x14 in restored, "INT 14h not restored"
             else:
                 assert 0x14 not in restored, "restart overwrote a foreign INT 14h"
-            if later:
-                assert restart_log[0] == sy["e9_rs7"], "later INT 14h hook was left without a log line"
+            assert restart_log.count(sy["e9_rs6"]) >= len(restored), "a pointer put back without its line: %d of %d" % (
+                restart_log.count(sy["e9_rs6"]), len(restored))
             want = 0x1234DEAD if later else vectors[0x14]
             assert int.from_bytes(c.mem[0x50:0x54], "little") == want, "wrong INT 14h after restart"
 
@@ -3017,7 +3074,7 @@ def serial_options(nasm, work, contract, settings_count, parsers, bridges=None, 
         ("COM not read", replace(shell, "        mov [ser_first], al\n", ""), init, resident),
         ("COM setup after image INIT", replace(shell, "        call rdcu_report", setup + "        call rdcu_report"),
          replace(init, setup, ""), resident),
-        ("INT 14h never restored", shell, init, replace(resident, "                db 14h\n                dw int14, old14\n", "")),
+        ("INT 14h never restored", shell, init, replace(resident, "                dw int14 + 8000h, old14\n", "")),
         ("saved INT 14h discarded", replace(replace(shell, store_old, ""), "ser_part:\n", "ser_part:\n" + store_old), init, resident),
     ]
     copies += [
@@ -3030,10 +3087,10 @@ def serial_options(nasm, work, contract, settings_count, parsers, bridges=None, 
         ("same-contract mixed image allowed", shell,
          replace(init, "        jne .mismatch\n", ""), resident),
         ("mixer before late replay", replace(shell,
-         "        call rdcu_ini_late\n        mov ax, [hole_bits]             ; the image is told what is not there\n"
-         "        or [p_own], ax\n        call rdcu_params\n        call rdcu_sett_load",
-         "        call rdcu_sett_load\n        call rdcu_ini_late\n        mov ax, [hole_bits]\n"
-         "        or [p_own], ax\n        call rdcu_params ;"), init, resident),
+         "        call rdcu_ini_late\n        mov eax, [hole_bits]            ; the image is told what is not there\n"
+         "        or [p_own], eax\n        call rdcu_params\n        call rdcu_sett_load",
+         "        call rdcu_sett_load\n        call rdcu_ini_late\n        mov eax, [hole_bits]\n"
+         "        or [p_own], eax\n        call rdcu_params ;"), init, resident),
         ("old image mark allowed", shell,
          replace(init, "        cmp eax, RDCU_PARAMS_MAGIC\n        jne .pver\n", ""), resident),
     ]
@@ -3166,7 +3223,15 @@ def handover_options(nasm, work, jobs, contract, settings_count, settings_versio
     resident = (dos / "rdcures.inc").read_text(encoding="ascii").splitlines()
     win = (dos / "rdcuwin.inc").read_text(encoding="ascii").splitlines()
     mirror = (dos.parent / "include/rdcuho.inc").read_text(encoding="ascii")
-    offer_size, result_offset, tables_size = 168, 88, 2288 + 12 * (settings_count - 8)
+    # the offer's sizes and version as the header gives them (check-handover.py holds the include to it)
+    header = (dos.parent / "include/rdcuho.h").read_text(encoding="ascii")
+
+    def defined(name, pattern=r"(\d+)"):
+        return int(re.search(rf"^#define {name}\s+{pattern}", header, re.M)[1])
+
+    offer_size, offer_version = defined("RDHO_SIZE"), defined("RDHO_VERSION")
+    tables_size = defined("RDHO_TABLES_SIZE", r"\((\d+) \+ 12 \*") + 12 * (settings_count - 8)
+    result_offset = 88
     settings_stamp = (settings_count << 16) | settings_version
     actions = dict(re.findall(r"^#define (RDCU_TA_\w+)\s+(\d+)u\b",
                               (dos / "rdcutest.h").read_text(encoding="ascii"), re.M))
@@ -3277,6 +3342,11 @@ bh_answer: iret
 bh_on db 0                      ; record 0051's hold: not made here (bhmodel.py)
 bh_o13_back: ret                ; its ORIG13 put-back at INT 19h: bhmodel.py's
 bh_start: ret                   ; and its restart of the machine there
+irqs0:   ret                    ; the lines' stubs, not resident here (irq_kept 0)
+IRQSTUB_BYTES equ 19
+irq_blk times 2 db 0
+IB_LINE equ 0
+IL_OLD  equ 0
 ; the serial ports' area (record 0016): the resident part ends before it, as where DOS
 ; serves no serial port
 SA_FLAGS equ 5                  ; rdcui14.inc's
@@ -3604,7 +3674,7 @@ e9_str: int 0F1h
         ret
 """
     parser = (cut(shell, "rdcu_driver_path:", "vcpi_detect:") +
-              cut(shell, "parse_cmdline:", "        rdcu_indos_code"))
+              cut(shell, "parse_cmdline:", "ini_workspace_end:"))
     options = cut(init, "RDCU_POOL_MIN", "rdcu_hdr_check:")
     # rdcu_ho_config to the end of the include, without the end of the macro that places it early
     config = [line for line in cut(init + ["end_init"], "rdcu_ho_config:", "end_init") if line != "%endmacro"]
@@ -3626,6 +3696,11 @@ e9_str: int 0F1h
                 "        les bx, [cs:reqptr]"] + cut(shell, ".blockreq:", "; ---") +
                cut(shell, "strategy:", ".body:") +
                NEST_BODY)
+    # INIT gives Strategy and Interrupt their route word (init_fits; initfits.py checks that
+    # it does); the routines here run after it
+    asked = "cmp word [cs:old08], RDCU_ROUTE_DOS"
+    assert sum(asked in line for line in request) == 2, "Strategy and Interrupt ask INIT's route word"
+    request = [line.replace(asked, "cmp word [cs:ho_route], RDCU_ROUTE_DOS") for line in request]
     # The INT 13h entry up to its DOS service, and a V86 entry that records its call: the
     # selector, BX, ES and the INT frame's flags word, whose carry it sets as the VxD does.
     request += (cut((dos / "rdcui13.inc").read_text(encoding="ascii").splitlines(),
@@ -4253,7 +4328,7 @@ e9_str: int 0F1h
                 addr = BASE * 16 + path
                 assert cpu.mem[addr:].split(b"\0", 1)[0] == b"C:\\RDCU\\" + file_name, "SIS path"
                 assert get(cpu, block, 32) == 0x4F484452, "block signature"
-                assert get(cpu, block + 4) == offer_size and get(cpu, block + 6) == 14, "block layout"
+                assert get(cpu, block + 4) == offer_size and get(cpu, block + 6) == offer_version, "block layout"
                 assert echoed - block == result_offset, "result offset"
                 assert get(cpu, block + 16, 32) == contract, "contract stamp"
                 assert get(cpu, block + 20, 32) == 0x04030201, "package stamp"
@@ -4537,6 +4612,7 @@ e9_str: int 0F1h
         cpu.mem[0x08 * 4:0x08 * 4 + 4] = (BASE << 16 | tick).to_bytes(4, "little")
         assert int.from_bytes(cpu.mem[0x19 * 4:0x19 * 4 + 4], "little") == (
             BASE << 16 | restart_entry), "WIN installs INT 19h"
+        cpu.mem[0x413:0x415] = (1).to_bytes(2, "little")    # DOS's memory in KB: the vectors alone
         call(cpu, restart_entry, interrupt=True)
         for vector, offset in ((0x08, previous), (0x2F, previous), (0x19, 0)):
             assert int.from_bytes(cpu.mem[vector * 4:vector * 4 + 4], "little") == (
@@ -4987,7 +5063,7 @@ e9_str: int 0F1h
         ("lose-xms-guard", "Declined releases", "        mov [cs:apm_noxms], al",
          "        mov byte [cs:apm_noxms], 0", "restore XMS guard"),
     )
-    for op, size_arg in (("08", "                     ; the free memory: AX the largest block, DX all, in KB"), ("09", "\n        mov dx, RDHO_DMA_KB + 4"), ("0C", ""),
+    for op, size_arg in (("08", "                     ; the free memory: AX the largest block, DX all, in KB"), ("09", "\n        mov edx, [cs:ho_block + RDHO_BLOCK.dma_bytes]\n        shr edx, 10\n        add dx, 4"), ("0C", ""),
                          ("0D", ""), ("0A", "")):
         setup = f"        mov ah, {op}h{size_arg}\n"
         xms_alterations += ((f"unguarded-xms-{op}", "Prepared releases", setup + "        call rdcu_ho_dma_xms",
@@ -5066,6 +5142,8 @@ e9_str: int 0F1h
         ("closed_route_reads_reqptr_in_interrupt", request,
          "        jne .closed                     ; its Strategy answered the packet", "closed Interrupt does nothing"),
         ("strategy-never-forwards", request, "        je .nready", "Strategy forwards its packet"),
+        ("strategy-does-not-save-the-packet", request, "        mov [cs:reqptr], bx", "DOS route Strategy saves the packet"),
+        ("strategy-does-not-save-its-segment", request, "        mov [cs:reqptr+2], es", "DOS route Strategy saves the packet"),
         ("strategy-puts-nothing-aside", request, "        call req_keep", "pairs between Strategy and Interrupt"),
         ("only-one-pair-put-aside", request, "        mov si, 10", "pairs between Strategy and Interrupt"),
         ("older-request-brought-back-first", request, ".one:   mov ax, [cs:reqptr+si+4]", "pairs between Strategy and Interrupt"),

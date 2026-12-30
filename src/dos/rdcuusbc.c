@@ -38,6 +38,7 @@
 void rdcu_srp_load(unsigned own);     /* rdcusrbb.c */
 void rdcu_sndp_load(unsigned own);    /* rdcusndbb.c */
 void rdcu_camp_load(unsigned own);    /* rdcucambb.c */
+void rdcu_nvp_load(unsigned long own); /* rdcunvbb.c */
 #include "rdcuspd.h"
 #include "rdcusrg.h"
 #ifdef RDCU_DOS_AUDIO
@@ -142,6 +143,7 @@ static struct {
     u32 slow_ok;                /* the stop asked with RDCU_TA_SLOWOK, and no suspend, resume or restart joined it */
     u32 flushing;               /* the disks' caches being flushed for that stop */
     u32 ms_mark;                /* the time base when the stop was last answered */
+    u32 ho_keep;                /* the stop asked is the hand-over's */
     u32 tb_how;                 /* the connection managers' part of the stop: RDCU_TB_SUSPEND, _STOP; 0 none */
     u32 stops, starts, fences;
     u32 win;                    /* the stop asked with RDCU_TA_STOPWIN: the BIOS disks noted, their return armed at the start */
@@ -167,6 +169,12 @@ int rdcu_on_work_stack(void)
 int rdcu_budget_spent(void)
 {
     return rdcu_ticks() - budget_t0 >= w.budget_ticks;
+}
+
+u32 rdcu_budget_left(void)
+{
+    u32 used = rdcu_ticks() - budget_t0;
+    return used >= w.budget_ticks ? 0 : w.budget_ticks - used;
 }
 
 void rdcu_budget_begin(void)
@@ -1163,9 +1171,10 @@ void rdcu_usb_pass(void)
 #define HPQ_ADD     1u
 #define HPQ_STOP    2u
 #define HPQ_GONE    3u
-static struct { u32 kind, loc, gen, id, cls; } hpq[HPQ_MAX];
+#define HP_STOP_MS  30000u          /* a stop's routing restore tried this long, then refused */
+static struct { u32 kind, loc, gen, id, cls, since, again; } hpq[HPQ_MAX];
 static u32 hpq_head, hpq_n;
-static struct { u32 loc, gen; } hpa[HPQ_MAX];
+static struct { u32 loc, gen, why; } hpa[HPQ_MAX];
 static u32 hpa_head, hpa_n;
 static u32 hp_drop_req, hp_drop_done;
 static u32 hp_last_start;               /* the last start made, ms, for the boot wait */
@@ -1184,6 +1193,8 @@ static int hpq_put(u32 kind, unsigned long loc, unsigned long gen, unsigned long
     hpq[k].gen = (u32)gen;
     hpq[k].id = (u32)id;
     hpq[k].cls = (u32)cls;
+    hpq[k].since = rdcu_ms();
+    hpq[k].again = 0;
     hpq_n++;
     rdcu_work_wake = 1;
     return 1;
@@ -1215,11 +1226,73 @@ int rdcu_hp_gone(unsigned long loc, unsigned long gen)
     return hpq_put(HPQ_GONE, loc, gen, 0, 0);
 }
 
-int rdcu_hp_answer(unsigned long *loc, unsigned long *gen)
+/* the stop being made: the function's place and its generation now, which a
+   request ended while the stop waits renews */
+static u32 hp_busy_loc = 0xFFFFFFFFUL, hp_busy_gen;
+
+/* a suspend, a hand-over or the start after one lately: the disks may not all
+   be there to ask. The core asks five seconds after the press, so that a
+   press within five seconds of it is taken up within these ten */
+#define HP_SETTLE_STOP_MS   10000u
+static u32 hp_shaky, hp_shaky_ms;
+
+void rdcu_hp_regen(unsigned long loc, unsigned long gen, unsigned long now)
+{
+    u32 n, k;
+    struct RdcuHost *h = rdcu_hcc_hp_find((u32)loc & 0xFFFFUL, (u32)gen);
+    if (h != RDCU_NULL) h->hp_gen = (u32)now;
+    if (hp_busy_loc == ((u32)loc & 0xFFFFUL) && hp_busy_gen == (u32)gen) hp_busy_gen = (u32)now;
+    for (n = 0; n < hpq_n; n++) {
+        k = (hpq_head + n) % HPQ_MAX;
+        if (hpq[k].loc == ((u32)loc & 0xFFFFUL) && hpq[k].gen == (u32)gen) hpq[k].gen = (u32)now;
+    }
+}
+
+/* A suspend or Windows' start takes the controllers: a stop queued before
+   it is refused when taken up, also after the resume, where the disks its
+   flush failed on may not be there to ask. */
+static void hp_veto_stops(void)
+{
+    u32 n, k;
+    hp_shaky = 1;
+    hp_shaky_ms = rdcu_ms();
+    for (n = 0; n < hpq_n; n++) {
+        k = (hpq_head + n) % HPQ_MAX;
+        if (hpq[k].kind == HPQ_STOP && hpq[k].again == 0) hpq[k].again = 2;
+    }
+}
+
+int rdcu_hp_unstop(unsigned long loc, unsigned long gen)
+{
+    u32 n, k;
+    int taken = 0;
+    for (n = 0; n < hpq_n; n++) {
+        k = (hpq_head + n) % HPQ_MAX;
+        if (hpq[k].kind == HPQ_STOP && hpq[k].loc == ((u32)loc & 0xFFFFUL) && hpq[k].gen == (u32)gen) {
+            hpq[k].kind = 0;
+            taken = 1;
+        }
+    }
+    return taken;
+}
+
+static void hp_answer(u32 loc, u32 gen, u32 why)
+{
+    u32 k;
+    if (hpa_n >= HPQ_MAX) return;       /* the hot plug refuses what is never answered */
+    k = (hpa_head + hpa_n) % HPQ_MAX;
+    hpa[k].loc = loc;
+    hpa[k].gen = gen;
+    hpa[k].why = why;
+    hpa_n++;
+}
+
+int rdcu_hp_answer(unsigned long *loc, unsigned long *gen, unsigned long *why)
 {
     if (hpa_n == 0) return 0;
     *loc = hpa[hpa_head].loc;
     *gen = hpa[hpa_head].gen;
+    *why = hpa[hpa_head].why;
     hpa_head = (hpa_head + 1) % HPQ_MAX;
     hpa_n--;
     return 1;
@@ -1286,38 +1359,77 @@ static void hp_add_one(u32 loc, u32 gen, u32 id)
     if (apm.stop_req && !apm.stopped) rdcu_hcc_cfg_save_one(h);
 }
 
-/* the stop the attention button asked: each storage device on it stopped for
+/* the storage device at d on h, or not one */
+static int hp_disk(const struct RdcuHost *h, u32 d)
+{
+    u32 uas;
+    return rdcu_hcc_devs[d].dev != RDCU_NULL && rdcu_hcc_devs[d].host == h && rdcu_stor_slots(d, &uas) != 0;
+}
+
+/* The stop the attention button asked: each storage device on it stopped for
    its removal, its cache flushed first (rdcuej.c, as RDCU_FN_USBEJECT), the
-   controller stopped and taken out. Do not allow the slot to power off
-   while the original function still owes routing restoration. */
-static void hp_stop_one(u32 loc, u32 gen)
+   controller stopped and taken out. Where a disk cannot be stopped the stop
+   is refused and the slot stays on (design record 0059): every disk is asked
+   before any is stopped, so that the refusal leaves them as they were; one
+   that fails at its stop after that has the controller started again, which
+   gives the others back. Do not allow the slot to power off while the
+   original function still owes routing restoration. Every call ends in an
+   answer or in the stop queued again, the latter for HP_STOP_MS. */
+static void hp_stop_one(u32 loc, u32 gen, u32 since, u32 again)
 {
     struct RdcuHost *h = rdcu_hcc_hp_find(loc, gen);
-    u32 d, uas;
-    if (h != RDCU_NULL) {
-        for (d = 0; d < RDCU_HCC_DEVS; d++) {
-            if (rdcu_hcc_devs[d].dev == RDCU_NULL || rdcu_hcc_devs[d].host != h || rdcu_stor_slots(d, &uas) == 0)
-                continue;
-            (void)rdcu_stor_eject(d);
+    u32 d, w, why = 0, done = 0;
+    if (h == RDCU_NULL) {
+        /* none running there: stopped; one of another generation is not
+           known to be, and not asked */
+        hp_answer(loc, gen, rdcu_hcc_hp_find(loc, 0) == RDCU_NULL ? 0UL : RDCU_HPW_OTHER);
+        return;
+    }
+    hp_busy_loc = loc;
+    hp_busy_gen = gen;
+    /* A suspend or Windows' start has the controllers: its stop goes on past a
+       flush that failed and takes their disks out of service, so that none
+       would be asked here and the slot powered off. Only a stop made already
+       and queued again (again) is past that. */
+    /* Nor while a disk is held over a suspend and not found again: what DOS
+       still has for it is nowhere yet. */
+    if (hp_shaky && rdcu_ms() - hp_shaky_ms >= HP_SETTLE_STOP_MS) hp_shaky = 0;
+    if (again == 2 || (!again && h->cancel != RDCU_CANCEL_GONE &&
+                       (apm.stop_req || apm.stopped || apm.starting || hp_shaky || rdcu_stor_held() != 0)))
+        why = RDCU_HPW_OTHER;
+    for (d = 0; why != RDCU_HPW_OTHER && d < RDCU_HCC_DEVS; d++) {
+        if (!hp_disk(h, d)) continue;
+        w = (u32)rdcu_stor_may_stop(d);
+        if (w != 0 && (why == 0 || w < why)) why = w;
+    }
+    for (d = 0; why == 0 && d < RDCU_HCC_DEVS; d++) {
+        if (!hp_disk(h, d)) continue;
+        why = (u32)rdcu_stor_eject_unlisted(d);
+        if (why == 0) done++;
+        /* started again where a unit may have been stopped, by the
+           generation the controller has by now */
+        else if ((done != 0 || why == RDCU_HPW_OTHER) && h->hp && h->cancel != RDCU_CANCEL_GONE) {
+            hp_take_out(h, 0, "its stop refused, to be started again");
+            if (!h->hp) hp_add_one(loc, hp_busy_gen, rdcu_pci_found(loc, 0));
         }
+    }
+    if (why == 0) {
         if (h->hp) hp_take_out(h, 0, "its stop asked");
-        if (h->hp) {
-            if (h->state == HCC_STOPPED && !h->dma_kept)
-                (void)rdcu_hp_stop(loc, gen);
-            return;
+        if (h->hp && h->cancel != RDCU_CANCEL_GONE) {
+            if (h->state == HCC_STOPPED && !h->dma_kept && rdcu_ms() - since < HP_STOP_MS && rdcu_hp_stop(loc, gen)) {
+                hpq[(hpq_head + hpq_n - 1) % HPQ_MAX].since = since;
+                hpq[(hpq_head + hpq_n - 1) % HPQ_MAX].again = 1;
+                return;
+            }
+            why = RDCU_HPW_OTHER;
         }
-        if (h->cancel == RDCU_CANCEL_GONE) return;
     }
-    if (hpa_n < HPQ_MAX) {
-        hpa[(hpa_head + hpa_n) % HPQ_MAX].loc = loc;
-        hpa[(hpa_head + hpa_n) % HPQ_MAX].gen = gen;
-        hpa_n++;
-    }
+    hp_answer(loc, gen, why);
 }
 
 static void hp_serve(void)
 {
-    u32 kind, loc, gen, id, left, cls, i;
+    u32 kind, loc, gen, id, left, cls, i, since, again;
     struct RdcuHost *h;
     if (hp_drop_req) {
         /* the handle stopped (Windows' start, a restart, the loader's hand-over):
@@ -1361,6 +1473,8 @@ static void hp_serve(void)
         gen = hpq[hpq_head].gen;
         id = hpq[hpq_head].id;
         cls = hpq[hpq_head].cls;
+        since = hpq[hpq_head].since;
+        again = hpq[hpq_head].again;
         hpq_head = (hpq_head + 1) % HPQ_MAX;
         hpq_n--;
         if (kind == HPQ_ADD) {
@@ -1373,7 +1487,7 @@ static void hp_serve(void)
                 (void)hpq_put(HPQ_ADD, loc, gen, id, cls);
             }
         } else if (kind == HPQ_STOP) {
-            hp_stop_one(loc, gen);
+            hp_stop_one(loc, gen, since, again);
         } else if (kind == HPQ_GONE && (h = rdcu_hcc_hp_find(loc, gen)) != RDCU_NULL) {
             hp_take_out(h, 1, "gone");
         }
@@ -1463,6 +1577,7 @@ static void flush_ended(void)
 static void apm_stop(void)
 {
     u32 kept, t = rdcu_ms();
+    hp_veto_stops();
 #ifdef RDCU_DOS_AUDIO
     rdcu_audio_quiesce();
     if (!rdcu_hcc_fenced) rdcu_audio_unbind();
@@ -1565,6 +1680,7 @@ static void apm_start(void)
     apm.start_owed = 0;
     apm.starting = 0;
     apm.stopped = 0;
+    hp_veto_stops();                    /* one queued during the start: its disks not yet found again */
     if (!apm.stop_req) rdcu_hcc_fenced = 0;     /* a stop asked meanwhile keeps its bound and its fence */
     apm.starts++;
     rdcu_stor_hold_started();           /* section 4.42: the holds' bound runs from here */
@@ -1603,7 +1719,7 @@ void __cdecl rdcu_work_body(void)
         rdcu_logu(TB_LOCS);
         rdcu_log(" looked at\n");
     }
-    rdcu_tb_scan(tbloc, ntbloc < TB_LOCS ? (unsigned)ntbloc : TB_LOCS);
+    rdcu_tb_scan(tbloc, ntbloc < TB_LOCS ? (unsigned)ntbloc : TB_LOCS, ntbloc < TB_LOCS ? 0 : ntbloc - TB_LOCS);
     if (rdcu_mode != RDCU_MODE_BOOT) hand_hide();       /* record 0017, section 10.5 */
     if (rdcu_mode != RDCU_MODE_BOOT && boot_hide()) {   /* record 0002, section 4.12's option (b) */
         usb_none = 1;
@@ -1653,6 +1769,7 @@ void __cdecl rdcu_work_body(void)
     t0 = rdcu_ms();
     do {
         hp_serve();
+        rdcu_nv_serve();                /* design record 0052: the NVMe disks in, between requests */
         if (!rdcu_hcc_parked()) {
             retry_unrouted_masks();
             contain_new_masks();
@@ -1662,7 +1779,10 @@ void __cdecl rdcu_work_body(void)
         w.passes++;
         sleep_ms(100);
     } while (rdcu_ms() - t0 < BOOT_WAIT_MS ||
-             ((rdcu_tb_starting() || rdcu_hp_settling() || hp_busy()) && rdcu_ms() - t0 < TB_BOOT_MS));
+             ((rdcu_tb_starting() || rdcu_hp_settling() || hp_busy() || rdcu_nv_starting()) &&
+              rdcu_ms() - t0 < TB_BOOT_MS));
+    if (rdcu_nv_starting())
+        rdcu_log("dos: nvme: a controller still starting at the boot wait's end: it goes on from the timer\n");
     if (rdcu_tb_starting()) rdcu_log("dos: tbt: a start not ended at the boot wait's end: it goes on from the timer\n");
     if (rdcu_hp_settling() || hp_busy())
         rdcu_log("dos: pcihp: arrivals not settled at the boot wait's end: they go on from the timer\n");
@@ -1676,6 +1796,7 @@ void __cdecl rdcu_work_body(void)
     rdcu_api_keep();                    /* the interface's answer while the gate is closed (record 0007) */
     booted = 1;
     log_figures("after the boot wait");
+    rdcu_nv_figures();                  /* design record 0052, section 8: the stacks measured */
     for (;;) {
         w.last_pass = rdcu_ms();
         rdcu_work_wake = 0;
@@ -1703,12 +1824,16 @@ void __cdecl rdcu_work_body(void)
                can sleep inside a controller (a device plugged in now, its port in reset); the
                VxD could take the group then, and the take-back's first call would wake that
                sleep, on a controller no longer DOS's, before wb_back is come to. An INT 13h
-               call is ended before its caller goes on. */
+               call is ended before its caller goes on. Until the block is filled, the disks of
+               the NVMe controllers the quiesce stopped are taken out too (design record 0052,
+               section 13, point 4): no controller is come to that the VxD could take. */
+            if (!wb.offered) rdcu_nv_serve();
             rdcu_stor_serve();
             w.passes++;
             continue;
         }
         hp_serve();                     /* design record 0034, section 11.4 */
+        rdcu_nv_serve();                /* design record 0052, section 9 */
         irq_pass();                     /* stages 4 and 7 (record 0004, sections 14 and 16) */
 
         rdcu_stor_serve();
@@ -1828,6 +1953,7 @@ u32 rdcu_usb_init(const struct rdcu_params *p)
     rdcu_srp_load(uprm.own);
     rdcu_sndp_load(uprm.own);
     rdcu_camp_load(uprm.own);
+    rdcu_nvp_load(uprm.own);
     rdcu_ser_area(uprm.ser_area_lin);
     rdcu_ser_request(uprm.req_ser_lin);
     if (uprm.own & RDCU_SW_NOSER) rdcu_ser_disable();
@@ -1856,6 +1982,15 @@ u32 rdcu_usb_init(const struct rdcu_params *p)
     }
     if (hide_plan()) return refused = REFUSE_HIDE;
     rdcu_tbo_apply(rdcu_opts2);
+    /* design record 0052, sections 4 and 11: NVMe drives are served only with
+       /NVME; /NOTB and /NOTBPCIE, under which no tunnel port is served, leave
+       every NVMe function alone; so does mode 2, which has no DOS units */
+    {
+        int off = !(rdcu_opts2 & OPT2_NVME) || (rdcu_opts2 & (OPT2_NOTB | OPT2_NOTBPCIE)) || uprm.mode == RDCU_MODE_BOOT ||
+                  (uprm.own & RDCU_SW_WIN);
+        rdcu_nv_init(off);
+        if (off) rdcu_log("dos: nvme: NVMe functions left alone (no /NVME, or /NOTB, /NOTBPCIE, /WIN or mode 2)\n");
+    }
     w.budget_ticks = WORK_BUDGET_MS * rdcu_khz();
     rdcu_os_init(uprm.pool_lin, uprm.pool_phys, uprm.pool_size, uprm.pci_last);
     rdcu_stor_init(&uprm);
@@ -1938,10 +2073,17 @@ static u32 apm_call(u32 arg)
     /* the connection managers (design record 0034, section 4.4; question 924): an
        APM suspend's or a resume event's stop suspends them, Windows' start, a
        restart and the loader's hand-over stop them; a stop after a suspend wins */
+    if (new_stop) rdcu_hcc_handover = 0;        /* a later suspend's start restores as ever */
     if (hold || no_back) {
         if (apm.tb_how != RDCU_TB_STOP) apm.tb_how = RDCU_TB_SUSPEND;
-    } else if (arg == RDCU_TA_STOP || rs) {
+    } else if (rs) {
         apm.tb_how = RDCU_TB_STOP;
+    } else if (arg == RDCU_TA_STOP) {
+        /* the hand-over's stop keeps the hot plug and the controllers it
+           added (record 0034, section 4.5); its later calls keep that */
+        if (new_stop) apm.ho_keep = rdcu_ho_keep_take() != 0;
+        apm.tb_how = apm.ho_keep ? RDCU_TB_HANDOVER : RDCU_TB_STOP;
+        rdcu_hcc_handover = apm.ho_keep;
     }
     if (no_back || hold || rs) {
         arg = RDCU_TA_STOP;
@@ -1953,8 +2095,12 @@ static u32 apm_call(u32 arg)
             if (rdcu_hcc_mask_pending()) return 0;
         }
         if (arg == RDCU_TA_STOP) apm.stop_req = 0;
-        /* a connection manager's start made in the boot loop: stopped first */
+        /* a connection manager's start made in the boot loop: stopped first,
+           after the NVMe controllers, one of which may be starting (design
+           record 0052, section 11) */
         if (arg == RDCU_TA_STOP && usb_inited && !usb_none) {
+            rdcu_nv_down(RDCU_TB_STOP);
+            if (!rdcu_nv_down_done()) return 0;
             rdcu_tb_down(RDCU_TB_STOP);
             if (!rdcu_tb_down_done()) return 0;
         }
@@ -2023,6 +2169,9 @@ static u32 apm_call(u32 arg)
         }
     }
     if (arg == RDCU_TA_STOP) {
+        /* the NVMe controllers' ordered stops, asked once, each within its
+           bound (design record 0052, section 11) */
+        rdcu_nv_down(apm.tb_how != 0 ? (int)apm.tb_how : RDCU_TB_STOP);
         if (rs && apm.stop_req) apm.back_owed = 1;
         if (no_back && apm.stop_req && !apm.back_owed) apm.no_back = 1;
         if (rs && apm.stopped && !apm.starting && !apm.stop_req && apm.unreturned && !rdcu_hcc_fenced &&
@@ -2056,6 +2205,10 @@ static u32 apm_call(u32 arg)
                tunnels among them: each one's suspend or stop asked once its pass
                has ended and driven to its end by the timer's calls, with no bound
                of its own (design record 0034, section 4.4; question 924) */
+            /* every NVMe stop's outcome first, its stack run in this call
+               (design record 0052, section 11): no tunnel torn down under a
+               controller still in its stop */
+            if (!rdcu_nv_down_done()) return 0;
             rdcu_tb_down(apm.tb_how != 0 ? (int)apm.tb_how : RDCU_TB_STOP);
             if (!rdcu_tb_down_done()) return 0;
             apm.ms_mark = rdcu_ms();
@@ -2064,11 +2217,15 @@ static u32 apm_call(u32 arg)
         }
         return apm.flushing && apm.slow_ok && !rdcu_hcc_fenced ? RDCU_TR_FLUSHING : 0;
     }
+    /* what was pressed while Windows ran, or while suspended, is not carried
+       out now (design record 0059); no pass of the worker has run since */
+    if (arg == RDCU_TA_START) rdcu_tb_down(RDCU_TB_STARTING);
     if (arg != RDCU_TA_START || (!apm.stop_req && !apm.stopped)) return 0;
     /* the connection managers: resumed, or made anew with what they handed on,
        beside the controllers' start, which does not wait for them (question 925) */
     if (apm.tb_how) {
         rdcu_tb_up();
+        rdcu_nv_up();                   /* design record 0052, section 11: after a suspend's stop */
         apm.tb_how = 0;
     }
     if (apm.starting && !apm.stop_req) return 0;    /* asked again while it is made: nothing more */
@@ -2119,10 +2276,11 @@ static u32 win_timer(u32 arg)
 
 u32 rdcu_usb_timer(u32 arg)
 {
-    u32 now, t, ret = 0, stop_arg = arg;
+    u32 now, t, ret = 0, stop_arg = arg, nv_ran = 0;
     struct rdcu_shell *shell = (struct rdcu_shell *)uprm.shell_lin;
     if (arg == RDCU_TA_SCRATCH)
         return !refused && uprm.mode == RDCU_MODE_DOS ? rdcu_stor_scratch() : 0;
+    if ((uprm.own & RDCU_SW_WIN) && arg == RDCU_TA_NVSTOP) return RDCU_TR_STOPPED;       /* /WIN starts none */
     if (uprm.own & RDCU_SW_WIN) return win_timer(arg);
 #if RDCU_API_V09
     if (arg == RDCU_TA_API_STOP) {
@@ -2145,8 +2303,22 @@ u32 rdcu_usb_timer(u32 arg)
        Its IRQ entry bypasses timer and worker maintenance. */
     if ((arg & 0xFF) == RDCU_TA_IRQ)
         return !refused && rdcu_irq_call(&rdcu_irq, &k4, RDCU_IRQ_ARG_LINE(arg)) ? RDCU_TR_CLAIMED : 0;
+    if (arg == RDCU_TA_NVSTOP) {
+        /* INIT's rollback (design record 0052, section 13, point 3): each NVMe
+           controller started stopped in order (flush, shutdown, disable,
+           fence) within the stop's bound, one still starting abandoned and
+           fenced directly at it, before the shut down entry tears the
+           tunnels down; answered stopped once every outcome is read */
+        if (refused || !usb_inited || usb_none) return RDCU_TR_STOPPED;
+        rdcu_nv_rollback();
+        rdcu_budget_begin();
+        rdcu_nv_run();
+        rdcu_log_drain(LOG_DRAIN);
+        return rdcu_nv_down_done() ? RDCU_TR_STOPPED : 0;
+    }
     if (arg == RDCU_TA_RSTFENCE) {
         if (!refused) apm_fence();
+        rdcu_nv_fence_now();            /* design record 0052, section 9: CC.EN 0, Bus Master and Memory Space off */
         return RDCU_TR_STOPPED;
     }
     t = arg & ~(RDCU_TA_NEWSTOP | RDCU_TA_SLOWOK);
@@ -2187,8 +2359,17 @@ u32 rdcu_usb_timer(u32 arg)
         rdcu_ser_take(usb_none || w.state == W_DEAD || w.state == W_IRQ_PLAN))
         rdcu_work_wake = 1;
     if (arg == RDCU_TA_STOP || arg == RDCU_TA_STOPNH || arg == RDCU_TA_STOPAPM || arg == RDCU_TA_STOPRS || arg == RDCU_TA_STOPWIN ||
-        arg == RDCU_TA_START)
+        arg == RDCU_TA_START) {
+        /* design record 0052, section 11: the NVMe stacks run before the
+           stop's result is computed, once this call, a budget of their own */
+        if (usb_inited && !usb_none) {
+            if (arg != RDCU_TA_START) rdcu_nv_close();
+            rdcu_budget_begin();
+            rdcu_nv_run();
+            nv_ran = 1;
+        }
         ret |= apm_call(stop_arg);
+    }
     /* the stop's loop makes these calls too: its first carries both bits (rdcures.inc) */
     switch (arg & ~(RDCU_TA_NEWSTOP | RDCU_TA_SLOWOK)) {
     case RDCU_TA_WB_QUIESCE:
@@ -2279,6 +2460,9 @@ u32 rdcu_usb_timer(u32 arg)
        called once, after the worker's part, with the worker parked or idle and
        no deferred run in progress, a budget of their own (question 921) */
     if (usb_inited && !usb_none) rdcu_tb_run();
+    /* the NVMe controllers' work stacks after them, a budget of their own
+       (design record 0052, section 9) */
+    if (usb_inited && !usb_none && !nv_ran) rdcu_nv_run();
     if (usb_none) ret |= RDCU_TR_NOUSB;
     t = rdcu_ticks() - w.call_t0;
     calls++;
@@ -2376,6 +2560,15 @@ int rdcu_usb_shutdown(void)
     /* a connection manager not torn down: its bus mastering cleared and the XMS
        block kept, as for a controller whose halt was not proven (design record
        0034, section 11.3; question 927) */
+    /* an NVMe controller's pages kept: the XMS block kept with them, locked,
+       through INIT's rollback and the unload (design record 0052, section 11);
+       before the connection managers' teardown, so that no tunnel is torn
+       down under a controller not yet fenced */
+    if (rdcu_nv_shutdown()) {
+        /* by the log itself: rdcunvd.c's lines need its ring, off by now */
+        rdcu_log("dos: nvme: at the unload: a controller's pages kept, the XMS block kept\n");
+        r = USB_ERR_DMAKEPT;
+    }
     if (rdcu_tb_shutdown()) r = USB_ERR_DMAKEPT;
     if (usb_inited) {
         if (rdcu_hcc_fenced) r = USB_ERR_DMAKEPT;

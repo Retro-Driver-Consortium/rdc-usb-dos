@@ -183,6 +183,7 @@ struct sdisk {
     u32 said;                   /* the medium generation whose block size was said not served, plus one */
     u32 used;                   /* a command of this disk's has been sent since it was registered */
     u32 lost;                   /* a departure met by its own command: nothing more is sent (record 0015) */
+    u32 spent;                  /* a removal was refused for a kept loss of it (section 4.55) */
     u32 lostgen;                /* the medium generation of a disk lost so, plus one; 0 none */
     u32 held;                   /* held across a suspend (record 0002, section 4.42): rdcuhold.c */
     u32 hcrc;                   /* the CRC-32 of its sectors read at the stop */
@@ -230,7 +231,12 @@ static int sd_rw(struct blkdev *d, u64 lba, u32 cnt, void *buf, int wr);
 
 static int sd_flush(struct blkdev *d)
 {
-    return rdcu_slot_flush(((struct sdisk *)d->priv)->slot);
+    u32 failed = fl.failed;
+    int r = rdcu_slot_flush(((struct sdisk *)d->priv)->slot);
+    /* section 4.55: a flush the drive failed is told to no removal by this; one passed
+       over sent nothing, and the drive still holds its data */
+    if (r == -1 && fl.failed != failed) blk_lost_set(d->key, d->key2, d->sectors, d->ssize);
+    return r;
 }
 
 #ifdef RDCU_POLL_CLASSES
@@ -273,6 +279,39 @@ static void copy_text(char *out, const u8 *in, int n)
 u32 rdcu_stor_scratch(void)
 {
     return bios_in != NULL ? bios_scratch(bios_in, 0, (u32)cb->drvseg << 4) : 0;
+}
+#endif
+
+/* ---- record 0046, section 9.4: whether a disk of that size may be one the BIOS
+   numbers ---- */
+#ifndef RDCU_POLL_CLASSES
+/* the loader starts from Bulk-Only alone at SuperSpeed, whatever the drive
+   offers */
+int rdcu_uas_hold_bot(RDCU_DEV *Dev, int HasBot)
+{
+    RDCU_DEV_INFO info;
+
+    (void)HasBot;
+    if (rdcu_mode != RDCU_MODE_BOOT) return 0;
+    return RdcuDevInfo(Dev, &info) != RDCU_OK || info.Speed >= RDCU_SPEED_SUPER;
+}
+
+/* hi:lo, the sectors of 512 bytes. Every BIOS hard disk but one whose device
+   path names another interface than USB is compared; one with no count is a
+   yes, and so is the loader, whose disks are not these. */
+int rdcu_uas_bios_may_be(ULONG lo, ULONG hi)
+{
+    u32 k;
+
+    if (rdcu_mode == RDCU_MODE_BOOT) return 1;
+    for (k = 0; k < nbd; k++) {
+        if (bd[k].other) continue;
+        if (!bd[k].secs_lo && !bd[k].secs_hi) return 1;
+        if (bd[k].secs_lo == lo && bd[k].secs_hi == hi) return 1;
+        /* 2^32 blocks or more on the drive: any disk that large */
+        if (lo == 0xFFFFFFFFUL && hi == 0xFFFFFFFFUL && bd[k].secs_hi) return 1;
+    }
+    return 0;
 }
 #endif
 

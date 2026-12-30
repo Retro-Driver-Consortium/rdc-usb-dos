@@ -182,6 +182,11 @@ class Core:
 
 
 USB_SECS = 131072               # the USB disk of the model: 64 MB
+# the sectors 0 a disk is served with, and the heads and sectors per track they give: one
+# partition that ends at head 15, sector 63; one that ends at head 7, sector 17; one that ends
+# at head 255, and no table and a BPB of 256 heads, both passed over, since MS-DOS does not
+# start with 256 heads
+SERVED = {"mbr": (16, 63), "end8": (8, 17), "end256": (16, 63), "bpb256": (16, 63)}
 USB_KEY = 0x5157A11D            # its identity, as the storage core gives one
 I13_GONE = 0x80                 # rdcurw.c: the status of a BIOS disk that is not there
 HAND_AH, HAND_SIG, HAND_ANS, HAND_MAGIC = 0xF7, 0x55434452, 0x544F4F42, 0x444E4852
@@ -202,6 +207,14 @@ def usb_disk(kind="mbr"):
     # status, start CHS (head 1, sector 1, cylinder 0), type, end CHS (head 15, sector 63,
     # cylinder 3FFh), the first sector and the count
     s[446:462] = bytes([0x80, 1, 1, 0, 0x06, 15, 0xFF, 0xFF]) + struct.pack("<II", 63, USB_SECS - 63)
+    if kind == "end8":
+        s[451:454] = bytes([7, 17 | 0xC0, 0xFF])
+    elif kind == "end256":      # cylinder 29, head 255, sector 17: 30 cylinders of 4,352 sectors
+        s[451:462] = bytes([255, 17, 29]) + struct.pack("<II", 63, 30 * 4352 - 63)
+    elif kind == "bpb256":
+        s[446:462] = bytes(16)
+        struct.pack_into("<H", s, 11, 512)
+        struct.pack_into("<HH", s, 24, 17, 256)
     s[510:512] = b"\x00\x00" if kind == "nosig" else b"\x55\xaa"
     d.put(0, bytes(s))
     for i in range(1, 400):
@@ -1123,6 +1136,10 @@ def cases(image):
     add("two hard disks of the BIOS", "start", nhd=2)
     add("the USB disk's sector 0 without its signature", nosig, kore=Core(sec0="nosig"), after=True)
     add("the USB disk's sector 0 unreadable", nosig, kore=Core(sec0="unread"), after=True)
+    # the disk's geometry from its first sector (section 5)
+    add("a USB disk of 8 heads and 17 sectors", "start", kore=Core(sec0="end8"))
+    add("a USB disk of 256 heads by its partition", "start", kore=Core(sec0="end256"))
+    add("a USB disk of 256 heads by its BPB", "start", kore=Core(sec0="bpb256"))
     # section 10.4.1 (record 0017, section 6): the BIOS's hard disks read, then numbered from 81h
     # by the image's outcome for each: taken out, kept, or kept and "not ready"
     usb = ("usb", 0x00A0)
@@ -1359,7 +1376,7 @@ def init_checks(m, k, ex):
     # read through the INT 13h service (a request: two calls); unless it is served (step 4),
     # the stop to its end
     nb = {"disk": 3, "nodisk": 3, "nousb": 1, "never": None}[k.kore.boot]
-    serve = k.kore.boot == "disk" and k.kore.sec0 == "mbr"
+    serve = k.kore.boot == "disk" and k.kore.sec0 in SERVED
     ns = 0 if serve else 1 if k.kore.boot == "nousb" else (2 if k.kore.stop == "ok" else None)
     calls = m.calls
     boots = calls.count("boot")
@@ -1432,7 +1449,7 @@ def hidden_checks(m, k, ex):
         bad.append("no mark at the resident part")
     # INT 13h hooked once the image has run (step 4), whatever it found; INT 08h kept for the
     # count of IRQ0s while a disk is served on a processor with no counter (question 421)
-    serve = k.kore.boot == "disk" and k.kore.sec0 == "mbr"
+    serve = k.kore.boot == "disk" and k.kore.sec0 in SERVED
     o13, s13 = struct.unpack_from("<HH", c.mem, 0x4C)
     if (s13 << 4) + rs != low * KB or o13 != Ctx.syms["int13"]:
         bad.append("INT 13h at %04X:%04X, not the loader's" % (s13, o13))
@@ -1677,11 +1694,11 @@ def v86_end(m, k):
 
 def int13_checks(m, k):
     """step 4 (record 0017, section 10.4): INT 13h through the loader's vector, drive 80h the USB
-    disk (its geometry by WINUSB's disk_geom over its partition table: 16 heads, 63 sectors),
+    disk (its geometry by WINUSB's disk_geom over its first sector: SERVED),
     the BIOS's hard disks one number up; then step 5's hand-over where the case asks"""
     bad = []
     c = m.c
-    heads, spt = 16, 63
+    heads, spt = SERVED[k.kore.sec0]
     cyls = min(USB_SECS // (heads * spt), 1024)
     r, es, cf = m.call13({AX: 0x0800, DX: 0x80})
     wcx = (((cyls - 1) & 0xFF) << 8) | (((cyls - 1) >> 2) & 0xC0) | spt
@@ -1705,9 +1722,9 @@ def int13_checks(m, k):
     r, es, cf = m.call13({AX: 0x4800, DX: 0x80, SI: BUF})
     if not cf or (r[AX] >> 8) & 0xFF != 0x01:
         bad.append("80h 48h with 20 bytes: CF %d AH %02X" % (cf, (r[AX] >> 8) & 0xFF))
-    # CHS: cylinder 0, head 3, sector 7, three sectors: LBA 195 on
+    # CHS: cylinder 0, head 3, sector 7, three sectors: LBA 195 on with 63 sectors a track
     r, es, cf = m.call13({AX: 0x0203, CX: 0x0007, DX: 0x0380, BX: 0}, es=0x1000)
-    if cf or r[AX] & 0xFFFF != 3 or m.rd(0x10000, 1536) != b"".join(m.usb.get(195 + i) for i in range(3)):
+    if cf or r[AX] & 0xFFFF != 3 or m.rd(0x10000, 1536) != b"".join(m.usb.get(3 * spt + 6 + i) for i in range(3)):
         bad.append("80h 02h: CF %d AX %04X, or not the sectors" % (cf, r[AX] & 0xFFFF))
     # by EDD, 200 sectors from LBA 5: two requests, of 127 and 73
     struct.pack_into("<BBHHHQ", c.mem, BUF, 16, 0, 200, 0, 0x2000, 5)
@@ -1735,6 +1752,26 @@ def int13_checks(m, k):
     if not cf or (r[AX] >> 8) & 0xFF != 0x04 or not cf2 or (r2[AX] >> 8) & 0xFF != 0x04:
         bad.append("80h past its end: CF %d AH %02X; then 01h CF %d AH %02X" % (
             cf, (r[AX] >> 8) & 0xFF, cf2, (r2[AX] >> 8) & 0xFF))
+    # record 0051, section 4.4: a head or a sector past the geometry is refused, no other place
+    # of the disk served; the last head and sector are
+    for fn in (0x0201, 0x0301):
+        n0 = len(m.reqs)
+        r, es, cf = m.call13({AX: fn, CX: 0, DX: heads << 8 | 0x80, BX: 0}, es=0x1000)
+        if not cf or (r[AX] >> 8) & 0xFF != 0x04 or len(m.reqs) != n0:
+            bad.append("80h %04X sector 0 of a head past the last: CF %d AH %02X" % (fn, cf, (r[AX] >> 8) & 0xFF))
+        for head, sec in ((heads, 1), (255, 1), (0, spt + 1), (0, 63)):
+            if head >= heads or spt < sec < 64:
+                r, es, cf = m.call13({AX: fn, CX: sec, DX: head << 8 | 0x80, BX: 0}, es=0x1000)
+                if not cf or (r[AX] >> 8) & 0xFF != 0x01 or len(m.reqs) != n0:
+                    bad.append("80h %04X head %d sector %d: CF %d AH %02X, %d requests" % (
+                        fn, head, sec, cf, (r[AX] >> 8) & 0xFF, len(m.reqs) - n0))
+    for i in (0, 1, 2):         # each its own bytes, so that one sector is not another
+        m.usb.put(2 * heads * spt - 2 + i, boottest.blob(512, 700 + i))
+    r, es, cf = m.call13({AX: 0x0201, CX: 0x0100 | spt, DX: (heads - 1) << 8 | 0x80, BX: 0}, es=0x1000)
+    if cf or m.rd(0x10000, 512) != m.usb.get(2 * heads * spt - 1):
+        bad.append("80h 02h of cylinder 1's last sector: CF %d, or another sector" % cf)
+    if not k.v86:
+        bad += a20_checks(m)
     r, es, cf = m.call13({AX: 0x0D00, DX: 0x80})
     r2, es, cf2 = m.call13({AX: 0x9900, DX: 0x80})
     if cf or r[AX] & 0xFF00 or not cf2 or (r2[AX] >> 8) & 0xFF != 0x01:
@@ -1742,6 +1779,51 @@ def int13_checks(m, k):
     bad += moved_checks(m, k)
     if k.hand:
         bad += hand_checks(m, k)
+    return bad
+
+
+def a20_checks(m):
+    """record 0051, section 4.8: a buffer at or across 1 MB, with A20 on and off"""
+    bad = []
+    c = m.c
+    low = bytes(c.mem[0:0x400])
+    for on in (True, False):
+        # the segment, the offset, the sectors, the linear address served with A20 on, and off
+        for seg, off, n, lin, wrapped in ((0xFFFF, 0x0210, 1, 0x100200, 0x200), (0xFFE0, 0, 2, 0xFFE00, None),
+                                          (0xFFFF, 0xFE00, 1, 0x10FDF0, 0xFDF0), (0xFFFF, 0xFE01, 1, None, 0xFDF1),
+                                          (0xFFE0, 0, 1, 0xFFE00, 0xFFE00)):
+            at = lin if on else wrapped
+            for wr in (False, True):
+                if wr is False and at == 0x200:
+                    continue                    # the vectors: read below, by another sector's bytes
+                name = "80h, A20 %s, %s at %04X:%04X, %d" % ("on" if on else "off", "write" if wr else "read", seg, off, n)
+                keep = m.rd(at, 512) if at is not None and at < 0x10000 else None
+                data = boottest.blob(512 * n, 900 + seg % 7 + off % 11)
+                if at is not None:
+                    for i in range(n):
+                        m.wr(at + 512 * i, data[512 * i:512 * i + 512] if wr else bytes(512))
+                if on:
+                    c.mem.extend(b"\x5a" * 0x10000)
+                    c.a20 = True
+                n0 = len(m.reqs)
+                struct.pack_into("<BBHHHQ", c.mem, BUF, 16, 0, n, off, seg, 310)
+                r, es, cf = m.call13({AX: 0x4300 if wr else 0x4200, DX: 0x80, SI: BUF})
+                cnt = struct.unpack_from("<H", c.mem, BUF + 2)[0]
+                if on:
+                    c.a20 = False
+                    del c.mem[MB:]
+                if at is None:
+                    if not cf or (r[AX] >> 8) & 0xFF != 0x09 or cnt or len(m.reqs) != n0:
+                        bad.append("%s: not refused 09h: CF %d AX %04X, %d" % (name, cf, r[AX] & 0xFFFF, cnt))
+                    continue
+                want = b"".join(m.usb.get(310 + i) for i in range(n))
+                got = data if wr else b"".join(m.rd(at + 512 * i, 512) for i in range(n))
+                if cf or cnt != n or got != want:
+                    bad.append("%s: CF %d AX %04X, %d, or not the caller's bytes" % (name, cf, r[AX] & 0xFFFF, cnt))
+                if keep is not None:
+                    m.wr(at, keep)
+    if bytes(c.mem[0:0x400]) != low:
+        bad.append("80h: the vectors written over")
     return bad
 
 
@@ -2175,6 +2257,21 @@ ALTER = [
     ("        cmp eax, 127\n        jbe .n\n        mov eax, 127", "        cmp eax, 255\n        jbe .n\n        mov eax, 255",
      "step 4: a request of more than 127 sectors"),
     ("        cmp word [bx], 26\n        jb .inval", "        nop\n        nop", "step 4: 48h's short buffer written"),
+    # record 0051, sections 4.4 and 4.8, and the geometry of 256 heads
+    ("        cmp esi, ebx                    ; is, so that no call is served from another place of the\n        jae .inval",
+     "        nop\n        nop", "a head past the geometry served from another place"),
+    ("        cmp esi, ebx\n        ja .inval", "        nop\n        nop", "a sector past the track served from another place"),
+    ("        cmp esi, ebx\n        ja .inval", "        cmp esi, ebx\n        jae .inval", "the track's last sector refused"),
+    ("        cmp edx, 100000h\n        jbe .lp\n        cli", "        jmp .lp\n        cli",
+     "a buffer past 1 MB not looked at with A20 off"),
+    ("        jnc .on\n        sub edi, 100000h", "        jmp .on\n        sub edi, 100000h", "A20 taken as on"),
+    ("        jnc .on\n        sub edi, 100000h", "        nop\n        sub edi, 100000h", "A20 taken as off"),
+    ("        jc .far ", "        nop ", "a buffer over 1 MB served with A20 off"),
+    (".on:    cmp edx, 10FFF0h\n        jbe .lp", ".on:    jmp .lp", "a buffer past FFFF:FFFF served"),
+    (".on:    cmp edx, 10FFF0h\n        jbe .lp", ".on:    cmp edx, 10FFF0h\n        jb .lp", "a buffer that ends at FFFF:FFFF refused"),
+    ("        cmp edi, 0FFFF0h\n        jb .low", "        jmp .low", "the high memory area cut to low memory"),
+    ("        test cl, 3Fh\n        jz .badsec", "        nop\n        nop", "sector 0 not answered 04h"),
+    ("        cmp bx, 255\n        ja .def", "        cmp bx, 256\n        ja .def", "a BPB of 256 heads taken as 0"),
     ("        or eax, 80000000h", "        nop", "step 4: a write asked as a read"),
     # step 5 (record 0017, section 10.5)
     ("        cmp ebx, RDCU_HAND_SIG\n        je hand13", "        cmp ebx, RDCU_HAND_SIG\n        jmp .ours",

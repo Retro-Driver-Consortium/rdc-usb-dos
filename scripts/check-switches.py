@@ -19,7 +19,7 @@ What is read:
     parse), RDCUMKB.EXE (src/dostools/rdcumkb.c,
     its loop), RDCUINS.EXE and RDCUUNI.EXE (src/installer/rdcusetu.c, the
     loop in main and the one in uninstall), RDCUGRP.EXE
-    (src/installer/rdcugrp.c, WinMain as far as its /U) and RDCUWHL.EXE
+    (src/installer/rdcugrp.c, WinMain as far as its /U and /R) and RDCUWHL.EXE
     (src/wintools/rdcuwhl.c, WinMain as far as its /U). A switch is a
     character constant a case label or an equality comparison tests, or a
     string literal a comparison call reads. The transfer tool uses prefix
@@ -124,10 +124,10 @@ MODELS = [
          doc=DOCS + "dos-driver-install.md", section="## Running the uninstaller",
          why="the argument loop of the uninstaller"),
     dict(program="RDCUGRP.EXE", path="src/installer/rdcugrp.c", kind="c",
-         start="int PASCAL WinMain(", end="if (!hp) {",
-         allow_chars="/- ", allow_strings=(),
+         start="int PASCAL WinMain(", end="GetProfileString(GRPSEC, GRPKEY",
+         allow_chars="/- ", allow_strings=("RdcUsbGrp",),
          doc=DOCS + "dos-driver-install.md", section="## The Uninstall item",
-         why="WinMain as far as its /U"),
+         why="WinMain as far as its /U and /R; RdcUsbGrp is its window class"),
     dict(program="RDCUWHL.EXE", path="src/wintools/rdcuwhl.c", kind="c",
          start="int PASCAL WinMain(", end="hInst = hi;",
          allow_chars="/-", allow_strings=("RdcUsbWheelClass",),
@@ -691,9 +691,9 @@ GOOD = {
         "    (void)show;\n"
         "    if ((cl[0] == '/' || cl[0] == '-') && (cl[1] == 'U' || cl[1] == 'u') && cl[2] == ' ')\n"
         "        return 0;\n"
-        "    if (!hp) {\n"
+        "    if ((cl[0] == '/' || cl[0] == '-') && (cl[1] == 'R' || cl[1] == 'r'))\n"
         "        return 0;\n"
-        "    }\n"
+        "    GetProfileString(GRPSEC, GRPKEY, \"\", val, sizeof(val));\n"
         "}\n"
     ),
     "src/wintools/rdcuwhl.c": (
@@ -808,6 +808,7 @@ GOOD = {
         "| Switch | What it does |\n"
         "|---|---|\n"
         "| `/U` | The Uninstall item |\n"
+        "| `/R` | Before SETUP.EXE's Remove |\n"
     ),
     "docs/using/dos-usb-boot.md": (
         "# Starting DOS from a USB disk\n"

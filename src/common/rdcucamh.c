@@ -178,6 +178,7 @@ struct rdcu_cam_glue *rdcu_camh_register(const struct rdcu_camh_ops *ops,
     host_ops = ops;
     host_scratch = scratch;
     camera.ops = &cam_ops;
+    camera.queues = ops->queues;
     camera.clock = ops->clock;
     camera.pool_kb = pool_kb;
     camera.pool_max_kb = pool_max_kb;

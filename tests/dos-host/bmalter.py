@@ -265,6 +265,21 @@ ALTERATIONS = [
     ("mode 2: the BIOS's disks read into bd",
      "    if (rdcu_mode == RDCU_MODE_BOOT) {\r\n        t = tb;",
      "    if (0) {\r\n        t = tb;"),
+    ("a valid path's PCI location not kept for the NVMe survey",
+     "        k->path = edd3_valid(in->edd) ? edd3_pci(in->edd) : 0;",
+     "        k->path = k->pci;"),
+    ("a path kept where it is not valid",
+     "        k->path = edd3_valid(in->edd) ? edd3_pci(in->edd) : 0;",
+     "        k->path = edd3_pci(in->edd);"),
+    ("a disk not read given as read",
+     "    if (k >= CB_MAXBIOS || k >= nbd || !bd[k].seen) return 0;",
+     "    if (k >= CB_MAXBIOS) return 0;"),
+    ("a disk whose EDD answer was not read given as read",
+     "        k->seen = le16(in->edd) != 0;",
+     "        k->seen = 1;"),
+    ("a failed INT 13h 08h taken as a count",
+     " || !bios_in->n08_ok) return 0;",
+     ") return 0;"),
     ("mode 2: a path of another interface not kept",
      "        k->other = (u32)(edd3_valid(in->edd) && !k->usb);",
      "        k->other = 0;"),
@@ -310,6 +325,7 @@ ALTERATIONS = [
     ("mode 2: a USB disk with no controller named not said",
      "        else if (t->usb && !t->pci)",
      "        else if (0)"),
+    ("units given up without their losses marked", "        slot_owed((int)i, 1);\r\n", "", "rdcuwbs.c"),
     ("after Windows: the kept bit ignored", "        if (!(kept & (1UL << k))) {", "        if (0) {", "rdcuwbs.c"),
     ("after Windows: any disk kept will do", "        if (!(kept & (1UL << k))) {", "        if (!kept) {", "rdcuwbs.c"),
     ("after Windows: the port ignored", "                port != wbd[k].port || route != wbd[k].route)", "                route != wbd[k].route)", "rdcuwbs.c"),
@@ -335,6 +351,51 @@ ALTERATIONS = [
     ("kept: the media ignored", "if (si.Present && si.MediaReady && si.MediaGen == s->gen && si.Identity == s->b.key) kept", "if (si.Present && si.MediaGen == s->gen && si.Identity == s->b.key) kept"),
     ("kept: the media generation ignored", "si.MediaGen == s->gen && si.Identity == s->b.key) kept", "si.Identity == s->b.key) kept"),
     ("kept: the slot's identity ignored", " && si.Identity == s->b.key) kept", ") kept"),
+    ('lost: the sector count not heeded', 'm->sectors == sectors && ', '', '../common/rdculost.c'),
+    ('lost: the sector size not heeded', ' && m->ssize == ssize;', ';', '../common/rdculost.c'),
+    ('lost: a mark made where no size is known', '    if (!make || !sectors) return NULL;', '    if (!make) return NULL;', '../common/rdculost.c'),
+    ('lost: a mark given up for room', '    if (spare == NULL) {', '    if (spare == NULL) spare = marks;\n    if (0) {', '../common/rdculost.c'),
+    ('lost: a loss past the table not kept', '        unnamed |= unnamed_bit(key, key2, sectors, ssize);', '        ;', '../common/rdculost.c'),
+    ('lost: one place for every loss past the table', '        unnamed |= unnamed_bit(', '        unnamed = unnamed_bit(', '../common/rdculost.c'),
+    ('lost: a loss past the table told for ever', '            unnamed &= ~bit;', '            ;', '../common/rdculost.c'),
+    ('lost: one telling for all past the table', '            unnamed &= ~bit;', '            unnamed = 0;', '../common/rdculost.c'),
+    ('lost: past the table, told of any disk', '    if (unnamed & bit) {', '    if (unnamed) {', '../common/rdculost.c'),
+    ('lost: bits past those handed over', '(h & 0xFF) % BLK_UNNAMED', '(h & 0xFF) % 32', '../common/rdculost.c'),
+    ("lost: the core's record not looked at each pass", '        slot_owed((int)i, 0);           /* a loss known by now, a disk held included */', '        ;'),
+    ("lost: a leaving disk's writes not asked for", '            slot_owed((int)i, 1);\r\n            blk_unregister', '            blk_unregister'),
+    ("lost: unflushed writes of a served disk taken for lost", '        slot_owed((int)i, 0);           /* a loss known', '        slot_owed((int)i, 1);           /* a loss known'),
+    ("lost: a leaving disk asked as one that stays", '            slot_owed((int)i, 1);\r\n            blk_unregister', '            slot_owed((int)i, 0);\r\n            blk_unregister'),
+    ('lost: the record of a slot with no disk taken', '    if (s->reg && UsbScsiTakeLost(slot, leaving))', '    if (UsbScsiTakeLost(slot, leaving))'),
+    ('lost: the record since the last pass not asked for', '    slot_owed(slot, 0);\r\n    sectors = slot_disk', '    sectors = slot_disk'),
+    ('lost: the first slot alone before a hand-over', '    for (i = 0; i < SCSI_MAX_SLOTS; i++) slot_owed(i, 1);', '    for (i = 0; i < 1; i++) slot_owed(i, 1);'),
+    ('lost: unflushed writes forgotten at a hand-over', 'i++) slot_owed(i, 1);', 'i++) slot_owed(i, 0);'),
+    ("lost: a failed removal leaves the core's record", '    (void)UsbScsiTakeLost(slot, 1);\r\n    failed_disk', '    failed_disk'),
+    ("lost: a failed removal not marked before its answer", '    if (d->sectors) blk_lost_set(d->key,', '    if (0) blk_lost_set(d->key,'),
+    ('lost: the answer tells the disk in the slot now', '    failed_disk.sectors = d->sectors;', '    failed_disk.sectors = d->sectors * 2;'),
+    ('lost: a flush tells it for ever', '    if (m == NULL || m->flushed) return 0;', '    if (m == NULL) return 0;', '../common/rdculost.c'),
+    ('lost: a flush tells it and it is gone', '    m->flushed = 1;', '    memset(m, 0, sizeof(*m));', '../common/rdculost.c'),
+    ('lost: a newer loss not told by a flush', '        m->flushed = 0;', '        ;', '../common/rdculost.c'),
+    ('lost: a newer failed write not told by a flush', '    if (!failed) return;\r\n    m->flushed = 0;', '    if (!failed) return;', '../common/rdculost.c'),
+    ('lost: a failed removal leaves the mark', '    if (failed_disk.sectors)', '    if (0)'),
+    ('lost: told for ever', '        if (take) m->said = 1;', '        ;', '../common/rdculost.c'),
+    ("lost: the host's word not taken", '    blk_lost_sync();', '    ;', '../common/rdculost.c'),
+    ("lost: asked for the slot's last disk", '    *key = si.Identity;', '    *key = sd[slot].b.key;'),
+    ('lost: the size of a device that went kept', '        if (!s->reg && si.DevIndex == 0xFF) s->b.sectors = 0;', '        ;'),
+    ("lost: a stopped unit's size dropped", '        if (!s->reg && si.DevIndex == 0xFF) s->b.sectors = 0;', '        if (!s->reg && !si.Present) s->b.sectors = 0;'),
+    ('lost: the flag taken by a slot with no disk', '    if (!sectors) return 0;             /* no disk known', '    ;             /* no disk known'),
+    ("lost: the medium's size not asked", 'return (u64)si.LastLba + 1;', 'return 0;'),
+    ('lost: with no medium, any size', '? sd[slot].b.sectors : 0;', '? 0 : 0;'),
+    ('lost: an answer nobody got forgotten', '    for (m = marks; m < marks + BLK_MARKS; m++) m->said = 0;', '    ;', '../common/rdculost.c'),
+    ('lost: an answer nobody got forgotten past the table', '    unnamed |= unnamed_said;', '    ;', '../common/rdculost.c'),
+    ('lost: an answer heard kept', '        if (m->said) memset(m, 0, sizeof(*m));', '        ;', '../common/rdculost.c'),
+    ('lost: an answer heard kept past the table', '        if (m->said) memset(m, 0, sizeof(*m));\r\n    unnamed_said = 0;', '        if (m->said) memset(m, 0, sizeof(*m));', '../common/rdculost.c'),
+    ('lost: one told given up before a free place', ' || (spare->said && !m->said)', '', '../common/rdculost.c'),
+    ('lost: told again though nothing was written', '    sd[slot].spent = 1;', '    ;'),
+    ('lost: new writes taken for told', ' && !RdcuMsSlotUnflushed(slot);', ';'),
+    ('lost: a disk come anew taken for told', '            s->spent = 0;', '            ;'),
+    ('lost: what was not flushed not told with it', '    (void)UsbScsiTakeLost(slot, 1);\r\n    sd[slot]', '    sd[slot]'),
+    ('lost: a flush told again after a hand-over', ' | (blk_lost_flushed(n) ? RDHO_MARK_FLUSHED : 0);', ';', '../include/rdculho.h'),
+    ('lost: a flush told taken for a size', ' & ~RDHO_MARK_FLUSHED;', ';', '../include/rdculho.h'),
 ]
 
 
@@ -352,8 +413,9 @@ def main():
     def one(item):
         n, (what, old, new, *other) = item
         # an alteration of another file of --src's folder that bmmodel.c includes names it
-        name = other[0] if other else os.path.basename(a.src)
-        with open(os.path.join(os.path.dirname(os.path.abspath(a.src)), name), "rb") as f:
+        where = other[0] if other else os.path.basename(a.src)
+        name = os.path.basename(where)
+        with open(os.path.join(os.path.dirname(os.path.abspath(a.src)), where), "rb") as f:
             text = f.read().decode("ascii")
         if text.count(old) != 1:
             print("bmalter: %d (%s): its text occurs %d times in %s" % (n, what, text.count(old), name))

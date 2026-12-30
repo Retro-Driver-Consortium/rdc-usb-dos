@@ -1,7 +1,7 @@
 /* Compile the pinned UAS engine with DOS ownership of its allocations.
  *
  * SPDX-License-Identifier: GPL-2.0-or-later
- * Copyright (c) 2026 Retro Driver Consortium. Original author: Yeo Kheng Meng.
+ * Copyright (c) 2026 Retro Driver Consortium.
  */
 
 #include "rdcuclsv.h"

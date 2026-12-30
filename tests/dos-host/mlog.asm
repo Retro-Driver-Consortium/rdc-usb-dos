@@ -5,7 +5,7 @@
 ; mouse driver's) can be read from the log. It changes nothing in a call.
 ;
 ; Test code, not a driver of this project; written new in rdc-usb-dos.
-; Copyright (c) 2026 Retro Driver Consortium. Original author: Yeo Kheng Meng.
+; Copyright (c) 2026 Retro Driver Consortium.
 ;
 ; MLOG      stays resident. A line for each call:
 ;             ML 33 AX BX CX DX ES > AX BX CX DX

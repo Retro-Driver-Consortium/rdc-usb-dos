@@ -12,7 +12,9 @@ run on tests/boot/rm386.py's interpreter of the 386's real mode. INT 13h's calle
 pushed as the processor pushes one; the entry runs until its IRET returns to the stub's stop,
 or it passes the call on to the "BIOS" (the vector as found) or "DOS" (the ORIG13 pointer DOS
 had), two stop addresses. A served call reaches rdcu_req_run, which the interpreter answers as
-the image does, every sector moved, and records the request's disk, sector and count. INT 21h
+the image does, every sector moved, and records the request's disk, sector and count; a
+request past the disk's size, where a case gives one, is refused 04h, as serve_i13 of
+rdcurw.c refuses it (rwmodel.c holds that one to its ends). INT 21h
 35h and 25h read and write a vector table in the interpreter's memory; INT 2Fh 13h is DOS's
 pointer exchange, which a case can leave out (no ORIG13) or whose pointers it can change
 between the hook and the put-back (a later program). Each case checks the answer (AH, CF, AL),
@@ -56,7 +58,7 @@ NAMES = ["int13s", "o13ent", "bh_answer", "bh_start", "win_on", "bh_rst", "bh_o1
          "i13disk", "i13secs", "i13hold", "i13held", "i13done", "i13amb", "i13none", "i13p48c", "i13p48h", "i13p48s",
          "bh_lost", "bh_on", "o13_on", "o13_left", "bh_v13n", "bh_o13n", "o13_prev", "o13_boot", "old13s",
          "i13busy", "cb", "quiet", "ldr_on", "shut_ret_v", "bh_stay", "rst_hooked", "req_i13", "rdcu_req_run",
-         "ho_result", "ho_active", "v86_callee", "v86_kind",
+         "a20_off", "ho_result", "ho_active", "v86_callee", "v86_kind",
          "ho_bootdl", "bd_seg", "bd_k", "bi_lba", "bi_ok", "bh_rd", "bh_reads", "stop", "block"]
 
 STUB = """; written by tests/dos-host/bhmodel.py; not tracked
@@ -86,6 +88,12 @@ v86_callee:     push bp                 ; the VxD's V86 entry: the kind of the c
                 pop word [cs:v86_kind]
                 pop bp
                 retf
+a20_off         db 0                    ; the A20 line, as a case has it
+a20_check:      push ax                 ; CF set: off, as rdcudos.asm's
+                mov al, [cs:a20_off]
+                add al, 0FFh
+                pop ax
+                ret
 quiet           db 1
 ldr_on          db 0
 win_on          db 0
@@ -164,6 +172,10 @@ SIGPASS = ("        cmp ebx, RDCU_HAND_SIG          ; service, whose disks it no
            "        je .pass\n")
 
 
+A20ON = "        jnc .on\n        sub edi, 100000h"
+CYLIN = "        and eax, 3FFh\n        mul ebx                         ; * heads\n"
+
+
 def altered(p):
     return [
         # the hold (section 4.1)
@@ -226,15 +238,32 @@ def altered(p):
         ("INT 19h's restart armed for a start from a diskette", alter(p, "init", "        cmp byte [ho_bootdl], 3\n        jb .q\n", "")),
         ("INT 19h's restart armed for a disk let go", alter(p, "init", "        mov al, [i13held]               ; 80h still", "        mov al, 1                       ; 80h still")),
         ("INT 19h's restart left armed by the rollback", alter(p, "init", "        mov [bh_rst], al                ; INT 19h of a shell kept goes on as it always has\n", "")),
+        # section 4.8
+        ("a buffer past 1 MB not looked at with A20 off", alter(p, "i13", "        cmp edx, 100000h\n        jbe .lp\n", "        jmp .lp\n")),
+        ("A20 taken as on", alter(p, "i13", A20ON, "        jmp .on\n        sub edi, 100000h")),
+        ("A20 taken as off", alter(p, "i13", A20ON, "        sub edi, 100000h")),
+        ("a buffer over 1 MB served with A20 off", alter(p, "i13", "        jc .far  ", "        nop  ")),
+        ("a buffer past FFFF:FFFF served", alter(p, "i13", ".on:    cmp edx, 10FFF0h\n        jbe .lp", ".on:    jmp .lp")),
+        ("a buffer that ends at FFFF:FFFF refused", alter(p, "i13", ".on:    cmp edx, 10FFF0h\n        jbe .lp",
+                                                          ".on:    cmp edx, 10FFF0h\n        jb .lp")),
+        ("the high memory area cut to low memory", alter(p, "i13", "        cmp edi, 0FFFF0h\n        jb .low", "        jmp .low")),
+        ("interrupts left off after the look at A20", alter(p, "i13", "        call a20_check                  ; to its end at most; where it is off, the caller's\n        sti ",
+                                                            "        call a20_check\n        nop ")),
         # section 4.4
         ("48h's fields given as not valid", alter(p, "i13", "        mov byte [bx+2], 2              ; the information flags", "        ; the information flags")),
         ("256 heads wrap to 0", alter(p, "i13", "        test ebx, ebx\n        jnz .x\n        test ecx, ecx\n        jz .x\n"
                                       "        mov bx, 256\n", "")),
         ("a sector past the track served", alter(p, "i13", "        cmp edx, ecx\n        ja .range\n", "")),
         ("a head past the heads served", alter(p, "i13", "        cmp edi, ebx\n        jae .range\n", "")),
-        ("a cylinder past the cylinders served", alter(p, "i13", "        cmp eax, [cs:i13ext]\n        jae .range\n", "")),
-        ("an extent past the end served", alter(p, "i13", "        cmp edi, eax\n        ja .range\n", "")),
-        ("the extent one short", alter(p, "i13", "        cmp edi, eax\n        ja .range\n", "        cmp edi, eax\n        jae .range\n")),
+        ("the cylinder held to 08h's, which leaves a BIOS's last one out",
+         alter(p, "i13", CYLIN, CYLIN.replace("        mul ebx", "        push si\n        shl si, 2\n"
+               "        cmp ax, [cs:cb+CB_BIOSGEOM+si]\n        pop si\n        jae .range\n        mul ebx"))),
+        ("the cylinder one more than 08h's served, and no further",
+         alter(p, "i13", CYLIN, CYLIN.replace("        mul ebx", "        push si\n        shl si, 2\n"
+               "        cmp ax, [cs:cb+CB_BIOSGEOM+si]\n        pop si\n        ja .range\n        mul ebx"))),
+        ("the cylinder's upper two bits lost", alter(p, "i13", CYLIN, CYLIN.replace("3FFh", "0FFh"))),
+        ("the image's refusal past the end not given on", alter(p, "i13", "        mov al, ah\n        jmp .err\n.badsec:",
+                                                               "        mov al, 0\n        jmp .err\n.badsec:")),
         ("the range's error not 01h", alter(p, "i13", ".range: mov al, 01h", ".range: mov al, 04h")),
         ("48h with 08h's geometry where the BIOS's is kept",
          alter(p, "i13", "        jz .p08\n        mov [bx+12], eax\n", "        jmp .p08\n        mov [bx+12], eax\n")),
@@ -349,6 +378,11 @@ class Machine:
         c.mem[self.b:self.b + len(binary)] = binary
         self.text = []
         self.reqs = []
+        self.size = None                # the disk's sectors, where a case holds the image to them
+        self.masked = 0                 # the requests made with interrupts off
+        self.bufs = []                  # each request's high sector number, its buffer and the bytes past whole sectors
+        self.over = None                # the last of them
+        self.past = 0                   # the requests refused past them
         self.reads = []
         self.open = []              # then: the hold, and the numbers it holds
         self.inmap = []             # the map's entry of each disk as the BIOS is asked of it
@@ -444,8 +478,17 @@ class Machine:
         lin = struct.unpack_from("<I", c.mem, self.a("req_i13", 4))[0]
         disk, lba = struct.unpack_from("<II", c.mem, lin + 4)
         buflen = struct.unpack_from("<I", c.mem, lin + 16)[0]
-        self.reqs.append((disk, lba, buflen // 512))
         self.marked.append(self.r8("i13busy"))
+        high, _, _, off, seg = struct.unpack_from("<IIIHH", c.mem, lin + 12)
+        self.bufs.append((high, seg * 16 + off, buflen % 512))
+        self.masked += 1 - c.iflag
+        if self.size is not None and lba + buflen // 512 > self.size:
+            self.past += 1
+            self.over = (disk, lba, buflen // 512)
+            struct.pack_into("<H", c.mem, lin + 2, 4)
+            struct.pack_into("<I", c.mem, lin + 20, 0)
+            return
+        self.reqs.append((disk, lba, buflen // 512))
         struct.pack_into("<H", c.mem, lin + 2, 0)
         struct.pack_into("<I", c.mem, lin + 20, buflen)
 
@@ -591,38 +634,95 @@ class Suite:
 
     # ---- section 4.4
     def t_chs(self):
-        for geom in ((1024, 256, 63), (980, 16, 17)):
-            cyl, heads, spt = geom
+        # 08h's cylinders, the heads, the sectors per track, the disk's size. A BIOS leaves its
+        # last cylinder out of 08h (the first four) or names them all; the disk goes on past
+        # them, in a cylinder that is not whole, or past what CHS can name
+        for cyl, heads, spt, size in ((129, 16, 63, 131072), (129, 16, 63, 130 * 1008), (129, 16, 63, 130 * 1008 + 1),
+                                      (1022, 255, 63, 1023 * 16065 + 77), (130, 16, 63, 131072), (64, 64, 32, 131072),
+                                      (980, 16, 17, 980 * 272), (1024, 256, 63, 1024 * 16128), (1023, 255, 63, 1 << 25),
+                                      (1024, 255, 63, 300000000), (1023, 255, 63, (1 << 32) - 1)):
             m = self.m(geom=(cyl, heads & 0xFF, spt))
             m.w8("i13disk", 1, 0)
-            name = "%d heads" % heads
-
-            def chs(c_, h, s, n):
-                cx = ((c_ & 0xFF) << 8) | ((c_ >> 2) & 0xC0) | s
-                return m.int13("int13s", 0x0200 | n, (h << 8) | 0x80, cx=cx)
-            cases = [(0, heads - 1, 1, 1, True), (cyl - 1, heads - 1, spt, 1, True),
-                     (cyl - 1, heads - 1, spt - 1, 2, True), (cyl - 1, heads - 1, spt, 2, False),
-                     (300, 3, 5, 17, True)]
-            if spt < 63:
-                cases.append((0, 0, spt + 1, 1, False))
-            if heads < 256:
-                cases.append((0, heads, 1, 1, False))
-            if cyl < 1024:
-                cases.append((cyl, 0, 1, 1, False))
-                cases.append((cyl, 0, 1, 0, False))     # no sector, past the last cylinder: refused all the same
-            cases.append((0, 0, 1, 0, True))
-            for (c_, h, s, n, ok) in cases:
-                k = len(m.reqs)
-                why, ax, cf, sp = chs(c_, h, s, n)
-                lba = (c_ * heads + h) * spt + s - 1
-                if ok:
-                    self.chk(why == "stop" and cf == 0 and ax == n and m.reqs[k:] == ([(0, lba, n)] if n else []),
-                             "%s: C %d H %d S %d n %d served at %d: %r %04X %r" % (name, c_, h, s, n, lba, why, ax, m.reqs[k:]))
-                else:
-                    self.chk(why == "stop" and cf == 1 and ax >> 8 == 0x01 and m.reqs[k:] == [],
-                             "%s: C %d H %d S %d n %d refused 01h: %r %04X" % (name, c_, h, s, n, why, ax))
-            why, ax, cf, sp = chs(0, 0, 0, 1)
-            self.chk(why == "stop" and cf == 1 and ax >> 8 == 0x04, "%s: sector 0: 04h, as before" % name)
+            m.w32("i13secs", size)
+            m.size = size
+            name = "%d/%d/%d, %d sectors" % (cyl, heads, spt, size)
+            # the last sector CHS reaches on this disk, and what the disk still has after it
+            top = min(size, 1024 * heads * spt) - 1
+            track = top // spt * spt
+            cases = [(0, 1), ((300 * heads + 3) * spt + 4 if size > 400 * heads * spt else 5, 17), (heads * spt - 1, 1),
+                     (cyl * heads * spt - 1, 1), (top, 1), (top - 1, 2), (track, top - track + 1), (top - 129, 130)]
+            if (cyl + 1) * heads * spt <= top + 1:      # the cylinder 08h leaves out, whole
+                cases += [(cyl * heads * spt, 1), (cyl * heads * spt - 1, 2), ((cyl + 1) * heads * spt - 1, 1)]
+            for fn in (0x0200, 0x0300):
+                def chs(lba, n, h=None, s=None):
+                    c_ = lba // (heads * spt)
+                    h = lba // spt % heads if h is None else h
+                    s = lba % spt + 1 if s is None else s
+                    cx = ((c_ & 0xFF) << 8) | ((c_ >> 2) & 0xC0) | s
+                    for r in (BP, DI):
+                        m.c.put(r, 32, 0xC0DE0000 | r * 0x1111)
+                    got = m.int13("int13s", 0xA5A50000 | fn | n, 0x5A5A0000 | (h << 8) | 0x80, cx=0x3C3C0000 | cx, bx=0x1230,
+                                  ebx_hi=0xE7E7, si=0x81810000 | 0x4567)
+                    self.chk([m.c.get(r, 32) for r in (CX, DX, BX, SI, BP, DI)] + [m.c.get(AX, 32) >> 16, m.c.s[ES], m.c.s[DS], got[3]] ==
+                             [0x3C3C0000 | cx, 0x5A5A0000 | (h << 8) | 0x80, 0xE7E71230, 0x81814567, 0xC0DE0000 | BP * 0x1111,
+                              0xC0DE0000 | DI * 0x1111, 0xA5A5, BUFSEG, 0x4000, 0x0800],
+                             "%s: %04X, %d at %d: a register lost" % (name, fn, n, lba))
+                    return got
+                for lba, n in cases:
+                    k, j = len(m.reqs), len(m.bufs)
+                    why, ax, cf, sp = chs(lba, n)
+                    got = m.reqs[k:]
+                    self.chk(m.bufs[j:] == [(0, BUFSEG * 16 + 0x1230 + 512 * (x[1] - lba), 0) for x in got],
+                             "%s: %04X, %d at %d: the buffers %r" % (name, fn, n, lba, m.bufs[j:]))
+                    w = 0x80000000 if fn == 0x0300 else 0
+                    self.chk(why == "stop" and cf == 0 and ax == n and sum(x[2] for x in got) == n and
+                             got[0][:2] == (w, lba) and all(x[0] == w for x in got) and
+                             all(got[i][1] + got[i][2] == got[i + 1][1] for i in range(len(got) - 1)),
+                             "%s: %04X, %d at %d: %r %04X %r" % (name, fn, n, lba, why, ax, got))
+                if top == size - 1 and size < 1024 * heads * spt:
+                    # one sector past the end, a transfer over it, and the next track's: 04h, nothing moved
+                    for lba, n in ((size, 1), (size - 1, 2), (size + spt, 1)):
+                        if lba >= 1024 * heads * spt:
+                            continue
+                        k, before = len(m.reqs), m.past
+                        why, ax, cf, sp = chs(lba, n)
+                        self.chk(why == "stop" and cf == 1 and ax == 0x0400 and m.reqs[k:] == [] and m.past == before + 1 and
+                                 m.over == (0x80000000 if fn == 0x0300 else 0, lba, n),
+                                 "%s: %04X, %d at %d refused 04h: %r %04X %r" % (name, fn, n, lba, why, ax, m.reqs[k:]))
+                    k, before = len(m.reqs), m.past
+                    why, ax, cf, sp = chs(size, 0)
+                    self.chk(why == "stop" and cf == 0 and ax == 0 and m.reqs[k:] == [] and m.past == before,
+                             "%s: no sector, past the end: nothing asked: %r %04X" % (name, why, ax))
+                    # more than one request: the first moved and counted, the one over the end refused whole
+                    k, before = len(m.reqs), m.past
+                    why, ax, cf, sp = chs(size - 129, 130)
+                    self.chk(why == "stop" and cf == 1 and ax == 0x047F and m.past == before + 1 and
+                             m.over == (0x80000000 if fn == 0x0300 else 0, size - 2, 3) and
+                             m.reqs[k:] == [(0x80000000 if fn == 0x0300 else 0, size - 129, 127)],
+                             "%s: %04X, 130 at %d, one past the end: 04h, 127 moved: %r %04X %r" %
+                             (name, fn, size - 129, why, ax, m.reqs[k:]))
+                k, before = len(m.reqs), m.past
+                if spt < 63:
+                    why, ax, cf, sp = chs(0, 1, s=spt + 1)
+                    self.chk(why == "stop" and cf == 1 and ax >> 8 == 0x01, "%s: a sector past the track: %r %04X" % (name, why, ax))
+                if heads < 256:
+                    why, ax, cf, sp = chs(0, 1, h=heads)
+                    self.chk(why == "stop" and cf == 1 and ax >> 8 == 0x01, "%s: a head past the heads: %r %04X" % (name, why, ax))
+                why, ax, cf, sp = chs(0, 1, s=0)
+                self.chk(why == "stop" and cf == 1 and ax >> 8 == 0x04, "%s: sector 0: 04h, as before" % name)
+                why, ax, cf, sp = chs(0, 0)
+                self.chk(why == "stop" and cf == 0 and ax == 0, "%s: no sector: %r %04X" % (name, why, ax))
+                self.chk(len(m.reqs) == k and m.past == before, "%s: a call refused by its geometry reached the disk" % name)
+            # 08h goes on as the BIOS's; 15h and 48h give the disk's own size
+            why, ax, cf, sp = m.int13("int13s", 0x0800, 0x80)
+            cx, dx = m.c.get(CX, 16), m.c.get(DX, 16)
+            self.chk(cf == 0 and (cx >> 8 | (cx & 0xC0) << 2, cx & 0x3F, dx >> 8) == (cyl - 1, spt, heads - 1),
+                     "%s: 08h the BIOS's: %04X %04X" % (name, cx, dx))
+            why, ax, cf, sp = m.int13("int13s", 0x1500, 0x80)
+            self.chk(cf == 0 and ax >> 8 == 3 and m.c.get(CX, 16) << 16 | m.c.get(DX, 16) == size, "%s: 15h's size" % name)
+            struct.pack_into("<HH", m.c.mem, 0x40100, 30, 0xFFFF)
+            why, ax, cf, sp = m.int13("int13s", 0x4800, 0x80, si=0x100)
+            self.chk(cf == 0 and struct.unpack_from("<Q", m.c.mem, 0x40110)[0] == size, "%s: 48h's size" % name)
         # 48h: the BIOS's own fields, or 08h's with the heads in a word
         for kept in (True, False):
             m = self.m(geom=(1024, 0, 63))
@@ -639,6 +739,43 @@ class Suite:
             want = (26, 2, 16383, 16, 63) if kept else (26, 0, 1024, 256, 63)
             self.chk(why == "stop" and cf == 0 and got[:5] == want and got[5] == 1024 * 256 * 63,
                      "48h, the BIOS's fields %s: %r" % ("kept" if kept else "not given", got))
+
+    # ---- section 4.8
+    def t_buffer(self):
+        for entry in ("int13s", "o13ent"):
+            for on in (1, 0):
+                # the segment, the offset, the sectors, the linear address with A20 on, and off
+                for seg, off, n, lin, wrapped in ((0xFFFF, 0x0010, 1, 0x100000, 0), (0xFFFF, 0x0210, 1, 0x100200, 0x200),
+                                                  (0xF800, 0x8000, 1, 0x100000, 0), (0xFFFF, 0, 1, 0xFFFF0, None),
+                                                  (0xFFE0, 0, 1, 0xFFE00, 0xFFE00), (0xFFE0, 1, 1, 0xFFE01, None),
+                                                  (0xFFE0, 0, 2, 0xFFE00, None), (0xF020, 0, 130, 0xF0200, None),
+                                                  (0xF040, 0, 100, 0xF0400, 0xF0400),
+                                                  (0xFFFF, 0xFE00, 1, 0x10FDF0, 0xFDF0), (0xFFFF, 0xFE01, 1, None, 0xFDF1),
+                                                  (0xFFFF, 0x0010, 127, 0x100000, 0), (0xFFFF, 0x0010, 128, None, 0),
+                                                  (0x9000, 0xFFFF, 200, 0x9FFFF, 0x9FFFF)):
+                    at = lin if on else wrapped
+                    for ax in (0x0200, 0x0300, 0x4200, 0x4300):
+                        m = self.m(geom=(1024, 256 & 0xFF, 63))
+                        m.w8("i13disk", 1, 0)
+                        m.w8("a20_off", 1 - on)
+                        if ax >= 0x4200:
+                            struct.pack_into("<BBHHHQ", m.c.mem, 0x40100, 16, 0, n, off, seg, 63)
+                            why, got, cf, sp = m.int13(entry, ax, 0x80, si=0x100)
+                            cnt = struct.unpack_from("<H", m.c.mem, 0x40102)[0]
+                        else:
+                            why, got, cf, sp = m.int13(entry, ax | n, 0x180, cx=1, bx=off, es=seg)
+                            cnt = got & 0xFF
+                        name = "%s %04X, A20 %d, %04X:%04X, %d" % (entry, ax, on, seg, off, n)
+                        self.chk(why == "stop" and sp == 0x0800 and m.masked == 0 and m.r8("i13busy") == 0,
+                                 "%s: %r, %d with interrupts off" % (name, why, m.masked))
+                        if at is None:
+                            self.chk(cf == 1 and got >> 8 == 9 and cnt == 0 and m.reqs == [], "%s: refused 09h: %04X %r" % (name, got, m.reqs))
+                            continue
+                        lba = 63
+                        want = [(0x80000000 if ax & 0x100 else 0, 63 + i, min(127, n - i)) for i in range(0, n, 127)]
+                        self.chk(cf == 0 and cnt == n and m.reqs == want and
+                                 [b[1] for b in m.bufs] == [at + 512 * (x[1] - lba) for x in want],
+                                 "%s: %04X %r at %r" % (name, got, m.reqs, ["%X" % b[1] for b in m.bufs]))
 
     # ---- INIT (sections 4.1 and 4.6)
     def t_init(self):
@@ -922,6 +1059,7 @@ class Suite:
         try:
             self.t_hold()
             self.t_chs()
+            self.t_buffer()
             self.t_init()
         except First:
             return

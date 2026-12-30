@@ -1,6 +1,6 @@
 ; PEERCTL.COM - foreground mailbox for design record 0004, section 15.
 ; Test code written new in rdc-usb-dos.
-; Copyright (c) 2026 Retro Driver Consortium. Original author: Yeo Kheng Meng.
+; Copyright (c) 2026 Retro Driver Consortium.
 
         bits 16
         org 100h

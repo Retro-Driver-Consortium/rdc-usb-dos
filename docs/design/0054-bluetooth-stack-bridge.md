@@ -1,6 +1,6 @@
 # 0054 - A bridge for a separately installed Bluetooth stack in 386 enhanced mode
 
-**Status: draft.** Built and host tested; no guest has run any of it. In the download as the part "Bluetooth for Windows" (record 0055; section 4.1).
+**Status: draft.** Built and host tested; no guest has run any of it. In the download as the part "Bridge to Bluetooth App" (record 0055; section 4.1).
 
 The maintainers asked for the interface through which BTWIN, a separately installed Bluetooth stack, works with USBWIN, so that it works with this repository's drivers on Windows 3.0, 3.1 and Windows for Workgroups 3.11 in 386 enhanced mode. This record names BTWIN and USBWIN because their interface is what is built. User documents and Setup texts may name BTWIN where they describe the optional part that serves it.
 
@@ -126,14 +126,14 @@ Not read by any of these without that model: HCI events, ACL data as the stack f
 
 ## 10. Sizes
 
-Memory in Windows, of the images of the two builds, against what the loader of each is given:
+Memory in Windows of the images of the two builds with the sound, camera and serial parts, at core `b33af5ff` and function drivers `794c9f3d`:
 
-| Image | Default | With `--bt` | Given |
+| Image | Default | With `--bt` | With every function linked (record 0010, section 22.7) |
 |---|---|---|---|
-| `RDCUW30.386` (Windows 3.0) | 720 KB | 732 KB | 736 KB |
-| `RDCUENH.386` (Windows 3.1, WfW 3.11) | 756 KB | 768 KB | 768 KB |
+| `RDCUW30.386` (Windows 3.0) | 880 KB and 24 KB of pages | 896 KB and 24 KB of pages | 972 KB, 992 KB, with the same pages |
+| `RDCUENH.386` (Windows 3.1, WfW 3.11) | 920 KB and 24 KB of pages | 936 KB and 24 KB of pages | 1,016 KB, 1,032 KB, with the same pages |
 
-**Nothing is left on Windows 3.1**: any growth of the bridge or of the driver ends the `--bt` build. The diagnostic images (`--transfer-test`) with `--bt` do not fit (`RDCUW30.386`: 740 KB), so guest readings of the bridge use the normal DOS pair. The default images of this change and of its base differ in the package stamp alone. An image of `--bt-any` carries no mark of its own: it is kept out of `out\` by the build script only.
+DOS counts `RDHO_NEED_VXD_KB`, 1,072 KB, for either (`rdcuho.h`); `RDCUENH.386` with `--bt` needs 1,060 KB of it. What Windows 3.0 loads for the stub image is held by `scripts/mkstub.py`. The default images of the bridge's change and of its base differ in the package stamp alone. An image of `--bt-any` carries no mark of its own: it is kept out of `out\` by the build script only.
 
 ## 11. Questions for the maintainers
 

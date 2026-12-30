@@ -49,7 +49,6 @@ bh_v13n         dd 0                    ; section 4.6: the calls by the vector, 
 bh_o13n         dd 0                    ; and by ORIG13
 o13_prev        dd 0                    ; the pointer DOS's disk calls had: the calls not served go there
 o13_boot        dd 0                    ; the pointer DOS restores at a halt or warm boot, kept as found
-i13ext          dd 0                    ; a CHS call's cylinders
 old13s          dd 0
 i13req          times 32 db 0
 i13stat         times 8 db 0
@@ -158,11 +157,11 @@ int13s:
         mov byte [cs:i13wr], 1
 .chs1:  movzx ax, al
         mov [cs:i13left], ax
-        ; record 0051, section 4.4: the sector, the head, the cylinder and the extent held
-        ; to the geometry saved at INIT, as a BIOS holds them, so that a call past it is
-        ; not served from another place of the disk
-        call i13geom                    ; EAX cylinders, EBX heads, ECX sectors per track
-        mov [cs:i13ext], eax
+        ; record 0051, section 4.4: the sector and the head held to the geometry saved at
+        ; INIT, as a BIOS holds them, so that a call past them is not served from another
+        ; place of the disk. Not the cylinder: a BIOS can serve one more than its 08h names,
+        ; and the image refuses what lies past the disk's own end, as for a packet call
+        call i13geom                    ; EBX heads, ECX sectors per track
         movzx edx, byte [bp-12]         ; CL: the sector in bits 5-0
         and dl, 3Fh
         jz .badsec
@@ -177,19 +176,10 @@ int13s:
         shl eax, 2
         mov al, [bp-11]                 ; EAX = cylinder (bits 9-8 from CL 7-6)
         and eax, 3FFh
-        cmp eax, [cs:i13ext]
-        jae .range
         mul ebx                         ; * heads
         add eax, edi
-        mul ecx                         ; * sectors per track
+        mul ecx                         ; * sectors per track: below 1024 x 256 x 63
         add [cs:i13lba], eax
-        mov eax, [cs:i13ext]
-        mul ebx
-        mul ecx                         ; the geometry's sectors: 1024 x 256 x 63 at most
-        movzx edi, word [cs:i13left]
-        add edi, [cs:i13lba]            ; one past the transfer's last sector
-        cmp edi, eax
-        ja .range
         mov dword [cs:i13lba+4], 0
         mov es, [bp-4]
         mov di, [bp-20]                 ; BX of the caller
@@ -311,23 +301,36 @@ okfns           db 00h, 04h, 09h, 0Ch, 0Dh, 10h, 11h, 14h, 44h, 47h
 okfns_n         equ $ - okfns
 
 ; transfer i13left sectors at i13lba to/from ES:DI (disk of BIOS drive i13k):
-; AH = 0 or a BIOS error code, CX = sectors done
+; AH = 0 or a BIOS error code, CX = sectors done; interrupts are on (int13s)
 i13xfer:
         push ebx
         push edx
         push esi
         push edi
-        push es
         xor cx, cx
+        mov ax, es                      ; record 0051, section 4.8: EDI the buffer's linear address,
+        movzx eax, ax                   ; EDX the end of the whole transfer
+        shl eax, 4
+        movzx edi, di
+        add edi, eax
+        movzx edx, word [cs:i13left]
+        shl edx, 9
+        add edx, edi
+        cmp edx, 100000h
+        jbe .lp
+        cli                             ; at or past 1 MB: the high memory area where A20 is on,
+        call a20_check                  ; to its end at most; where it is off, the caller's
+        sti                             ; address of it is low memory's
+        jnc .on
+        sub edi, 100000h
+        jc .far                         ; from below 1 MB over it, A20 off: two places
+        sub edx, 0F0010h                ; low memory's end held by the same compare
+.on:    cmp edx, 10FFF0h
+        jbe .lp
+.far:   mov ah, 09h                     ; past what the caller can address: nothing moved
+        jmp .x
 .lp:    cmp word [cs:i13left], 0
         je .done
-        ; normalize ES:DI (the core reads at most 64K - 16 at a time)
-        mov ax, di
-        shr ax, 4
-        mov bx, es
-        add bx, ax
-        mov es, bx
-        and di, 0Fh
         movzx bx, byte [cs:i13k]
         movzx eax, byte [cs:i13disk+bx-80h]
         dec eax
@@ -348,17 +351,16 @@ i13xfer:
 .n:     shl eax, 9
         mov [cs:i13req+16], eax         ; buflen
         mov dword [cs:i13req+20], 0
-        mov ax, es
-        shl eax, 16
+        mov eax, edi                    ; the buffer as the image takes it, segment:offset
+        shl eax, 12
         mov ax, di
-        mov [cs:i13req+24], eax         ; buf seg:off
-        push cx
-        push es
-        push di
+        and ax, 0Fh
+        cmp edi, 0FFFF0h
+        jb .low
+        mov eax, edi                    ; FFFFh: the offset
+        add eax, 0FFFF0000h - 0FFFF0h
+.low:   mov [cs:i13req+24], eax
         call i13api
-        pop di
-        pop es
-        pop cx
         cmp word [cs:i13req+2], 0
         jne .ioerr
         mov eax, [cs:i13req+20]         ; bytes done
@@ -368,10 +370,8 @@ i13xfer:
         sub [cs:i13left], ax
         add [cs:i13lba], eax
         adc dword [cs:i13lba+4], 0
-        shl ax, 5                       ; paragraphs
-        mov bx, es
-        add bx, ax
-        mov es, bx
+        shl eax, 9
+        add edi, eax
         jmp .lp
 .done:  xor ah, ah
         jmp .x
@@ -382,8 +382,7 @@ i13xfer:
         cmp byte [cs:i13wr], 0
         je .x
         mov ah, 0CCh                    ; write fault
-.x:     pop es
-        pop edi
+.x:     pop edi
         pop esi
         pop edx
         pop ebx

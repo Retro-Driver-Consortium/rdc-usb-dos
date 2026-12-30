@@ -14,6 +14,18 @@ extern int (*scan_full)(const char *in, char *out);
 /* 1: an INI file that an interrupted run left under its staged or rollback name counts too */
 extern int scan_rolled;
 
+/* 1 where path is on a network or CD-ROM drive */
+int scan_remote(const char *path);
+/* add called with the running Windows' folder, unless it is on such a drive */
+void scan_running(const char *dir, void (*add)(const char *dir));
+
+/* parts_new_install for this computer: its memory from the CMOS (in Windows from the BIOS
+   through DPMI), and a Thunderbolt or USB4
+   host interface by its PCI class or, for Thunderbolt 3 ones, its identity */
+unsigned scan_new_parts(void);
+/* memory above 1 MB in KB, the same way */
+unsigned scan_ext_kb(void);
+
 int file_there(const char *path);
 int scan_in_dir(const char *dir, const char *name);
 /* the Windows in dir: its version (WV_) with *w filled in, or 0 */

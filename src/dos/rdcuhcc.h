@@ -149,6 +149,7 @@ void rdcu_frame_poll(void);
 #endif
 extern u32 rdcu_hcc_n;
 extern struct rdcu_hcc_dev rdcu_hcc_devs[RDCU_HCC_DEVS];
+extern u32 rdcu_hcc_handover;           /* the last stop was Windows' start's, with an offer */
 extern u32 rdcu_hcc_presents;           /* every present, the table's generation */
 
 /* rdcuos.c: the log's level on the contract (record 0002, section 4.47.3) */

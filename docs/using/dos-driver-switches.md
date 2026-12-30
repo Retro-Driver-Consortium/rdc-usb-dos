@@ -27,6 +27,9 @@ Capitals and small letters are the same. A switch the driver does not know is pa
 | `/NOHID` | USB keyboards, mice and tablets are not served. USB disks are | `RdcUsbDosNoHid` |
 | `/NOKBC` | The driver writes no keys or mouse data to the keyboard controller: no USB keyboard types in DOS and no USB mouse sends PS/2 mouse data, while the devices stay attached. A program that uses the driver's INT 33h mouse still gets the mouse. For a computer where the driver's use of the keyboard controller disturbs the built-in keyboard | `RdcUsbDosNoKbc` |
 | `/NOMSC` | USB disks and sticks are not served. USB keyboards and mice are. A USB disk the BIOS serves stays the BIOS's where the BIOS says which controller it is on ("What the switches that leave devices alone do not do", below) | `RdcUsbDosNoMsc` |
+| `/NOUAS` | Do not use UAS. Every USB disk works the older way (Bulk-Only). A drive that can only do UAS does not work then. | `RdcUsbDosNoUas` |
+| `/BOTID:n` | Do not use UAS for this drive model. Give its vendor and product number, four digits each. The driver's log shows them when a drive fails with UAS. A drive that supports only UAS then does not work. Written `/BOTID:vvvv:pppp`; the digits are hexadecimal. In the settings file the two numbers are written as one: `0x` and eight hexadecimal digits, the vendor's four first. | `RdcUsbDosBotDrive` |
+| `/UASBIOS` | Allow UAS at USB 3 speed also for a disk the BIOS already uses. Without this switch, such a disk works the older way. | `RdcUsbDosUasBiosDisks` |
 | `/NOSER` | Leave CDC ACM, FTDI, PL2303, CP210x and CH34x devices alone, making otherwise unclaimed devices available to `RDCUXFER`, which needs a driver built with the interface it requires. `/NOSER` alone does not free conventional memory: the serial code and buffers, about 5 KB, stay resident unless `/WIN` is given or interrupts are off (`/POLL` or `RdcUsbUseInterrupts=0`) | `RdcUsbDosNoSerial` |
 | `/NOSND` | Leaves USB sound and MIDI devices alone; `WINAUDIO`/`AUDIOWIN` gets no USB sound | `RdcUsbDosNoSound` |
 | `/NOCAM` | Leaves USB cameras alone | `RdcUsbDosNoCamera` |
@@ -46,8 +49,8 @@ Capitals and small letters are the same. A switch the driver does not know is pa
 | `/COM1` | The driver's log is sent to the first serial port (COM1, port `3F8h`) at 115,200 bits a second, 8 data bits, no parity, 1 stop bit, for another computer to record. Use it only on a computer that has that port | `RdcUsbDosLogCom1` |
 | `/S` | The driver's log is also written on the text screen, as it happens, for finding where a computer stops. It writes over whatever program is on the screen | `RdcUsbDosLogScreen` |
 | `/RTC` | Adds USB polls between the usual BIOS timer ticks, about eighteen per second. On a computer with a time stamp counter the RTC can offer up to 256 extra polls per second, subject to the driver's time budget. On a computer without one, extra polls are offered about 16 ms apart, up to four per BIOS tick. In either case, extra polls run only when DOS can be entered safely. It uses the periodic interrupt of the computer's real-time clock, and puts the clock back as it found it when the computer is restarted with Ctrl+Alt+Del and when Windows starts in 386 enhanced mode. The BIOS's own handler of that interrupt is called every time it comes. Without the switch the driver uses the real-time clock's interrupt only while a controller is polled, or for a moment after a USB interrupt that arrived while DOS could not be entered, and not with `/NORTC` or `/NORTCCHK` (on a 386 or a 486 it still reads the clock's time, see `/NORTCCHK`). `/RTC:A` is the same as `/RTC`. `/RTC:C` is `/RTC` with the BIOS's handler called only while it may have work to do (a wait or an alarm it was asked for), for a computer whose BIOS is found not to bear being called on every interrupt; on other computers use `/RTC` | `RdcUsbDosRtc` |
-| `/XFERPOOL:n` | Reserve n KB for generic USB transfer buffers (128 to 256 KB, default 128 KB). Decimal values are clamped to that range and rounded down to a multiple of 4 KB. The last valid value wins. Where this memory does not fit beside the pool, as at `/POOL:6720`, the driver may do without it. | `RdcUsbDosXferPoolKB` |
-| `/POOL:n` | The size of the memory the driver keeps for its USB controllers and devices, in KB, 1536 to 6720. Without the switch it is 3840; with sound and cameras both left out it is 1536 on a computer with no USB 3 (xHCI) controller and 2560 with one, and stays 3840 with two or more or with `/PCIHP` (Thunderbolt and USB4, unless left out, count as one more controller). The driver takes it from extended memory (XMS) while it loads, with its own code. A value outside 1536 to 6720 is taken as the nearest of the two, and one that is not a multiple of 4 is rounded down to one. A larger pool is for more USB devices than the default serves, a smaller one for fewer (see [Known limits of the DOS driver](dos-driver-limits.md), "How many controllers and devices"). `/POOL:` with no number is passed over | `RdcUsbDosPoolKB` |
+| `/XFERPOOL:n` | Reserve n KB for generic USB transfer buffers (128 to 256 KB, default 128 KB). Decimal values are clamped to that range and rounded down to a multiple of 4 KB. The last valid value wins. Where this memory does not fit beside the pool, as at `/POOL:6592`, the driver may do without it. | `RdcUsbDosXferPoolKB` |
+| `/POOL:n` | The size of the memory the driver keeps for its USB controllers and devices, in KB, 1536 to 6592. Without the switch it is 3840; with sound and cameras both left out it is 1536 on a computer with no USB 3 (xHCI) controller and 2560 with one, and stays 3840 with two or more or with `/PCIHP` (Thunderbolt and USB4, unless left out, count as one more controller). The driver takes it from extended memory (XMS) while it loads, with its own code. A value outside 1536 to 6592 is taken as the nearest of the two, and one that is not a multiple of 4 is rounded down to one. A larger pool is for more USB devices than the default serves, a smaller one for fewer (see [Known limits of the DOS driver](dos-driver-limits.md), "How many controllers and devices"). `/POOL:` with no number is passed over | `RdcUsbDosPoolKB` |
 | `/NORTCCHK` | On a computer without a time stamp counter (a 386 or a 486) the driver reads the time of the computer's real-time clock at most once every 30 seconds, to see whether a program made the timer run faster (`dos-driver-limits.md`, "A program that speeds up the timer"). `/NORTCCHK` turns that check off: the driver then does not read the clock chip at all (without `/RTC`), so it leaves the NMI mask and the chip's selected register as the BIOS or a program set them, and it no longer writes to its log that the timer ran faster. The log says at the start that the check is off. On a computer with a time stamp counter there is no such check. On every computer the switch also does what `/NORTC` does: no extra polls on the real-time clock unless `/RTC` is given | `RdcUsbDosNoRtcCheck` |
 | `/MULTITT` | A high-speed USB hub (USB 2.0) that has a transaction translator for each of its ports is put into its setting with a translator per port when the driver finds it, so that the full- and low-speed devices behind it (keyboards, mice, USB 1.1 disks) each use their own port's translator instead of sharing one for the whole hub. Without the switch every hub runs with one translator, the default. A hub that refuses the setting stays on one translator. Only hubs behind an EHCI controller are concerned; a hub with one translator is not changed. It is rdc-usb-core's setting `RdcUsbHubMultiTt`: 0 without the switch, 1 with it. On an xHCI controller the core does not read this setting, so the switch has no effect there: an xHCI hub's translator is chosen from the hub's own descriptor ("The settings the xHCI core reads", below) | `RdcUsbHubMultiTt` |
 | `/WINVXD:n` | Selects a companion VxD for the enhanced-mode handover. Use `/WINVXD:30` for Windows 3.0 or `/WINVXD:31` for Windows 3.1x. Load the driver with `DEVICE=` for this; loaded high, it stops and restarts around Windows as without a selector. Setup adds the switch itself. Without a selector the DOS driver stops for enhanced mode and restarts on return. | `RdcUsbDosWinVxd` |
@@ -59,6 +62,7 @@ Capitals and small letters are the same. A switch the driver does not know is pa
 | `/NOTB` | Leaves Thunderbolt and USB4 host interfaces without a connection manager handle. With `/PCIHP`, the driver still watches eligible PCI Express hot-plug ports | `RdcUsbDosNoTb` |
 | `/NOTBPCIE` | Prevents the driver's connection manager from creating new PCI Express tunnels. USB3 tunnelling remains available. A firmware connection manager can still create PCI Express tunnels | `RdcUsbDosNoTbPcie` |
 | `/NOTBUSB` | Prevents the driver's connection manager from creating USB3 tunnels. PCI Express tunnelling remains available, including for a Thunderbolt 3 dock's xHCI controller | `RdcUsbDosNoTbUsb` |
+| `/NVME` | Serve NVMe drives in Thunderbolt and USB4 docks. Without it the driver leaves them alone, and `/NOTB` and `/NOTBPCIE` leave them alone too | `RdcUsbDosNvme` |
 | `/NOINI` | Skips reading `RDCUSBD.INI` for this startup. | - |
 | `/PCIHP` | Watches up to 16 hot-plug-capable PCI Express ports even if the driver serves no Thunderbolt or USB4 host. An xHCI, EHCI or OHCI controller plugged into a watched port can be started after loading | `RdcUsbDosPciHotplug` |
 
@@ -81,6 +85,8 @@ With the companion, USB keyboards, disks, CD drives and, where
 enhanced mode ([what works there](dos-driver-limits.md#windows-in-386-enhanced-mode)).
 Where the driver cannot be sure that it is safe to take the controllers
 back after Windows, USB stays off until the computer is restarted.
+
+The switches of `RDCULAP.SYS`, the driver for built-in touch pads and touch screens, are in [its own page](dos-builtin-devices.md#switches-of-rdculapsys).
 
 ## The settings the xHCI core reads
 
@@ -224,6 +230,22 @@ know is passed over without a message.
   controller it is on (see "What the switches that leave devices alone do
   not do").
 
+/NOUAS
+  Do not use UAS. Every USB disk works the older way (Bulk-Only). A drive
+  that can only do UAS does not work then.
+
+/BOTID:vvvv:pppp
+  Do not use UAS for this drive model. Give its vendor and product number,
+  four digits each. The driver's log shows them when a drive fails with
+  UAS. A drive that supports only UAS then does not work.
+  The digits are hexadecimal. In RDCUSBD.INI the two numbers are written
+  as one: 0x and eight hexadecimal digits, the vendor's four first
+  (RdcUsbDosBotDrive).
+
+/UASBIOS
+  Allow UAS at USB 3 speed also for a disk the BIOS already uses. Without
+  this switch, such a disk works the older way.
+
 /NOUHCI
   The driver leaves every UHCI controller (USB 1.1) to the computer's BIOS:
   it does not take it over, reset it or start it, and does not serve the
@@ -305,16 +327,16 @@ know is passed over without a message.
   Reserve n KB for generic USB transfer buffers (128 to 256 KB, default
   128 KB). Decimal values are clamped to that range and rounded down to a
   multiple of 4 KB. The last valid value wins.
-  At /POOL:6720 the transfer reservation falls back to 0 KB.
+  At /POOL:6592 the transfer reservation falls back to 0 KB.
 
 /POOL:n
   The size of the memory the driver keeps for its USB controllers and
-  devices, in KB, 1536 to 6720. Without the switch it is 3840; with sound
+  devices, in KB, 1536 to 6592. Without the switch it is 3840; with sound
   and cameras both left out it is 1536 on a computer with no USB 3 (xHCI)
   controller and 2560 with one, and stays 3840 with two or more or with
   /PCIHP (Thunderbolt and USB4, unless left out, count as one more
   controller). The driver takes it from extended memory (XMS) while it
-  loads, with its own code. A value outside 1536 to 6720 is taken as the
+  loads, with its own code. A value outside 1536 to 6592 is taken as the
   nearest of the two, and one that is not a multiple of 4 is rounded down
   to one. A larger pool is for more USB devices than the default serves,
   a smaller one for fewer (see LIMITS.TXT, "How many controllers and

@@ -9,7 +9,7 @@
 ; 10.10).
 ;
 ; Test code, not a driver of this project; written new in rdc-usb-dos.
-; Copyright (c) 2026 Retro Driver Consortium. Original author: Yeo Kheng Meng.
+; Copyright (c) 2026 Retro Driver Consortium.
 ;
 ; DEVICE=FAILBIOS.SYS [D] [C] [H] [U] [E=hhhh]
 ;   D   INT 13h AH=08h for drive 80h fails (CF set, AH 01h, DL 0): the BIOS

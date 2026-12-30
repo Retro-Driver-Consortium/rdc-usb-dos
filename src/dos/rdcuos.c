@@ -52,7 +52,7 @@ static u32 dma_lo;
 /* The DMA part's pages (record 0002, section 4.47): a page map of those in
    use and one of those ever used, the region's page count, and the first
    page's physical address. The default pool leaves the DMA part 576 pages,
-   /POOL:n's most 1,008 (docs/testing/dos-audio-size.md). */
+   /POOL:n's most 989 (docs/testing/dos-audio-size.md). */
 #define DMA_PAGE_MAX    2048
 static u32 dma_map[DMA_PAGE_MAX / 32];
 static u32 dma_once[DMA_PAGE_MAX / 32];
@@ -92,7 +92,7 @@ void rdcu_os_init(u32 pool_lin, u32 pool_phys, u32 pool_size, u32 pci_last)
     dma_lo = heap_hi;
     pages = ((pool_lin + (pool_size & ~4095UL)) - dma_lo) / 4096;
     if (pages > DMA_PAGE_MAX) {
-        /* /POOL:n's most leaves the DMA part 1,008 pages; a larger pool from
+        /* /POOL:n's most leaves the DMA part 989 pages; a larger pool from
            a caller the switch cannot give keeps the first pages only */
         pages = DMA_PAGE_MAX;
         rdcu_log("dos: the pool's DMA pages past its table are not used\n");
@@ -117,7 +117,7 @@ void rdcu_os_init(u32 pool_lin, u32 pool_phys, u32 pool_size, u32 pci_last)
    then lying packed (design record 0055, section 6.7). */
 u32 rdcu_os_phys(const void *p)
 {
-    if ((rdcu_own & (RDCU_SW_TBOUT | RDCU_SW_SNDOUT | RDCU_SW_CAMOUT | RDCU_SW_SEROUT)) && (u32)p < pool_lin0)
+    if ((rdcu_own & (RDCU_SW_TBOUT | RDCU_SW_SNDOUT | RDCU_SW_CAMOUT | RDCU_SW_SEROUT | RDCU_SW_NVOUT)) && (u32)p < pool_lin0)
         return (((const u32 *)0x80002000UL)[((u32)p - 0x80000000UL) >> 12] & ~0xFFFUL) | ((u32)p & 0xFFFUL);
     return (u32)p - pool_lin0 + pool_phys0;
 }

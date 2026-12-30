@@ -1,0 +1,34 @@
+# RDCULAP.386 (design record 0060). Each is in the Windows 3.0 part of its table, so that one
+# image serves Windows 3.0 and 3.1x.
+VXD!0001.0000 all VMM Get_VMM_Version
+VXD!0001.0001 all VMM Get_Cur_VM_Handle
+VXD!0001.0003 all VMM Get_Sys_VM_Handle
+VXD!0001.0014 all VMM Call_Priority_VM_Event
+VXD!0001.0015 all VMM Cancel_Priority_VM_Event
+VXD!0001.001B all VMM Disable_VM_Ints
+VXD!0001.003A all VMM Call_When_Idle
+VXD!0001.003C all VMM Set_Global_Time_Out
+VXD!0001.003E all VMM Cancel_Time_Out
+VXD!0001.003F all VMM Get_System_Time
+VXD!0001.0041 all VMM Hook_V86_Int_Chain
+VXD!0001.0048 all VMM Simulate_Far_Call
+VXD!0001.004D all VMM Simulate_Push
+VXD!0001.0082 all VMM Begin_Nest_V86_Exec
+VXD!0001.0083 all VMM Begin_Nest_Exec
+VXD!0001.0084 all VMM Exec_Int
+VXD!0001.0085 all VMM Resume_Exec
+VXD!0001.0086 all VMM End_Nest_Exec
+VXD!0001.008D all VMM Save_Client_State
+VXD!0001.008E all VMM Restore_Client_State
+VXD!0001.00A7 all VMM _Allocate_Device_CB_Area
+VXD!0003.0001 all VPICD VPICD_Virtualize_IRQ
+VXD!0003.0004 all VPICD VPICD_Phys_EOI
+VXD!0003.0009 all VPICD VPICD_Physically_Unmask
+VXD!0003.000B all VPICD VPICD_Get_IRQ_Complete_Status
+VXD!000C.0002 all VMD VMD_Get_Mouse_Owner
+VXD!000D.0007 all VKD VKD_Force_Keys, a keyboard on I2C
+VXD!000D.0008 all VKD VKD_Get_Kbd_Owner
+VXD!6D41.0000 all PLAT.386 PLAT_Get_Version, asked only where that VxD has answered
+VXD!6D41.0001 all PLAT.386 PLAT_Get_Bus_Interface, asked only where its version names the bus
+# A false match in the pinned device code (record 0010, section 22): SCAN unit, proof bytes, reason.
+VXD!C085.0000 all SCAN hidi2c 7554E8CD20000085C00F85 hid_i2c_teardown_busy_: E8 CD 20 00 00 is CALL hid_i2c_again_; 85 C0 is TEST EAX,EAX.

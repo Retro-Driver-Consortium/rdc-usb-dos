@@ -5,7 +5,7 @@
    7c631ddc495b39468aee8ea10e1d64ebf3ec0aad04d0aede5f201a508fc0f848), 4-byte
    packing; the declarations are written here.
 
-   Copyright (c) 2026 Retro Driver Consortium. Original author: Yeo Kheng Meng. */
+   Copyright (c) 2026 Retro Driver Consortium. */
 #ifndef RDCUBTW_H
 #define RDCUBTW_H
 

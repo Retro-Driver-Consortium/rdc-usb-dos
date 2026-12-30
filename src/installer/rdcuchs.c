@@ -78,19 +78,21 @@ static int ver_ok(const char *s)
     return *s == 0;
 }
 
-/* ALL, NONE, or parts of SER,SND,CAM,TB,XFER,BT with commas between them; or nothing */
+/* ALL, NONE, either with ,LAP, or parts of SER,SND,CAM,TB,XFER,BT,LAP with commas between
+   them; or nothing */
 static int parts_ok(const char *s)
 {
-    static const char *const word[] = { "SER", "SND", "CAM", "TB", "XFER", "BT" };
+    static const char *const word[] = { "SER", "SND", "CAM", "TB", "XFER", "BT", "LAP" };
     int i, n;
 
-    if (!*s || !strcmp(s, "ALL") || !strcmp(s, "NONE"))
+    if (!*s || !strcmp(s, "ALL") || !strcmp(s, "NONE") || !strcmp(s, "ALL,LAP") ||
+        !strcmp(s, "NONE,LAP"))
         return 1;
     for (;;) {
         n = strcspn(s, ",");
-        for (i = 0; i < 6 && (n != (int)strlen(word[i]) || strncmp(s, word[i], n)); i++)
+        for (i = 0; i < 7 && (n != (int)strlen(word[i]) || strncmp(s, word[i], n)); i++)
             ;
-        if (i == 6)
+        if (i == 7)
             return 0;
         if (!s[n])
             return 1;
@@ -130,6 +132,10 @@ unsigned chs_text(const struct choices *c, char *buf, unsigned max)
                 !!c->std, !!c->comm, !!c->wapi, !!c->dos);
     if (c->parts[0])
         n += sprintf(buf + n, "Parts=%s\r\n", c->parts);
+    if (c->snd30)
+        n += sprintf(buf + n, "Sound30=1\r\n");
+    if (c->ser[0])
+        n += sprintf(buf + n, "Serial=%s\r\n", c->ser);
     for (i = 0; i < c->n; i++) {
         if (n + PMAX + 64 > max)
             return 0;
@@ -196,6 +202,13 @@ int chs_parse(char *buf, unsigned len, struct choices *c)
     if (p && !strncmp(p, "Parts=", 6)) {
         p = line(p, "Parts=", c->parts, sizeof(c->parts));
         if (p && !c->parts[0])
+            goto bad;
+    }
+    if (p && !strncmp(p, "Sound30=", 8))
+        p = flag(p, "Sound30=", &c->snd30);
+    if (p && !strncmp(p, "Serial=", 7)) {
+        p = line(p, "Serial=", c->ser, sizeof(c->ser));
+        if (p && !c->ser[0])
             goto bad;
     }
     while (p && !strncmp(p, "Windows=", 8)) {

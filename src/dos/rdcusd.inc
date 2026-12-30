@@ -16,7 +16,7 @@
 ; SmartDrive would stop with its error message; a write of theirs to the changed unit is
 ; refused by the block layer (section 4.11).
 ;
-; Copyright (c) 2026 Retro Driver Consortium. Original author: Yeo Kheng Meng.
+; Copyright (c) 2026 Retro Driver Consortium.
 
 SD_UNITS        equ 16
 sd_gen          times SD_UNITS db 0     ; each unit's media generation as last seen

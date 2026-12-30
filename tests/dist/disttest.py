@@ -196,6 +196,8 @@ def make_build(base, commit):
             data = b"[disks]\r\n"
         else:
             data = b"MZ fake " + name.encode("ascii") + (runtime(16) if name in RUNTIME else b"")
+            if "dos/" + name in dist.MARKED:
+                data += dist.MARK + PACKAGE
             if name in ("RDCUINS.EXE", "RDCUUNI.EXE"):
                 data += f"\0{name[:7]} {VERSION}: \0".encode("ascii")
             if name == "SETUP.EXE":
@@ -238,19 +240,90 @@ def script_outputs(text):
     for line in text.splitlines():
         if re.search(r'(?:"\$DOUT/"|-Destination \$DOUT)\s*$', line, re.I):
             found |= {("dos", n.upper()) for n in re.findall(r"[/\\]([A-Z0-9_]{1,8}\.[A-Z0-9]{1,3})\b", line, re.I)}
-    return found
+    return found | builtin_outputs(text)
+
+
+def builtin_outputs(text):
+    """The files made by the builds of the built-in part that a build script runs."""
+    return {("dos", n) for script, names in builtin_made().items()
+            if re.search(rf"[/\\]{re.escape(script)}\b", text) for n in names}
 
 
 def list_problems(text):
     """Where a build script and rdcu-dist.py's lists disagree."""
     known = {(src, name) for _, src, name in dist.SHIPPED} | {(at, name) for at, _, name in dist.STAGED}
-    made = script_outputs(text)
+    made, built = script_outputs(text), builtin_outputs(text)
     out = [f"{f}/{n}: no list names it" for f, n in sorted(made - known)
            if n not in dist.TEST_PROGRAMS and n not in ("BUILD.LOG", "BUILD.OK", "CORE.COM", "CLASS.COM")]
     out += [f"{at}/{name}: the script does not copy it" for at, _, name in dist.STAGED if (at, name) not in made]
     out += [f"{src}/{name}: the script does not name it" for _, src, name in dist.SHIPPED
-            if not re.search(rf"\b{re.escape(name)}\b", text, re.I)]
+            if (src, name) not in built and not re.search(rf"\b{re.escape(name)}\b", text, re.I)]
     return out
+
+
+def builtin_made(root=ROOT):
+    """{script: the files it writes to out/dos} for the builds of the part for built-in
+    devices: build-builtin.py's OUTPUTS, and every file build-builtin-386.py copies out."""
+    spec = importlib.util.spec_from_file_location("build_builtin", root / "scripts" / "build-builtin.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    made = {"build-builtin.py": list(module.OUTPUTS)}
+    other = root / "scripts" / "build-builtin-386.py"
+    if other.is_file():
+        made[other.name] = re.findall(r'out / "([A-Z0-9_]{1,8}\.[A-Z0-9]{1,3})"',
+                                      other.read_text(encoding="ascii"))
+    return made
+
+
+def builtin_unlisted(shipped, root=ROOT):
+    """The files of those builds that the download does not list."""
+    listed = {name for _, _, name in shipped}
+    return [name for names in builtin_made(root).values() for name in names if name not in listed]
+
+
+# Files of the download's folders for Setup that its list of package files leaves out on purpose
+NOT_IN_LIST = {
+    "SETUP.EXE": "the window, run from the download",
+    "RDCUDOX.SYS": "put beside the driver by an update or a removal in the window, and taken out again",
+    "RDCUCOMM.DRV": "copied into Windows' SYSTEM folder where /COMM or the serial part asks for it",
+    "RDCUCSV.EXE": "copied beside RDCUCOMM.DRV",
+}
+
+
+def setup_unlisted(shipped, setu=None, edit=None, dox=None):
+    """The shipped programs and drivers that Setup does not install, does not know in its journal,
+    or that RDCUDOX.SYS, which finishes a run in the window, does not know."""
+    src = ROOT / "src" / "installer"
+    read = {n: (src / n).read_text(encoding="ascii") for n in
+            ("rdcusetu.c", "rdcuedit.c", "rdcudox.c", "rdcuedit.h", "rdcupkg.h")}
+    names = dict(re.findall(r'^#define\s+(\w+)\s+"([A-Z0-9_]+\.[A-Z0-9]{1,3})"',
+                            "\n".join(read[n] for n in ("rdcuedit.h", "rdcupkg.h", "rdcusetu.c")), re.M))
+
+    def table(text, start):
+        body = re.sub(r"/\*.*?\*/", "", text[text.index(start):], flags=re.S)
+        body = body[body.index("{") + 1:body.index("};")]
+        return {a or names.get(b, b) for a, b in re.findall(r'"([^"]+)"|\b([A-Z][A-Z0-9_]{2,})\b', body)}
+    lists = (("rdcusetu.c: pkgfiles", table(setu or read["rdcusetu.c"], "pkgfiles[] = {")),
+             ("rdcuedit.c: tx_any", table(edit or read["rdcuedit.c"], "tx_any[] = {")),
+             ("rdcudox.c: fp_names", table(dox or read["rdcudox.c"], "fp_names[] = {")))
+    out = []
+    for name in sorted({n for _, _, n in shipped} - {"SETUP.EXE", "RDCUDOX.SYS"}):
+        out += [f"{where} lacks {name}" for where, have in lists
+                if name not in have and not (name in NOT_IN_LIST and "pkgfiles" in where)]
+    return out
+
+
+def setup_room(files):
+    """Why Setup could not read the download's RDCUDIST.TXT, or None: its limits are
+    DIST_MAX lines and DIST_BYTES bytes (src/installer/rdcupkg.h)."""
+    header = (ROOT / "src/installer/rdcupkg.h").read_text(encoding="ascii")
+    limit = {n: int(re.search(rf"^#define\s+{n}\s+(\d+)", header, re.M)[1])
+             for n in ("DIST_MAX", "DIST_BYTES")}
+    text = dist.dist_text(VERSION, files)
+    count = text.count(b"\r\n") - 2
+    if count > limit["DIST_MAX"] or len(text) > limit["DIST_BYTES"]:
+        return f"{count} files in {len(text)} bytes, over {limit}"
+    return None
 
 
 def settings_missing(text=None):
@@ -289,7 +362,7 @@ def package_follows(rel):
 def copy_repo(base, name, manual=None):
     """A repository of this one's texts and header, changed."""
     other = base / name
-    for src in [s for _, s in dist.REPO_TEXTS] + ["src/installer/rdcuver.h"]:
+    for src in [s for _, s in dist.REPO_TEXTS] + ["src/installer/rdcuver.h", *dist.PINS]:
         (other / src).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(ROOT / src, other / src)
     if manual is not None:
@@ -485,6 +558,11 @@ def cases(base):
     altered("runtimename", lambda t: (t / dist.NOTICE).write_bytes(
         (t / dist.NOTICE).read_bytes().replace(b"RDCUWHL.EXE", b"RDCUMIX.EXE")), lacks)
     altered("runtimemore", put("dos/RDCUMIX.EXE", b"MZ" + runtime(16)), lacks)
+    altered("nonvmelicence", lambda t: (t / dist.NVME_LICENSE).unlink(), "LICENSE-nvme.txt: missing")
+    for n, line in enumerate(dist.NVME_LINES):
+        altered(f"nvmeline{n}", lambda t, line=line: (t / dist.NVME_LICENSE).write_bytes(
+            (t / dist.NVME_LICENSE).read_bytes().replace(line, b"")),
+            f"LICENSE-nvme.txt: lacks \"{line.decode('ascii')}\"")
     altered("licence", put(dist.CORE_LICENSE, b"Mozilla Public License Version 2.0\r\n"),
             "LICENSE-core.txt: not rdc-usb-core's LICENSE at")
     altered("guide", put("tools/RDCUQUAL.TXT", b"# RDCUQUAL guide\r\n\r\nchanged\r\n"),
@@ -526,9 +604,9 @@ def cases(base):
     repo2 = copy_repo(base, "repo2")
     hdr = (ROOT / "src" / "installer" / "rdcuver.h").read_bytes()
     (repo2 / "src" / "installer" / "rdcuver.h").write_bytes(
-        hdr.replace(f'"{version}"'.encode("ascii"), b'"0.1.0.1"').replace(b"RDCU_PKG_V4 0", b"RDCU_PKG_V4 1"))
+        hdr.replace(f'"{version}"'.encode("ascii"), b'"0.1.1.1"').replace(b"RDCU_PKG_V4 0", b"RDCU_PKG_V4 1"))
     rc, text = run(["check", str(good), "--repo", str(repo2)])
-    expect(rc == 1 and f"the folder is not {dist.PREFIX}0.1.0.1" in text,
+    expect(rc == 1 and f"the folder is not {dist.PREFIX}0.1.1.1" in text,
            "altered rdcuver.h: the tree of another version fails")
     (repo2 / "src" / "installer" / "rdcuver.h").write_bytes(hdr.replace(b"RDCU_PKG_V2 1", b"RDCU_PKG_V2 2"))
     rc, text = run(["check", str(good), "--repo", str(repo2)])
@@ -702,6 +780,64 @@ def cases(base):
         refused(f"other-{src}-{name[:-4]}", f"which it is a copy of")
         path.write_bytes(keep)
 
+    # Every built driver file is a file of the download: what the two builds of the part for
+    # built-in devices write is held to SHIPPED, and each file left out must be caught.
+    missed = builtin_unlisted(dist.SHIPPED)
+    expect(not missed, "every file the built-in part's builds write is a file of the download",
+           " ".join(missed))
+    for name in ("RDCULAP.SYS", "RDCULAP.BIN", "RDCULAPI.MOD", "RDCULAPC.EXE", "PLATDRV.SYS",
+                 "PLATCORE.BIN", "PLAT.386"):
+        left = [entry for entry in dist.SHIPPED if entry[2] != name]
+        expect(builtin_unlisted(left) == [name], f"altered list without {name}: caught")
+        refused_tree = f"no-{name.replace('.', '-')}"
+        altered(refused_tree, lambda t, n=name: (t / "dos" / n).unlink(), f"dos/{name}: missing")
+        path = out / "dos" / name
+        keep = path.read_bytes()
+        path.unlink()
+        refused("unbuilt-" + name.replace(".", "-"), f"{name}: required and not built")
+        path.write_bytes(keep)
+    for rel in dist.MARKED:
+        name = rel.rsplit("/", 1)[-1]
+        path = out / rel
+        keep = path.read_bytes()
+        for how, data in (("other-id", keep.replace(PACKAGE, bytes(32))),
+                          ("no-mark", keep.replace(dist.MARK, b"")),
+                          ("twice", keep + dist.MARK + bytes(32))):
+            path.write_bytes(data)
+            refused(f"{how}-{name.replace('.', '-')}", f"{rel}: its package ID is not RDCUDOS.SYS's")
+        path.write_bytes(keep)
+        altered("mixed-" + name.replace(".", "-"),
+                lambda t, r=rel: (t / r).write_bytes((t / r).read_bytes().replace(PACKAGE, bytes(32))),
+                f"{rel}: its package ID is not RDCUDOS.SYS's")
+    # Every program and driver of the download is one Setup installs, or is left out on purpose
+    missed = setup_unlisted(dist.SHIPPED)
+    expect(not missed, "every shipped file is in Setup's lists or left out on purpose", "\n".join(missed))
+    src = ROOT / "src" / "installer"
+    for arg, name, old in (("setu", "rdcusetu.c", '    { "RDCULAP.386", 0 },'),
+                           ("edit", "rdcuedit.c", ' "RDCULAP.386",'),
+                           ("dox", "rdcudox.c", '    { "RDCULAP.386", FK_DIR },')):
+        text = (src / name).read_text(encoding="ascii")
+        why = setup_unlisted(dist.SHIPPED, **{arg: text.replace(old, "")})
+        expect(text.count(old) == 1 and len(why) == 1 and why[0].endswith("lacks RDCULAP.386"),
+               f"altered {name} without RDCULAP.386: caught", "\n".join(why))
+    why = setup_unlisted(dist.SHIPPED + [("dos", "dos", "RDCUNEW.EXE")])
+    expect(len(why) == 3, "a new shipped file in none of Setup's lists is caught", "\n".join(why))
+    # What a fake VxD build writes is caught the same way until the list has it.
+    fake = base / "vxd-root"
+    (fake / "scripts").mkdir(parents=True)
+    shutil.copy(ROOT / "scripts/build-builtin.py", fake / "scripts")
+    (fake / "scripts/build-builtin-386.py").write_text(
+        'shutil.copyfile(obj / "RDCULAP.386", out / "RDCULAP.386")\n', encoding="ascii")
+    without = [entry for entry in dist.SHIPPED if entry[2] != "RDCULAP.386"]
+    expect(builtin_unlisted(without, fake) == ["RDCULAP.386"], "a VxD built and not listed is caught")
+    have = {dist.placed(d, n): b"x" for d, _, n in dist.SHIPPED}
+    have.update({rel: b"x" for rel, _ in dist.REPO_TEXTS})
+    have.setdefault("dos/RDCULAP.386", b"x")
+    expect(setup_room(have) is None, "Setup can read the list with every file in it",
+           str(setup_room(have)))
+    many = dict(have, **{f"dos/X{i:03}.BIN": b"x" for i in range(64)})
+    expect(setup_room(many) is not None, "altered list too long for Setup: caught")
+
     # The lists against both build scripts, then against altered copies.
     for rel in ("scripts/build.sh", "scripts/build.ps1"):
         text = (ROOT / rel).read_text(encoding="ascii")
@@ -714,7 +850,9 @@ def cases(base):
                     l for l in s.splitlines() if not re.search(r'("\$DOUT/"|-Destination \$DOUT)\s*$', l, re.I)),
                  "dos/RDCUCSV.EXE: the script does not copy it"),
                 ("a shipped file not made", lambda s: s.replace("RDCUXFER.EXE", ""),
-                 "dos/RDCUXFER.EXE: the script does not name it")):
+                 "dos/RDCUXFER.EXE: the script does not name it"),
+                ("the built-in part not built", lambda s: s.replace("build-builtin.py", "other.py"),
+                 "dos/RDCULAP.SYS: the script does not name it")):
             why = list_problems(change(text))
             expect(want in why, f"altered {rel}, {name}: \"{want}\"", "\n".join(why))
 

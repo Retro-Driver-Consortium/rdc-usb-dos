@@ -12,7 +12,7 @@
  * cycle the Attach asked) ends the walk, whose configuration was the core's
  * and is valid no longer (rdcuhost.h, RDCU_DEV_INFO).
  *
- * Copyright (c) 2026 Retro Driver Consortium. Original author: Yeo Kheng Meng.
+ * Copyright (c) 2026 Retro Driver Consortium.
  */
 
 #include "rdcuclcb.h"

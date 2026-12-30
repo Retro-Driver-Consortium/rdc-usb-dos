@@ -25,6 +25,13 @@ R/src/installer/rdcuver.h, from:
                          pins of B/dos/core.commit.built and
                          class.commit.built (scripts/rdcu-package.py), and
                          RDCUSBD.INI must be R's src/dos/rdcusbd.ini.
+                         The part for built-in devices (record 0058): the files
+                         scripts/build-builtin.py writes to B/dos, and
+                         RDCULAP.386 once scripts/build-builtin-386.py is
+                         there. RDCULAP.SYS, RDCULAP.BIN and RDCULAPI.MOD must
+                         carry RDCUDOS.SYS's package ID. NOTICE.TXT names the
+                         commits of rdc-winhid and rdc-platform-drivers that
+                         R/src/dos/winhid.commit and platform.commit pin.
   C                      rdc-usb-core's checkout (default RDCU_CORE, else
                          R/../rdc-usb-core): its LICENSE as the built commit
                          holds it (git show), with CRLF line ends, as
@@ -131,7 +138,8 @@ SHIPPED = [
     ("dos", "dos", name) for name in (
         "RDCUINS.EXE", "RDCUUNI.EXE", "RDCUDOS.SYS", "RDCUCORE.BIN", "RDCUSBD.INI",
         "RDCUCD.SYS", "RDCUWAPI.COM", "RDCUMKB.EXE", "RDCUBOOT.BIN", "RDCUTRDO.EXE",
-        "RDCUTRFS.EXE", "RDCUBNCH.EXE", "RDCUSERP.EXE", "RDCUATST.EXE", "RDCUXFER.EXE")
+        "RDCUTRFS.EXE", "RDCUBNCH.EXE", "RDCUSERP.EXE", "RDCUATST.EXE", "RDCUXFER.EXE",
+        "RDCUDOX.SYS")
 ] + [
     ("dos", "win", name) for name in (
         "RDCUMOUS.DRV", "RDCUWHL.EXE", "RDCUTR16.EXE", "RDCUTR12.EXE", "RDCUGRP.EXE",
@@ -146,6 +154,21 @@ SHIPPED = [
     ("win1-3", "win", "RDCUBTB.386"),
     ("", "win", "SETUP.EXE"),       # the top folder: the Windows front end (record 0053)
 ]
+# The part for built-in devices (design record 0058): the driver, its image, the I2C module,
+# the calibration program, and the platform's driver and image that load the module, with its
+# VxD. All stand in one folder, where RDCULAP.SYS and PLATDRV.SYS look for the others.
+SHIPPED += [("dos", "dos", name) for name in (
+    "RDCULAP.SYS", "RDCULAP.BIN", "RDCULAPI.MOD", "RDCULAPC.EXE", "PLATDRV.SYS", "PLATCORE.BIN",
+    "PLAT.386")]
+# Its VxD for 386 enhanced mode (record 0060), a file of the download from the change that brings
+# the script which builds it. The driver looks for it beside itself, so it is in dos/.
+if (ROOT / "scripts" / "build-builtin-386.py").is_file():
+    SHIPPED.append(("dos", "dos", "RDCULAP.386"))
+# the files of the part that carry the build's mark and package ID (rdculapm.inc)
+MARKED = ("dos/RDCULAP.SYS", "dos/RDCULAP.BIN", "dos/RDCULAPI.MOD")
+MARK = b"RDCULAP PACKAGE\0"
+# the repositories the part is built from, pinned by these files of R
+PINS = ("src/dos/winhid.commit", "src/dos/platform.commit")
 IMAGES = ("win1-3/RDCUENH.386", "win1-3/RDCUW30.386",
           "win1-3/RDCUENHB.386", "win1-3/RDCUW30B.386")
 
@@ -188,6 +211,7 @@ REPO_TEXTS = [
     ("LICENSE", "LICENSE"),
     ("LICENSE-docs.md", "LICENSE-docs.md"),
     ("LICENSE-MPL", "LICENSE-MPL"),
+    ("LICENSE-nvme.txt", "src/dist/LICENSE-nvme.txt"),
     ("dos/RDCUSBD.INI", "src/dos/rdcusbd.ini"),
 ]
 # the text manuals, one for a subject, in a folder of their own (rdcu-manual.py)
@@ -205,6 +229,17 @@ DEV_SOURCES = ("src/include/rdcuapi.h", "src/include/rdcuapi.inc", "docs/using/e
 REPO_TEXTS += [(f"DEV/{new}", f"docs/using/{old}") for old, new in DEV_PAGES.items()]
 REPO_TEXTS += [(f"DEV/{src.rsplit('/', 1)[-1].upper()}", src) for src in DEV_SOURCES]
 CORE_LICENSE = "LICENSE-core.txt"
+# The NVMe command code arrived from rdc-nvmewin is in the images under its BSD 3-Clause
+# licence, whose condition 2 asks that a binary's distribution reproduce these (design
+# record 0052, section 12, step 5).
+NVME_LICENSE = "LICENSE-nvme.txt"
+NVME_LINES = (b"Copyright (c) 2026, Atakan Gesmeli",
+              b"Copyright (c) 2026, Yeo Kheng Meng (Stor98)",
+              b"Windows 9x/NT4 port and changes (nvme9x/nvment): Copyright (c) SweetLow",
+              b"Copyright (c) 2025 Dominik Behr (nvme2k), 2026 ages2001 (NVMENT)",
+              b"2. Redistributions in binary form must reproduce the above copyright notice,",
+              b"3. Neither the name of the copyright holder nor the names of its",
+              b"EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.")
 NOTICE = "NOTICE.TXT"
 SUMS = "SHA256.TXT"
 DIST = "dos/RDCUDIST.TXT"
@@ -226,12 +261,14 @@ BUILD_TIME = re.compile(rb"[A-Z][a-z]{2} [ 0-3][0-9] [0-9]{4} [0-2][0-9]:[0-5][0
 DOS_URL = "https://github.com/Retro-Driver-Consortium/rdc-usb-dos"
 CORE_URL = "https://github.com/Retro-Driver-Consortium/rdc-usb-core"
 CLASS_URL = "https://github.com/Retro-Driver-Consortium/rdc-usb-function-drivers"
+WINHID_URL = "https://github.com/Retro-Driver-Consortium/rdc-winhid"
+PLATFORM_URL = "https://github.com/Retro-Driver-Consortium/rdc-platform-drivers"
 RUNTIME_URL = "https://github.com/open-watcom/open-watcom-v2"
 # The line the Open Watcom C run-time library puts in every program it is linked
 # into, 16- or 32-bit. The library's licence asks for a notice of where its source
 # is (docs/legal-provenance.md): NOTICE.TXT names each program that has the line.
 RUNTIME_MARK = re.compile(rb"Watcom C/C\+\+(?:16|32) Run-Time system")
-COPYRIGHT = "Copyright (c) 2026 Retro Driver Consortium. Original author: Yeo Kheng Meng."
+COPYRIGHT = "Copyright (c) 2026 Retro Driver Consortium."
 
 # The earliest time a DOS directory entry and a zip entry can hold: one fixed
 # stamp for every entry keeps the archive's bytes the same from run to run.
@@ -310,6 +347,23 @@ def read_commit(path):
     if len(lines) != 1 or not COMMIT.match(lines[0]):
         raise DistError(f"{path}: holds no single 40-digit commit")
     return lines[0]
+
+
+def builtin_pins(repo):
+    """(rdc-winhid commit, rdc-platform-drivers commit) of R's pin files, which carry a
+    comment above the commit."""
+    out = []
+    for rel in PINS:
+        path = Path(repo) / rel
+        try:
+            lines = [l.strip() for l in path.read_text(encoding="ascii").splitlines()
+                     if l.strip() and not l.startswith("#")]
+        except (OSError, UnicodeDecodeError) as exc:
+            raise DistError(f"{path}: cannot be read ({exc})")
+        if len(lines) != 1 or not COMMIT.match(lines[0]):
+            raise DistError(f"{path}: holds no single 40-digit commit")
+        out.append(lines[0])
+    return tuple(out)
 
 
 def git(repo, *args):
@@ -409,6 +463,9 @@ def identity(files):
         if module != stem:
             raise DistError(f"{rel}: its module is {module or 'not readable'}, not {stem} "
                             "(the two images swapped or misnamed)")
+    for rel in MARKED:
+        if files[rel].count(MARK) != 1 or files[rel].count(MARK + package) != 1:
+            raise DistError(f"{rel}: its package ID is not RDCUDOS.SYS's (a file of another build)")
     return pins[:20].hex(), pins[20:].hex(), package.hex()
 
 
@@ -581,7 +638,11 @@ def dist_text(version, files):
     return body + f"END {len(entries)} {zlib.crc32(body):08X}\r\n".encode("ascii")
 
 
-def notice_text(version, dos, core, klass, qual_sha, programs):
+def notice_text(version, dos, core, klass, builtin, qual_sha, programs):
+    # the built-in part's files that hold code under version 2 only
+    two = ["RDCULAP.BIN", "RDCULAPI.MOD"]
+    two += ["RDCULAP.386"] if ("dos", "dos", "RDCULAP.386") in SHIPPED else []
+    two = f"{', '.join(two[:-1])} and {two[-1]}"
     tools = ""
     if qual_sha:
         tools = (
@@ -607,7 +668,8 @@ def notice_text(version, dos, core, klass, qual_sha, programs):
         "\r\n"
         "SETUP.EXE and the drivers and programs in dos\\ and win1-3\\ are\r\n"
         "rdc-usb-dos's, under the GNU General Public License version 2 or (at your\r\n"
-        "option) any later version, in LICENSE. Its documentation is under the Creative Commons\r\n"
+        "option) any later version, in LICENSE; the files of the part for built-in\r\n"
+        "devices are named below. Its documentation is under the Creative Commons\r\n"
         "Attribution 4.0 International License, in LICENSE-docs.md.\r\n"
         "The programming interface's headers, rdcuapi.h and rdcuapi.inc, and the example\r\n"
         "programs in DEV\\, are under the Mozilla Public License 2.0, in LICENSE-MPL.\r\n"
@@ -615,7 +677,7 @@ def notice_text(version, dos, core, klass, qual_sha, programs):
         "They are built from rdc-usb-dos, at\r\n"
         f"  {DOS_URL}\r\n"
         f"  commit {dos}\r\n"
-        "and with the code of two more repositories, at the commits named here:\r\n"
+        "and with the code of more repositories, at the commits named here:\r\n"
         "\r\n"
         "rdc-usb-core\r\n"
         f"  {CORE_URL}\r\n"
@@ -628,6 +690,26 @@ def notice_text(version, dos, core, klass, qual_sha, programs):
         f"  commit {klass}\r\n"
         "  Its code is under the GNU General Public License version 2 or (at your\r\n"
         "  option) any later version; its LICENSE is the text of version 2.\r\n"
+        "\r\n"
+        "rdc-winhid\r\n"
+        f"  {WINHID_URL}\r\n"
+        f"  commit {builtin[0]}\r\n"
+        "  The device code of the part for built-in devices, the RDCULAP files in\r\n"
+        "  dos\\. It is under the GNU General Public License version 2 or (at your\r\n"
+        "  option) any later version, and some of its files are under version 2\r\n"
+        "  only, as their own headers say.\r\n"
+        f"  {two}\r\n"
+        "  are built from such files too, and are under version 2, whose text is in\r\n"
+        "  LICENSE.\r\n"
+        "\r\n"
+        "rdc-platform-drivers\r\n"
+        f"  {PLATFORM_URL}\r\n"
+        f"  commit {builtin[1]}\r\n"
+        "  PLATDRV.SYS, PLATCORE.BIN and PLAT.386 in dos\\ are built from it, and\r\n"
+        "  RDCULAP.SYS, RDCULAP.BIN and RDCULAPI.MOD with some of its headers and\r\n"
+        "  shared files.\r\n"
+        "  It is under the GNU General Public License version 2, whose text is in\r\n"
+        "  LICENSE.\r\n"
         f"{tools}"
         "\r\n"
         "The source of each is in its repository at the commit named.\r\n"
@@ -795,7 +877,8 @@ def build(args):
                                 "must be rebuilt at the core commit for the notice to hold")
             print("NOTE: RDCUQUAL.EXE is held to its build's map, not rebuilt (--no-rebuild-qual)")
         qual_sha = hashlib.sha256(files["tools/RDCUQUAL.EXE"]).hexdigest()
-    files[NOTICE] = notice_text(version, dos_commit, core_commit, class_commit, qual_sha, runtime_programs(files))
+    files[NOTICE] = notice_text(version, dos_commit, core_commit, class_commit, builtin_pins(repo),
+                                qual_sha, runtime_programs(files))
     for rel, data in files.items():
         if is_text(rel):
             why = text_problem(data)
@@ -1001,7 +1084,7 @@ def check_tree(top, repo, allow_no_qual=False, build=None, core=None, qual=None,
         problems.append("dos/RDCUSBD.INI: holds a test build's key")
 
     pins = None
-    if all(rel in found for rel in ("dos/RDCUDOS.SYS", "dos/RDCUCORE.BIN") + IMAGES):
+    if all(rel in found for rel in ("dos/RDCUDOS.SYS", "dos/RDCUCORE.BIN") + IMAGES + MARKED):
         try:
             pins = identity(found)
         except DistError as exc:
@@ -1018,7 +1101,13 @@ def check_tree(top, repo, allow_no_qual=False, build=None, core=None, qual=None,
         except DistError as exc:
             problems.append(f"{NOTICE}: this repository's commit cannot be told: {exc}")
         else:
-            if found[NOTICE] != notice_text(version, dos_commit, pins[0], pins[1], qual_sha, programs):
+            try:
+                want = notice_text(version, dos_commit, pins[0], pins[1], builtin_pins(repo),
+                                   qual_sha, programs)
+            except DistError as exc:
+                want = None
+                problems.append(str(exc))
+            if want is not None and found[NOTICE] != want:
                 problems.append(f"{NOTICE}: not the notice of the commits the images carry "
                                 f"(this repository is at {dos_commit})")
     if build is not None and pins:
@@ -1026,6 +1115,11 @@ def check_tree(top, repo, allow_no_qual=False, build=None, core=None, qual=None,
             build_of_tree(Path(build), build_files(Path(build)), pins[2], repo, version)
         except DistError as exc:
             problems.append(str(exc))
+    nvme = found.get(NVME_LICENSE)
+    if nvme is not None:
+        for line in NVME_LINES:
+            if line not in nvme:
+                problems.append(f"{NVME_LICENSE}: lacks \"{line.decode('ascii')}\"")
     lic = found.get(CORE_LICENSE)
     if lic is not None and not lic.startswith(b"Mozilla Public License Version 2.0\r\n"):
         problems.append(f"{CORE_LICENSE}: not the Mozilla Public License 2.0's text")

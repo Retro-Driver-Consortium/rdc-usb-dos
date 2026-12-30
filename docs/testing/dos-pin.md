@@ -304,7 +304,7 @@ The core's 0.2.2.0 branch was rebased after this adoption was first made. The ea
   | 125 us sound, then a 320 by 240 camera, on EHCI | 4,152 KB |
   | A 320 by 240 camera, on EHCI | 3,840 KB, the default |
   | A 640 by 480 Motion-JPEG camera, on EHCI | 5,940 KB |
-  | A 320 by 240 camera, then full-speed sound, on EHCI | 5,272 KB |
+  | A 320 by 240 camera, then full-speed sound, on EHCI | 5,280 KB |
   | A 320 by 240 camera, then 125 us sound, on EHCI | 5,592 KB |
   | A 320 by 240 camera on xHCI | 3,840 KB, the default |
   | A 640 by 480 YUY2 camera alone, on EHCI | none: 7,188 KB in buffers alone |

@@ -7,6 +7,8 @@
 #define DLG_REMOVE  102
 #define DLG_COMMAND 103
 #define DLG_PARTS   104
+#define DLG_RUN     105
+#define DLG_DONE    106
 
 #define ID_NOW      200
 #define ID_DIR      201
@@ -23,6 +25,10 @@
 #define ID_LINE     213
 #define ID_STDHINT  214
 #define ID_DOSHINT  215
-#define ID_PART     220         /* and the five after it, in the order of PART_SER... */
+#define ID_BAR      216
+#define ID_MORE     217
+#define ID_SERIAL   218
+#define ID_SERTEXT  219
+#define ID_PART     220         /* and the six after it, in the order of PART_SER... */
 
 #endif

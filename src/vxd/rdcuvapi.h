@@ -38,5 +38,6 @@ unsigned short rdcu_vapi_call(const volatile RDHO_BLOCK *block, struct rdcu_apir
    A:) and *gen what rdcu_vapi_call's arg2 must give back; RDCU_E_NODEV,
    RDCU_E_BADFN; RDCU_E_DENIED: a BIOS disk the driver serves is on it. */
 unsigned short rdcu_vapi_look(u32 id, u32 *drives, u32 *gen);
+void rdcu_vapi_unheard(void);
 
 #endif

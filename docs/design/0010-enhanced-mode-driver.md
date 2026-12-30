@@ -168,7 +168,7 @@ Carried from rdc-usb-windows's record 0010, section 5.3, which is its Windows 95
 
 Measure the longest start and stop steps against the budget with the pinned cores. The `WaitOp` bounds in rdc-usb-windows's record 0010, section 5.3, describe its old interim xHCI core.
 
-Whether the time-out is late on some releases (VTD's interrupt period in enhanced mode, record 0010's section 12, item 5, open): the first readings log the longest gap between events; `VTD_Begin_Min_Int_Period` (VTD's 3, in the 3.0 kit) is asked only if a reading shows a gap that matters, at the cost `VDAG31.TXT` states for a 1 ms period.
+Whether the time-out is late on some releases (VTD's interrupt period in enhanced mode, record 0010's section 12, item 5, open): the first readings log the longest gap between events; `VTD_Begin_Min_Int_Period` (VTD's 3, in the 3.0 kit) is asked only if a reading shows a gap that matters, at the cost `VDAG31.TXT` states for a 1 ms period. A camera's stream takes a queue short enough to lose a picture at a late event (record 0036, section 13); a period asked of VTD changed no gap read there.
 
 ## 6. The services the cores ask for, in enhanced mode (task 7.2)
 
@@ -266,7 +266,7 @@ The DOS driver's switch table from the block fills `RDCU_START.Settings`, so tha
 
 Intel 7, 8 and 9 series port routing is one of them (record 0002, section 4.47.6). DOS's stop at Windows' start restores the routing the firmware left, so the VxD binds rdc-usb-core's switchover (`RdcuXhciPswBind`, `rdcupsw.c`) to each xHCI controller it starts, unless `/NOROUTE` (`src/vxd/rdcuvpsw.c`). The core applies it at the start, after the takeover, and restores it at a proven stop, so DOS takes its own baseline again after Windows. As in DOS, the EHCI starts first: a device on a switchable port can show there until the xHCI's start moves it. A disk is matched by its place, which names the controller DOS had it on, so the short appearance on the EHCI takes no letter, and the unit waits for the disk as at any hand-over (section 9). A binding the core refuses leaves the routing alone. A route not restored at the stop makes the exit a retained one (section 22), so that DOS does not take the routing left behind for the firmware's.
 
-The settings the class drivers read by name (`OsGetConfig`, `RdcuClChConfig`) are not in the core's table, so they are handed over too, as pairs of an id and a value (`RDHO_NAMED_LIST`, offer version 12): DOS writes a pair for each one the settings file or a switch gave, the VxD answers the class with it under the same name, an id it does not know is passed over, and a setting without a pair takes the class's own default, as in DOS. They are `RdcUsbHidReportWheel`, `RdcUsbHidMouseInterval`, `RdcUsbHidTouchHoldTime`, `RdcUsbStorageMaxDisks` and `RdcUsbStorageMaxTransferKB`; a new one is a new line of that list, with no new layout. The `RdcUsbUas*` settings are not handed over: this image drives no UAS device.
+The settings the class drivers read by name (`OsGetConfig`, `RdcuClChConfig`) are not in the core's table, so they are handed over too, as pairs of an id and a value (`RDHO_NAMED_LIST`, offer version 12): DOS writes a pair for each one the settings file or a switch gave, the VxD answers the class with it under the same name, an id it does not know is passed over, and a setting without a pair takes the class's own default, as in DOS. They are `RdcUsbHidReportWheel`, `RdcUsbHidMouseInterval`, `RdcUsbHidTouchHoldTime`, `RdcUsbStorageMaxDisks` and `RdcUsbStorageMaxTransferKB`; a new one is a new line of that list, with no new layout. `RdcUsbUasNoAtaPassThrough`, `RdcUsbUasFastReset`, `RdcUsbUasMaxCommands` and `RdcUsbUasFixedTag` are pairs of the same list, for the UAS engine both images link (record 0046, section 9.8).
 
 ### 6.9 What `OsNotifyChange` became
 
@@ -412,7 +412,7 @@ a guest: owed.
 
 What is still waited for is given up once the devices have settled: for `RDCU_SETTLE_MS` (2,000 ms) no storage slot has changed, and no worker pass came more than `RDCU_SETTLE_GAP_MS` (500 ms) after the one before, as one does behind a device that is slow to answer; and at the latest after `RDCU_RETURN_MS` (15,000 ms). Such a unit is empty and answers "not ready", and a disk that comes later is a new one. DOS never asks whether a BIOS disk changed, so one that leaves in Windows answers "not ready" to the end of the session.
 
-**A disk DOS served over UAS** goes on over its Bulk-Only interface, the interface's default setting, which the start in Windows selects again and the VxD binds; the VxD has no UAS (section 21.7). Its identity, logical units and size are the same over both, so it is found again as above. A disk without that setting is not bound and nothing is sent to it: its letter answers "not ready", and it is served again after Windows.
+**A disk DOS served over UAS** is served over UAS in Windows too (record 0046, section 9.8): the hand-over says which disks DOS served so, and every other disk DOS had stays on Bulk-Only. Its identity, logical units and size are the same over both, so it is found again as above.
 
 **Build BPB is DOS's word for all its sessions.** A changed unit is written again once DOS has built its BPB, whichever session asked: DOS's drives and buffers are one for all virtual machines in Windows 3.1, as they are one in DOS alone.
 
@@ -433,7 +433,7 @@ What is still waited for is given up once the devices have settled: for `RDCU_SE
 - **An answer that did not arrive is given again.** The drive forgets a change as it answers IOCTL input 9. If the caller's VM ended, or the request was given up, the next question about that unit is answered "changed".
 - **The stop** has nothing to write for a CD. A play goes on or ends as the drive decides, and a door that a program locked in Windows and left locked stays so until it is unlocked or the drive is reset. After Windows the DOS driver finds the drives again, each at its unit, marked changed.
 
-**Not in release 1.** While Windows runs in enhanced mode, the rest of the programming interface on INT 2Fh answers `RDCU_E_AWAY`, so what uses it has nothing to work with, and no disk or CD drive is driven over UAS, only over Bulk-Only or CBI. Neither comes free with the disks: the interface needs its worker, its waits and its handles in the VxD, and UAS its engine and its share of the fixed pool.
+**Not in release 1.** While Windows runs in enhanced mode, the rest of the programming interface on INT 2Fh answers `RDCU_E_AWAY`, so what uses it has nothing to work with, and The disks and CD drives are driven over Bulk-Only, CBI or UAS (record 0046, section 9.8). The interface does not come free with the disks: it needs its worker, its waits and its handles in the VxD.
 
 Task 7.10 adds NVMe attachment in enhanced mode, including the connection manager for tunnelled controllers. For disks given DOS letters under question 1115, question 1117 serves those letters in enhanced mode through the forwarded DOS calls above. Task 7.10-R reads that path.
 
@@ -579,10 +579,14 @@ For 3.0, use the service inventory and clock gate of sections 6.2 and 6.10. Esta
 4. **Stop and report.** Apply sections 4.5 and 22.1: run transfer cancels, set the controller cancel word to RDCU_CANCEL_STOPPING and drive RdcuCtlWork to RDCU_WORK_IDLE before RdcuCtlStop. Use RDCU_CANCEL_GONE on the fenced path. Record halt, fence, IRQ mask and retention separately. A failed start takes the contract failure cleanup. A failed halt excludes that controller from restart.
 5. **Take back in DOS.** At real-mode `1606h`, keep the BIOS request-count reset and RTC return of the existing handler. Reset the block route to DOS before `rdcu_ho_take`. No request can be pending at this boundary: WIN.COM issues real-mode `1606h` outside any device call, as task 7.4-R must qualify. Validate and consume the outstanding hand-back generation and clear forwarding before `rdcu_ho_take`. Release the DMA XMS block only under section 22.5's proof rule. Section 22.7 gives the Windows 3.0 once-only DOS notice and /WIN behavior. For a trustworthy Declined result after a DOS stop, restart the DOS-eligible controllers afresh. For a decline recorded in DOS before the stop, use the ordinary `/NOVXD` fresh start at `1606h` for eligible DOS controllers. That path uses the DOS-internal state without a VxD result. In every case `/WIN` leaves USB off in DOS. Keep the existing owed-start retry ahead of normal admission. The result area must distinguish a VxD that never began hardware access from one that began and failed to report a clean exit. Treat affected controllers in the latter case as unsafe. If the hand-over block was invalid at `Device_Init`, DOS treats the controllers' state as unknown and keeps them stopped or off without restarting them. Duplicate or late broadcasts and callbacks cannot revive an old generation. Verify the DOS state after the loader failures in section 19.1. Read restart without `1606h` separately, including a reboot requested from Windows.
 
-The offer is in layout 10 (section 19.8): 168 resident bytes, with the result at
+The offer is in layout 16 (layout 15, which is layout 10 with the second spare byte of a PCI row the mark of record 0034, section 4.5, plus two rows for a dock's NVMe controllers, section 25; section 19.8): 168 resident bytes, with the result at
 byte 88, and the tables in the DOS core's memory. Their settings hold one row
 for each of the core's RDCU_SET_COUNT settings, so for N settings the tables
-have 2160 + 12*(N - 8) bytes.
+have 2352 + 12*(N - 8) bytes. An NVMe row names its function, identity, BAR0
+and length, the addresses of its
+queue pages and bounce buffer (DOS's own memory, kept for Windows), and is
+empty where its bdf is 0FFFFh; DOS fills one only after its own stop of that
+controller came out clean.
 The current core 0.2.2.0 pin uses contract 0.47, table version 6 and twelve
 rows (rdc-usb-core record 0121). The handover carries zero for setting 8,
 the DOS INI value for setting 9, which defaults to 320 ms, and for settings 10
@@ -2283,7 +2287,7 @@ starts.
 | Part | State |
 |---|---|
 | DOS's device requests and INT 13h for sticks and disks | Built in the Windows 3.1x image. No guest has read it, and the gate of section 20.9 is closed. The resident stubs are in every shell; with no entry published they answer "not ready". |
-| Storage transports | Bulk-Only and CBI, as the image's class rows. UAS is not linked, and a UAS device is served only through Bulk-Only as its default setting (section 9). |
+| Storage transports | Bulk-Only, CBI and UAS, through the DOS storage glue (record 0046, section 9.8). |
 | CD and DVD drives (`RDCUCD.SYS`, `RDCU_FN_CDREQ`) | Built in the Windows 3.1x image, behind the same gate. No guest has read it. With no entry published a CD drive answers "not ready". |
 | The rest of the programming interface (INT 2Fh) | Not built. It answers `RDCU_E_AWAY`, except what the shell answers itself. |
 | Generic IOCTL track read and write | Refused, 8103h. |
@@ -2663,7 +2667,7 @@ the figures in `rdcuho.h`):
 |---|---|---|
 | Windows 3.1x itself, `RDHO_NEED_WIN31_KB` | 640 | Provisional, for 3.1 and WfW 3.11 alike. A PC with 10 MB and an xHCI, where Windows 3.1 started with an earlier build, leaves it 492 with the margin |
 | Windows 3.0 itself, `RDHO_NEED_WIN30_KB` | 2,048 | Provisional. 1,024 for Windows, no reading yet, and 1,024 for the loaded copy of the driver's image, which is still there when the stub takes its pages (below) |
-| The VxD's image, `RDHO_NEED_VXD_KB` | 1,056 | The image with the pages its sound part takes at its start (`RDCU_VSND_PAGED_KB`, 24: the sound engine's, synthesizer's and class records' buffers, which as zero data would count against what Windows 3.0 can load). `build-win386.py` fails a build where the two take more, or more than 64 KB less; the Windows 3.0 image is also held by the size of what is loaded for it (below). A refused block leaves USB sound and MIDI off and the rest of the driver starts |
+| The VxD's image, `RDHO_NEED_VXD_KB` | 1,072 | The image with the pages its sound part takes at its start (`RDCU_VSND_PAGED_KB`, 24: the sound engine's, synthesizer's and class records' buffers, which as zero data would count against what Windows 3.0 can load). The 24 KB count where the sound part is linked. `build-win386.py` fails any build where the image and those pages take more than the figure; with any optional part linked, and without `--images-only`, it also fails one where they take over 256 KB less (below: the margin until the figure is set again); the Windows 3.0 image is also held by the size of what is loaded for it (below). A refused block leaves USB sound and MIDI off and the rest of the driver starts |
 | The disk requests' buffer, `RDHO_NEED_BUFFER_KB` | 64 | Taken at `Device_Init`, below |
 | Its heap, `RDHO_NEED_HEAP_KB` | 512 | Section 22.6 |
 | Each xHCI not left off, `RDHO_NEED_XHCI_KB` | 512 | Section 22.6 |
@@ -2732,8 +2736,33 @@ loads the image of 816 KB. Hence:
   `Device_Init` from `_PageAllocate`, fixed and zeroed, and keeps it until Windows ends.
   Refused, the disks are not served in that session and the rest is;
 - `RDCUW30.386` is compiled for size (`-os`), which saves 32 KB;
+- every image is linked without the functions that nothing calls (below);
 - the areas the image's parts would take are no longer held by the build: the stub below
   leaves almost nothing of the image in them.
+
+**Without what nothing calls.** Both targets, with and without the bridge, compile every C
+unit with `-zm`, each function in a segment of its own, and link with `option eliminate`, as
+the DOS image is (record 0002, section 4.52). The descriptor's export is the root, and a
+relocation is a use, so a function reached from assembly or through a table stays. Only code
+goes: the data segments keep their sizes. A unit of which nothing is called is compiled and
+linked but named by no line of the map; `build-win386.py` lists those (`UNCALLED_UNITS`) and
+fails on any other difference from the link's units. With the sound, camera and serial parts
+the images are 92 to 96 KB smaller in Windows (record 0054, section 10). `RDHO_NEED_VXD_KB`
+is 1,072 while the parts of release 0.1.1.0 are added; it is set from the images once they
+are merged, and the build's margin of 256 KB narrowed with it.
+
+**Windows 3.0 without its loader's limit** (studied, not built). Of the 1,008 KB `mkstub.py` allows
+for what is loaded for the stub image (the objects' bytes from the file and the relocation
+table, each rounded up to whole pages), the image without what nothing calls takes 844 KB, 852 KB with the bridge. Were more
+needed, the stub could read the objects from a file of its own at `Device_Init` into the
+pages it takes, in place of the loader: the image's work at `Sys_Critical_Init` is to clear its
+zero data, keep the DOS driver's reference and set its own starting state, so the stub would
+call its control procedure with that message itself before `Device_Init`'s. The image
+would then be in memory once instead of twice until `Init_Complete`, and the DOS driver would
+not change. Reading a file from a VxD on Windows 3.0 has not been tried, and a missing or wrong
+file would have to decline as now. Having DOS load the image into extended memory would need
+resident code in the shell and save the second copy only if the image ran where DOS put it.
+Windows 3.1 sets no such limit here: `RDHO_NEED_VXD_KB` is this driver's own count.
 
 **Behind a resident stub.** `AUDIOWIN.386` takes 292 KB of the second area and 596 KB of
 the first, and the driver's image does not fit beside it in either. `RDCUW30.386` as shipped
@@ -3157,3 +3186,15 @@ The disk reset and SMARTDRV's commit are made in the caller's machine only. DOS'
 ### 24.5 Tests
 
 Host models hold the hand-on, the answers' bounds, the tree as devices come and go, and each refusal. Altered copies that drop the open-file look, the look at another machine's memory, the Windows drive, the DOS busy flag, the flush before the stop, or the stopped place on either side must fail. In the emulator: everything above, with a file held open in a second DOS session, on Windows 3.0 and 3.1x. What DOSMGR does with a session's own file entries is read there before the look is relied on.
+
+## 25. NVMe drives of a dock
+
+The part is optional and served only with `/NVME` (record 0052). Drives connected before Windows started, no hot plug. The computer's own drive is never touched.
+
+**Offer** (layout 20, section 19.8). DOS gives a row only for a controller it served behind a tunnel whose own stop for Windows' start came out clean: `CC.EN` 0 read, Bus Master off. The row carries the function, BAR0 and the physical addresses of the queue pages (six of 4 KB) and the 64 KB bounce buffer. These stay DOS's, in its locked block, and are not handed out by DOS before Windows has ended. Windows' driver gives the controller no memory of Windows', so one it could not cut off writes nothing of Windows'.
+
+**Admission** (`src/vxd/rdcuvnvm.c`), read only, at `Device_Init`: the row's generation, identity, class and BAR0 as configuration space has them; not on bus 0, and behind a PCI Express port that says its slot takes a card while running (Slot Implemented and Hot-Plug Capable); Bus Master off; then, Memory Space on, `CC.EN` 0. A row that fails any is left as found. So a built-in drive is refused by the VxD even if an offer named it; DOS's side never names one (record 0052, section 4).
+
+**Start, requests, stop.** The command core and the block glue are the DOS driver's. The start runs on the work stack before the disks' letters are settled, which wait for it; DOS's unit rows match by identity and first sector, with no place. A waiting request's stalls park the work stack after 2 ms. A command that hangs resets the controller (disable first) and a read is given once more; a second hang within 60 s disables it, cuts it off and takes its disks out; a write that hung is reported uncertain. At Windows' exit each disk's cache is written, the controller shut down and Bus Master turned off and read back (Memory Space stays on, as DOS leaves it, record 0052, section 11), before the USB controllers stop; a fatal exit does the same without waiting. A drive whose data are not safe (record 0052, section 10.1) is marked in DOS's row and the exit goes on; USB is kept from DOS only where a controller is not proven stopped: not read disabled, Bus Master not read off, and its link not turned off at the port above. DOS starts it again from disabled as after a suspend and checks its identity, and serves no write to a marked drive. A request the forwarder gives up has its command disabled and cut off, and no further command of it is made. A start's waits are held to 4 s disabled, 8 s ready and 15 s of commands, so that two starts end within the 60 s of a disk request; a drive slower than that is not served in Windows.
+
+**Limits.** A tunnel pulled in Windows takes its disks away; nothing comes back until DOS. Built and tested in the model (`tests/win386/vnvmmod.c`, `diskalt.py`); no emulator or real-computer reading yet: the emulator has no tunnel.

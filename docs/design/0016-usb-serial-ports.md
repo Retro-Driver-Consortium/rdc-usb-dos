@@ -1176,10 +1176,10 @@ every serial function.
 
 INT 14h is hooked last, after INT 16h and after the boot loop, with the
 other vectors of DOS mode. A failed INIT ends before that point and leaves
-the vector alone. The restart at INT 19h puts it back first, by a new first
-row of `rst_vecs`, with the rule of the other rows: a vector that a later
-program hooked is left and logged, but for one that was 0 when the driver
-found it, which the list takes as never hooked and does not log.
+the vector alone. The restart at INT 19h puts it back by a row of
+`rst_vecs`, with the rule of the other rows (record 0019): a vector that a
+later program hooked is left, and one that was 0 when the driver found it
+is 0 again.
 
 At Windows' start the vector stays, as INT 13h and INT 16h do. The gate
 refuses each pass, and the handler answers as section 12.3 has it. Ending

@@ -329,6 +329,12 @@ void snd_w_autostart(struct snd_wctl *s, unsigned char gone, int qn)
         s->pctl = SND_CTL_START;
 }
 
+int snd_buf_done(unsigned long pos, unsigned long taken, unsigned long qend, int more)
+{
+    if ((long)(pos - qend) >= 0) return 1;
+    return more && (long)(taken - qend) >= 0;
+}
+
 int snd_stalled(unsigned *idle, unsigned long *last, unsigned long pos, int owed)
 {
     if (!owed || pos != *last) {

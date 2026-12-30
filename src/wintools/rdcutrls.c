@@ -175,9 +175,12 @@ void tl_detail_dev(struct sbuf *s, const struct rdcu_usbnode TL_FAR *n)
     sb_printf(s, "Class:\t%02X/%02X/%02X %s\r\n", n->cls, n->sub, n->proto, win_class(n->cls, n->sub, n->proto));
     sb_printf(s, "Driver:\t%s\r\n", win_driver(n->driver));
     sb_printf(s, "Port:\t%u, tier %u\r\n", n->port, n->depth);
-    sb_printf(s, "Address:\t%u", n->addr);
-    if (n->slot) sb_printf(s, ", xHCI slot %u", n->slot);
-    sb_printf(s, "\r\nPower:\t%u mA, configuration %u\r\n", n->maxpower, n->config);
+    if (n->addr) {                      /* 0: not given */
+        sb_printf(s, "Address:\t%u", n->addr);
+        if (n->slot) sb_printf(s, ", xHCI slot %u", n->slot);
+        sb_printf(s, "\r\n");
+    }
+    sb_printf(s, "Power:\t%u mA, configuration %u\r\n", n->maxpower, n->config);
     sb_printf(s, "Interfaces:\t%u\r\n", n->iface_count);
     if (n->nports) sb_printf(s, "Hub ports:\t%u\r\n", n->nports);
     if (n->letters[0]) {
@@ -338,7 +341,7 @@ int tl_eject_text(char *out, unsigned size, int rc, unsigned dev, int was_disk)
         return 0;
     case RDCU_E_IO:
         sb_printf(&s, "Flush failed; the device may still have unwritten data.\r\n\r\n"
-                      "Do not remove it: part of it may be stopped. Safe removal again stops the rest.");
+                      "Do not remove it. Try Safe removal again.");
         return 0;
     case RDCU_E_AWAY:
         sb_printf(&s, "Windows has the USB controllers.");

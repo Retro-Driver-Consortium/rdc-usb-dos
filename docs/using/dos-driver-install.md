@@ -6,19 +6,22 @@ Setup copies [RDCUXFER.EXE](dos-usb-transfers.md) when the package includes it. 
 
 ## Installing from Windows 3.x
 
-`SETUP.EXE`, in the top folder of the download, lets you make the choices in a window. It changes nothing itself: `RDCUINS.EXE` and `RDCUUNI.EXE` do the work in DOS.
+`SETUP.EXE`, in the top folder of the download, lets you make the choices in a window. In Windows 3.x it installs, updates and removes the driver itself. An update and a removal are finished when the computer restarts. Where Setup cannot do that, `RDCUINS.EXE` and `RDCUUNI.EXE` do the work in DOS.
 
 1. Extract the whole download to a hard disk, in a folder with short names and no spaces.
 2. In Windows 3.0, 3.1 or 3.11, start `SETUP.EXE`: in Program Manager, choose File, then Run, and enter its path.
 3. Choose the folder, the Windows installations and what to set up in them, then choose Install. If the driver is installed already, the button says Update.
-4. Tick the [optional parts](#choosing-the-parts) the driver loads, then choose Next. A new installation has none ticked; an update shows what the computer loads now.
+4. Tick the [optional parts](#choosing-the-parts) the driver loads, then choose Next. A new installation has the parts the computer can use ticked, except "Let DOS programs use other USB devices"; an update shows what the computer loads now.
 5. Read the summary and choose Install or Update.
-6. In Windows 3.1 and 3.11, Windows closes and Setup runs in DOS. In Windows 3.0, write down the command shown, choose OK, and run the command at the DOS prompt.
-7. At the end, choose Restart now or Restart later. USB works after the restart.
+6. A new installation: Setup copies the files and changes the startup files and Windows while you watch, then makes the program group (in some cases only at the next start of that Windows). At the end, choose Restart now or Restart later. In Windows 3.0, close Windows and restart the computer yourself. Where Setup could not add the driver's line, it offers only Close. Where Windows runs in real mode, or Setup finds files left by an earlier installation or an interrupted run, a new installation is made in DOS (see step 8).
+7. An update: Setup prepares the new files in the window. Choose Restart now. In Windows 3.0, close Windows and restart the computer yourself. The computer starts, puts the new files in place before Windows can start, and restarts once more by itself. Do not switch it off until then. If the power fails, start the computer again: it goes back to the earlier version or finishes the update. If it says that USB DOS was not changed, run Setup again. Until the update is finished, do not skip `CONFIG.SYS` with F5 or F8, or Windows may not start.
+8. On some computers Setup makes the update in DOS and says so: with a DOS other than MS-DOS 6.20, MS-DOS 6.22 or FreeDOS 1.4, with a compressed disk, with 32-bit file access in Windows for Workgroups, with Windows in real mode, or where the driver or Windows is on another drive than the one DOS starts from. In Windows 3.1 and 3.11, Windows closes and Setup runs in DOS. In Windows 3.0, write down the command shown, choose OK, and run the command at the DOS prompt. At the end, choose Restart now or Restart later.
+
+USB works after the restart.
 
 Setup also sets up USB for 386 enhanced mode; you do not have to do anything more for it.
 
-To remove the driver in Windows 3.x, 95 or 98, start `SETUP.EXE` and choose Remove. You can remove everything. If the driver is set up in more than one Windows, you can also clean one of them.
+To remove the driver in Windows 3.x, 95 or 98, start `SETUP.EXE` and choose Remove. In Windows 3.x a removal is finished at the restart, as an update is, or made in DOS where an update would be. You can remove everything. If the driver is set up in more than one Windows, you can also clean one of them.
 
 - **Windows 95 and 98:** make the choices in Windows, leaving "Load the driver in MS-DOS mode" ticked, write down the command, restart in MS-DOS mode and run it there. When Windows starts, its own USB drivers take over.
 - **Windows ME:** Windows ME loads no DOS driver when it starts, so the only choice to make in Windows is the optional parts. `SETUP.EXE` then shows the `RDCUINS` command, with them in `/PARTS:`, to run after you start the PC from a start disk. `RDCUINS` then adds the driver to that disk. The disk must load an XMS driver (`HIMEM.SYS`), and DOS must be able to read the folder with the download. To remove the driver, start the PC from that disk again and run `C:\RDCUSB\RDCUUNI` (in the folder Setup installed into).
@@ -27,7 +30,7 @@ To remove the driver in Windows 3.x, 95 or 98, start `SETUP.EXE` and choose Remo
 
 "Mouse and sound" is for a PC that starts Windows with `WIN /S` or `WIN /R`. It replaces Windows' own mouse and sound drivers. The mouse for 386 enhanced mode is set up without this box. Clearing a box in an update does not remove a part that is already installed. If you update into another folder, tick "Mouse and sound" again if you use it, so that Windows starts the wheel helper from the new folder.
 
-Setup keeps the choices in `RDCUSET.INI` at the root of the drive DOS starts from, and deletes the file before it changes anything. If the file is damaged, or the PC has changed since you made the choices, Setup changes nothing. Start `SETUP.EXE` again.
+For an update, Setup keeps the choices in `RDCUSET.INI` at the root of the drive DOS starts from, and deletes the file before it changes anything. If the file is damaged, or the PC has changed since you made the choices, Setup changes nothing. Start `SETUP.EXE` again.
 
 If Setup fails in DOS, it gives the reason and waits for a key. In Windows 3.1 and 3.11, Windows then starts again. Solve the problem and start `SETUP.EXE` again. The changes that Setup finished before the failure stay.
 
@@ -92,7 +95,7 @@ On FreeDOS, where this page names `CONFIG.SYS` or `AUTOEXEC.BAT`, Setup and
 the uninstaller use `FDCONFIG.SYS` and `FDAUTO.BAT` where those files exist.
 
 ```
-RDCUINS [directory] [/W:windir] [/ALL] [/NOWIN] [/STD] [/DOS] [/WAPI] [/COMM] [/SHOW] [/CHOICES] [/Y] [/Q] [/PLAIN] [/PARTS:list] [/SET:Name=value] [/O switches...] [/?]
+RDCUINS [directory] [/W:windir] [/ALL] [/NOWIN] [/STD] [/DOS] [/WAPI] [/COMM] [/SHOW] [/CHOICES] [/Y] [/Q] [/PLAIN] [/PARTS:list] [/SERIAL:screen] [/I2CKBD:value] [/SET:Name=value] [/O switches...] [/?]
 ```
 
 `directory` is where the files go: `\RDCUSB` on the drive the computer started from when it is not given. A switch may start with `/` or `-`, in capitals or not.
@@ -111,7 +114,9 @@ RDCUINS [directory] [/W:windir] [/ALL] [/NOWIN] [/STD] [/DOS] [/WAPI] [/COMM] [/
 | `/Y` | Asks no question. Every Windows installation found is set up, as with `/ALL`, and the start disk maker is not offered. If more than 16 installations are found, the list is incomplete, so Setup stops with exit code 4 and changes nothing; name one with `/W:windir` |
 | `/PLAIN` | Plain text, without the full screen |
 | `/Q` | Prints only questions, warnings, failures and the last line, which gives the outcome. Give it before `/O`: a `/Q` after `/O` is the driver's own switch |
-| `/PARTS:list` | The optional parts the driver loads: `ALL`, `NONE`, or any of `SER` (serial ports), `SND` (sound and MIDI), `CAM` (cameras), `TB` (Thunderbolt and USB4), `XFER` (USB transfers by other programs) and `BT` (Bluetooth for Windows), with commas between them |
+| `/PARTS:list` | The optional parts the driver loads: `ALL`, `NONE`, or any of `SER` (serial ports), `SND` (sound and MIDI), `CAM` (cameras), `TB` (Thunderbolt and USB4), `XFER` (let DOS programs use other USB devices) and `BT` (Bridge to Bluetooth App), with commas between them; `LAP` (built-in touch pad, touch screen and keyboard) may stand beside them |
+| `/SERIAL:screen` | A serial touch screen for the part for built-in devices: its port and controller, as in `COM2,elo`, with a rate and an IRQ where they differ, or `NONE` to drop the one set |
+| `/I2CKBD:value` | The built-in I2C keyboard. `ON`: this driver types it (Setup does this itself where the K key you are asked to press does not arrive). `OFF`: it does not, for a PC on which its keys come twice. `ASK`: Setup asks for the K key again; after `OFF` or `ON`, first run `/I2CKBD:OFF` and restart, with another keyboard at hand |
 | `/SET:Name=value` | Writes a setting to `RDCUSBD.INI`. Repeat before `/O` to set several values |
 | `/O switches...` | Gives Setup the driver's switches (`dos-driver-switches.md`). Keyed switches that pass validation go into `RDCUSBD.INI`, and the remaining switches go on the driver line. `/WINVXD:` is not taken here: Setup exits with code 1 and changes nothing. Each boot configuration's driver line keeps its own `/WINVXD:` through every run of Setup |
 | `/?` | The usage text; no change is made |
@@ -228,13 +233,19 @@ A failure of the start disk maker does not change Setup's exit code.
 
 ## Choosing the parts
 
-Keyboards, mice, USB disks and CD drives are always loaded. Serial ports, sound and MIDI, cameras, Thunderbolt and USB4, USB transfers by other programs and Bluetooth for Windows are optional. A new installation loads none of them unless you choose them: Setup asks, or give `/PARTS:`. `/STD` takes sound and MIDI, `/COMM` serial ports and `/WAPI` the transfers. An update keeps what you have.
+Keyboards, mice, USB disks and CD drives are always loaded. Serial ports, sound and MIDI, cameras, Thunderbolt and USB4, access to other USB devices for DOS programs, the Bridge to Bluetooth App, and built-in touch pads and touch screens are optional. A new installation starts with these ticked: serial ports; sound and MIDI and cameras, on a computer with 16 MB of memory or more; Thunderbolt and USB4, where the computer has such a controller; and the Bridge to Bluetooth App. Access to other USB devices for DOS programs starts clear. Setup asks, and Enter keeps the marked ones; `/Y` takes the same; `/PARTS:` gives any other set. `/STD` takes sound and MIDI, `/COMM` serial ports and `/WAPI` the transfers. An update keeps what you have.
 
 To change the choice later, run `RDCUINS` again, or edit `RDCUSBD.INI` (see [the settings file](dos-settings-file.md)), then restart the computer.
 
-Bluetooth for Windows is for a Bluetooth stack that you install separately, in Windows 3.x in 386 enhanced mode. Setup adds a `device=` line for `RDCUBTB.386` to `SYSTEM.INI`.
+The Bridge to Bluetooth App does nothing by itself: it needs BTWIN, which you install separately, in Windows 3.x in 386 enhanced mode. Setup adds a `device=` line for `RDCUBTB.386` to `SYSTEM.INI`.
 
-If Windows does not start after you install the Bluetooth stack, remove the line `device=BTWUART.386` from the `[386Enh]` section of SYSTEM.INI. A USB adapter does not need it.
+If Windows does not start after you install BTWIN, remove the line `device=BTWUART.386` from the `[386Enh]` section of SYSTEM.INI. A USB adapter does not need it.
+
+## Built-in touch pads, touch screens and keyboards
+
+The driver for them, `RDCULAP.SYS`, is an optional part. Setup writes its line above `RDCUDOS.SYS` and, for I2C devices, the line of `PLATDRV.SYS`: see [Built-in touch pads, touch screens and keyboards](dos-builtin-devices.md). Setup asks for the port of a serial touch screen; run `RDCULAPC` once in DOS to calibrate it.
+
+The uninstaller takes out every `RDCULAP.SYS` line and every `PLATDRV.SYS` line that loads `RDCULAPI`, also one you wrote by hand. Unless you give `/K`, it deletes the driver's files in the installation folder, the calibration included. Files you copied to another folder stay.
 
 ## Running the uninstaller
 
@@ -390,6 +401,7 @@ RDCUGRP /U C:\RDCUSB\RDCUUNI.EXE
 | Switch | What it does |
 |---|---|
 | `/U <uninstaller>` | Opens the Uninstall dialog and uses the supplied DOS uninstaller path |
+| `/R` | What `SETUP.EXE` runs for its Remove on Windows 3.1. Alone: where the RDC USB group holds an item that is not Setup's, Setup's own items are taken out of it. With the uninstaller's path and switches after it: the programs are asked whether Windows may close; where the RDC USB group holds an item that is not Setup's, Setup's own items are taken out of it; Windows closes and the uninstaller runs in DOS; where Windows does not close, the items are put back |
 
 ## What the installer writes
 
@@ -435,10 +447,16 @@ Installing from Windows 3.x
      names and no spaces.
   2. In Windows, start SETUP.EXE in the top folder of the download.
   3. Make your choices, then choose Install.
-  4. Windows 3.1 closes and Setup runs in DOS. For Windows 3.0, write down
-     the command shown and run it at the DOS prompt.
-  5. At the end, choose Restart now or Restart later. USB works after the
-     restart.
+  4. Setup works in the window. An update or a removal is finished when the
+     PC restarts: it then restarts once more by itself. Do not switch it
+     off until then. If Setup says that it has to work in DOS, Windows 3.1
+     closes and Setup runs there; for Windows 3.0, write down the command
+     shown and run it at the DOS prompt. A new installation is made in DOS
+     where Windows runs in real mode, or where files of an earlier
+     installation or an interrupted run are found.
+  5. At the end, choose Restart now or Restart later. In Windows 3.0 there
+     is only Close: close Windows and restart the computer yourself. USB
+     works after the restart.
 
   To remove the driver, start SETUP.EXE and choose Remove.
   Setup also sets up USB for 386 enhanced mode.

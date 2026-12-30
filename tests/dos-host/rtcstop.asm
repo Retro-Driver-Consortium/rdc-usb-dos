@@ -3,7 +3,7 @@
 ; tests/dos-host/irqbase.py --stop (design record 0004, section 5.10).
 ;
 ; Test code, not a driver of this project; written new in rdc-usb-dos.
-; Copyright (c) 2026 Retro Driver Consortium. Original author: Yeo Kheng Meng.
+; Copyright (c) 2026 Retro Driver Consortium.
 ;
 ; RTCSTOP W  starts the BIOS's event wait (INT 15h function 8300h, 1,000,000
 ;            us, its flag byte here), makes Windows' start broadcast for 386

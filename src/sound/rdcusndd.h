@@ -162,6 +162,13 @@ void snd_w_autostart(struct snd_wctl *s, unsigned char gone, int qn);
    (the buffers are returned) */
 int snd_w_taking(const struct snd_wctl *s, unsigned char gone);
 
+/* whether a playback buffer that ends at qend of the ring's bytes is done. pos is what
+   the device has played, taken what it has taken from the ring, which leads pos by what
+   is still on its way. A buffer with another queued behind it is returned when taken, so
+   that a program that feeds small buffers can refill in time; the last one queued only
+   when played, so that a program that stops at "done" loses nothing. */
+int snd_buf_done(unsigned long pos, unsigned long taken, unsigned long qend, int more);
+
 /* one timer tick of a wave stream's position: owed is nonzero while buffers
    wait for it to move. After SND_STALL_TICKS ticks without a move the answer is
    nonzero and the stream is ended as a removed device's is, its buffers

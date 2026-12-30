@@ -26,6 +26,7 @@ struct rdcu_camh_ops {
                           void (*)(void *, unsigned, ULONG, ULONG));
     unsigned (*pool_entries)(void);
     void (*log)(int reason, ULONG value, ULONG granted_ms);
+    const struct rdcu_cam_queues *queues;   /* NULL: DOS's one time ahead */
 };
 
 /* Registers the class row; before the first device is bound. 0: refused.

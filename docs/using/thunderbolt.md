@@ -10,9 +10,11 @@ Support for Thunderbolt and USB4 docks is experimental.
 - **The dock's USB ports.** On a Thunderbolt 3 dock they are the ports of the xHCI controller the dock carries, behind a PCI Express tunnel: the driver starts that controller as it starts any other and serves the devices on it, so a keyboard types, a mouse moves, and a stick or disk gets a letter of the driver's (`dos-driver-limits.md`, "How many controllers and devices"). On a USB4 link the USB3 tunnel comes out as a hub on a port of the computer's own xHCI controller, served as any hub is. A chain of docks is followed, so each dock's ports are served.
 - **Devices plugged in later.** A device plugged into a dock while the computer runs is added and served as one plugged into a controller of the computer; one taken out is removed.
 - **A dock plugged in before the start.** The driver waits during loading for the dock's tunnels and controllers. Devices found during that wait are available before `CONFIG.SYS` continues. If the wait ends first, the log reports that startup is continuing. Discovery continues after `CONFIG.SYS` moves on, and the dock's devices may become available later.
-- **PCI Express hot plug.** When the driver serves a host interface, it watches up to 16 hot-plug-capable PCI Express ports: the port of a dock's tunnel, a PCI Express slot, an ExpressCard slot. A USB controller that appears behind such a port after the start is mapped and started as at loading, and is removed from service when unplugged. A function that is not a USB controller is written to the log and left off (`dos-driver-limits.md`, "A dock behind a Thunderbolt or USB4 port"). A USB controller card, such as an ExpressCard, that you plug in while Windows runs in 386 enhanced mode is not used until Windows ends.
+- **PCI Express hot plug.** When the driver serves a host interface, it watches up to 16 hot-plug-capable PCI Express ports: the port of a dock's tunnel, a PCI Express slot, an ExpressCard slot. A USB controller that appears behind such a port after the start is mapped and started as at loading, and is removed from service when unplugged. A function that is not a USB controller, other than an NVMe drive with `/NVME`, is written to the log and left off (`dos-driver-limits.md`, "A dock behind a Thunderbolt or USB4 port"). A USB controller card, such as an ExpressCard, that you plug in while Windows runs in 386 enhanced mode is not used until Windows ends.
 
-- **The attention button.** The driver attempts safe removal of the port's disks, including flushing their caches, before stopping the controller. Once the controller stop is confirmed, the port can power off even if a disk cache failed to flush or safe removal refused a BIOS disk. Unwritten data can be lost. A second press within five seconds cancels the request. `/PCIHP` watches these ports even on a computer where no host interface is found.
+- **The attention button.** A press asks the driver to remove the port's storage devices safely: it flushes their caches, stops them and the controller, and the slot is then powered off. A second press within five seconds cancels the request. Close your files before you press the button. If you use a disk cache, have it write its data first (with SMARTDRV: `SMARTDRV /C`). Only the devices the driver serves are asked. While Windows runs in 386 enhanced mode a press does nothing and the slot stays powered. The driver refuses the request, and the slot stays powered, when a cache cannot be flushed, a write or a flush failed earlier, a disk refuses to be stopped, or DOS uses the disk through the BIOS. The indicator then stops blinking and the log gives the reason; the disks stay in service, or, where one had been stopped already, its controller is started again. A later press asks again; an earlier failed write or flush refuses one press only, and the data it lost is not recovered by pressing again. Where a function on the card left or could not be read during a press, the button no longer powers that card off: take it out, or restart the computer first. `/PCIHP` watches these ports even on a computer where no host interface is found.
+
+  To see on the screen whether each device is safe to remove, eject it first:
 
   1. Close open files on the port's storage devices.
   2. Run `RDCUTRDO /E d:` for each storage device on the port, replacing
@@ -52,14 +54,24 @@ The driver logs the switches given at loading. By default it starts eligible hos
 
 ## What is not served
 
-- **An NVMe drive behind a PCI Express tunnel.** The DOS driver in this release does not serve a dock SSD exposed as an NVMe device.
+- **An NVMe drive behind a PCI Express tunnel that the BIOS may be using,** or that shares a port with a USB controller the driver starts, or whose tunnel the driver's connection manager did not set up or find (a tunnel of the computer's own firmware connection manager, say), or any NVMe drive without `/NVME`: it is written to the log and left alone. With `/NVME`, other NVMe drives behind a tunnel get DOS drive letters as USB disks do. With `/NVME`, a press of the attention button also writes out the drive's cache and stops it. Where the drive cannot be stopped safely, the press is refused and the slot stays powered.
 - **A UHCI controller behind a tunnel.** Its registers are an I/O window, which the driver does not open; it is written to the log and not started.
 - **Any other function behind a tunnel.** A function that is not a USB controller (an Ethernet adapter, say) is written to the log with its class and left off.
 - **A controller behind a tunnel whose register window cannot be mapped,** because the window lies above 4 GB or the driver's window has no room: it is written to the log and not started.
 - **A host interface whose registers are above 4 GB:** written to the log and left alone, as a USB controller is.
 - **A monitor on the dock.** DisplayPort output is not served: the driver's own connection manager does not build a DisplayPort tunnel, and one the firmware built before the driver started is left as it is.
 - **A link between two computers (host-to-host), NVM upgrades and Secure Connect.**
-- **Windows started from DOS.** This package serves no dock devices in 386 enhanced mode or while Windows 95, 98 or ME runs. When Windows starts in one of those, the driver stops its connection managers and leaves the host interface to Windows; the tunnels it built stay up. The DOS driver brings the dock back into service when it restarts USB service. A failed enhanced-mode handover can leave USB stopped on return to DOS. With `/WIN`, USB stays off in DOS (`dos-driver-limits.md`, "A dock behind a Thunderbolt or USB4 port").
+- **Windows 95, 98 and ME.** No dock devices are served there. When Windows 95, 98 or ME starts, the driver stops its connection managers and leaves the host interface to Windows; the tunnels it built stay up. The DOS driver brings the dock back into service when it restarts USB service. With `/WIN`, USB stays off in DOS (`dos-driver-limits.md`, "A dock behind a Thunderbolt or USB4 port").
+
+## A dock in Windows 3.1 and 3.11 386 enhanced mode
+
+The USB devices on a dock work, and with `/NVME` its NVMe drives.
+
+- Connect the dock before Windows starts. One plugged in, or plugged in again, while Windows runs waits until Windows ends.
+- An NVMe drive that is unplugged is gone until Windows ends.
+- The enhanced mode driver must be loaded (not `/NOVXD`) with enough memory; otherwise the dock is left out.
+- At most eight USB controllers, the computer's own included, work in Windows.
+- An NVMe drive works there only where DOS served it before Windows started.
 
 ## If a dock is not served
 
@@ -86,9 +98,11 @@ The computer's firmware settings (their names differ):
   2. Select "No Security" or "User Authorization", not "Secure Connect".
   3. Enable PCI Express resource reservation if it is offered.
 
-Not served: an NVMe drive, a monitor, or another function of a dock that is
-not a USB controller. No dock devices are served in Windows 3.x in 386
-enhanced mode or while Windows 95, 98 or ME runs.
+Not served: a monitor, an NVMe drive without /NVME, or another function of
+a dock that is neither a USB controller nor an NVMe drive.
+
+In Windows 3.1 and 3.11 386 enhanced mode, connect the dock before Windows
+starts. No dock devices are served while Windows 95, 98 or ME runs.
 
 The switches /NOTB, /NOTBPCIE, /NOTBUSB and /PCIHP are in SETTINGS.TXT.
 

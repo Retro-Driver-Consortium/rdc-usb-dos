@@ -3,7 +3,7 @@
 ; with one poll, so one entry of the image and back; without the driver it is the control.
 ;
 ; Test code, not a driver of this project; written new in rdc-usb-dos.
-; Copyright (c) 2026 Retro Driver Consortium. Original author: Yeo Kheng Meng.
+; Copyright (c) 2026 Retro Driver Consortium.
 ;
 ;   CALLCOST        4,096 calls, interrupts off from the first reading of the counter to the
 ;                   last; printed, in hex: the least, the sum (64 bits), and the counts of

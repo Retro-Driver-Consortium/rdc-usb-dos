@@ -148,7 +148,7 @@ void pkg_other(FILE *out, int which, const char *owner);
    settings file's value (f_noser RdcUsbDosNoSerial, f_irq RdcUsbUseInterrupts, f_win
    RdcUsbDosWin; the caller passes f_irq 1 unless the file says 0): /WIN gives res_noser,
    else, without /POLL, /IRQ or f_irq res_irq, else /NOSER res_noser, else res_def. pkg_pool: the pool in KB, /POOL:n, else the file's (have), else def, held to
-   1536..6720. pkg_pool_default: def as INIT chooses it (record 0055, section 5): 3840, but
+   1536..6592. pkg_pool_default: def as INIT chooses it (record 0055, section 5): 3840, but
    with sound and cameras both left out 1536 with no xHCI controller and 2560 with one,
    Thunderbolt and USB4 counted as one more where served */
 long pkg_core_xms(FILE *f);
@@ -156,7 +156,7 @@ unsigned pkg_resident(const char *opts, int f_noser, int f_irq, int f_win,
                       unsigned res_def, unsigned res_noser, unsigned res_irq);
 #define PKG_POOL_DEF 3840UL
 #define PKG_POOL_MIN 1536UL
-#define PKG_POOL_MAX 6720UL
+#define PKG_POOL_MAX 6592UL
 unsigned long pkg_pool(const char *opts, int have, unsigned long file, unsigned long def);
 unsigned long pkg_pool_default(int nosnd, int nocam, int notb, unsigned nxhci);
 

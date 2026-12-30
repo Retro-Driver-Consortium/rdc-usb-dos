@@ -7,8 +7,8 @@
 #include "rdcuvxd.c"
 #include "holayout.h"
 #ifdef RDCU_SET_XHCI_PACKET_ALIGN
-/* Contract 0.47: twelve settings rows make the hand-over tables 2336 bytes, layout 13. */
-typedef char vxd_twelve_row_offer[(RDHO_TABLES_SIZE == 2336 && sizeof(RDHO_TABLES) == 2336 &&
+/* Contract 0.47: twelve settings rows make the hand-over tables 2532 bytes, layout 20. */
+typedef char vxd_twelve_row_offer[(RDHO_TABLES_SIZE == 2532 && sizeof(RDHO_TABLES) == 2532 &&
                                    RDHO_SETTING_MAX == 12) ? 1 : -1];
 #endif
 
@@ -87,6 +87,7 @@ void rdcu_vinput_start(void) { CHECK(mouse_offer.phase == OFFER_PREPARED); ++inp
 void rdcu_vinput_class_tick(void) { ++class_ticks; }
 void rdcu_vinput_stop(void) { ++input_stops; input_order = ordered_stops + fatal_stops; }
 void rdcu_run_open(void) { ++run_opens; }
+void rdcu_run_nvme(int taken) { (void)taken; }
 void rdcu_poll_exit(void) { ++ordered_stops; }
 void rdcu_stop_fatal(void) { ++fatal_stops; }
 void rdcu_vdisk_open(void) { ++disk_opens; }
@@ -190,6 +191,7 @@ static void fresh_offer(RDCU_U32 sequence)
     tables.size = RDHO_TABLES_SIZE;
     tables.version = RDHO_VERSION;
     tables.generation = sequence;
+    tables.nvme[0].bdf = tables.nvme[1].bdf = RDHO_NVME_NONE;
     offer->tables_phys = TABLES_PHYS;
     offer->tables_bytes = RDHO_TABLES_SIZE;
     offer->header.signature = RDHO_SIGNATURE;
@@ -413,15 +415,18 @@ static void invalid_offers(void)
     BAD_TABLE("tables version", --tables.version);
     BAD_TABLE("tables of an earlier offer", --tables.generation);
     BAD_TABLE("tables reserved", tables.reserved = 1);
+    BAD_TABLE("marks already told back", tables.lost.word = RDHO_LOST_KNOWN);
+    BAD_TABLE("a free mark not empty", tables.lost.marks[7].key = 1);
     BAD_TABLE("PCI count", offer->header.pci_count = RDHO_PCI_MAX + 1);
     BAD_TABLE("DOS unit count", offer->header.unit_count = RDHO_UNIT_MAX + 1);
     BAD_TABLE("DOS unit order", offer_units(); --tables.units[1].letter);
     BAD_TABLE("DOS unit letter overflow", offer_units(); ++tables.units[0].letter);
     BAD_TABLE("DOS unit type", offer_units(); ++tables.units[1].type);
-    BAD_TABLE("DOS unit reserved bytes", offer_units(); tables.units[0].reserved[2] = 1);
+    BAD_TABLE("DOS unit reserved bytes", offer_units(); tables.units[0].reserved[1] = 1);
+    BAD_TABLE("DOS unit transport", offer_units(); tables.units[0].transport = RDHO_UNIT_UAS + 1);
     BAD_TABLE("DOS unit LBA overflow", offer_units(); tables.units[0].start.high = ~(RDCU_U32)0);
     BAD_TABLE("first unused DOS unit row", offer_units();
-              tables.units[offer->header.unit_count].reserved[2] = 1);
+              tables.units[offer->header.unit_count].reserved[1] = 1);
     BAD_TABLE("BIOS count", offer->header.bios_count = RDHO_BIOS_MAX + 1);
     BAD_TABLE("duplicate BIOS drive", offer_bios(); tables.bios[1].drive = tables.bios[0].drive);
     BAD_TABLE("BIOS drive below range", offer_bios(); tables.bios[0].drive = 0x7F);
@@ -435,7 +440,8 @@ static void invalid_offers(void)
     BAD_TABLE("BIOS zero capacity", offer_bios(); tables.bios[0].capacity.high = 0);
     BAD_TABLE("BIOS extra row", offer_bios(); --offer->header.bios_count);
     BAD_TABLE("CD drive flag", tables.cds[0].present = 2);
-    BAD_TABLE("CD drive reserved bytes", tables.cds[7].present = 1; tables.cds[7].reserved[2] = 1);
+    BAD_TABLE("CD drive reserved bytes", tables.cds[7].present = 1; tables.cds[7].reserved[1] = 1);
+    BAD_TABLE("CD drive transport", tables.cds[7].present = 1; tables.cds[7].transport = RDHO_UNIT_UAS + 1);
     BAD_TABLE("CD unit with a drive's identity and none", tables.cds[1].key = 1);
     BAD_TABLE("PCI mechanism", offer->header.pci_mechanism = 2);
     BAD_TABLE("PCI rows without mechanism #1", offer_pci();
@@ -507,7 +513,7 @@ static void invalid_offers(void)
     BAD_TABLE("settings multi-TT disagrees", tables.settings.ownership &= ~RDHO_SW_MULTITT);
     BAD_TABLE("settings SMBus last bus disagrees", offer_pci();
               --tables.settings.entries[RDCU_SET_MAX_PCI_BUS].value);
-    BAD_TABLE("settings reserved", tables.settings.reserved[7] = 1);
+    BAD_TABLE("settings reserved", tables.settings.reserved[2] = 1);
     BAD_TABLE("bridge block address", tables.settings.bridge = 0x200);
     BAD_FIELD("prior V86 entry", offer->result.v86_entry.offset = 1);
     BAD_FIELD("prior reason", offer->result.reason = -1);
@@ -739,10 +745,11 @@ static struct {
     u32 dma_linear, dma_phys, dma_bytes;
     u32 heap_requests, map_requests, ohci_maps;
     u32 probe_grants, probe_frees, heap_frees, heap_drops, publications;
-    int fail_heap, stale_map, metadata, fail_prepare, fail_clock;
+    int short_heap, fail_heap, stale_map, metadata, fail_prepare, fail_clock;
     u32 free_pages, most_pages, refused;    /* Windows' free pages; the largest piece it gives */
     u32 queued;                 /* the initialisation the register window was last asked in, plus 1 */
     int stuck;                  /* what no write puts back: 1 the address, 2 the command */
+    int replaced;               /* another function answers once the register is left sized */
     char e9[64];
     unsigned int e9_used, e9_at_publish;
 } transfer;
@@ -770,6 +777,10 @@ u32 __cdecl vmm_page_alloc(u32 pages, u32 align, u32 top, u32 flags, u32 *phys, 
     }
     if (transfer.most_pages && pages > transfer.most_pages) {
         ++transfer.refused;
+        return 0;
+    }
+    if (transfer.short_heap && pages == RDHO_HEAP_PAGES + RDHO_HEAP_XHCI_PAGES) {
+        ++transfer.heap_requests;
         return 0;
     }
     CHECK_ID("the working memory holds each controller's core", pages == transfer.heap_pages && flags == 0x08);
@@ -872,11 +883,22 @@ int rdcu_run_prepare(volatile RDHO_BLOCK *block, const volatile u32 *resident, u
 {
     CHECK(block == offer && *resident == offer->header.generation);
     CHECK(transfer.metadata && transfer.prepared && linear == transfer.map_linear);
-    CHECK_ID("the register window is asked for again after each new initialisation", transfer.queued == exec_inits + 1);
+    CHECK_ID("the register window is asked for again after each new initialisation",
+             !transfer.ohci_maps || transfer.queued == exec_inits + 1);
     ++transfer.publications;
     transfer.e9_at_publish = transfer.e9_used;
     return 1;
 }
+
+/* the NVMe part (rdcuvnvm.h), none of it here */
+#include "rdcuvnvm.h"
+static void nv_prepare(const volatile RDHO_BLOCK *block) { (void)block; }
+static void nv_nothing(void) {}
+static int nv_busy(void) { return 0; }
+static int nv_stopped(void) { return 1; }
+static struct blkdev *nv_disk(unsigned i) { (void)i; return 0; }
+static const struct rdcu_vnvm_part nv_none = { nv_prepare, nv_nothing, nv_busy, nv_disk, nv_stopped, nv_nothing };
+const struct rdcu_vnvm_part *rdcu_vnvm_get(void) { return &nv_none; }
 
 void rdcu_exec_dma_range(u32 linear, u32 phys, u32 bytes)
 {
@@ -926,6 +948,7 @@ u32 rdcv_pci_raw(u32 bus, u32 dev, u32 fn, u32 offset)
             continue;
         switch (offset) {
         case 0:
+            if (transfer.replaced && transfer.bar_open) return 0x55551234UL;
             return (u32)row->device << 16 | row->vendor;
         case 8:
             return RDHO_PCI_CLASS(row->type) << 8 | row->revision;
@@ -1119,6 +1142,34 @@ static void real_dma_offers(void)
         }
         tables.settings.ownership = 0;
     }
+    transfer_offer("real dock xHCI does not fit");
+    tables.pci[1].type = 3;
+    tables.pci[1].reserved[1] = RDHO_ROW_PLUGGED;
+    rdcu_offered = tables;
+    transfer.short_heap = 1;
+    CHECK_ID("the computer's own go on without the dock's memory",
+             rdcu_transfer_prepare(offer) && transfer.heap_requests == 2 &&
+             (rdcu_offered.pci[1].reserved[1] & 0x80) && transfer.publications == 1);
+    CHECK_ID("nothing of a dock left without memory is sized", !transfer.ohci_maps);
+    rdcu_transfer_drop();
+
+    transfer_offer("real dock registers not put back");
+    tables.pci[1].reserved[1] = RDHO_ROW_PLUGGED;
+    rdcu_offered = tables;
+    transfer.stuck = 1;
+    CHECK_ID("a dock's controller is left out alone, its memory access ended",
+             rdcu_transfer_prepare(offer) && transfer.publications == 1 && !transfer.ohci_maps &&
+             (rdcu_offered.pci[1].reserved[1] & 0x80) && !(transfer.command & 6));
+    rdcu_transfer_drop();
+
+    transfer_offer("real dock replaced while sized");
+    tables.pci[1].reserved[1] = RDHO_ROW_PLUGGED;
+    rdcu_offered = tables;
+    transfer.stuck = 1;
+    transfer.replaced = 1;
+    CHECK_ID("another function at its place is not written to",
+             rdcu_transfer_prepare(offer) && (transfer.command & 6));
+    rdcu_transfer_drop();
 
     transfer_offer("real xHCI left out");       /* Windows does not start it: no memory for it */
     tables.pci[1].type = 3;

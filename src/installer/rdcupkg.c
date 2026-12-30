@@ -15,6 +15,13 @@
 #define fprintf scr_fprintf
 #define vprintf scr_vprintf
 #endif
+#ifdef RDCU_WINSETUP
+/* In SETUP.EXE (design record 0053, section 11) what is printed is kept for the window. */
+#include "rdcuwrun.h"
+#define printf w_printf
+#define fprintf w_fprintf
+#define vprintf w_vprintf
+#endif
 
 unsigned long pkg_crc(unsigned long c, const void *p, unsigned n)
 {

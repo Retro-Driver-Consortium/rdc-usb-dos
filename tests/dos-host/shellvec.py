@@ -89,6 +89,7 @@ a20_p92         db 0
 irq_onstk       db 0
 apm_noxms       db 0
 rq_onstk        db 0
+old08           dd 0                    ; INIT's route word (init_fits)
 rq_ss           dw 0
 rq_sp           dw 0
 ho_route        dw 0                    ; the DOS route (rdcuwin.inc)
@@ -113,6 +114,7 @@ CB_KQHEAD       equ kq_head - cb
 CB_KQTAIL       equ kq_tail - cb
 CB_KQ           equ kq - cb
 kbc_hold        db 0
+kq_e0           db 0
 """
 
 # the boot loop's stub: the names it uses beside its own; the table at offset 0
@@ -254,6 +256,9 @@ def sources():
     entry = entry[:n + 1] + ["at386:  hlt"]
     # Strategy's and Interrupt's keeping of a broken-into pair's request
     entry += cut(lines, "req_keep:", "rdcu_req_nready:")
+    # INIT's first question (record 0002, section 4.56): no end given here, initfits.py has the rest
+    entry += cut(lines, "        cpu 8086", "msg_noroom      db DRVNAME, ': not loaded, too little upper memory: use DEVICE= on this line,', 13, 10")
+    entry += ["        cpu default", "msg_noroom db '$'", "initbuf:"]
     with open(os.path.join(DOS, "rdcuinit.inc"), encoding="ascii", newline="") as f:
         init = f.read().replace("\r\n", "\n").split("\n")
     with open(os.path.join(DOS, "rdcures.inc"), encoding="ascii", newline="") as f:
@@ -578,11 +583,32 @@ class CPU:
             v = self.get(seg, x, 1)
             v = self.alu(0, v, v, 1)  # SHL by one has the flags of doubling
             self.put(seg, x, 1, v)
+        elif op == 0xD3:                    # SHR by CL, below 16
+            reg, seg, x = self.ea(ovr)
+            if reg != 5 or not 0 < self.g8(1) < 16:
+                raise Bad("D3 /%d at %04X" % (reg, at))
+            v = self.get(seg, x, 1) >> self.g8(1) - 1
+            self.put(seg, x, 1, v >> 1)
+            self.f = self.f & ~(CF | ZF) | v & 1 | (0 if v >> 1 else ZF)
         elif op == 0xE0:
             d = self.fb()
             r[CX] = (r[CX] - 1) & 0xFFFF
             if r[CX] and not self.f & ZF:
                 self.ip = (self.ip + (d - 256 if d & 128 else d)) & 0xFFFF
+        elif op == 0x6A:                    # PUSH imm8, sign-extended
+            d = self.fb()
+            self.push(d | 0xFF00 if d & 128 else d)
+        elif op == 0xF6 and self.rb(CS, self.ip) >> 3 & 7 == 0:     # TEST r/m8, imm8
+            reg, seg, x = self.ea(ovr)
+            self.alu(4, self.get(seg, x, 0), self.fb(), 0)
+        elif op == 0x0F and self.rb(CS, self.ip) == 0xBA:           # BTR r/m16, imm8
+            self.fb()
+            reg, seg, x = self.ea(ovr)
+            if reg != 6:
+                raise Bad("0F BA /%d at %04X" % (reg, at))
+            v, bit = self.get(seg, x, 1), self.fb() & 15
+            self.f = self.f & ~CF | v >> bit & 1
+            self.put(seg, x, 1, v & ~(1 << bit))
         elif op == 0xE4:
             p = self.fb()
             self.s8(0, self.ports[p](None))

@@ -560,7 +560,7 @@ ini_pool_alloc:
 RDCU_POOL_MIN   equ RDCU_INI_DOSPOOLKB_MIN      ; /POOL:n's least, the default (question 209), and most, in KB (record 0002, section 4.26; design record 0037, step 3; design record 0042, section 3.3)
 ; Change the pool maximum only in the RdcUsbDosPoolKB row of rdcusb-keys.txt,
 ; then run scripts/gen-ini-template.py. Never edit RDCU_POOL_MAX here.
-RDCU_POOL_MAX   equ RDCU_INI_DOSPOOLKB_MAX      ; what the 8 MB window leaves the image, to 64 KB (docs/testing/dos-audio-size.md; before it 6784 for the sound cores, record 0035, question 1028, and 6976 for UAS, design record 0046, section 5, question 1147; before it 7040 for the serial bridges, design record 0016, section 13.8, question 1180; 7104 with rdc-usb-core's src/xhci at contract 0.41, record 0042, section 3.3, question 1081; before it 3136 in the 4 MB window, record 0037, question 998, and 3392, record 0034, questions 928 and 966)
+RDCU_POOL_MAX   equ RDCU_INI_DOSPOOLKB_MAX      ; under what the 8 MB window leaves the image, with room for later parts (docs/testing/build-checks.md; before it 6720, what the window left to 64 KB (docs/testing/dos-audio-size.md); 6784 for the sound cores, record 0035, question 1028, and 6976 for UAS, design record 0046, section 5, question 1147; before it 7040 for the serial bridges, design record 0016, section 13.8, question 1180; 7104 with rdc-usb-core's src/xhci at contract 0.41, record 0042, section 3.3, question 1081; before it 3136 in the 4 MB window, record 0037, question 998, and 3392, record 0034, questions 928 and 966)
 ; The mixer read overwrites this workspace once both passes return.
 %macro rdcu_ini_workspace 0
 rdcu_ini_option_names
@@ -1860,6 +1860,7 @@ rdcu_sett_load:
 RDCU_TA_BOOT    equ 1                   ; rdcutest.h
 RDCU_TA_BIOS    equ 4
 RDCU_TA_SCRATCH equ 20
+RDCU_TA_NVSTOP  equ 32                  ; rdcutest.h (design record 0052, section 13, point 3)
 RDCU_BS_HIGH    equ 1
 RDCU_BS_RECHECK equ 2
 RDCU_BS_MAPPING equ 3
@@ -2096,7 +2097,7 @@ msg_ldrnot      db 'the USB disk DOS started from is not served by this driver',
 msg_ldrback     db 'drive 80h is served by RDCUBOOT again', 13, 10, '$'
 msg_ldrlost     db 'the USB disk DOS started from could not be taken back: restart the computer', 13, 10, '$'
 %ifdef RDCU_TEST_INITFAIL
-msg_tfail       db 'test build: INIT made to fail after RDCUBOOT', 39, 's stop', 13, 10, '$'
+msg_tfail       db 'test build: INIT made to fail', 13, 10, '$'
 %endif
 
 ldr_ask:
@@ -2205,13 +2206,19 @@ ldr_check:
 ; this image's controllers stopped (RDCU_TA_STOP back to back, as rdcures.inc's APM stop),
 ; within 182 BIOS ticks; CF: not said
 ldr_drvstop:
+        mov bx, 182 << 8 | RDCU_TA_STOP
+; the same loop for timer argument BL within BH BIOS ticks: INIT's rollback makes each NVMe
+; controller's ordered stop by it (RDCU_TA_NVSTOP, 66 ticks over the image's own 3 s bound;
+; design record 0052, section 13, point 3)
+stop_loop:
+        mov [stop_arg], bl
         push es
-        xor ax, ax
-        mov es, ax
-        mov eax, 182
+        push word 0
+        pop es
+        movzx eax, bh
         call ldr_tstart
 .l:     mov eax, RDCU_E_TIMER
-        mov ebx, RDCU_TA_STOP
+        movzx ebx, byte [stop_arg]
         call rdcu_timed
         cmp eax, -1
         je .n
@@ -2701,7 +2708,8 @@ rdcu_win_hook:
 ; The driver's interface on INT 2Fh (rdcumx.inc; design record 0006, section 3): its
 ; multiplex id found before INT 2Fh is hooked, as roadmap question 24 decided. The ids
 ; C0h to FFh are asked in turn for their installation check (AL 00h), with
-; D3h to D5h reserved for compatibility. The first returning AL 00h is taken.
+; D3h to D5h reserved for compatibility. The first returning AL 00h is taken; the ids after
+; it are asked as well, for another copy and for RDCULAP.SYS.
 ; An id that answers with this interface's own words is another copy of this driver:
 ; then none is taken. Logged either way; nothing on the screen.
 rdcu_mx_find:
@@ -2721,24 +2729,36 @@ rdcu_mx_find:
         int 2Fh
         pop bp
         test al, al
-        jz .take
+        jz .free
         cmp al, 0FFh
         jne .next
         cmp bx, RDCU_MX_BX
         jne .next
         cmp cx, RDCU_MX_CX
+        je .own
+%if RDCU_API_V09
+        cmp cx, 'LP'                    ; RDCULAP.SYS (rdcublt.inc)
         jne .next
+        mov byte [cs:lap_seen], 1
+%endif
+        jmp short .next
+.own:   mov byte [cs:mx_id], 0
         mov si, e9_mx2
         jmp .say
+.free:  cmp byte [cs:mx_id], 0          ; the first free one, every id asked
+        jne .next
+        mov ax, bp
+        mov [cs:mx_id], al
 .next:  inc bp
         cmp bp, 100h
         jb .n
+        movzx bp, byte [cs:mx_id]
+        mov si, e9_mx1
+        test bp, bp
+        jnz .say
         mov si, e9_mx3
         call e9_str
         jmp .x
-.take:  mov ax, bp
-        mov [cs:mx_id], al
-        mov si, e9_mx1
 .say:   call e9_str
         mov ax, bp
         call e9_hex2
@@ -2914,6 +2934,9 @@ bi_ss_slot      dw rq_ss               ; offsets in the DOS shell segment
 bi_sp_slot      dw rq_sp
 bi_req_slot     dw reqptr
 bi_scratch_op   db 0
+bi_n08          db 0                    ; INT 13h 08h's count before its clamp (design record 0052, section 4)
+bi_n08ok        db 0                    ; 1: that call made and not failed
+stop_arg        db 0                    ; stop_loop's timer argument
 bd_k            db 0
 edd_buf         times 30 db 0
 
@@ -2929,6 +2952,8 @@ rdcu_biosdisks:
         int 13h
         pop es
         jc .noq
+        mov dh, 1                       ; bi_n08ok after bi_n08
+        mov [bi_n08], dx
         cmp dl, 8
         jbe .n
         mov dl, 8
@@ -3476,6 +3501,8 @@ rdcu_indos_init:
 
 rdcu_fail:
         mov byte [i13done], 0           ; the hold answers again while the controllers are stopped
+        mov bx, 66 << 8 | RDCU_TA_NVSTOP ; the NVMe controllers' ordered stops before the shut down entry
+        call stop_loop
         mov eax, RDCU_E_SHUT
         xor ebx, ebx
         call rdcu_timed

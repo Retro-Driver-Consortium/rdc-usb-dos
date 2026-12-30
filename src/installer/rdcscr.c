@@ -549,6 +549,18 @@ void scr_progress(const char *heading, const char *line, unsigned long from, int
     ops->show(cv);
 }
 
+void scr_wait(const char *heading, const char *s, int left, int total)
+{
+    char num[32];
+
+    frame("");
+    text(3, 3, heading, a_body);
+    para(3, 5, s, 74, 8, a_body);
+    sprintf(num, "%d of %d seconds left ", left, total);
+    text(3, 15, num, a_body);
+    ops->show(cv);
+}
+
 int scr_input(const char *heading, const char *prompt, const char *below, char *buf, int max)
 {
     int n = 0, k;

@@ -65,6 +65,8 @@ int UsbScsiSync(int slot)
     return sl[slot].sync_fails ? USB_ERR_IO : USB_OK;
 }
 
+int UsbScsiRemovalSync(int slot) { return UsbScsiSync(slot); }
+
 int UsbScsiRemove(int slot)
 {
     note('R', slot);
@@ -80,6 +82,14 @@ void rdcu_stor_watch(void)
 }
 
 int rdcu_slot_bios(int slot) { return sl[slot].bios; }
+int rdcu_slot_lost(int slot) { (void)slot; return 0; }
+int rdcu_slot_spent(int slot) { (void)slot; return 0; }
+void blk_lost_heard(void) {}
+void blk_lost_unheard(void) {}
+static unsigned told;           /* the slots whose loss the answer told */
+static int failed_slot;
+void rdcu_slot_failed(int slot) { failed_slot = slot; }
+void rdcu_slot_told(void) { told |= 1u << failed_slot; }
 int rdcu_slot_place(int slot, u32 *port, u32 *route)
 {
     *port = (u32)slot_binding[slot] + 1 - (slot_binding[slot] == 1);     /* both interfaces of D at one place */
@@ -97,6 +107,12 @@ RDCU_STATUS RdcuDevInfo(RDCU_DEV *dev, RDCU_DEV_INFO *di)
 {
     rdcu_memset(di, 0, sizeof(*di));
     di->Port = (RDCU_U8)(dev == DEV_D ? 1 : dev == DEV_E ? 2 : 3);
+    {
+        /* a configuration descriptor: two interfaces, the configuration's value 3, 100 mA */
+        static const RDCU_U8 config[9] = { 9, 2, 9, 0, 2, 3, 0, 0x80, 50 };
+        di->Config = config;
+        di->ConfigLength = sizeof(config);
+    }
     return RDCU_OK;
 }
 ULONG HidFunction(RDCU_DEV *dev) { (void)dev; return 0; }
@@ -238,6 +254,8 @@ int main(void)
     fresh();
     sl[1].sync_fails = 1;
     check(rdcu_api_eject(d) == RDCU_E_IO && !sl[0].ejected && !sl[1].ejected, "a failed flush on the second interface stops none");
+    check(told == 1u << 1, "and that unit's loss is told with it");
+    told = 0;
     fresh();
     sl[3].sync_fails = 1;
     check(rdcu_api_eject(f) == RDCU_E_IO && !sl[2].ejected && !sl[3].ejected, "a failed flush on the second unit stops none");
@@ -253,6 +271,8 @@ int main(void)
     n = rdcu_api_tree(nodes, 8);
     for (i = 0; i < n && !(nodes[i].type == RDCU_UN_DEV && nodes[i].id == d); i++) ;
     check(i < n && nodes[i].luns == 2 && !(nodes[i].portstatus & RDCU_PS_SAFE), "two interfaces: two units, not safe");
+    check(i < n && nodes[i].config == 3 && nodes[i].iface_count == 2 && nodes[i].maxpower == 100,
+          "the tree: the configuration's value, its interfaces and its power");
     sl[0].ejected = 1;
     rdcu_stopped_add(0);
     rdcu_stor_watch();

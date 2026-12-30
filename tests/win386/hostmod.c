@@ -362,6 +362,39 @@ static void pool_runs_model(void)
     CHECK(rdcu_pool_dma_runs(&pool, free_runs, 1, put_run) == 1);
 }
 
+/* A busy dock beside the computer's own controller (record 0034, section
+   4.5): each xHCI's rings are 102 pages. The dock's memory lies in the end of
+   the block alone, and everything below it stays the computer's own. */
+static void pool_dock(void)
+{
+    static unsigned char store[513 * 4096];
+    static RDCU_VXD_POOL dock;
+    RDCU_VPOOL_BLOCK rings = { 102 * 4096UL, 4096, 0 }, page = { 4096, 4096, 0 };
+    u32 linear = ((u32)store + 4095) & ~4095UL, phys, last = 0, end;
+    unsigned got, own_got, total;
+
+    for (total = 256; total <= 512; total += 256) {
+        memset(&dock, 0, sizeof(dock));
+        CHECK(rdcu_pool_adopt(&dock, linear, 0x02000000UL, total * 4096UL));
+        end = 0x02000000UL + (total == 256 ? 256U - 120U : 256U) * 4096UL;
+        /* the dock first: what it takes leaves the block's start free */
+        CHECK(rdcu_pool_dma_for(&dock, &page, &phys, 1) != NULL && phys >= end);
+        CHECK(rdcu_pool_dma_drop(&dock, phys));
+        CHECK(rdcu_pool_dma_for(&dock, &rings, &phys, 0) != NULL);
+        CHECK(rdcu_pool_dma_for(&dock, &rings, &phys, 1) != NULL && phys >= end);
+        for (got = 0; rdcu_pool_dma_for(&dock, &page, &phys, 1) != NULL; ++got) {
+            CHECK(phys >= end);
+            last = phys;
+        }
+        CHECK(got == (total == 256 ? 18U : 154U));
+        for (own_got = 0; rdcu_pool_dma_for(&dock, &page, &phys, 0) != NULL; ++own_got)
+            ;
+        CHECK(own_got == (total == 256 ? 34U : 154U));
+        CHECK(rdcu_pool_dma_drop(&dock, last));
+        CHECK(rdcu_pool_dma_for(&dock, &page, &phys, 1) != NULL && phys == last);
+    }
+}
+
 static void pool_model(void)
 {
     static const RDCU_VPOOL_BLOCK bare_trace[] = {
@@ -444,6 +477,7 @@ static void pool_model(void)
     rdcu_pool_close(&pool);
     CHECK(released == 1 && handles[1] && !handles[0]);
     CHECK(!rdcu_pool_open(&pool, &bare));
+    pool_dock();
 }
 
 int main(void)

@@ -7844,10 +7844,10 @@
         597,
         610
       ],
-      "reason": "WINUSB matches a disk to a BIOS disk by the CRC-32 of its first sector alone, and two sticks with the same first sector both matched one BIOS disk (docs/testing/winusb-1.2-baseline.md, finding 9): the take-over's match of record 0002, section 4.5 (the sector count and four sectors, an ambiguous match refused) is the host's, rdcustor.c",
+      "reason": "WINUSB matches a disk to a BIOS disk by the CRC-32 of its first sector alone, and two sticks with the same first sector both matched one BIOS disk (docs/testing/winusb-1.2-baseline.md, finding 9): the take-over's match of record 0002, section 4.5 (the sector count and four sectors, an ambiguous match refused) is the host's, rdcustor.c; an NVMe disk passed over before it, its priv not the storage glue's and no BIOS number given it (design record 0052, section 13, point 1; question 1320 (a))",
       "sha1": "0df02564b71bd2bd5748cb5647960e7874dacd04",
       "source": "src/core/blk.c",
-      "text": "static void match_bios(struct blkdev *d)\n{\n    rdcu_bios_match(d);\n}"
+      "text": "static void match_bios(struct blkdev *d)\n{\n    /* an NVMe disk is never given a BIOS number, and its priv is not the\n       storage glue's (design record 0052, section 13, point 1; question 1320 (a)) */\n    if (d->kind == DK_NVME) return;\n    rdcu_bios_match(d);\n}"
     },
     {
       "dest": "src/common/rdcublk.c",
@@ -7932,6 +7932,42 @@
       "sha1": "e38d913e9debbcce94b952f11fa91fc50afc60b2",
       "source": "src/core/blk.c",
       "text": "    if (start > u->sectors || cnt > u->sectors - start) {"
+    },
+    {
+      "dest": "src/common/rdcublk.c",
+      "kind": "replace",
+      "lines": [
+        836,
+        836
+      ],
+      "reason": "a disk's write protection as it is now, not only as it was at the mount: an NVMe controller's reset may clear it (design record 0052, section 3)",
+      "sha1": "1df88bf39e1630fb65ee6e3699799fd4ee6bf00e",
+      "source": "src/core/blk.c",
+      "text": "    /* Not WINUSB's: the disk's own state too, which an NVMe controller's reset may clear\n       after the mount (design record 0052, section 3); the write itself refuses the rest */\n    if (wr && (u->state & US_WPROT) && d->wprot) {"
+    },
+    {
+      "dest": "src/common/rdcublk.c",
+      "kind": "replace",
+      "lines": [
+        922,
+        922
+      ],
+      "reason": "the address of a track kept as its track number until its bound is checked (record 0002, section 4.25)",
+      "sha1": "be5eee0c8dbb48f0a93414eca8a0c3a4cfb83ece",
+      "source": "src/core/blk.c",
+      "text": "        u32 track = (u32)cy * heads + head, abs;"
+    },
+    {
+      "dest": "src/common/rdcublk.c",
+      "kind": "replace",
+      "lines": [
+        932,
+        932
+      ],
+      "reason": "WINUSB's CHS address of a track wraps past 32 bits before its check, so that a write can reach a sector it does not name; its write of a track passes the changed unit's guard by, and one before the volume's first sector, read or written, is made at the volume's own (record 0002, section 4.25; design record 0052, section 13)",
+      "sha1": "c691ea46e7dc2971d8eb57b487beda564f45f874",
+      "source": "src/core/blk.c",
+      "text": "        /* Not WINUSB's (design record 0002, section 4.25): a track written to a unit\n           whose disk came and whose BPB DOS has not built since is refused, as dos_rw\n           refuses a write; a CHS address past 32 bits is not found, never wrapped to a\n           sector of the unit, and one before the volume's first sector is not found, read or\n           written. A write to a changed unit is refused each time, never dropped as stale_write does: the caller is a program\n           formatting, not DOS writing its buffers out */\n        if (fn == 0x41 && (u->state & US_CHANGED) && u->type == UT_SLOT) {\n            setst(pkt, ST_ERR | ST_DONE | E_BADCHG);\n            return 0;\n        }\n        if (track > (0xFFFFFFFFUL - sec) / spt || track * spt + sec < hidden) {\n            setst(pkt, ST_ERR | ST_DONE | E_NOTFOUND);\n            return 0;\n        }\n        abs = track * spt + sec - hidden;"
     },
     {
       "dest": "src/common/rdcublk.c",
@@ -8597,6 +8633,30 @@
       "sha1": "e0e3d09b0963315dcbf8c57cc9b694a414020d3f",
       "source": "src/dos/winstor.asm",
       "text": ".eq2:   or [p_opts2], edx"
+    },
+    {
+      "at": [
+        "after",
+        94
+      ],
+      "dest": "src/dos/rdcudos.asm",
+      "kind": "insert",
+      "reason": "/NVME's bit of the second options word (design record 0052, section 11; question 1325 (a))",
+      "sha1": "c28e6eead3a06c667f236b028fdd409ba9275099",
+      "source": "src/dos/winstor.asm",
+      "text": "OPT2_NVME       equ 0010h       ; /NVME: NVMe drives behind a tunnel served (design record 0052, section 11)"
+    },
+    {
+      "at": [
+        "after",
+        4895
+      ],
+      "dest": "src/dos/rdcudos.asm",
+      "kind": "insert",
+      "reason": "/NVME, this repository's own switch, in the second table (design record 0052, section 11; question 1325 (a))",
+      "sha1": "cf44e0db3d54b7ff0130d084a8bf340b12ea8bb2",
+      "source": "src/dos/winstor.asm",
+      "text": "        ini_flag OPT2_NVME, NVME"
     },
     {
       "at": [
@@ -11911,7 +11971,7 @@
       "reason": "T5, what is not USB (D4): WINDISK's disk kinds AHCI, NVMe, IDE, SD and MMC left out, a disk of this driver being a USB disk (design record 0012, section 2.1)",
       "sha1": "094a1d8a0c6bff180869dda754466633d7591f4d",
       "source": "src/tools/winfmt.c",
-      "text": "    /* a disk of this driver is a USB disk (DK_USB, src/common/rdcublk.h): WINUSB's kinds\n       of WINDISK are not USB (D4) */\n    static const char *kind[] = { \"?\", \"?\", \"?\", \"USB\" };"
+      "text": "    /* a disk of this driver is a USB disk or an NVMe one behind a tunnel (DK_USB, DK_NVME,\n       src/common/rdcublk.h): WINUSB's other kinds of WINDISK are not carried (D4) */\n    static const char *kind[] = { \"?\", \"?\", \"NVMe\", \"USB\" };"
     },
     {
       "dest": "src/dostools/rdcufmt.c",

@@ -7,7 +7,7 @@
 ;   AH=EDh  the same flags, by STI and RETF 2: IF comes back set
 ;
 ; Test code, not a driver of this project; written new in rdc-usb-dos.
-; Copyright (c) 2026 Retro Driver Consortium. Original author: Yeo Kheng Meng.
+; Copyright (c) 2026 Retro Driver Consortium.
 ;
 ; Build: nasm -f bin -o IRET13.SYS iret13.asm
 

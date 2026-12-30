@@ -4,7 +4,7 @@
 ; --calls, which decodes the structures on the host.
 ;
 ; Test code, not a driver of this project; written new in rdc-usb-dos.
-; Copyright (c) 2026 Retro Driver Consortium. Original author: Yeo Kheng Meng.
+; Copyright (c) 2026 Retro Driver Consortium.
 ;
 ;   FNCALL fn arg0 arg1 arg2 buflen [nobuf]      every number in hex
 ;     the driver found by the scan of record 0007, section 3.1; the buffer, 32 KB

@@ -3,7 +3,7 @@
 ; (design record 0018, section 8, idea 3).
 ;
 ; Test code, not a driver of this project; written new in rdc-usb-dos.
-; Copyright (c) 2026 Retro Driver Consortium. Original author: Yeo Kheng Meng.
+; Copyright (c) 2026 Retro Driver Consortium.
 ;
 ;   NEST13 dd from to
 ;     copies the file "from" to "to" by INT 21h, 16 KB at a time. Its INT 08h and INT 09h call

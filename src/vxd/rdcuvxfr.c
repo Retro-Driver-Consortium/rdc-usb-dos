@@ -7,6 +7,7 @@
 #include "rdcuvrow.h"
 #include "rdcuvexe.h"
 extern u32 __cdecl rdcu_vmm_free_pages(void);
+#include "rdcuvnvm.h"
 
 #define PAGE_BYTES 4096UL
 #define PAGE_FIXED 0x08UL
@@ -21,6 +22,7 @@ static u32 heap_handle;
 static const volatile RDHO_BLOCK *mapped_offer;
 static u32 mapped_generation;
 static int pool_pinned;
+const struct rdcu_vnvm_part *rdcu_vnvm;
 
 #ifdef RDCU_TEST_TRANSFER
 static u32 contiguous_grant(void)
@@ -115,8 +117,14 @@ static int map_windows(const volatile RDHO_BLOCK *block, u32 dma, u32 bytes, int
 
         if (row.disposition != RDHO_RELEASED && row.disposition != RDHO_CANDIDATE)
             continue;
-        if (!rdcu_row_matches(&row))
+        if (row.reserved[1] & RDCU_ROW_NOMEM)
+            continue;           /* not started: nothing of it is written */
+        /* A row of the hot plug's, or one no longer there, is left out alone. */
+        if (!rdcu_row_matches(&row)) {
+            if (row.reserved[1] || rdcu_row_absent(&row))
+                continue;
             return 0;
+        }
         if (row.type == 0) {
             if (!(row.bar[4] & 1) || (row.bar[4] & ~3UL) > 0xFFE0 || !(row.bar[4] & ~3UL))
                 return 0;
@@ -129,9 +137,36 @@ static int map_windows(const volatile RDHO_BLOCK *block, u32 dma, u32 bytes, int
             return 0;
         length = rdcu_window_length(row.type, window_bytes(row.bdf >> 8, (row.bdf >> 3) & 31,
                                                            row.bdf & 7, row.bar[0], lost));
-        if (*lost || !length || length > 0xFFFFFFFFUL - phys ||
-            (phys < dma + bytes && dma < phys + length) || !rdcv_map_ahead(phys, length))
+        if (*lost && rdcu_row_absent(&row)) {
+            *lost = 0;          /* pulled while sized: nothing of it to put back */
+            continue;
+        }
+        if (*lost && row.reserved[1] && !rdcu_row_present(&row)) {
+            *lost = 0;          /* another function there now: not written to */
+            continue;
+        }
+        if (*lost && row.reserved[1]) {
+            /* a plugged one never costs the rest: its memory access ended, it is left out */
+            u32 bus = row.bdf >> 8, dev = (row.bdf >> 3) & 31, fn = row.bdf & 7;
+            u32 flags = cpu_save_cli(), command = rdcv_pci_read(bus, dev, fn, 4, 2);
+
+            rdcv_pci_write(bus, dev, fn, 4, command & ~7UL, 2);
+            command = rdcv_pci_read(bus, dev, fn, 4, 2);
+            cpu_restore(flags);
+            if (!(command & 6)) {
+                rdcu_offered.pci[i].reserved[1] |= RDCU_ROW_NOMEM;
+                *lost = 0;
+                continue;
+            }
+        }
+        if (*lost)
             return 0;
+        if (!length || length > 0xFFFFFFFFUL - phys ||
+            (phys < dma + bytes && dma < phys + length) || !rdcv_map_ahead(phys, length)) {
+            if (row.reserved[1])
+                continue;
+            return 0;
+        }
     }
     return 1;
 }
@@ -151,6 +186,7 @@ void rdcu_transfer_drop(void)
     /* Only the ordered stop can prove that a pinned lifetime has drained. */
     if (pool_pinned)
         return;
+    rdcu_vnvm = NULL;           /* its state is in the heap */
     mapped_offer = NULL;
     mapped_generation = 0;
     if (heap_handle) {
@@ -175,13 +211,14 @@ void rdcu_transfer_finish(const volatile RDHO_BLOCK *block, u32 generation)
 
 /* An xHCI core keeps its device and transfer state in this memory: with a
    keyboard and a mouse it takes about 415 KB, the others about 10 KB. */
-static u32 heap_pages(const volatile RDHO_BLOCK *block)
+static u32 heap_pages(const volatile RDHO_BLOCK *block, int plugged)
 {
     unsigned i;
     u32 pages = RDHO_HEAP_PAGES;
 
     for (i = 0; i < RDHO_PCI_MAX; ++i)
-        if ((block->eligible & (1U << i)) && rdcu_offered.pci[i].type == 3)
+        if ((block->eligible & (1U << i)) && rdcu_offered.pci[i].type == 3 &&
+            (plugged || !(rdcu_offered.pci[i].reserved[1] & RDHO_ROW_PLUGGED)))
             pages += RDHO_HEAP_XHCI_PAGES;
     return pages;
 }
@@ -198,19 +235,38 @@ static u32 heap_wanted(void)
     return RDHO_HEAP_BIG_PAGES;
 }
 
-/* The working memory in one piece: the size wanted, else the next smaller one. */
+/* The working memory in one piece: the size wanted, else the next smaller one. At each size
+   a dock's xHCI goes before the computer's own controllers get a smaller piece; its rows are
+   then marked, and not started. */
 static u32 heap_take(const volatile RDHO_BLOCK *block, u32 *pages, u32 *linear)
 {
-    u32 extra = heap_pages(block) - RDHO_HEAP_PAGES, size = heap_wanted(), unused = 0, handle;
+    u32 extra = heap_pages(block, 1) - RDHO_HEAP_PAGES, own = heap_pages(block, 0) - RDHO_HEAP_PAGES;
+    u32 size = heap_wanted(), unused = 0, handle;
+    unsigned i;
 
     for (;;) {
         *linear = 0;
         *pages = size + extra;
         handle = vmm_page_alloc(*pages, 0, 0, PAGE_FIXED, &unused, linear);
-        if ((handle && *linear) || size == RDHO_HEAP_PAGES)
+        if (handle && *linear)
             return handle;
         if (handle)
             vmm_page_free(handle);
+        if (own != extra) {
+            *linear = 0;
+            *pages = size + own;
+            handle = vmm_page_alloc(*pages, 0, 0, PAGE_FIXED, &unused, linear);
+            if (handle && *linear) {
+                for (i = 0; i < RDHO_PCI_MAX; ++i)
+                    if (rdcu_offered.pci[i].type == 3 && (rdcu_offered.pci[i].reserved[1] & RDHO_ROW_PLUGGED))
+                        rdcu_offered.pci[i].reserved[1] |= RDCU_ROW_NOMEM;
+                return handle;
+            }
+            if (handle)
+                vmm_page_free(handle);
+        }
+        if (size == RDHO_HEAP_PAGES)
+            return 0;
         size = size > RDHO_HEAP_BIG_PAGES ? RDHO_HEAP_BIG_PAGES : RDHO_HEAP_PAGES;
     }
 }
@@ -250,7 +306,7 @@ int rdcu_transfer_prepare(const volatile RDHO_BLOCK *block)
     u32 contiguous;
 #endif
 
-    if (heap_handle || bytes != RDHO_DMA_BYTES || !phys ||
+    if (heap_handle || (bytes != RDHO_DMA_BYTES && bytes != RDHO_DMA_DOCK_BYTES) || !phys ||
         (phys & (PAGE_BYTES - 1)) ||
         bytes > 0xFFFFFFFFUL - phys)
         return 0;
@@ -285,6 +341,9 @@ int rdcu_transfer_prepare(const volatile RDHO_BLOCK *block)
     /* Where the pool is mapped, so that the reading can ask the PC's page tables. */
     rdcu_hold_figure("RDMAP", dma_lin);
 #endif
+    rdcu_vnvm = rdcu_vnvm_get();
+    rdcu_vnvm->prepare(block);
+    rdcu_run_nvme(rdcu_vnvm->busy());
     mapped_offer = block;
     mapped_generation = block->header.generation;
     return 1;

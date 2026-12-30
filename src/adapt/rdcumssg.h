@@ -1,5 +1,5 @@
 /* Storage glue for this host, from rdc-usb-function-drivers (record 0040).
- * Copyright (c) 2026 Retro Driver Consortium. Original author: Yeo Kheng Meng.
+ * Copyright (c) 2026 Retro Driver Consortium.
  */
 #ifndef RDCUMSSG_H
 #define RDCUMSSG_H
@@ -8,6 +8,19 @@
 #include "rdcumssc.h"
 
 int MscExecuteWrite(SCSI_REQ *req, int *uncertain);
+/* 1: the slot's unit has writes its device has not confirmed. Nothing is sent */
+int RdcuMsSlotUnflushed(int slot);
+
+/* The host's part in choosing UAS (record 0046, sections 9.2 and 9.4).
+   rdcu_uas_hold_bot: nonzero where this device is to stay on Bulk-Only for
+   a reason of the host's; HasBot, that it has a Bulk-Only alternate too.
+   rdcu_uas_bios_may_be: whether a disk of that many
+   512-byte sectors (hi:lo) may be one the BIOS numbers; asked at SuperSpeed
+   before anything of UAS is sent. Work. */
+int rdcu_uas_hold_bot(RDCU_DEV *Dev, int HasBot);
+int rdcu_uas_bios_may_be(ULONG lo, ULONG hi);
+/* The list of drives kept off UAS for the run, emptied (a new run). */
+void MscUasForget(void);
 
 /* The storage glue's contract form (rdcumssg.c), in place of the seam's
    entries that rdcumssc.h declared until the seam's end. MscAttach: one

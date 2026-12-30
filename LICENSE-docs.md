@@ -7,7 +7,7 @@ https://creativecommons.org/licenses/by/4.0/legalcode.
 
 SPDX-License-Identifier: CC-BY-4.0
 
-Copyright (c) 2026 Retro Driver Consortium. Original author: Yeo Kheng Meng.
+Copyright (c) 2026 Retro Driver Consortium.
 
 ## What this covers
 

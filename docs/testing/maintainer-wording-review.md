@@ -38,7 +38,7 @@ The items were found by searching `docs/using`, `src/installer`, the repository'
 | `docs/using/dos-sound.md:3` | the page; the names below | `A draft: its wording is the maintainers' to settle ... and the names below are drafts` | question 834; design record 0035 | open; question 834 under the standing instruction |
 | `docs/using/dos-tool.md:3` | the page; the program's name, switches, messages and exit codes | `A draft: its wording is the maintainers' to settle ... are drafts` | design record 0012, section 4; questions 186 to 194 | open; the names and codes under the standing instruction |
 | `docs/using/dos-usb-boot.md:3` | the page; `RDCUBOOT.BIN`, `RDCUCORE.BIN`, `RDCUBOOT.CFG`, `RDCUMKB.EXE`; the switches | `A draft: its wording is the maintainers' to settle ... are drafts` | design record 0017, question 425 | open |
-| `docs/using/release-notes.md:3` | the release notes' skeleton | `Its wording is a draft until the maintainers approve it` | no question | open |
+| `docs/using/release-notes-0.1.0.0.md:3` | the release notes' skeleton | `Its wording is a draft until the maintainers approve it` | no question | open |
 | `docs/using/sound.md:3` | the page; the names below | `A draft: its wording is the maintainers' to settle ... and the names below are drafts` | question 11; design record 0035 | open |
 | `docs/using/thunderbolt.md:3` | the page | `DRAFT: the wording of this page is a draft for the maintainers.` | no record cited; the page's subject is design record 0034 | open |
 | `docs/using/usb-tree.md:3` | the page; the window's title; the messages; the report's name; the setting's key | `A draft: its wording is the maintainers' to settle ... are drafts` | design record 0024, questions 652 and 653 | open; both questions under the standing instruction |
@@ -50,7 +50,7 @@ The items were found by searching `docs/using`, `src/installer`, the repository'
 | `docs/using/dos-usb-transfers.md:5-6` | driver and tool interface versions in step 1 | Load `RDCUDOS.SYS`, which publishes interface 0.10. `RDCUXFER.EXE` needs interface 0.9 or later in major 0. | design record 0047, section 1 | open |
 | `docs/using/README.md` | the serial port view index entry | `RDCUSERP.EXE` lists the USB serial ports assigned by the DOS driver. Use it to view or change a port's configured rate. | design record 0047, section 5 | open |
 | `docs/using/dos-driver-switches.md` | the serial port view sentence in the `/COM:n` row | `RDCUSERP.EXE` lists the assignments. | design record 0047, section 5 | open |
-| `docs/using/release-notes.md` | the serial tool entry and generic USB transfer description | `RDCUSERP.EXE` lists ports and shows or changes rates. `RDCUXFER.EXE` needs interface 0.9 or later in major 0. The driver publishes interface 0.10. | design records 0045 and 0047 | open |
+| `docs/using/release-notes-0.1.0.0.md` | the serial tool entry and generic USB transfer description | `RDCUSERP.EXE` lists ports and shows or changes rates. `RDCUXFER.EXE` needs interface 0.9 or later in major 0. The driver publishes interface 0.10. | design records 0045 and 0047 | open |
 
 ## The manual's sections
 

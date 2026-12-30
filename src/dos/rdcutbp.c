@@ -30,5 +30,8 @@ const struct rdcu_tbp rdcu_tbp_part = {
     rdcu_tsv_svc_sleep,
     rdcu_tsv_svc_wait_cancelled,
     rdcu_tsv_svc_wait_cancel,
-    rdcu_tsv_svc_wake_work
+    rdcu_tsv_svc_wake_work,
+    rdcu_tb_host_loc,
+    rdcu_tb_up_done,
+    rdcu_hp_nv
 };

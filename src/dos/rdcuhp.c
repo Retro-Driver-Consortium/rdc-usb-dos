@@ -28,7 +28,15 @@ void rdcu_stopped_gone(RDCU_U32 bdf);   /* src/common/rdcustop.c, in rdcustor.c 
 #define CLS_EHCI        0x0C0320UL
 #define CLS_OHCI        0x0C0310UL
 #define CLS_UHCI        0x0C0300UL
+#define CLS_NVME        0x010802UL      /* NVM Express: the NVMe side's (design record 0052, section 4) */
+#define HP_SETTLE_MS    1200UL          /* after a kick, before its look counts as made */
+#define HP_TRY_MS       500             /* rdc-usb-core's time between two tries of an arrival */
+#define HP_LOOK_MS      5000UL          /* the longest a look is waited for */
 #define HP_QUIET_MS     1500UL          /* the boot wait goes on this long after the last kick or event (question 941) */
+#define HP_ANSWER_MS    60000UL         /* a stop the seam has not answered by then is refused */
+
+typedef char hp_why_numbers[RDCU_HPW_UNWRITTEN == RDCU_PCIHP_STOP_UNWRITTEN && RDCU_HPW_IN_USE == RDCU_PCIHP_STOP_IN_USE &&
+                            RDCU_HPW_OTHER == RDCU_PCIHP_STOP_OTHER ? 1 : -1];
 
 /* the handle's state */
 #define S_NONE          0u              /* no port granted: no handle */
@@ -44,7 +52,29 @@ struct told {
        (question 939): its start, its stop (not answered until the seam has
        made it), its removal (the entry kept until the seam has it) */
     RDCU_U32 add_owed, stop_owed, stop_gen, gone_owed;
+    RDCU_U32 nvme;                      /* given to the NVMe side, not the seam (design record 0052) */
+    RDCU_U32 nv_gen;                    /* nvme: the generation it was given with, which the NVMe side knows */
+    /* the button's request: a stop asked and not answered, since when; its
+       controller stopped for a request and not started again; refused here
+       for want of the seam's answer, which names late_gen and may come after
+       a later press */
+    RDCU_U32 asked, asked_ms, out, late, late_gen;
 };
+
+/* the NVMe side (rdcuplt.h): set by rdcunvd.c's rdcu_nv_init; unset, an NVMe
+   function placed is left as any function this host does not start */
+const struct rdcu_nv_side *rdcu_nv_side;
+
+/* the NVMe side, in the base, gives its entries to this part */
+void rdcu_hp_nv(const struct rdcu_nv_side *side)
+{
+    rdcu_nv_side = side;
+}
+
+/* where the events are read: the core's RdcuPciHpEvent; a host test sets
+   its own, which may give events the core's model cannot make (a departure
+   of an older generation, a stop of an NVMe function) before the core's */
+RDCU_BOOL (*rdcu_hp_event_src)(RDCU_PCIHP *hp, RDCU_PCIHP_EVENT *event) = RdcuPciHpEvent;
 
 static struct {
     RDCU_TSV_HOST host;
@@ -59,12 +89,18 @@ static struct {
     unsigned again;                     /* stopped: made anew at the start after it */
     unsigned up_owed;                   /* that start has come */
     unsigned kick_all;                  /* every port looked at, at the next call: after a resume */
+    unsigned rescan;                    /* a kick's look not made yet, those after a resume among them */
+    RDCU_U32 kick_ms;                   /* the last kick's time */
+    RDCU_U32 last_in;                   /* the last one within the time they are waited for */
+    RDCU_U32 look_ms;                   /* the first's of those whose looks are not all made yet */
+    unsigned taken;                     /* the call under way began after the last kick: it takes every one */
     RDCU_U32 nb;
     RDCU_U32 last_ms;                   /* the last kick or event */
     struct told told[HP_TOLD_MAX];
     RDCU_PCIHP_EVENT pend;              /* an event not yet taken: no entry free (question 939) */
     unsigned pend_valid;
     unsigned long calls, parks, events, placed, started, stops, answers, gones, refused, kicks, lost, makes;
+    unsigned long keeps;                /* stops refused */
     unsigned long full;                 /* requests a full queue of the seam's refused, given again */
 } h;
 
@@ -170,7 +206,7 @@ static void make(void)
     unsigned i;
     if (h.state != S_GONE || h.nports == 0) return;
     h.hp = RDCU_NULL;
-    h.down = h.kick_all = 0;
+    h.down = h.kick_all = h.rescan = h.taken = 0;
     h.nb = 0;
     for (i = 0; i < HP_TOLD_MAX; i++) h.told[i].used = 0;
     h.makes++;
@@ -234,11 +270,22 @@ static void make(void)
 
 /* ---- the connection managers' actions (record 0034, section 4.2; question 938) ---- */
 
+/* the wait for the looks asked ended by its time: over */
+static void looks_over(RDCU_U32 now)
+{
+    if (h.rescan && now - h.look_ms >= HP_LOOK_MS && now - h.last_in >= HP_SETTLE_MS) h.rescan = 0;
+}
+
 static void kick(RDCU_U32 loc)
 {
     if (RdcuPciHpKick(h.hp, loc) == RDCU_OK) {
         h.kicks++;
-        h.last_ms = (RDCU_U32)rdcu_plt_ms();
+        h.last_ms = h.kick_ms = (RDCU_U32)rdcu_plt_ms();
+        looks_over(h.kick_ms);          /* asked or not since: this one's wait is its own */
+        if (!h.rescan) h.look_ms = h.kick_ms;
+        if (h.kick_ms - h.look_ms < HP_LOOK_MS) h.last_in = h.kick_ms;
+        h.rescan = 1;
+        h.taken = 0;
     }
 }
 
@@ -254,6 +301,25 @@ void rdcu_hp_act(unsigned host, unsigned long kind, unsigned long flags, unsigne
     struct ln l;
     (void)flags;
     (void)port;
+    /* the port the action names is a tunnel's path: the NVMe side's
+       evidence that a function behind it is behind a tunnel (design record
+       0052, section 4; question 1318) */
+    if (rdcu_nv_side != 0) {
+        /* a tunnel gone down: its path no longer a tunnel's; every one where
+           the action does not say which, or where actions were lost (RESYNC) */
+        if (kind == RDCU_TBT_ACT_DOWN || kind == RDCU_TBT_ACT_RESYNC) {
+            if (rdcu_nv_side->unnamed != 0)
+                rdcu_nv_side->unnamed(host, kind == RDCU_TBT_ACT_DOWN && map_valid ? map_rid & 0xFFFFUL : 0xFFFFFFFFUL);
+        } else if (kind == RDCU_TBT_ACT_UP && map_valid && rdcu_nv_side->named != 0) {
+            rdcu_nv_side->named(host, map_rid & 0xFFFFUL);
+            /* an NVMe function behind it placed before this, and left as one of
+               no tunnel: the core tells a placement once, so it is given again */
+            for (i = 0; i < HP_TOLD_MAX; i++)
+                if (h.told[i].used && h.told[i].nvme && !h.told[i].start &&
+                    h.told[i].port == (RDCU_U32)(map_rid & 0xFFFFUL))
+                    h.told[i].add_owed = 1;
+        }
+    }
     if (h.state != S_LIVE || h.hp == RDCU_NULL) {
         lstart(&l, "an action not given (no hot plug running): kind ");
         lu(&l, kind);
@@ -318,6 +384,31 @@ static void ev_line(const char *what, const RDCU_PCIHP_EVENT *e)
     say(&l);
 }
 
+/* ---- the button's answers (design record 0059) ---- */
+
+static void refuse(RDCU_U32 loc, RDCU_U32 gen, unsigned long why, const char *what)
+{
+    struct ln l;
+    RDCU_STATUS s = RdcuPciHpStopRefused(h.hp, loc, gen, (RDCU_U32)why);
+    if (s == RDCU_OK) h.keeps++;
+    lstart(&l, what);
+    ls(&l, " ");
+    lloc(&l, loc);
+    ls(&l, why == RDCU_HPW_UNWRITTEN ? ": data not written to a disk" :
+           why == RDCU_HPW_IN_USE ? ": a disk in use" : ": not stopped");
+    if (s != RDCU_OK) ls(&l, " (not taken)");
+    say(&l);
+}
+
+/* a function whose controller was stopped for a request that was refused: to
+   be given to the seam to start again (owed()) */
+static void restart(struct told *t)
+{
+    t->out = 0;
+    t->start = 0;
+    t->add_owed = 1;
+}
+
 static int event(const RDCU_PCIHP_EVENT *e)
 {
     struct told *t;
@@ -348,7 +439,18 @@ static int event(const RDCU_PCIHP_EVENT *e)
         t->port = e->Port;
         t->id = e->Id;
         t->cls = e->Class;
-        t->start = t->add_owed = t->stop_owed = t->gone_owed = 0;
+        t->start = t->add_owed = t->stop_owed = t->gone_owed = t->nvme = 0;
+        t->asked = t->out = t->late = 0;
+        if (!e->Start && e->Class == CLS_NVME && rdcu_nv_side != 0) {
+            /* design record 0052, section 4 (questions 1116 (b) and 1318 (a)):
+               an NVMe function behind a granted port, for the NVMe side with
+               its generation, by owed() as a start */
+            t->nvme = 1;
+            t->nv_gen = e->Generation;
+            t->add_owed = 1;
+            ev_line("placed, an NVMe controller: to be given to the NVMe side", e);
+            return 1;
+        }
         if (!e->Start) {
             /* a UHCI (no I/O window is opened) or no USB host controller: logged, left */
             ev_line("placed, not a controller this host starts: left", e);
@@ -363,32 +465,72 @@ static int event(const RDCU_PCIHP_EVENT *e)
         h.stops++;
         t = told_find(e->Location);
         ev_line("its stop asked (the attention button)", e);
-        if (t != 0 && t->start && h.state == S_LIVE) {
-            /* given to the seam by owed(); never answered before the seam has
-               stopped it */
-            t->stop_owed = 1;
-            t->stop_gen = e->Generation;
+        if (t != 0 && t->nvme && t->gen != e->Generation) {
+            /* another generation's: the newer placement at the same place is
+               not stopped by it (design record 0052, section 10) */
+            say1("its stop of another generation than told: the newer one kept", e->Generation);
+            if (RdcuPciHpStopped(h.hp, e->Location, e->Generation) == RDCU_OK) h.answers++;
             return 1;
         }
-        if (t != 0) t->add_owed = 0;    /* a start not given yet: never made */
-        /* nothing of it started here, or the seam takes out everything (a stop of
-           the handle): stopped already */
+        if (t != 0) {
+            t->asked = 1;
+            t->asked_ms = (RDCU_U32)rdcu_plt_ms();
+        }
+        if (t != 0 && t->start) {
+            if (h.state == S_LIVE) {
+                /* given to the seam by owed(); answered when the seam has */
+                t->stop_owed = 1;
+                t->stop_gen = e->Generation;
+            } else {
+                /* the handle stops: nothing more is flushed for it */
+                t->asked = 0;
+                refuse(e->Location, e->Generation, RDCU_HPW_OTHER, "stop refused while the controllers stop:");
+            }
+            return 1;
+        }
+        /* nothing of it started here: stopped already */
+        if (t != 0) {
+            t->add_owed = 0;            /* a start not given yet: never made */
+            t->asked = 0;
+            t->out = 1;
+        }
         if (RdcuPciHpStopped(h.hp, e->Location, e->Generation) == RDCU_OK) h.answers++;
+        return 1;
+    case RDCU_PCIHP_EV_KEPT:
+        t = told_find(e->Location);
+        ev_line("the slot stays on", e);
+        if (t != 0) {
+            rdcu_hp_regen(t->loc, t->gen, e->Generation);
+            t->gen = e->Generation;
+            t->asked = t->stop_owed = 0;
+            if (t->out && e->Start && h.state == S_LIVE) restart(t);
+        }
         return 1;
     case RDCU_PCIHP_EV_GONE:
         h.gones++;
-        /* in any state of the handle, and whether or not the seam still holds
-           the controller (the button's stop took it out already): what was on
-           the function left with it (record 0010, section 24.4) */
-        rdcu_stopped_gone((RDCU_U32)e->Location & 0xFFFFUL);
         t = told_find(e->Location);
         ev_line("gone", e);
+        if (t != 0 && t->gen != e->Generation) {
+            /* another generation's: a newer placement at the same place is
+               not taken out by it (design record 0052, section 10) */
+            say1("its departure of another generation than told: the newer one kept", e->Generation);
+            return 1;
+        }
+        /* in any state of the handle, and whether or not the seam still holds
+           the controller (the button's stop took it out already): what was on
+           the function left with it (record 0010, section 24.4). Asked after
+           the generation: a late departure drops nothing of a newer one. */
+        rdcu_stopped_gone((RDCU_U32)e->Location & 0xFFFFUL);
         if (t != 0) {
-            t->add_owed = t->stop_owed = 0;
+            t->add_owed = t->stop_owed = t->asked = 0;
             if (t->start && h.state == S_LIVE) {
                 t->gone_owed = 1;       /* the entry kept until the seam has it (owed()) */
                 return 1;
             }
+            /* given to the NVMe side (t->start is this host's own: given, not
+               the core's Start): its departure told it in any state, its disks
+               taken away (design record 0052, section 11) */
+            if (t->start && t->nvme) (void)rdcu_nv_side->gone(t->loc, t->nv_gen);
             t->used = 0;
         }
         return 1;
@@ -419,7 +561,7 @@ static int events(void)
         if (!event(&h.pend)) return 0;
         h.pend_valid = 0;
     }
-    while (RdcuPciHpEvent(h.hp, &h.pend)) {
+    while (rdcu_hp_event_src(h.hp, &h.pend)) {
         if (!event(&h.pend)) {
             h.pend_valid = 1;
             return 0;
@@ -454,16 +596,60 @@ static int ehci_owed_at(RDCU_U32 dev)
    first). What a full queue refuses is given again at the next turn. The
    starts only once every event of the last call is read (adds), so that an
    EHCI's placement still unread holds its companion. */
+/* a function behind port the seam starts, or is to start */
+static int started_at(RDCU_U32 port)
+{
+    unsigned i;
+    for (i = 0; i < HP_TOLD_MAX; i++)
+        if (h.told[i].used && !h.told[i].nvme && h.told[i].port == port && !h.told[i].gone_owed &&
+            (h.told[i].start || h.told[i].add_owed))
+            return 1;
+    return 0;
+}
+
 static void owed(int adds)
 {
     unsigned i, pass;
     struct told *t;
+    struct ln l;
     if (h.state != S_LIVE) return;
     for (pass = 0; pass < (adds ? 4u : 2u); pass++)
         for (i = 0; i < HP_TOLD_MAX; i++) {
             t = &h.told[i];
             if (!t->used) continue;
-            if (pass == 0 && t->gone_owed) {
+            if (pass == 0 && t->gone_owed && t->nvme) {
+                if (rdcu_nv_side->gone(t->loc, t->nv_gen)) t->used = 0;
+                else h.full++;
+            } else if (pass == 1 && t->stop_owed && t->nvme) {
+                /* answered only with its outcome, by answers() */
+                if (rdcu_nv_side->stop(t->loc, t->nv_gen)) t->stop_owed = 0;
+                else h.full++;
+            } else if (pass == 3 && t->add_owed && t->nvme && !gone_owed_at(t->loc) && started_at(t->port)) {
+                /* an NVMe function beside a USB controller of its slot is
+                   not served (design record 0052, section 4): left as a
+                   directly attached one is */
+                t->add_owed = 0;
+                lstart(&l, "NVMe ");
+                lloc(&l, t->loc);
+                ls(&l, ": left, its slot holds a USB controller too");
+                say(&l);
+            } else if (pass == 3 && t->add_owed && t->nvme && !gone_owed_at(t->loc)) {
+                int k = rdcu_nv_side->placed(t->loc, t->nv_gen, t->port, t->id);
+                if (k != 0) {
+                    t->add_owed = 0;
+                    if (k == 1) {       /* 2: left by the NVMe side, nothing of it to stop */
+                        /* served: the button asks its stop too, and the slot keeps
+                           its power until that is answered (design record 0059) */
+                        (void)RdcuPciHpClaim(h.hp, t->loc, t->gen);
+                        t->start = 1;
+                        h.started++;
+                    }
+                } else {
+                    h.full++;
+                }
+            } else if (t->nvme) {
+                continue;
+            } else if (pass == 0 && t->gone_owed) {
                 if (rdcu_hp_gone(t->loc, t->gen)) t->used = 0;
                 else h.full++;
             } else if (pass == 1 && t->stop_owed) {
@@ -482,13 +668,45 @@ static void owed(int adds)
         }
 }
 
-/* the seam's answers to the stops it was given (rdcutbt.h, RdcuPciHpStopped) */
+/* the seam's answers to the stops it was given (rdcutbt.h, RdcuPciHpStopped
+   and RdcuPciHpStopRefused) */
 static void answers(void)
 {
-    unsigned long loc, gen;
-    while (rdcu_hp_answer(&loc, &gen)) {
-        RDCU_STATUS s = RdcuPciHpStopped(h.hp, (RDCU_U32)loc, (RDCU_U32)gen);
+    unsigned long loc, gen, why;
+    while (rdcu_hp_answer(&loc, &gen, &why)) {
+        struct told *t = told_find((RDCU_U32)loc);
+        RDCU_STATUS s;
         struct ln l;
+        if (t != 0 && t->late && t->late_gen == (RDCU_U32)gen) {
+            /* refused here already: a controller stopped after that is
+               started again, its slot staying on; with a later press's stop
+               open, at its KEPT if that one is refused too */
+            t->late = 0;
+            if (why == 0) {
+                t->out = 1;
+                if (!t->asked) restart(t);
+            }
+            continue;
+        }
+        if (t != 0 && t->gen != (RDCU_U32)gen) {
+            /* a request the core has ended meanwhile: a controller stopped
+               for it is started again */
+            if (why == 0 && !t->asked) {
+                restart(t);
+                continue;
+            }
+            t = 0;
+        }
+        if (why != 0) {
+            if (t != 0) t->asked = 0;
+            refuse((RDCU_U32)loc, (RDCU_U32)gen, why, "stop refused:");
+            continue;
+        }
+        if (t != 0) {
+            t->asked = 0;
+            t->out = 1;
+        }
+        s = RdcuPciHpStopped(h.hp, (RDCU_U32)loc, (RDCU_U32)gen);
         h.answers++;
         lstart(&l, "stopped: ");
         lloc(&l, loc);
@@ -499,6 +717,70 @@ static void answers(void)
             lx(&l, (unsigned long)s, 8);
         }
         say(&l);
+    }
+    /* the NVMe side's: a clean stop is answered; any other is refused, so that
+       the slot is never powered off under a controller that may still write
+       (design record 0052, section 11) */
+    while (rdcu_nv_side != 0) {
+        struct told *t;
+        RDCU_STATUS s;
+        struct ln l;
+        int clean = 0;
+        if (!rdcu_nv_side->answer(&loc, &gen, &clean)) break;
+        lstart(&l, "NVMe ");
+        lloc(&l, loc);
+        ls(&l, ", generation ");
+        lu(&l, gen);
+        t = told_find((RDCU_U32)loc);
+        if (t == 0 || !t->nvme || t->nv_gen != (RDCU_U32)gen) {
+            /* told gone since: nothing of the core's to answer */
+            ls(&l, ": stopped, no answer owed");
+            say(&l);
+            continue;
+        }
+        if (t->late) {
+            t->late = 0;                /* refused here already */
+            continue;
+        }
+        if (!t->asked) continue;
+        t->asked = 0;
+        if (clean != 1) {
+            say(&l);
+            refuse(t->loc, t->stop_gen, clean < 0 ? RDCU_HPW_UNWRITTEN : RDCU_HPW_OTHER, "stop refused:");
+            continue;
+        }
+        t->out = 1;
+        s = RdcuPciHpStopped(h.hp, t->loc, t->stop_gen);
+        h.answers++;
+        ls(&l, ": stopped");
+        if (s != RDCU_OK) {
+            ls(&l, ": the answer not taken ");
+            lx(&l, (unsigned long)s, 8);
+        }
+        say(&l);
+    }
+}
+
+/* a stop the seam has not answered in HP_ANSWER_MS (its queue full all that
+   time, its worker held, a removal that does not end): refused, so that the
+   slot stays on and the button works */
+static void overdue(void)
+{
+    unsigned i;
+    RDCU_U32 now = (RDCU_U32)rdcu_plt_ms();
+    for (i = 0; i < HP_TOLD_MAX; i++) {
+        struct told *t = &h.told[i];
+        if (!t->used || t->gone_owed || !t->asked || now - t->asked_ms < HP_ANSWER_MS) continue;
+        t->asked = 0;
+        if (!t->stop_owed && (t->nvme || !rdcu_hp_unstop(t->loc, t->stop_gen))) {
+            /* the worker has begun it: an answer to come */
+            if (!t->late) {             /* one already owed an answer: the earlier */
+                t->late = 1;
+                t->late_gen = t->stop_gen;
+            }
+        }
+        t->stop_owed = 0;
+        refuse(t->loc, t->stop_gen, RDCU_HPW_OTHER, "stop refused, not made in time:");
     }
 }
 
@@ -535,7 +817,7 @@ static void drain_all(void)
 {
     if (h.pend_valid) (void)event(&h.pend);
     h.pend_valid = 0;
-    while (RdcuPciHpEvent(h.hp, &h.pend)) (void)event(&h.pend);
+    while (rdcu_hp_event_src(h.hp, &h.pend)) (void)event(&h.pend);
 }
 
 static void teardown(void)
@@ -552,14 +834,47 @@ static void teardown(void)
     say1("handle destroyed, the slots left powered", 0xFFFFFFFFUL);
 }
 
+/* A press latched while the handle was stopped (Windows ran; design record
+   0059) is forgotten: carried out now, it would switch off a slot long after.
+   Attention Button Pressed alone is cleared, in each port's Slot Status (its
+   PCI Express capability, at 1Ah): a card taken out meanwhile is seen by
+   Presence Detect all the same. */
+static void forget_press(void)
+{
+    unsigned i, n;
+    for (i = 0; i < h.nports; i++) {
+        unsigned long p = h.ports[i], cap;
+        if (!(rdcu_plt_cfg_read(p, 0x06UL, 2UL) & 0x10UL)) continue;
+        cap = rdcu_plt_cfg_read(p, 0x34UL, 1UL) & 0xFCUL;
+        for (n = 0; cap >= 0x40UL && n < 48; n++) {
+            if (rdcu_plt_cfg_read(p, cap, 1UL) == 0x10UL) {
+                if (cap + 0x1AUL < 0x100UL && (rdcu_plt_cfg_read(p, cap + 0x1AUL, 2UL) & 1UL)) {
+                    rdcu_plt_cfg_write(p, cap + 0x1AUL, 2UL, 1UL);
+                    say1("a press made while the hot plug was stopped: forgotten", (unsigned long)p);
+                }
+                break;
+            }
+            cap = rdcu_plt_cfg_read(p, cap + 1UL, 1UL) & 0xFCUL;
+        }
+    }
+}
+
+/* At a start asked, before any pass of the worker: at Windows' end the handle
+   is there already, made at its start, so that the press is still unread. */
+void rdcu_hp_forget(void)
+{
+    forget_press();
+}
+
 void rdcu_hp_turn(void)
 {
     int parked;
     RDCU_U32 now;
     unsigned i;
-    unsigned long loc, gen;
+    unsigned long loc, gen, why, ev;
     if (h.state == S_GONE && h.again && h.up_owed && !h.down) {
         h.again = h.up_owed = 0;
+        forget_press();
         make();
         h.kick_all = h.state == S_LIVE;
     }
@@ -574,11 +889,19 @@ void rdcu_hp_turn(void)
             if (call()) drain_all();
             return;
         }
-        if (!rdcu_hp_dropped()) return;
+        if (!rdcu_hp_dropped() || (rdcu_nv_side != 0 && !rdcu_nv_side->dropped())) return;
         drain_all();                    /* the last call's events first: read until none */
+        /* a request still open: refused, the slot stays on for what takes
+           the controllers next */
+        for (i = 0; i < HP_TOLD_MAX; i++)
+            if (h.told[i].used && h.told[i].asked) {
+                h.told[i].asked = 0;
+                refuse(h.told[i].loc, h.told[i].stop_gen, RDCU_HPW_OTHER, "stop refused while the controllers stop:");
+                kick(h.told[i].port);   /* the port looked at in the call below: its indicator on again */
+            }
         if (!call()) return;
         drain_all();
-        while (rdcu_hp_answer(&loc, &gen)) {
+        while (rdcu_hp_answer(&loc, &gen, &why)) {
         }
         teardown();
         return;
@@ -592,11 +915,13 @@ void rdcu_hp_turn(void)
     }
     owed(!h.pend_valid);
     answers();
+    overdue();
     /* an event kept for want of an entry: taken first, no call before */
     if (h.pend_valid && !events()) return;
     owed(1);
     if (h.kick_all) {
         h.kick_all = 0;
+        h.rescan = 0;                   /* their time counted afresh, even where a wait before is not over */
         for (i = 0; i < h.nports; i++) kick(h.ports[i]);
     }
     now = (RDCU_U32)rdcu_plt_ms();
@@ -605,8 +930,21 @@ void rdcu_hp_turn(void)
     } else if (!h.host.Wake && (RDCU_I32)(now - h.nb) < 0) {
         return;
     }
+    if (!parked) h.taken = 1;
     if (!call()) return;
+    ev = h.events;
     if (events()) owed(1);
+    /* the core looks at no further port while an event of a look before is
+       unread: every kick's look is made only by a call begun after it that
+       returned with none. The core gives no sign of a link it still lets
+       settle but the time it asks to be called next: a second and a fifth
+       since the kick (its longest settling, 1,100 ms), with no call due within
+       half a second, that included (its tries), or five seconds in all, whatever goes
+       on at another port (rdcu_hp_rescanning) */
+    now = (RDCU_U32)rdcu_plt_ms();
+    if (h.taken && h.events == ev && !h.pend_valid && now - h.kick_ms >= HP_SETTLE_MS &&
+        (RDCU_I32)(h.nb - now) > HP_TRY_MS)
+        h.rescan = 0;
 }
 
 /* ---- the stops and the start after (record 0034, section 4.4; question 942) ---- */
@@ -623,6 +961,12 @@ void rdcu_hp_down(int how)
             h.down = 1;
             for (i = 0; i < HP_TOLD_MAX; i++) h.told[i].add_owed = h.told[i].stop_owed = h.told[i].gone_owed = 0;
             rdcu_hp_drop();
+            if (rdcu_nv_side != 0) rdcu_nv_side->drop();
+            /* the grant given up: no tunnel's path named before now kept for
+               the next. At the stop's asking, before the managers' own stops:
+               those made anew after them may name theirs before this handle is
+               destroyed. */
+            if (rdcu_nv_side != 0 && rdcu_nv_side->unnamed != 0) rdcu_nv_side->unnamed(0xFFFFFFFFU, 0xFFFFFFFFUL);
             say1("stopped: the controllers it started to be removed, then the handle destroyed", 0xFFFFFFFFUL);
         }
         return;
@@ -681,6 +1025,16 @@ int rdcu_hp_settling(void)
     if (h.state != S_LIVE) return 0;
     if (rdcu_ctx_parked(h.ctx)) return 1;
     return (RDCU_U32)rdcu_plt_ms() - h.last_ms < HP_QUIET_MS;
+}
+
+/* the looks at the ports after a resume, and those the managers' actions
+   since then ask, not all made yet */
+int rdcu_hp_rescanning(void)
+{
+    if (h.state != S_LIVE) return 0;
+    if (h.kick_all) return 1;
+    looks_over((RDCU_U32)rdcu_plt_ms());
+    return h.rescan != 0;
 }
 
 int rdcu_hp_shutdown(void)

@@ -149,7 +149,7 @@ def self_test(header, include, record):
     bump_h = header.replace("#define RDHO_VERSION %d" % version,
                             "#define RDHO_VERSION %d" % (version + 1))
     bump_n = re.sub(r"(RDHO_VERSION\s+equ\s+)\d+", lambda m: m[1] + str(version + 1), include)
-    moved_h = swap_cd_keys(header, r"(present, reserved\[3\];\s*RDCU_U32 )(key)(, )(key2)")
+    moved_h = swap_cd_keys(header, r"(present, transport, reserved\[2\];\s*RDCU_U32 )(key)(, )(key2)")
     moved_n = swap_cd_keys(include, r"(struc RDHO_CD\s.*?\.)(key)(\s+resd 1\s+\.)(key2)")
     cases = (("a field moved in one file", moved_h, include, "differs between"),
              ("a field moved in both", moved_h, moved_n, "structure changed"),

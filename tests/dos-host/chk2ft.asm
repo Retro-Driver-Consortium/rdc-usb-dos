@@ -4,7 +4,7 @@
 ; 372 and 373). Run in a guest by tests/dos-host/toolmore.py, --mode chk2ft.
 ;
 ; Test code, not a driver of this project; written new in rdc-usb-dos.
-; Copyright (c) 2026 Retro Driver Consortium. Original author: Yeo Kheng Meng.
+; Copyright (c) 2026 Retro Driver Consortium.
 ;
 ; INT 2Fh's vector is written by each case and put back after it, interrupts off from
 ; before the case until then, but for the cases that need them on, whose vector is one that

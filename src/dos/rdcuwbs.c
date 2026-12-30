@@ -6,7 +6,7 @@
 
    Written new in rdc-usb-dos; not from WINUSB. Compiled as part of rdcustor.c,
    which includes it after rdcubm.c: it reads struct sdisk and sd[], bd[] and
-   its states, cb, bounce, blk_read_abs, blk_unregister, crc32 and kprintf, and
+   its states, cb, bounce, blk_read_abs, blk_unregister, slot_owed, crc32 and kprintf, and
    sets rdcubm.c's two hooks, wb_refind and wb_units_off. Work context where it
    reads a disk: the reads park. */
 
@@ -99,7 +99,8 @@ int rdcu_wb_disk_crc(u32 k, u32 n, u32 *out)
 /* Record 0051, section 5.1: the DOS units given no disk, every registered disk that
    serves no BIOS disk taken out, and none registered until rdcu_wb_units_on, so
    that the shell's cds_sync finds every letter of this driver's invalid before
-   Windows reads them */
+   Windows reads them. What the storage core knows was lost of each goes into the marks
+   first (record 0002, section 4.55): the slot may hold another disk when it is next asked */
 void rdcu_wb_units_off(void)
 {
     u32 i;
@@ -109,6 +110,7 @@ void rdcu_wb_units_off(void)
         struct sdisk *s = &sd[i];
         if (!s->reg || s->bios >= 0) continue;
         kprintf("slot %lu: its disk given up while the boot group is offered to Windows\n", i);
+        slot_owed((int)i, 1);
         blk_unregister(&s->b);
         s->reg = 0;
         st.unregistered++;

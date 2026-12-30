@@ -1,0 +1,1694 @@
+{
+  "about": "The source-range map of the DOS driver's NVMe command core (design record 0052, sections 7 and 12; task 10.10; question 1327 (a)): every line of rdc-nvmewin's src/nvme.h, src/nvmewin.h, src/nvmecmd.c and src/nvmecpl.c at the commit, placed once, in src/nvme/rdcunvme.h, src/nvme/rdcunvh.h or src/nvme/rdcunvc.c, or left out with its class and place; each range pinned by the SHA-1 of its lines' LF text, each source file by the SHA-256 it has as checked out (source_sha256_crlf: rdc-nvmewin's .gitattributes gives every text file CRLF; record 0052, section 12 names the same hashes); the edits a destination makes beyond its ranges, each pinned and with its reason, the lines written new among them. Line numbers are rdc-nvmewin's at the commit. Classes: A adapted into its destination; nvmewin rdc-nvmewin's own, not taken; written new: too coupled to take, written new from the NVMe base specification where the place says (question 1327 (a), its rule for such a function). A destination's ranges are in the order the destination holds them. Checked by dosranges.py --map scripts/arrival/nvme-ranges.json check, against the sibling checkout ../rdc-nvmewin, by C tokens. Its licence basis: docs/legal-provenance.md, Exceptions (D4 as amended).",
+  "source_commit": "0c68a6f3e21693f3febd2d0c21322ffcc4563567",
+  "source_project": "rdc-nvmewin (the RDC NVMe driver for Windows), version 3.6, the sibling repository",
+  "source_repo": "../rdc-nvmewin",
+  "source_sha256_crlf": {
+    "src/nvme.h": "8b0796638094021147bdbbba401845e9b824c60adc6b4807d2bc080d70ebd515",
+    "src/nvmewin.h": "b92febe8a83a9146b4c4adec81ccfa256a5f5578b381b76d6f1b7e030011488e",
+    "src/nvmecmd.c": "78420bc647ba3a58847420b4714afb3bcdb3de3a677d16f5414ed157085a8ffb",
+    "src/nvmecpl.c": "b1903a5f75e9ade994aecb76d7a96141104df05732acf0b2e46e831f7f9696d9"
+  },
+  "source_nonascii": "?",
+  "sources": [
+    "src/nvme.h",
+    "src/nvmewin.h",
+    "src/nvmecmd.c",
+    "src/nvmecpl.c"
+  ],
+  "destinations": [
+    "src/nvme/rdcunvme.h",
+    "src/nvme/rdcunvh.h",
+    "src/nvme/rdcunvc.c"
+  ],
+  "ranges": [
+    {
+      "source": "src/nvme.h",
+      "lines": [
+        1,
+        330
+      ],
+      "sha1": "07520c63e85ad41b5b281ee4ca0d4ee588c7237c",
+      "what": "the include guard and the file's head lines; the register offsets and CAP's MQES and TO; CC, CSTS, the opcodes, the Identify CNS values and the feature identifiers; the event and option bits, the log identifiers and the generic status codes; the NVM status codes, queue flags, the command and completion entries, the power state descriptor and Identify Controller to MDTS; Identify Controller from OACS to VWC; the rest of Identify Controller, the LBA format and FLBAS's index and extended bits; Identify Namespace to MC; the rest of Identify Namespace and the source's layout checks; the include guard's end",
+      "class": "A",
+      "dest": "src/nvme/rdcunvme.h",
+      "place": null
+    },
+    {
+      "source": "src/nvmewin.h",
+      "lines": [
+        1,
+        4
+      ],
+      "sha1": "3e8c2f6c4a380da34c9f4430000a40bbb36d1961",
+      "what": "the file's head lines",
+      "class": "A",
+      "dest": "src/nvme/rdcunvh.h",
+      "place": null
+    },
+    {
+      "source": "src/nvmewin.h",
+      "lines": [
+        48,
+        50
+      ],
+      "sha1": "40a7dace1b28d3009b69c8290b11c6e1f45c57a2",
+      "what": "the page size",
+      "class": "A",
+      "dest": "src/nvme/rdcunvh.h",
+      "place": null
+    },
+    {
+      "source": "src/nvmewin.h",
+      "lines": [
+        76,
+        82
+      ],
+      "sha1": "b61dc1a5d829d91af968d6a098b03a7336187fb6",
+      "what": "the PCI command register's bits (the host's, record 0052, section 9)",
+      "class": "A",
+      "dest": "src/nvme/rdcunvh.h",
+      "place": null
+    },
+    {
+      "source": "src/nvmewin.h",
+      "lines": [
+        84,
+        88
+      ],
+      "sha1": "179bc1fffc701c20062bbe371769818706d4b8e2",
+      "what": "the doorbell base",
+      "class": "A",
+      "dest": "src/nvme/rdcunvh.h",
+      "place": null
+    },
+    {
+      "source": "src/nvmewin.h",
+      "lines": [
+        150,
+        153
+      ],
+      "sha1": "f05cff58cab21b8a5bc1eb8447ca14c8001615b7",
+      "what": "the admin commands' timeout (record 0052, section 10: 5,000 ms)",
+      "class": "A",
+      "dest": "src/nvme/rdcunvh.h",
+      "place": null
+    },
+    {
+      "source": "src/nvmewin.h",
+      "lines": [
+        190,
+        209
+      ],
+      "sha1": "64fdfa9f410624aa97e1c198ac445d9c1a779a75",
+      "what": "the queue state",
+      "class": "A",
+      "dest": "src/nvme/rdcunvh.h",
+      "place": null
+    },
+    {
+      "source": "src/nvmewin.h",
+      "lines": [
+        380,
+        380
+      ],
+      "sha1": "8b1b6b53fad06f9bc85a28e1609a4039097853b1",
+      "what": "the register window's length",
+      "class": "A",
+      "dest": "src/nvme/rdcunvh.h",
+      "place": null
+    },
+    {
+      "source": "src/nvmewin.h",
+      "lines": [
+        383,
+        384
+      ],
+      "sha1": "39a41b889249789e6744fae59557e788d14f46f8",
+      "what": "CAP and VS",
+      "class": "A",
+      "dest": "src/nvme/rdcunvh.h",
+      "place": null
+    },
+    {
+      "source": "src/nvmewin.h",
+      "lines": [
+        386,
+        387
+      ],
+      "sha1": "8ff85a96e77c363d1757b0646c15fc869dec0335",
+      "what": "the doorbell stride and CAP.MQES",
+      "class": "A",
+      "dest": "src/nvme/rdcunvh.h",
+      "place": null
+    },
+    {
+      "source": "src/nvmewin.h",
+      "lines": [
+        391,
+        391
+      ],
+      "sha1": "b9e6501648bc8a12773ab16eef23ef91a258baa9",
+      "what": "the admin queue",
+      "class": "A",
+      "dest": "src/nvme/rdcunvh.h",
+      "place": null
+    },
+    {
+      "source": "src/nvmewin.h",
+      "lines": [
+        394,
+        394
+      ],
+      "sha1": "780dd5820105f9893333b25d35b3d6303025bb99",
+      "what": "the I/O queue",
+      "class": "A",
+      "dest": "src/nvme/rdcunvh.h",
+      "place": null
+    },
+    {
+      "source": "src/nvmecmd.c",
+      "lines": [
+        1,
+        2
+      ],
+      "sha1": "87067aa98ec89b3a0c0c6164d5f7712f6baac680",
+      "what": "the file's head lines",
+      "class": "A",
+      "dest": "src/nvme/rdcunvc.c",
+      "place": null
+    },
+    {
+      "source": "src/nvmecmd.c",
+      "lines": [
+        20,
+        50
+      ],
+      "sha1": "ea0fd27eb41a6cac98f5671ba21281ecf33c8501",
+      "what": "the register access's heading and NvmeReadReg32; NvmeWriteReg32; NvmeWriteReg32's end; NvmeWriteReg64; NvmeWriteReg64's end",
+      "class": "A",
+      "dest": "src/nvme/rdcunvc.c",
+      "place": null
+    },
+    {
+      "source": "src/nvmecmd.c",
+      "lines": [
+        102,
+        166
+      ],
+      "sha1": "6872ebd5ac05b95f2772bae1943cfcccd5408efe",
+      "what": "NvmeRingDoorbell and NvmeSubmitCommand's head; the full-queue test, the entry and its copy; the tail and the doorbell",
+      "class": "A",
+      "dest": "src/nvme/rdcunvc.c",
+      "place": null
+    },
+    {
+      "source": "src/nvmecpl.c",
+      "lines": [
+        1,
+        1
+      ],
+      "sha1": "54f8f17e7b1d0428f6d52076d85d78bb6c282bce",
+      "what": "nvmecpl.c's head line",
+      "class": "A",
+      "dest": "src/nvme/rdcunvc.c",
+      "place": null
+    },
+    {
+      "source": "src/nvmecpl.c",
+      "lines": [
+        354,
+        470
+      ],
+      "sha1": "0ed740c72f6015fc0f30838e02ec7ce91a3ea4d4",
+      "what": "the walk's opening; the phase-tag walk, the status and the heads; its status and DW0 kept; the walk's end and the head doorbell; the walk's result",
+      "class": "A",
+      "dest": "src/nvme/rdcunvc.c",
+      "place": null
+    },
+    {
+      "source": "src/nvmecmd.c",
+      "lines": [
+        283,
+        336
+      ],
+      "sha1": "66601dd42641bcd521712e6b7297e340217f3663",
+      "what": "NvmeResetIoQueues and NvmeCreateIoCQ to its size and identifier; NvmeCreateIoCQ's end and NvmeCreateIoSQ",
+      "class": "A",
+      "dest": "src/nvme/rdcunvc.c",
+      "place": null
+    },
+    {
+      "source": "src/nvmecmd.c",
+      "lines": [
+        763,
+        781
+      ],
+      "sha1": "da83fe4955d5a4b3849be7b06016b55a8cdad22e",
+      "what": "NvmeIdentifyInto's head; the Identify command",
+      "class": "A",
+      "dest": "src/nvme/rdcunvc.c",
+      "place": null
+    },
+    {
+      "source": "src/nvmecmd.c",
+      "lines": [
+        890,
+        900
+      ],
+      "sha1": "00378fb277c1938493afcf7e660d07bbb0febc8a",
+      "what": "NvmeHasBytes",
+      "class": "A",
+      "dest": "src/nvme/rdcunvc.c",
+      "place": null
+    },
+    {
+      "source": "src/nvmewin.h",
+      "lines": [
+        5,
+        47
+      ],
+      "sha1": "bfe449a9209e995cd549bb3dd9b56b1b8c509959",
+      "what": "not taken",
+      "class": "nvmewin",
+      "dest": null,
+      "place": "rdc-nvmewin's own state and constants: ScsiPort, SRB, MSI and MSI-X, VMD, interrupt capture, the hot plug's stages, multiple queues, TRIM, HMB and statistics; not taken (record 0052, section 12, the comparison)"
+    },
+    {
+      "source": "src/nvmewin.h",
+      "lines": [
+        51,
+        75
+      ],
+      "sha1": "5091a1a2b836457fabe66717bdb5e3e100cca35d",
+      "what": "not taken",
+      "class": "nvmewin",
+      "dest": null,
+      "place": "rdc-nvmewin's own state and constants: ScsiPort, SRB, MSI and MSI-X, VMD, interrupt capture, the hot plug's stages, multiple queues, TRIM, HMB and statistics; not taken (record 0052, section 12, the comparison)"
+    },
+    {
+      "source": "src/nvmewin.h",
+      "lines": [
+        83,
+        83
+      ],
+      "sha1": "da39a3ee5e6b4b0d3255bfef95601890afd80709",
+      "what": "not taken",
+      "class": "nvmewin",
+      "dest": null,
+      "place": "rdc-nvmewin's own state and constants: ScsiPort, SRB, MSI and MSI-X, VMD, interrupt capture, the hot plug's stages, multiple queues, TRIM, HMB and statistics; not taken (record 0052, section 12, the comparison)"
+    },
+    {
+      "source": "src/nvmewin.h",
+      "lines": [
+        89,
+        149
+      ],
+      "sha1": "f45b1a9b0359b59c2727f54570f3df84fb00ad04",
+      "what": "not taken",
+      "class": "nvmewin",
+      "dest": null,
+      "place": "rdc-nvmewin's own state and constants: ScsiPort, SRB, MSI and MSI-X, VMD, interrupt capture, the hot plug's stages, multiple queues, TRIM, HMB and statistics; not taken (record 0052, section 12, the comparison)"
+    },
+    {
+      "source": "src/nvmewin.h",
+      "lines": [
+        154,
+        189
+      ],
+      "sha1": "ac93a441ebf5952ed16a07bb283825fe86c1824e",
+      "what": "not taken",
+      "class": "nvmewin",
+      "dest": null,
+      "place": "rdc-nvmewin's own state and constants: ScsiPort, SRB, MSI and MSI-X, VMD, interrupt capture, the hot plug's stages, multiple queues, TRIM, HMB and statistics; not taken (record 0052, section 12, the comparison)"
+    },
+    {
+      "source": "src/nvmewin.h",
+      "lines": [
+        210,
+        379
+      ],
+      "sha1": "6c0e06b75cb925e4b0ac51a44f9ff621d6c4cfaf",
+      "what": "not taken",
+      "class": "nvmewin",
+      "dest": null,
+      "place": "rdc-nvmewin's own state and constants: ScsiPort, SRB, MSI and MSI-X, VMD, interrupt capture, the hot plug's stages, multiple queues, TRIM, HMB and statistics; not taken (record 0052, section 12, the comparison)"
+    },
+    {
+      "source": "src/nvmewin.h",
+      "lines": [
+        381,
+        382
+      ],
+      "sha1": "12ef071c7372f8ec0e8237d75ee7a61ff83d74e7",
+      "what": "not taken",
+      "class": "nvmewin",
+      "dest": null,
+      "place": "rdc-nvmewin's own state and constants: ScsiPort, SRB, MSI and MSI-X, VMD, interrupt capture, the hot plug's stages, multiple queues, TRIM, HMB and statistics; not taken (record 0052, section 12, the comparison)"
+    },
+    {
+      "source": "src/nvmewin.h",
+      "lines": [
+        385,
+        385
+      ],
+      "sha1": "b2a7f7d883a75f3f07c8f06a8632b4586c155617",
+      "what": "not taken",
+      "class": "nvmewin",
+      "dest": null,
+      "place": "rdc-nvmewin's own state and constants: ScsiPort, SRB, MSI and MSI-X, VMD, interrupt capture, the hot plug's stages, multiple queues, TRIM, HMB and statistics; not taken (record 0052, section 12, the comparison)"
+    },
+    {
+      "source": "src/nvmewin.h",
+      "lines": [
+        388,
+        390
+      ],
+      "sha1": "d0ba295f99b998573ee48cf119bc31b8f2ea1947",
+      "what": "not taken",
+      "class": "nvmewin",
+      "dest": null,
+      "place": "rdc-nvmewin's own state and constants: ScsiPort, SRB, MSI and MSI-X, VMD, interrupt capture, the hot plug's stages, multiple queues, TRIM, HMB and statistics; not taken (record 0052, section 12, the comparison)"
+    },
+    {
+      "source": "src/nvmewin.h",
+      "lines": [
+        392,
+        393
+      ],
+      "sha1": "fa6ae7793d3aebd4a67a9004189bbd7244301a7b",
+      "what": "not taken",
+      "class": "nvmewin",
+      "dest": null,
+      "place": "rdc-nvmewin's own state and constants: ScsiPort, SRB, MSI and MSI-X, VMD, interrupt capture, the hot plug's stages, multiple queues, TRIM, HMB and statistics; not taken (record 0052, section 12, the comparison)"
+    },
+    {
+      "source": "src/nvmewin.h",
+      "lines": [
+        395,
+        883
+      ],
+      "sha1": "16c76f7bf64b4fbfe2d7bc989c6203904a659961",
+      "what": "not taken",
+      "class": "nvmewin",
+      "dest": null,
+      "place": "rdc-nvmewin's own state and constants: ScsiPort, SRB, MSI and MSI-X, VMD, interrupt capture, the hot plug's stages, multiple queues, TRIM, HMB and statistics; not taken (record 0052, section 12, the comparison)"
+    },
+    {
+      "source": "src/nvmecmd.c",
+      "lines": [
+        3,
+        19
+      ],
+      "sha1": "5d878fd27a8cdf5997e4462be28aa65f297dc322",
+      "what": "not taken",
+      "class": "nvmewin",
+      "dest": null,
+      "place": "rdc-nvmewin's command code left out by record 0052, section 12: the BIOS queue capture, asynchronous events and namespace hot plug, log pages and SMART for SRBs, Dataset Management and the TRIM pattern, the SRB command identifiers, the Windows 9x split and bounce path, sanitize, power states, HMB, the cache feature and interrupts; none has a caller in DOS"
+    },
+    {
+      "source": "src/nvmecmd.c",
+      "lines": [
+        51,
+        64
+      ],
+      "sha1": "23e3ae54165eaecf874e4031a3dce56ee7f974e4",
+      "what": "NvmeSetupStall",
+      "class": "written new",
+      "dest": null,
+      "place": "too coupled (question 1327 (a), its rule for such a function): its fixed five-second wait and the hot plug's stall budget are replaced by section 9's deadlines on the host's parking stall; written new as wait_rdy in src/nvme/rdcunvs.c"
+    },
+    {
+      "source": "src/nvmecmd.c",
+      "lines": [
+        65,
+        65
+      ],
+      "sha1": "da39a3ee5e6b4b0d3255bfef95601890afd80709",
+      "what": "not taken",
+      "class": "nvmewin",
+      "dest": null,
+      "place": "rdc-nvmewin's command code left out by record 0052, section 12: the BIOS queue capture, asynchronous events and namespace hot plug, log pages and SMART for SRBs, Dataset Management and the TRIM pattern, the SRB command identifiers, the Windows 9x split and bounce path, sanitize, power states, HMB, the cache feature and interrupts; none has a caller in DOS"
+    },
+    {
+      "source": "src/nvmecmd.c",
+      "lines": [
+        66,
+        100
+      ],
+      "sha1": "e832c2b665990a3064432f0075bd3e429dacd74b",
+      "what": "NvmeWaitForReady",
+      "class": "written new",
+      "dest": null,
+      "place": "too coupled (question 1327 (a), its rule for such a function): its fixed five-second wait and the hot plug's stall budget are replaced by section 9's deadlines on the host's parking stall; written new as wait_rdy in src/nvme/rdcunvs.c"
+    },
+    {
+      "source": "src/nvmecmd.c",
+      "lines": [
+        101,
+        101
+      ],
+      "sha1": "da39a3ee5e6b4b0d3255bfef95601890afd80709",
+      "what": "not taken",
+      "class": "nvmewin",
+      "dest": null,
+      "place": "rdc-nvmewin's command code left out by record 0052, section 12: the BIOS queue capture, asynchronous events and namespace hot plug, log pages and SMART for SRBs, Dataset Management and the TRIM pattern, the SRB command identifiers, the Windows 9x split and bounce path, sanitize, power states, HMB, the cache feature and interrupts; none has a caller in DOS"
+    },
+    {
+      "source": "src/nvmecmd.c",
+      "lines": [
+        167,
+        198
+      ],
+      "sha1": "997c8cc840bc1e5fe8e7405c1a68d27c930b6023",
+      "what": "NvmeSubmitIoCommand",
+      "class": "nvmewin",
+      "dest": null,
+      "place": "the multi-queue choice, the watchdog and the depth statistics; one command at a time here (record 0052, section 8), submitted by rdcunv_cmd"
+    },
+    {
+      "source": "src/nvmecmd.c",
+      "lines": [
+        199,
+        199
+      ],
+      "sha1": "da39a3ee5e6b4b0d3255bfef95601890afd80709",
+      "what": "not taken",
+      "class": "nvmewin",
+      "dest": null,
+      "place": "rdc-nvmewin's command code left out by record 0052, section 12: the BIOS queue capture, asynchronous events and namespace hot plug, log pages and SMART for SRBs, Dataset Management and the TRIM pattern, the SRB command identifiers, the Windows 9x split and bounce path, sanitize, power states, HMB, the cache feature and interrupts; none has a caller in DOS"
+    },
+    {
+      "source": "src/nvmecmd.c",
+      "lines": [
+        200,
+        209
+      ],
+      "sha1": "298655d51a2babb421dbaa28cd252d8b58b7a323",
+      "what": "NvmeSubmitAdminCommand",
+      "class": "nvmewin",
+      "dest": null,
+      "place": "the multi-queue choice, the watchdog and the depth statistics; one command at a time here (record 0052, section 8), submitted by rdcunv_cmd"
+    },
+    {
+      "source": "src/nvmecmd.c",
+      "lines": [
+        210,
+        210
+      ],
+      "sha1": "da39a3ee5e6b4b0d3255bfef95601890afd80709",
+      "what": "not taken",
+      "class": "nvmewin",
+      "dest": null,
+      "place": "rdc-nvmewin's command code left out by record 0052, section 12: the BIOS queue capture, asynchronous events and namespace hot plug, log pages and SMART for SRBs, Dataset Management and the TRIM pattern, the SRB command identifiers, the Windows 9x split and bounce path, sanitize, power states, HMB, the cache feature and interrupts; none has a caller in DOS"
+    },
+    {
+      "source": "src/nvmecmd.c",
+      "lines": [
+        211,
+        281
+      ],
+      "sha1": "36ad6a9297f1568b462d8603b447aef9e17fc307",
+      "what": "NvmeAdminSync",
+      "class": "written new",
+      "dest": null,
+      "place": "too coupled: the hot plug's pending command, its yield and its setup failure state; written new as rdcunv_cmd and NvmeAdminSync in src/nvme/rdcunvc.c, outside this map's ranges"
+    },
+    {
+      "source": "src/nvmecmd.c",
+      "lines": [
+        282,
+        282
+      ],
+      "sha1": "da39a3ee5e6b4b0d3255bfef95601890afd80709",
+      "what": "not taken",
+      "class": "nvmewin",
+      "dest": null,
+      "place": "rdc-nvmewin's command code left out by record 0052, section 12: the BIOS queue capture, asynchronous events and namespace hot plug, log pages and SMART for SRBs, Dataset Management and the TRIM pattern, the SRB command identifiers, the Windows 9x split and bounce path, sanitize, power states, HMB, the cache feature and interrupts; none has a caller in DOS"
+    },
+    {
+      "source": "src/nvmecmd.c",
+      "lines": [
+        337,
+        681
+      ],
+      "sha1": "23181d797c417fdde2e0d57b5c0e406ee7004874",
+      "what": "not taken",
+      "class": "nvmewin",
+      "dest": null,
+      "place": "rdc-nvmewin's command code left out by record 0052, section 12: the BIOS queue capture, asynchronous events and namespace hot plug, log pages and SMART for SRBs, Dataset Management and the TRIM pattern, the SRB command identifiers, the Windows 9x split and bounce path, sanitize, power states, HMB, the cache feature and interrupts; none has a caller in DOS"
+    },
+    {
+      "source": "src/nvmecmd.c",
+      "lines": [
+        682,
+        761
+      ],
+      "sha1": "239d23d22c0e2c9dee8d2412d65fbb75824ba6d2",
+      "what": "NvmeCreateIoQueues",
+      "class": "written new",
+      "dest": null,
+      "place": "too coupled: the hot plug's queue stages, the number of queues feature and the Windows 9x BIOS queue; one pair, made by rdcunv_create_io in src/nvme/rdcunvc.c"
+    },
+    {
+      "source": "src/nvmecmd.c",
+      "lines": [
+        762,
+        762
+      ],
+      "sha1": "da39a3ee5e6b4b0d3255bfef95601890afd80709",
+      "what": "not taken",
+      "class": "nvmewin",
+      "dest": null,
+      "place": "rdc-nvmewin's command code left out by record 0052, section 12: the BIOS queue capture, asynchronous events and namespace hot plug, log pages and SMART for SRBs, Dataset Management and the TRIM pattern, the SRB command identifiers, the Windows 9x split and bounce path, sanitize, power states, HMB, the cache feature and interrupts; none has a caller in DOS"
+    },
+    {
+      "source": "src/nvmecmd.c",
+      "lines": [
+        782,
+        786
+      ],
+      "sha1": "568b4adcdf7c25cf8ad2df4f063e0e707e7c38d7",
+      "what": "NvmeIdentifySync",
+      "class": "nvmewin",
+      "dest": null,
+      "place": "its utility buffer; rdcunv_identify in src/nvme/rdcunvc.c calls NvmeIdentifyInto with the core's Identify page"
+    },
+    {
+      "source": "src/nvmecmd.c",
+      "lines": [
+        787,
+        787
+      ],
+      "sha1": "da39a3ee5e6b4b0d3255bfef95601890afd80709",
+      "what": "not taken",
+      "class": "nvmewin",
+      "dest": null,
+      "place": "rdc-nvmewin's command code left out by record 0052, section 12: the BIOS queue capture, asynchronous events and namespace hot plug, log pages and SMART for SRBs, Dataset Management and the TRIM pattern, the SRB command identifiers, the Windows 9x split and bounce path, sanitize, power states, HMB, the cache feature and interrupts; none has a caller in DOS"
+    },
+    {
+      "source": "src/nvmecmd.c",
+      "lines": [
+        788,
+        825
+      ],
+      "sha1": "9831ec918719e753bb3fbc5845695d52ab881725",
+      "what": "NvmeApplyTransfer",
+      "class": "written new",
+      "dest": null,
+      "place": "too coupled: the port's reported transfer, APST, power states and HMB fields of HW_DEVICE_EXTENSION; the fields this driver reads (MDTS, NN, VWC, NWPC, RTD3E, VER, SN, MN) and section 3's limit written new in bring_up, src/nvme/rdcunvs.c"
+    },
+    {
+      "source": "src/nvmecmd.c",
+      "lines": [
+        826,
+        826
+      ],
+      "sha1": "da39a3ee5e6b4b0d3255bfef95601890afd80709",
+      "what": "not taken",
+      "class": "nvmewin",
+      "dest": null,
+      "place": "rdc-nvmewin's command code left out by record 0052, section 12: the BIOS queue capture, asynchronous events and namespace hot plug, log pages and SMART for SRBs, Dataset Management and the TRIM pattern, the SRB command identifiers, the Windows 9x split and bounce path, sanitize, power states, HMB, the cache feature and interrupts; none has a caller in DOS"
+    },
+    {
+      "source": "src/nvmecmd.c",
+      "lines": [
+        827,
+        882
+      ],
+      "sha1": "beecea6ef14ec1866be0689c7b4f6b6b46cd0d83",
+      "what": "NvmeApplyController",
+      "class": "written new",
+      "dest": null,
+      "place": "too coupled: the port's reported transfer, APST, power states and HMB fields of HW_DEVICE_EXTENSION; the fields this driver reads (MDTS, NN, VWC, NWPC, RTD3E, VER, SN, MN) and section 3's limit written new in bring_up, src/nvme/rdcunvs.c"
+    },
+    {
+      "source": "src/nvmecmd.c",
+      "lines": [
+        883,
+        883
+      ],
+      "sha1": "da39a3ee5e6b4b0d3255bfef95601890afd80709",
+      "what": "not taken",
+      "class": "nvmewin",
+      "dest": null,
+      "place": "rdc-nvmewin's command code left out by record 0052, section 12: the BIOS queue capture, asynchronous events and namespace hot plug, log pages and SMART for SRBs, Dataset Management and the TRIM pattern, the SRB command identifiers, the Windows 9x split and bounce path, sanitize, power states, HMB, the cache feature and interrupts; none has a caller in DOS"
+    },
+    {
+      "source": "src/nvmecmd.c",
+      "lines": [
+        884,
+        889
+      ],
+      "sha1": "3e1c3ba76140ba2f1912eea579af63d90d58aae0",
+      "what": "NvmeAddNamespaceData",
+      "class": "written new",
+      "dest": null,
+      "place": "too coupled: NVME_LUN, the SCSI target numbers, protection information and metadata serving, and the hot plug's namespace stages; section 3's rules written new in one_ns and scan_ns, src/nvme/rdcunvs.c"
+    },
+    {
+      "source": "src/nvmecmd.c",
+      "lines": [
+        901,
+        916
+      ],
+      "sha1": "8be1abbb344e8eb8ae6296b21d75eff4bb83dafd",
+      "what": "not taken",
+      "class": "nvmewin",
+      "dest": null,
+      "place": "rdc-nvmewin's command code left out by record 0052, section 12: the BIOS queue capture, asynchronous events and namespace hot plug, log pages and SMART for SRBs, Dataset Management and the TRIM pattern, the SRB command identifiers, the Windows 9x split and bounce path, sanitize, power states, HMB, the cache feature and interrupts; none has a caller in DOS"
+    },
+    {
+      "source": "src/nvmecmd.c",
+      "lines": [
+        917,
+        1033
+      ],
+      "sha1": "1be553ff8c9df5dd7ec8c767b076ca79504ca055",
+      "what": "NvmeAddNamespaceData",
+      "class": "written new",
+      "dest": null,
+      "place": "too coupled: NVME_LUN, the SCSI target numbers, protection information and metadata serving, and the hot plug's namespace stages; section 3's rules written new in one_ns and scan_ns, src/nvme/rdcunvs.c"
+    },
+    {
+      "source": "src/nvmecmd.c",
+      "lines": [
+        1034,
+        1034
+      ],
+      "sha1": "da39a3ee5e6b4b0d3255bfef95601890afd80709",
+      "what": "not taken",
+      "class": "nvmewin",
+      "dest": null,
+      "place": "rdc-nvmewin's command code left out by record 0052, section 12: the BIOS queue capture, asynchronous events and namespace hot plug, log pages and SMART for SRBs, Dataset Management and the TRIM pattern, the SRB command identifiers, the Windows 9x split and bounce path, sanitize, power states, HMB, the cache feature and interrupts; none has a caller in DOS"
+    },
+    {
+      "source": "src/nvmecmd.c",
+      "lines": [
+        1035,
+        1066
+      ],
+      "sha1": "cc3fb49fcd5d708ae3a21384339b570204e6da6a",
+      "what": "NvmeReadNamespaceIds",
+      "class": "written new",
+      "dest": null,
+      "place": "too coupled: NVME_LUN, the SCSI target numbers, protection information and metadata serving, and the hot plug's namespace stages; section 3's rules written new in one_ns and scan_ns, src/nvme/rdcunvs.c"
+    },
+    {
+      "source": "src/nvmecmd.c",
+      "lines": [
+        1067,
+        1070
+      ],
+      "sha1": "83c4758eae51a2edcc4f9aa0336e6af0088d09b3",
+      "what": "not taken",
+      "class": "nvmewin",
+      "dest": null,
+      "place": "rdc-nvmewin's command code left out by record 0052, section 12: the BIOS queue capture, asynchronous events and namespace hot plug, log pages and SMART for SRBs, Dataset Management and the TRIM pattern, the SRB command identifiers, the Windows 9x split and bounce path, sanitize, power states, HMB, the cache feature and interrupts; none has a caller in DOS"
+    },
+    {
+      "source": "src/nvmecmd.c",
+      "lines": [
+        1071,
+        1078
+      ],
+      "sha1": "1db59f1f7a2f28902de01f76372b09b75acdae75",
+      "what": "NvmeMissingNamespaceIds",
+      "class": "written new",
+      "dest": null,
+      "place": "too coupled: NVME_LUN, the SCSI target numbers, protection information and metadata serving, and the hot plug's namespace stages; section 3's rules written new in one_ns and scan_ns, src/nvme/rdcunvs.c"
+    },
+    {
+      "source": "src/nvmecmd.c",
+      "lines": [
+        1079,
+        1079
+      ],
+      "sha1": "da39a3ee5e6b4b0d3255bfef95601890afd80709",
+      "what": "not taken",
+      "class": "nvmewin",
+      "dest": null,
+      "place": "rdc-nvmewin's command code left out by record 0052, section 12: the BIOS queue capture, asynchronous events and namespace hot plug, log pages and SMART for SRBs, Dataset Management and the TRIM pattern, the SRB command identifiers, the Windows 9x split and bounce path, sanitize, power states, HMB, the cache feature and interrupts; none has a caller in DOS"
+    },
+    {
+      "source": "src/nvmecmd.c",
+      "lines": [
+        1080,
+        1098
+      ],
+      "sha1": "a93820dc0e2a27d153dc254a8ac1236a0ecba51a",
+      "what": "NvmeNamespaceIdentityIncomplete",
+      "class": "written new",
+      "dest": null,
+      "place": "too coupled: NVME_LUN, the SCSI target numbers, protection information and metadata serving, and the hot plug's namespace stages; section 3's rules written new in one_ns and scan_ns, src/nvme/rdcunvs.c"
+    },
+    {
+      "source": "src/nvmecmd.c",
+      "lines": [
+        1099,
+        1099
+      ],
+      "sha1": "da39a3ee5e6b4b0d3255bfef95601890afd80709",
+      "what": "not taken",
+      "class": "nvmewin",
+      "dest": null,
+      "place": "rdc-nvmewin's command code left out by record 0052, section 12: the BIOS queue capture, asynchronous events and namespace hot plug, log pages and SMART for SRBs, Dataset Management and the TRIM pattern, the SRB command identifiers, the Windows 9x split and bounce path, sanitize, power states, HMB, the cache feature and interrupts; none has a caller in DOS"
+    },
+    {
+      "source": "src/nvmecmd.c",
+      "lines": [
+        1100,
+        1143
+      ],
+      "sha1": "33bee915b4e294bbc19c0bb8b2d080e8882bba73",
+      "what": "NvmeIdentifyNamespaces",
+      "class": "written new",
+      "dest": null,
+      "place": "too coupled: NVME_LUN, the SCSI target numbers, protection information and metadata serving, and the hot plug's namespace stages; section 3's rules written new in one_ns and scan_ns, src/nvme/rdcunvs.c"
+    },
+    {
+      "source": "src/nvmecmd.c",
+      "lines": [
+        1144,
+        1272
+      ],
+      "sha1": "848a7d16ddf752f9534a57ecbc9448ac0f652a4b",
+      "what": "not taken",
+      "class": "nvmewin",
+      "dest": null,
+      "place": "rdc-nvmewin's command code left out by record 0052, section 12: the BIOS queue capture, asynchronous events and namespace hot plug, log pages and SMART for SRBs, Dataset Management and the TRIM pattern, the SRB command identifiers, the Windows 9x split and bounce path, sanitize, power states, HMB, the cache feature and interrupts; none has a caller in DOS"
+    },
+    {
+      "source": "src/nvmecmd.c",
+      "lines": [
+        1273,
+        1292
+      ],
+      "sha1": "094c499e93fe6bbd69ba36f3530e1a64ce017b81",
+      "what": "NvmeSameNamespaceData",
+      "class": "written new",
+      "dest": null,
+      "place": "too coupled: NVME_LUN, the SCSI target numbers, protection information and metadata serving, and the hot plug's namespace stages; section 3's rules written new in one_ns and scan_ns, src/nvme/rdcunvs.c"
+    },
+    {
+      "source": "src/nvmecmd.c",
+      "lines": [
+        1293,
+        1293
+      ],
+      "sha1": "da39a3ee5e6b4b0d3255bfef95601890afd80709",
+      "what": "not taken",
+      "class": "nvmewin",
+      "dest": null,
+      "place": "rdc-nvmewin's command code left out by record 0052, section 12: the BIOS queue capture, asynchronous events and namespace hot plug, log pages and SMART for SRBs, Dataset Management and the TRIM pattern, the SRB command identifiers, the Windows 9x split and bounce path, sanitize, power states, HMB, the cache feature and interrupts; none has a caller in DOS"
+    },
+    {
+      "source": "src/nvmecmd.c",
+      "lines": [
+        1294,
+        1431
+      ],
+      "sha1": "cb14f4e86c41cc9058583a0cb479d90055b85265",
+      "what": "NvmeHotPlugNamespaces",
+      "class": "written new",
+      "dest": null,
+      "place": "too coupled: NVME_LUN, the SCSI target numbers, protection information and metadata serving, and the hot plug's namespace stages; section 3's rules written new in one_ns and scan_ns, src/nvme/rdcunvs.c"
+    },
+    {
+      "source": "src/nvmecmd.c",
+      "lines": [
+        1432,
+        1857
+      ],
+      "sha1": "13bee6f32bf37f7a2eb80abb62aba14423d953d6",
+      "what": "not taken",
+      "class": "nvmewin",
+      "dest": null,
+      "place": "rdc-nvmewin's command code left out by record 0052, section 12: the BIOS queue capture, asynchronous events and namespace hot plug, log pages and SMART for SRBs, Dataset Management and the TRIM pattern, the SRB command identifiers, the Windows 9x split and bounce path, sanitize, power states, HMB, the cache feature and interrupts; none has a caller in DOS"
+    },
+    {
+      "source": "src/nvmecmd.c",
+      "lines": [
+        1858,
+        1895
+      ],
+      "sha1": "c36c003f9282676d94ad01e9bd96ec5dba6531fe",
+      "what": "NvmePrpRun",
+      "class": "written new",
+      "dest": null,
+      "place": "an SRB's SCSI translation and ScsiPort's physical-address lookup (record 0052, section 12: not wanted); the read, write and PRP rules written new in rdcunv_rw, src/nvme/rdcunvs.c"
+    },
+    {
+      "source": "src/nvmecmd.c",
+      "lines": [
+        1896,
+        2757
+      ],
+      "sha1": "1b1ab5a09dd634c3f96e5c5888679cc8d2558b2f",
+      "what": "NvmePrpRun",
+      "class": "written new",
+      "dest": null,
+      "place": "an SRB's SCSI translation and ScsiPort's physical-address lookup (record 0052, section 12: not wanted); the read, write and PRP rules written new in rdcunv_rw, src/nvme/rdcunvs.c"
+    },
+    {
+      "source": "src/nvmecmd.c",
+      "lines": [
+        2758,
+        2785
+      ],
+      "sha1": "fbaa33eaff0c7e563931a1b7f64e6927f74c826c",
+      "what": "NvmePowerDown",
+      "class": "written new",
+      "dest": null,
+      "place": "too coupled: the cache preservation through Set Features and the queues' deletion; section 11's shutdown with its shared bound written new in rdcunv_stop, src/nvme/rdcunvs.c"
+    },
+    {
+      "source": "src/nvmecmd.c",
+      "lines": [
+        2786,
+        2786
+      ],
+      "sha1": "da39a3ee5e6b4b0d3255bfef95601890afd80709",
+      "what": "not taken",
+      "class": "nvmewin",
+      "dest": null,
+      "place": "rdc-nvmewin's command code left out by record 0052, section 12: the BIOS queue capture, asynchronous events and namespace hot plug, log pages and SMART for SRBs, Dataset Management and the TRIM pattern, the SRB command identifiers, the Windows 9x split and bounce path, sanitize, power states, HMB, the cache feature and interrupts; none has a caller in DOS"
+    },
+    {
+      "source": "src/nvmecmd.c",
+      "lines": [
+        2787,
+        2814
+      ],
+      "sha1": "5cb4b2d4bc75d9075b80af83fbf3c73532d5a29d",
+      "what": "NvmePreserveCache",
+      "class": "written new",
+      "dest": null,
+      "place": "too coupled: the cache preservation through Set Features and the queues' deletion; section 11's shutdown with its shared bound written new in rdcunv_stop, src/nvme/rdcunvs.c"
+    },
+    {
+      "source": "src/nvmecmd.c",
+      "lines": [
+        2815,
+        2815
+      ],
+      "sha1": "da39a3ee5e6b4b0d3255bfef95601890afd80709",
+      "what": "not taken",
+      "class": "nvmewin",
+      "dest": null,
+      "place": "rdc-nvmewin's command code left out by record 0052, section 12: the BIOS queue capture, asynchronous events and namespace hot plug, log pages and SMART for SRBs, Dataset Management and the TRIM pattern, the SRB command identifiers, the Windows 9x split and bounce path, sanitize, power states, HMB, the cache feature and interrupts; none has a caller in DOS"
+    },
+    {
+      "source": "src/nvmecmd.c",
+      "lines": [
+        2816,
+        2829
+      ],
+      "sha1": "795fc82e1015aba4638996636b778277d10d1e6e",
+      "what": "NvmeShutdownController",
+      "class": "written new",
+      "dest": null,
+      "place": "too coupled: the cache preservation through Set Features and the queues' deletion; section 11's shutdown with its shared bound written new in rdcunv_stop, src/nvme/rdcunvs.c"
+    },
+    {
+      "source": "src/nvmecmd.c",
+      "lines": [
+        2830,
+        2960
+      ],
+      "sha1": "181ca6a4417488b0842b9246cefba11c4a69aede",
+      "what": "not taken",
+      "class": "nvmewin",
+      "dest": null,
+      "place": "rdc-nvmewin's command code left out by record 0052, section 12: the BIOS queue capture, asynchronous events and namespace hot plug, log pages and SMART for SRBs, Dataset Management and the TRIM pattern, the SRB command identifiers, the Windows 9x split and bounce path, sanitize, power states, HMB, the cache feature and interrupts; none has a caller in DOS"
+    },
+    {
+      "source": "src/nvmecmd.c",
+      "lines": [
+        2961,
+        3117
+      ],
+      "sha1": "fe35fec1facfe435a290b4629a4dce2caed5e108",
+      "what": "NvmeAllocateQueues",
+      "class": "written new",
+      "dest": null,
+      "place": "too coupled: ScsiPort's allocation, the hot plug's setup stages, MSI-X and the BIOS queue; the bring-up order written new from the NVMe base specification, section 7.6.1, in bring_up, src/nvme/rdcunvs.c (record 0052, section 12: no line of the bring-up taken)"
+    },
+    {
+      "source": "src/nvmecmd.c",
+      "lines": [
+        3118,
+        3124
+      ],
+      "sha1": "9c67bf8cb738d369f6934eed6672a024229f4c07",
+      "what": "not taken",
+      "class": "nvmewin",
+      "dest": null,
+      "place": "rdc-nvmewin's command code left out by record 0052, section 12: the BIOS queue capture, asynchronous events and namespace hot plug, log pages and SMART for SRBs, Dataset Management and the TRIM pattern, the SRB command identifiers, the Windows 9x split and bounce path, sanitize, power states, HMB, the cache feature and interrupts; none has a caller in DOS"
+    },
+    {
+      "source": "src/nvmecmd.c",
+      "lines": [
+        3125,
+        3139
+      ],
+      "sha1": "1a7466a5177b79ebd4b4b91f3906c0ef4f176340",
+      "what": "NvmeIdentityTextPresent",
+      "class": "written new",
+      "dest": null,
+      "place": "too coupled: NVME_LUN and the SCSI unit's rescan; section 10's comparison of SN, identity, size and format written new in rdcunv_reset, and the check of state in rdcunv_ready, src/nvme/rdcunvs.c"
+    },
+    {
+      "source": "src/nvmecmd.c",
+      "lines": [
+        3140,
+        3140
+      ],
+      "sha1": "da39a3ee5e6b4b0d3255bfef95601890afd80709",
+      "what": "not taken",
+      "class": "nvmewin",
+      "dest": null,
+      "place": "rdc-nvmewin's command code left out by record 0052, section 12: the BIOS queue capture, asynchronous events and namespace hot plug, log pages and SMART for SRBs, Dataset Management and the TRIM pattern, the SRB command identifiers, the Windows 9x split and bounce path, sanitize, power states, HMB, the cache feature and interrupts; none has a caller in DOS"
+    },
+    {
+      "source": "src/nvmecmd.c",
+      "lines": [
+        3141,
+        3144
+      ],
+      "sha1": "009dce26c88cbdc343d0406d4ed581c15d1a6d82",
+      "what": "NvmeControllerIdentityPresent",
+      "class": "written new",
+      "dest": null,
+      "place": "too coupled: NVME_LUN and the SCSI unit's rescan; section 10's comparison of SN, identity, size and format written new in rdcunv_reset, and the check of state in rdcunv_ready, src/nvme/rdcunvs.c"
+    },
+    {
+      "source": "src/nvmecmd.c",
+      "lines": [
+        3145,
+        3145
+      ],
+      "sha1": "da39a3ee5e6b4b0d3255bfef95601890afd80709",
+      "what": "not taken",
+      "class": "nvmewin",
+      "dest": null,
+      "place": "rdc-nvmewin's command code left out by record 0052, section 12: the BIOS queue capture, asynchronous events and namespace hot plug, log pages and SMART for SRBs, Dataset Management and the TRIM pattern, the SRB command identifiers, the Windows 9x split and bounce path, sanitize, power states, HMB, the cache feature and interrupts; none has a caller in DOS"
+    },
+    {
+      "source": "src/nvmecmd.c",
+      "lines": [
+        3146,
+        3164
+      ],
+      "sha1": "b6594475d314c097a46640bc0cec8837a8281982",
+      "what": "NvmeRefreshCapabilities",
+      "class": "written new",
+      "dest": null,
+      "place": "too coupled: ScsiPort's allocation, the hot plug's setup stages, MSI-X and the BIOS queue; the bring-up order written new from the NVMe base specification, section 7.6.1, in bring_up, src/nvme/rdcunvs.c (record 0052, section 12: no line of the bring-up taken)"
+    },
+    {
+      "source": "src/nvmecmd.c",
+      "lines": [
+        3165,
+        3171
+      ],
+      "sha1": "4faf44b28b3dbe2c36bc178f4498d0454a9c9f53",
+      "what": "not taken",
+      "class": "nvmewin",
+      "dest": null,
+      "place": "rdc-nvmewin's command code left out by record 0052, section 12: the BIOS queue capture, asynchronous events and namespace hot plug, log pages and SMART for SRBs, Dataset Management and the TRIM pattern, the SRB command identifiers, the Windows 9x split and bounce path, sanitize, power states, HMB, the cache feature and interrupts; none has a caller in DOS"
+    },
+    {
+      "source": "src/nvmecmd.c",
+      "lines": [
+        3172,
+        3188
+      ],
+      "sha1": "db6b396e294996584b980aaa9a2329a0d6b04b66",
+      "what": "NvmeRejectSetup",
+      "class": "written new",
+      "dest": null,
+      "place": "too coupled: ScsiPort's allocation, the hot plug's setup stages, MSI-X and the BIOS queue; the bring-up order written new from the NVMe base specification, section 7.6.1, in bring_up, src/nvme/rdcunvs.c (record 0052, section 12: no line of the bring-up taken)"
+    },
+    {
+      "source": "src/nvmecmd.c",
+      "lines": [
+        3189,
+        3189
+      ],
+      "sha1": "da39a3ee5e6b4b0d3255bfef95601890afd80709",
+      "what": "not taken",
+      "class": "nvmewin",
+      "dest": null,
+      "place": "rdc-nvmewin's command code left out by record 0052, section 12: the BIOS queue capture, asynchronous events and namespace hot plug, log pages and SMART for SRBs, Dataset Management and the TRIM pattern, the SRB command identifiers, the Windows 9x split and bounce path, sanitize, power states, HMB, the cache feature and interrupts; none has a caller in DOS"
+    },
+    {
+      "source": "src/nvmecmd.c",
+      "lines": [
+        3190,
+        3220
+      ],
+      "sha1": "610517dcd36b457dcafab999449bab7b0acb2073",
+      "what": "NvmeStartReady",
+      "class": "written new",
+      "dest": null,
+      "place": "too coupled: ScsiPort's allocation, the hot plug's setup stages, MSI-X and the BIOS queue; the bring-up order written new from the NVMe base specification, section 7.6.1, in bring_up, src/nvme/rdcunvs.c (record 0052, section 12: no line of the bring-up taken)"
+    },
+    {
+      "source": "src/nvmecmd.c",
+      "lines": [
+        3221,
+        3221
+      ],
+      "sha1": "da39a3ee5e6b4b0d3255bfef95601890afd80709",
+      "what": "not taken",
+      "class": "nvmewin",
+      "dest": null,
+      "place": "rdc-nvmewin's command code left out by record 0052, section 12: the BIOS queue capture, asynchronous events and namespace hot plug, log pages and SMART for SRBs, Dataset Management and the TRIM pattern, the SRB command identifiers, the Windows 9x split and bounce path, sanitize, power states, HMB, the cache feature and interrupts; none has a caller in DOS"
+    },
+    {
+      "source": "src/nvmecmd.c",
+      "lines": [
+        3222,
+        3411
+      ],
+      "sha1": "2b38614581cd0103b6ac866ed4d27541645a868a",
+      "what": "NvmeStartController",
+      "class": "written new",
+      "dest": null,
+      "place": "too coupled: ScsiPort's allocation, the hot plug's setup stages, MSI-X and the BIOS queue; the bring-up order written new from the NVMe base specification, section 7.6.1, in bring_up, src/nvme/rdcunvs.c (record 0052, section 12: no line of the bring-up taken)"
+    },
+    {
+      "source": "src/nvmecmd.c",
+      "lines": [
+        3412,
+        3412
+      ],
+      "sha1": "da39a3ee5e6b4b0d3255bfef95601890afd80709",
+      "what": "not taken",
+      "class": "nvmewin",
+      "dest": null,
+      "place": "rdc-nvmewin's command code left out by record 0052, section 12: the BIOS queue capture, asynchronous events and namespace hot plug, log pages and SMART for SRBs, Dataset Management and the TRIM pattern, the SRB command identifiers, the Windows 9x split and bounce path, sanitize, power states, HMB, the cache feature and interrupts; none has a caller in DOS"
+    },
+    {
+      "source": "src/nvmecmd.c",
+      "lines": [
+        3413,
+        3484
+      ],
+      "sha1": "379319a5b38630b7eb4d213ba08771662ea9deea",
+      "what": "NvmeInitializeController",
+      "class": "written new",
+      "dest": null,
+      "place": "too coupled: ScsiPort's allocation, the hot plug's setup stages, MSI-X and the BIOS queue; the bring-up order written new from the NVMe base specification, section 7.6.1, in bring_up, src/nvme/rdcunvs.c (record 0052, section 12: no line of the bring-up taken)"
+    },
+    {
+      "source": "src/nvmecmd.c",
+      "lines": [
+        3485,
+        3485
+      ],
+      "sha1": "da39a3ee5e6b4b0d3255bfef95601890afd80709",
+      "what": "not taken",
+      "class": "nvmewin",
+      "dest": null,
+      "place": "rdc-nvmewin's command code left out by record 0052, section 12: the BIOS queue capture, asynchronous events and namespace hot plug, log pages and SMART for SRBs, Dataset Management and the TRIM pattern, the SRB command identifiers, the Windows 9x split and bounce path, sanitize, power states, HMB, the cache feature and interrupts; none has a caller in DOS"
+    },
+    {
+      "source": "src/nvmecmd.c",
+      "lines": [
+        3486,
+        3501
+      ],
+      "sha1": "5558dad87201acdacabab889f4f8c8a79dca7500",
+      "what": "NvmeSaveIdentity",
+      "class": "written new",
+      "dest": null,
+      "place": "too coupled: NVME_LUN and the SCSI unit's rescan; section 10's comparison of SN, identity, size and format written new in rdcunv_reset, and the check of state in rdcunv_ready, src/nvme/rdcunvs.c"
+    },
+    {
+      "source": "src/nvmecmd.c",
+      "lines": [
+        3502,
+        3502
+      ],
+      "sha1": "da39a3ee5e6b4b0d3255bfef95601890afd80709",
+      "what": "not taken",
+      "class": "nvmewin",
+      "dest": null,
+      "place": "rdc-nvmewin's command code left out by record 0052, section 12: the BIOS queue capture, asynchronous events and namespace hot plug, log pages and SMART for SRBs, Dataset Management and the TRIM pattern, the SRB command identifiers, the Windows 9x split and bounce path, sanitize, power states, HMB, the cache feature and interrupts; none has a caller in DOS"
+    },
+    {
+      "source": "src/nvmecmd.c",
+      "lines": [
+        3503,
+        3510
+      ],
+      "sha1": "bf4aba9bff54630db2c3eaf5a7ea802841689b2d",
+      "what": "NvmeSameSavedNamespace",
+      "class": "written new",
+      "dest": null,
+      "place": "too coupled: NVME_LUN and the SCSI unit's rescan; section 10's comparison of SN, identity, size and format written new in rdcunv_reset, and the check of state in rdcunv_ready, src/nvme/rdcunvs.c"
+    },
+    {
+      "source": "src/nvmecmd.c",
+      "lines": [
+        3511,
+        3511
+      ],
+      "sha1": "da39a3ee5e6b4b0d3255bfef95601890afd80709",
+      "what": "not taken",
+      "class": "nvmewin",
+      "dest": null,
+      "place": "rdc-nvmewin's command code left out by record 0052, section 12: the BIOS queue capture, asynchronous events and namespace hot plug, log pages and SMART for SRBs, Dataset Management and the TRIM pattern, the SRB command identifiers, the Windows 9x split and bounce path, sanitize, power states, HMB, the cache feature and interrupts; none has a caller in DOS"
+    },
+    {
+      "source": "src/nvmecmd.c",
+      "lines": [
+        3512,
+        3564
+      ],
+      "sha1": "2711db67ba4e6e4adfd842d64a07ed5327f974bd",
+      "what": "NvmeMatchNamespaces",
+      "class": "written new",
+      "dest": null,
+      "place": "too coupled: NVME_LUN and the SCSI unit's rescan; section 10's comparison of SN, identity, size and format written new in rdcunv_reset, and the check of state in rdcunv_ready, src/nvme/rdcunvs.c"
+    },
+    {
+      "source": "src/nvmecmd.c",
+      "lines": [
+        3565,
+        3565
+      ],
+      "sha1": "da39a3ee5e6b4b0d3255bfef95601890afd80709",
+      "what": "not taken",
+      "class": "nvmewin",
+      "dest": null,
+      "place": "rdc-nvmewin's command code left out by record 0052, section 12: the BIOS queue capture, asynchronous events and namespace hot plug, log pages and SMART for SRBs, Dataset Management and the TRIM pattern, the SRB command identifiers, the Windows 9x split and bounce path, sanitize, power states, HMB, the cache feature and interrupts; none has a caller in DOS"
+    },
+    {
+      "source": "src/nvmecmd.c",
+      "lines": [
+        3566,
+        3579
+      ],
+      "sha1": "3460996ae4e6a81a82872ae975c80be2dc2a1588",
+      "what": "NvmeDiscardSetup",
+      "class": "written new",
+      "dest": null,
+      "place": "too coupled: ScsiPort's allocation, the hot plug's setup stages, MSI-X and the BIOS queue; the bring-up order written new from the NVMe base specification, section 7.6.1, in bring_up, src/nvme/rdcunvs.c (record 0052, section 12: no line of the bring-up taken)"
+    },
+    {
+      "source": "src/nvmecmd.c",
+      "lines": [
+        3580,
+        3580
+      ],
+      "sha1": "da39a3ee5e6b4b0d3255bfef95601890afd80709",
+      "what": "not taken",
+      "class": "nvmewin",
+      "dest": null,
+      "place": "rdc-nvmewin's command code left out by record 0052, section 12: the BIOS queue capture, asynchronous events and namespace hot plug, log pages and SMART for SRBs, Dataset Management and the TRIM pattern, the SRB command identifiers, the Windows 9x split and bounce path, sanitize, power states, HMB, the cache feature and interrupts; none has a caller in DOS"
+    },
+    {
+      "source": "src/nvmecmd.c",
+      "lines": [
+        3581,
+        3671
+      ],
+      "sha1": "f089f6cc52a37eef38adcfe185c28893db31b89d",
+      "what": "NvmeReinitialize",
+      "class": "written new",
+      "dest": null,
+      "place": "too coupled: NVME_LUN and the SCSI unit's rescan; section 10's comparison of SN, identity, size and format written new in rdcunv_reset, and the check of state in rdcunv_ready, src/nvme/rdcunvs.c"
+    },
+    {
+      "source": "src/nvmecmd.c",
+      "lines": [
+        3672,
+        3672
+      ],
+      "sha1": "da39a3ee5e6b4b0d3255bfef95601890afd80709",
+      "what": "not taken",
+      "class": "nvmewin",
+      "dest": null,
+      "place": "rdc-nvmewin's command code left out by record 0052, section 12: the BIOS queue capture, asynchronous events and namespace hot plug, log pages and SMART for SRBs, Dataset Management and the TRIM pattern, the SRB command identifiers, the Windows 9x split and bounce path, sanitize, power states, HMB, the cache feature and interrupts; none has a caller in DOS"
+    },
+    {
+      "source": "src/nvmecmd.c",
+      "lines": [
+        3673,
+        3697
+      ],
+      "sha1": "7b650c116359a70b3c5784f916537e82b025e263",
+      "what": "NvmeCheckState",
+      "class": "written new",
+      "dest": null,
+      "place": "too coupled: NVME_LUN and the SCSI unit's rescan; section 10's comparison of SN, identity, size and format written new in rdcunv_reset, and the check of state in rdcunv_ready, src/nvme/rdcunvs.c"
+    },
+    {
+      "source": "src/nvmecmd.c",
+      "lines": [
+        3698,
+        3951
+      ],
+      "sha1": "0c22a664ae9cb651542ee6fac0bbd470a2a1c03c",
+      "what": "not taken",
+      "class": "nvmewin",
+      "dest": null,
+      "place": "rdc-nvmewin's command code left out by record 0052, section 12: the BIOS queue capture, asynchronous events and namespace hot plug, log pages and SMART for SRBs, Dataset Management and the TRIM pattern, the SRB command identifiers, the Windows 9x split and bounce path, sanitize, power states, HMB, the cache feature and interrupts; none has a caller in DOS"
+    },
+    {
+      "source": "src/nvmecpl.c",
+      "lines": [
+        2,
+        353
+      ],
+      "sha1": "b8a843f1a1700be89d22fe12bba29f54d657b97c",
+      "what": "not taken",
+      "class": "nvmewin",
+      "dest": null,
+      "place": "rdc-nvmewin's completion of SRBs, log pages, pass-through and the Windows 9x split path; the I/O completion's SRB status mapping; not taken (record 0052, section 12): the one walk of src/nvme/rdcunvc.c serves both queues, and the status decode is written new there"
+    },
+    {
+      "source": "src/nvmecpl.c",
+      "lines": [
+        471,
+        563
+      ],
+      "sha1": "502c4385ee4481f79a06949db7707c23650dbfd6",
+      "what": "not taken",
+      "class": "nvmewin",
+      "dest": null,
+      "place": "rdc-nvmewin's completion of SRBs, log pages, pass-through and the Windows 9x split path; the I/O completion's SRB status mapping; not taken (record 0052, section 12): the one walk of src/nvme/rdcunvc.c serves both queues, and the status decode is written new there"
+    },
+    {
+      "source": "src/nvmecpl.c",
+      "lines": [
+        564,
+        742
+      ],
+      "sha1": "3de30c34d5cacc024276e5e0792b119567de2435",
+      "what": "NvmeProcessIoQueue",
+      "class": "nvmewin",
+      "dest": null,
+      "place": "the SRB completion and its status mapping; the one walk of src/nvme/rdcunvc.c serves the I/O queue too"
+    },
+    {
+      "source": "src/nvmecpl.c",
+      "lines": [
+        743,
+        743
+      ],
+      "sha1": "da39a3ee5e6b4b0d3255bfef95601890afd80709",
+      "what": "not taken",
+      "class": "nvmewin",
+      "dest": null,
+      "place": "rdc-nvmewin's completion of SRBs, log pages, pass-through and the Windows 9x split path; the I/O completion's SRB status mapping; not taken (record 0052, section 12): the one walk of src/nvme/rdcunvc.c serves both queues, and the status decode is written new there"
+    },
+    {
+      "source": "src/nvmecpl.c",
+      "lines": [
+        744,
+        758
+      ],
+      "sha1": "d65c51fa561e27b94c0cc436fa82d7e8a8f910ca",
+      "what": "NvmeProcessIoCompletion",
+      "class": "nvmewin",
+      "dest": null,
+      "place": "the SRB completion and its status mapping; the one walk of src/nvme/rdcunvc.c serves the I/O queue too"
+    }
+  ],
+  "edits": [
+    {
+      "dest": "src/nvme/rdcunvme.h",
+      "source": "src/nvme.h",
+      "kind": "insert",
+      "at": [
+        "after",
+        7
+      ],
+      "sha1": "ebbffb7d7ea5362a22bfa1bab0bfdeb1617cd610",
+      "text": "/* rdcunvme.h - RDCUCORE.BIN: the NVMe specification's registers, commands,\n   completion entry and Identify layouts, for the NVMe command core\n   (src/nvme/rdcunvc.c and rdcunvs.c; design record 0052, sections 3, 7 and 12).\n\n   Arrived from rdc-nvmewin's src/nvme.h, commit\n   0c68a6f3e21693f3febd2d0c21322ffcc4563567, by the range map\n   scripts/arrival/nvme-ranges.json with the edits it lists: the Windows-width\n   types mapped to rdcucpu.h's, the fields of Identify Controller (CNTLID, VER,\n   RTD3R, RTD3E, AWUN, AWUPF, NVSCC, NWPC) and of Identify Namespace (DPC, DPS,\n   NSATTR) this driver reads carved from the reserved spans, the capability\n   fields of CAP, the CRTO register, the extended format index of FLBAS, the\n   Namespace Write Protection Config feature and its status, and size and\n   offset checks for every structure under Open Watcom 2. The register layouts\n   are the NVM Express Base Specification's, section 3.1 (Controller\n   Registers), and the structures its section 5.15.2 (Identify Controller and\n   Identify Namespace data structures), 4.2 (Submission Queue Entry) and 4.6\n   (Completion Queue Entry), as revision 1.4 numbers them.\n\n   The source file states no notice of its own. rdc-nvmewin's LICENSE:\n\n   BSD 3-Clause License\n\n   Copyright (c) 2026, Atakan Gesmeli\n   Copyright (c) 2026, Yeo Kheng Meng (Stor98)\n   Windows 9x/NT4 port and changes (nvme9x/nvment): Copyright (c) SweetLow\n\n   Redistribution and use in source and binary forms, with or without\n   modification, are permitted provided that the following conditions are met:\n\n   1. Redistributions of source code must retain the above copyright notice, this\n      list of conditions and the following disclaimer.\n\n   2. Redistributions in binary form must reproduce the above copyright notice,\n      this list of conditions and the following disclaimer in the documentation\n      and/or other materials provided with the distribution.\n\n   3. Neither the name of the copyright holder nor the names of its\n      contributors may be used to endorse or promote products derived from\n      this software without specific prior written permission.\n\n   THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS \"AS IS\"\n   AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE\n   IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE\n   DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE\n   FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL\n   DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR\n   SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER\n   CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,\n   OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE\n   OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.\n\n   rdc-nvmewin's README, its section \"License\": Copyright (c) 2025 Dominik Behr\n   (nvme2k), 2026 ages2001 (NVMENT). */\n\n#include \"rdcucpu.h\"\n\ntypedef u8 UCHAR;\ntypedef u16 USHORT;\ntypedef u32 ULONG;\ntypedef u64 ULONGLONG;\n#define FIELD_OFFSET(t, f)  ((u32)&(((t *)0)->f))",
+      "reason": "this file's head comment below the source's head lines: what it is, the map that holds it, rdc-nvmewin's LICENSE text and the README's credit line (record 0052, section 12, step P3); the types mapped to rdcucpu.h's (record 0052, section 12, the comparison)"
+    },
+    {
+      "dest": "src/nvme/rdcunvme.h",
+      "source": "src/nvme.h",
+      "kind": "insert",
+      "at": [
+        "after",
+        26
+      ],
+      "sha1": "38a7023c2c15f8a8fce2a80c3306d72e052c18bc",
+      "text": "#define NVME_REG_CRTO       0x0068  // Controller Ready Timeouts (NVMe 2.0)\n#define NVME_CAPH_DSTRD_MASK  0x0000000F  // CAP bits 35:32 Doorbell Stride, in the upper half\n#define NVME_CAPH_CSS_NVM     0x00000020  // CAP bit 37: the NVM command set\n#define NVME_CAPH_MPSMIN_SHIFT 16         // CAP bits 51:48 Memory Page Size Minimum\n#define NVME_CAPH_MPSMIN_MASK 0x0000000F\n#define NVME_CAPH_CRWMS       0x08000000  // CAP bit 59: Controller Ready With Media Support\n#define NVME_CRTO_CRWMT_MASK  0x0000FFFF  // CRTO bits 15:0 ready with media timeout, 500 ms units",
+      "reason": "CAP's other fields this driver reads, as the upper half of the 64-bit register gives them (CAP is read as two 32-bit halves, no 64-bit shift: no C library); the CRTO register (NVMe base specification, 3.1.25)"
+    },
+    {
+      "dest": "src/nvme/rdcunvme.h",
+      "source": "src/nvme.h",
+      "kind": "insert",
+      "at": [
+        "after",
+        101
+      ],
+      "sha1": "c735636c9dc67f0cf0ed30c05c12d8029a56d751",
+      "text": "#define NVME_FEAT_NS_WRITE_PROTECT 0x84  // Namespace Write Protection Config\n#define NVME_NSWP_STATE_MASK    0x07     // its DW0 bits 2:0: 0 no write protect, else protected",
+      "reason": "the Namespace Write Protection Config feature (NVMe base specification 1.4, 5.21.1.29)"
+    },
+    {
+      "dest": "src/nvme/rdcunvme.h",
+      "source": "src/nvme.h",
+      "kind": "insert",
+      "at": [
+        "after",
+        167
+      ],
+      "sha1": "864f84ec49393814c8e94cf9b12dcedac9ae5430",
+      "text": "#define NVME_SC_NS_WRITE_PROTECTED          0x20  // Namespace is Write Protected",
+      "reason": "the generic status of a write to a write-protected namespace (NVMe base specification 1.4, figure 128)"
+    },
+    {
+      "dest": "src/nvme/rdcunvme.h",
+      "source": "src/nvme.h",
+      "kind": "replace",
+      "lines": [
+        272,
+        273
+      ],
+      "sha1": "48d06186c3766c41f98b4c24693754c29fc7e3ec",
+      "reason": "CNTLID, VER, RTD3R and RTD3E carved from the reserved span (Identify Controller, bytes 78 to 91)",
+      "text": "    UCHAR MaxDataTransferSize;      // Offset 77 (MDTS - as a power of 2, in units of minimum page size)\n    USHORT Cntlid;                  // Offset 78\n    ULONG Version;                  // Offset 80: VER\n    ULONG Rtd3r;                    // Offset 84: RTD3 resume latency, microseconds\n    ULONG Rtd3e;                    // Offset 88: RTD3 entry latency, microseconds\n    UCHAR Reserved1[164];           // Offset 92-255"
+    },
+    {
+      "dest": "src/nvme/rdcunvme.h",
+      "source": "src/nvme.h",
+      "kind": "replace",
+      "lines": [
+        287,
+        287
+      ],
+      "sha1": "3814047f575db03a04ab430c16e1b5bb0c851e0e",
+      "reason": "AWUN, AWUPF, NVSCC and NWPC carved from the reserved span (Identify Controller, bytes 526 to 531)",
+      "text": "    USHORT Awun;                    // Offset 526\n    USHORT Awupf;                   // Offset 528\n    UCHAR Nvscc;                    // Offset 530\n    UCHAR Nwpc;                     // Offset 531: bit 0 = namespace write protection supported\n    UCHAR Reserved3[1516];          // Offset 532-2047"
+    },
+    {
+      "dest": "src/nvme/rdcunvme.h",
+      "source": "src/nvme.h",
+      "kind": "insert",
+      "at": [
+        "after",
+        305
+      ],
+      "sha1": "0f376d52a9ab8c2e2a8d822ce8828d41feac780d",
+      "text": "#define NVME_FLBAS_INDEX_HI_MASK 0x60   // FLBAS bits 6:5: format index bits 5:4 where NLBAF is above 16\n#define NVME_DPS_PIT_MASK       0x07    // DPS bits 2:0: protection information type, 0 none\n#define NVME_NSATTR_WP          0x01    // NSATTR bit 0: write protected",
+      "reason": "FLBAS's extended format index (NVMe base specification 2.0, Identify Namespace FLBAS bits 6:5) and DPS's protection type"
+    },
+    {
+      "dest": "src/nvme/rdcunvme.h",
+      "source": "src/nvme.h",
+      "kind": "replace",
+      "lines": [
+        316,
+        316
+      ],
+      "sha1": "b0052e717cc77d3b377774d7411368d03a7445dd",
+      "reason": "DPC, DPS and NSATTR carved from the reserved span (Identify Namespace, bytes 28 to 103)",
+      "text": "    UCHAR Dpc;                      // Offset 28: DPC\n    UCHAR Dps;                      // Offset 29: DPS\n    UCHAR Reserved1[69];            // Offset 30-98\n    UCHAR Nsattr;                   // Offset 99: NSATTR\n    UCHAR Reserved1b[4];            // Offset 100-103"
+    },
+    {
+      "dest": "src/nvme/rdcunvme.h",
+      "source": "src/nvme.h",
+      "kind": "insert",
+      "at": [
+        "after",
+        328
+      ],
+      "sha1": "8c8306dab6d39c709801812e38286d7f9a3e3058",
+      "text": "typedef char NVME_CDW0_SIZE_CHECK[(sizeof(NVME_CDW0) == 4) ? 1 : -1];\ntypedef char NVME_COMMAND_SIZE_CHECK[(sizeof(NVME_COMMAND) == 64) ? 1 : -1];\ntypedef char NVME_COMMAND_PRP1_CHECK[(FIELD_OFFSET(NVME_COMMAND, PRP1) == 24) ? 1 : -1];\ntypedef char NVME_COMMAND_CDW10_CHECK[(FIELD_OFFSET(NVME_COMMAND, CDW10) == 40) ? 1 : -1];\ntypedef char NVME_COMPLETION_SIZE_CHECK[(sizeof(NVME_COMPLETION) == 16) ? 1 : -1];\ntypedef char NVME_COMPLETION_STATUS_CHECK[(FIELD_OFFSET(NVME_COMPLETION, Status) == 14) ? 1 : -1];\ntypedef char NVME_PSD_SIZE_CHECK[(sizeof(NVME_POWER_STATE_DESC) == 32) ? 1 : -1];\ntypedef char NVME_LBAF_SIZE_CHECK[(sizeof(NVME_LBA_FORMAT) == 4) ? 1 : -1];\ntypedef char NVME_MN_OFFSET_CHECK[(FIELD_OFFSET(NVME_IDENTIFY_CONTROLLER, ModelNumber) == 24) ? 1 : -1];\ntypedef char NVME_MDTS_OFFSET_CHECK[(FIELD_OFFSET(NVME_IDENTIFY_CONTROLLER, MaxDataTransferSize) == 77) ? 1 : -1];\ntypedef char NVME_VER_OFFSET_CHECK[(FIELD_OFFSET(NVME_IDENTIFY_CONTROLLER, Version) == 80) ? 1 : -1];\ntypedef char NVME_RTD3E_OFFSET_CHECK[(FIELD_OFFSET(NVME_IDENTIFY_CONTROLLER, Rtd3e) == 88) ? 1 : -1];\ntypedef char NVME_OACS_OFFSET_CHECK[(FIELD_OFFSET(NVME_IDENTIFY_CONTROLLER, Oacs) == 256) ? 1 : -1];\ntypedef char NVME_NN_OFFSET_CHECK[(FIELD_OFFSET(NVME_IDENTIFY_CONTROLLER, NumberOfNamespaces) == 516) ? 1 : -1];\ntypedef char NVME_VWC_OFFSET_CHECK[(FIELD_OFFSET(NVME_IDENTIFY_CONTROLLER, Vwc) == 525) ? 1 : -1];\ntypedef char NVME_NWPC_OFFSET_CHECK[(FIELD_OFFSET(NVME_IDENTIFY_CONTROLLER, Nwpc) == 531) ? 1 : -1];\ntypedef char NVME_FLBAS_OFFSET_CHECK[(FIELD_OFFSET(NVME_IDENTIFY_NAMESPACE, FormattedLbaSize) == 26) ? 1 : -1];\ntypedef char NVME_DPS_OFFSET_CHECK[(FIELD_OFFSET(NVME_IDENTIFY_NAMESPACE, Dps) == 29) ? 1 : -1];\ntypedef char NVME_NSATTR_OFFSET_CHECK[(FIELD_OFFSET(NVME_IDENTIFY_NAMESPACE, Nsattr) == 99) ? 1 : -1];\ntypedef char NVME_NGUID_OFFSET_CHECK[(FIELD_OFFSET(NVME_IDENTIFY_NAMESPACE, Nguid) == 104) ? 1 : -1];\ntypedef char NVME_EUI64_OFFSET_CHECK[(FIELD_OFFSET(NVME_IDENTIFY_NAMESPACE, Eui64) == 120) ? 1 : -1];",
+      "reason": "the offsets and sizes of every structure this driver reads, checked at compile time under Open Watcom 2 (record 0052, section 12, the comparison)"
+    },
+    {
+      "dest": "src/nvme/rdcunvh.h",
+      "source": "src/nvmewin.h",
+      "kind": "insert",
+      "at": [
+        "after",
+        4
+      ],
+      "sha1": "ebbffb7d7ea5362a22bfa1bab0bfdeb1617cd610",
+      "text": "/* rdcunvh.h - RDCUCORE.BIN: the NVMe command core's state and the services it\n   asks of its host (design record 0052, sections 7 to 11).\n\n   The queue state (NVME_QUEUE), the fields of the controller state the taken\n   functions read, the page size, the doorbell base, the PCI command register's\n   bits and the admin timeout arrived from rdc-nvmewin's src/nvmewin.h, commit\n   0c68a6f3e21693f3febd2d0c21322ffcc4563567, by the range map\n   scripts/arrival/nvme-ranges.json. The rest is written new in rdc-usb-dos: the\n   services (register access, the stall that parks, time, the log; ScsiPort's\n   calls in rdc-nvmewin), the pool pages the host gives, and the core's calls,\n   which the DOS host (src/dos/rdcunvd.c) and the block glue\n   (src/nvme/rdcunvb.c) make. The core calls no operating system, so its host\n   test runs it on a model (tests/nvme).\n\n   The source file states no notice of its own. rdc-nvmewin's LICENSE:\n\n   BSD 3-Clause License\n\n   Copyright (c) 2026, Atakan Gesmeli\n   Copyright (c) 2026, Yeo Kheng Meng (Stor98)\n   Windows 9x/NT4 port and changes (nvme9x/nvment): Copyright (c) SweetLow\n\n   Redistribution and use in source and binary forms, with or without\n   modification, are permitted provided that the following conditions are met:\n\n   1. Redistributions of source code must retain the above copyright notice, this\n      list of conditions and the following disclaimer.\n\n   2. Redistributions in binary form must reproduce the above copyright notice,\n      this list of conditions and the following disclaimer in the documentation\n      and/or other materials provided with the distribution.\n\n   3. Neither the name of the copyright holder nor the names of its\n      contributors may be used to endorse or promote products derived from\n      this software without specific prior written permission.\n\n   THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS \"AS IS\"\n   AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE\n   IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE\n   DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE\n   FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL\n   DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR\n   SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER\n   CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,\n   OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE\n   OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.\n\n   rdc-nvmewin's README, its section \"License\": Copyright (c) 2025 Dominik Behr\n   (nvme2k), 2026 ages2001 (NVMENT).\n\n   The lines written new: Copyright (c) 2026 Retro Driver Consortium. Original\n   author: Yeo Kheng Meng. */\n#ifndef RDCUNVH_H\n#define RDCUNVH_H\n\n#include \"rdcunvme.h\"\n\ntypedef void *PVOID;\ntypedef u8 BOOLEAN;\n#define VOID void\n#define IN\n#define OUT\n#define TRUE 1\n#define FALSE 0\ntypedef union { ULONGLONG QuadPart; } PHYSICAL_ADDRESS;",
+      "reason": "this file's head comment below the source's head lines, its include guard and includes, and what the core asks of its host, written new (record 0052, sections 7 to 11; question 1327 (a): ScsiPort's register, stall and physical-address calls to the services)"
+    },
+    {
+      "dest": "src/nvme/rdcunvh.h",
+      "source": "src/nvmewin.h",
+      "kind": "insert",
+      "at": [
+        "after",
+        153
+      ],
+      "sha1": "7e56968a594ede476d722e5d777443e1bf044896",
+      "text": "#define RDCUNV_IO_TIMEOUT_MS            10000   // read, write and flush",
+      "reason": "the I/O commands' timeout (record 0052, section 10; question 1324 (a))"
+    },
+    {
+      "dest": "src/nvme/rdcunvh.h",
+      "source": "src/nvmewin.h",
+      "kind": "insert",
+      "at": [
+        "after",
+        209
+      ],
+      "sha1": "fd8309bb07cfaf2142a63a18cf4bff97f3dcb1b4",
+      "text": "/* ---- status codes ---- */\n#define RDCUNV_OK          0\n#define RDCUNV_PARK        1    /* only from svc->stall: budget spent; the caller's stack is parked and resumed later */\n#define RDCUNV_E_TIMEOUT  (-1)\n#define RDCUNV_E_GONE     (-2)  /* a register read all ones */\n#define RDCUNV_E_FATAL    (-3)  /* CSTS.CFS, or a reset that failed */\n#define RDCUNV_E_IO       (-4)  /* the command completed with an error status */\n#define RDCUNV_E_WPROT    (-5)  /* write-protected namespace / status */\n#define RDCUNV_E_UNCERTAIN (-6) /* a write whose completion was lost */\n#define RDCUNV_E_UNSUP    (-7)  /* the controller or namespace is not served (record 0052 section 3) */\n#define RDCUNV_E_CHANGED  (-8)  /* identity differs after a reset */\n#define RDCUNV_E_HANG2    (-9)  /* a second hang within 60 s: no reset, the disks go (section 10) */\n#define RDCUNV_E_HALT     (-11) /* the host's stop asked before the enable: left disabled */\n#define RDCUNV_E_NOMEM    (-10) /* the host could not give what a start needs (section 8) */\n\n/* the stop's outcomes (record 0052, section 11) */\n#define RDCUNV_OUT_CLEAN     0\n#define RDCUNV_OUT_NOTCONF   1\n#define RDCUNV_OUT_NOTFENCED 2\n#define RDCUNV_OUT_GONE      3\n\n/* why a namespace is not served (struct rdcunv_ns, reason) */\n#define RDCUNV_NS_SERVED     0\n#define RDCUNV_NS_META       1  /* its format has metadata */\n#define RDCUNV_NS_PI         2  /* protection information */\n#define RDCUNV_NS_SSIZE      3  /* a data size other than 512, 1,024, 2,048 or 4,096 */\n#define RDCUNV_NS_FLBAS      4  /* an extended format index, or one above NLBAF */\n#define RDCUNV_NS_LIMIT      5  /* past the limit of 4 a controller (question 1321) */\n#define RDCUNV_NS_EMPTY      6  /* a size of 0 */\n\n#define RDCUNV_MAXNS         4  /* namespaces served a controller (question 1321 (a)) */\n#define RDCUNV_MAXSEEN       8  /* namespaces kept for the log and the tool, served or not */\n#define RDCUNV_HANG_WINDOW_MS 60000UL\n\nstruct rdcunv_svc {             /* provided by the host */\n    u32  (*rd32)(void *host, u32 off);\n    void (*wr32)(void *host, u32 off, u32 val);\n    void (*stall)(void *host, u32 us);  /* stalls within the call's budget, parks the work stack past it; returns when the time has passed */\n    u32  (*ms)(void *host);             /* monotonic milliseconds */\n    void (*log)(void *host, const char *fmt, ...);\n    int  (*halt)(void *host);           /* 1 once the host is to stop it: no enable is begun (none: never) */\n};\nstruct rdcunv_mem {             /* pool pages, provided by the host: linear pointer + physical address each */\n    void *asq, *acq, *iosq, *iocq, *prp, *id;   u32 asq_pa, acq_pa, iosq_pa, iocq_pa, prp_pa, id_pa;   /* 4 KB each */\n    void *bounce; u32 bounce_pa;                /* 64 KB, page aligned, physically contiguous */\n};\nstruct rdcunv_ns {\n    u32 nsid; u64 sectors; u32 ssize; u8 wprot; u8 served; u8 reason; u32 key, key2;\n};\n\nstruct rdcunv_ctl {\n    const struct rdcunv_svc *svc;\n    void *host;\n    struct rdcunv_mem mem;",
+      "reason": "the status codes, the services, the pool pages, a namespace and the core's calls (the boundary of the lane's brief), and the controller state's own fields, written new"
+    },
+    {
+      "dest": "src/nvme/rdcunvh.h",
+      "source": "src/nvmewin.h",
+      "kind": "insert",
+      "at": [
+        "after",
+        394
+      ],
+      "sha1": "780dd5820105f9893333b25d35b3d6303025bb99",
+      "text": "    u32 IoQueuesAllocated;      /* 1: one I/O queue pair */\n    u32 CapHi;                  /* CAP's upper half, read as its own 32-bit word */\n    u32 ReadyMs;                /* CAP.TO: the disable's bound, and the enable's (section 9) */\n    u32 EnableMs;               /* the enable's bound: CRTO.CRWMT where CAP.CRWMS, else CAP.TO */\n    int LastRc;                 /* the last admin command's result */\n    u16 SyncCid;                /* the command in flight, one at a time */\n    u16 NextCid;\n    u8  SyncDone;\n    u8  Busy;                   /* a command submitted and not completed */\n    u8  Gone;                   /* a register read all ones: nothing more is written */\n    u8  Started;                /* the I/O queue pair exists */\n    u8  Disabled;               /* CSTS.RDY read 0 after CC.EN 0: half of section 8's proof */\n    u16 SyncStatus;             /* the completion's status field, phase removed */\n    u32 SyncDw0;\n    u32 MaxBytes;               /* section 3's transfer limit, bytes */\n    u32 Rtd3eUs;\n    u8  Vwc;                    /* Identify Controller VWC bit 0 */\n    u8  Nwpc;                   /* NWPC bit 0 */\n    u32 StopSeq;                /* counts rdcunv_stop_bound's calls: a wait sees a bound made shorter within its millisecond too */\n    u32 StopBound, StopLeft, StopT0;    /* the stop under way: its caller's bound, what was left of it at StopT0 (rdcunv_stop_bound); 0 none */\n    u8  NoWpq;                  /* its write protection state query timed out once: not asked again */\n    u8  Mdts;\n    u8  Hung;                   /* a hang seen, at HangMs */\n    u8  HasDeadline;            /* every command gives up at DeadlineMs too (rdcunv_deadline) */\n    u32 HangMs;\n    u32 DeadlineMs;\n    u32 Nn;\n    char Model[41];\n    char Serial[21];\n    u8  SnRaw[20];\n    int NsSeen;\n    struct rdcunv_ns Ns[RDCUNV_MAXSEEN];\n};\n\ntypedef struct rdcunv_ctl HW_DEVICE_EXTENSION, *PHW_DEVICE_EXTENSION;\n\nu32  rdcunv_ctl_size(void);\nint  rdcunv_attach(struct rdcunv_ctl *c, const struct rdcunv_svc *svc, void *host, u32 barlen, const struct rdcunv_mem *m);\nint  rdcunv_quiet(struct rdcunv_ctl *c);   /* after the attach: CC.EN 0 and CSTS.RDY 0 waited, before the host lets it master the bus */\nint  rdcunv_start(struct rdcunv_ctl *c);   /* on the controller's work stack: disable, queues, enable, Identify, I/O queues, namespaces, write protection */\nint  rdcunv_ns_count(struct rdcunv_ctl *c);\nint  rdcunv_ns_get(struct rdcunv_ctl *c, int i, struct rdcunv_ns *out);\nvoid rdcunv_ids(struct rdcunv_ctl *c, char model[41], char serial[21]);\nu32  rdcunv_max_sectors(struct rdcunv_ctl *c, u32 ssize);   /* section 3's limit, never 0 for a served controller */\nint  rdcunv_rw(struct rdcunv_ctl *c, u32 nsid, u64 lba, u32 cnt, int write);  /* data in m->bounce; one command at a time */\nint  rdcunv_flush(struct rdcunv_ctl *c, u32 nsid);\nint  rdcunv_hang(struct rdcunv_ctl *c);    /* a hang seen: RDCUNV_OK where one reset may be made, RDCUNV_E_HANG2 within 60 s of the last */\nint  rdcunv_reset(struct rdcunv_ctl *c);   /* section 10; RDCUNV_E_CHANGED if identity, size or format differs */\nint  rdcunv_ready(struct rdcunv_ctl *c);   /* CSTS.RDY 1, CFS 0, not all ones, and started */\nvoid rdcunv_stop_bound(struct rdcunv_ctl *c, u32 bound_ms, u32 left_ms); /* a stop's bound, its shares with it, where it is made shorter while it goes on */\nint  rdcunv_stop(struct rdcunv_ctl *c, u32 bound_ms, int *outcome); /* section 11 shutdown+disable after the host has flushed */\nint  rdcunv_stop_in(struct rdcunv_ctl *c, u32 bound_ms, u32 left_ms, int *outcome); /* the same, left_ms of bound_ms left */\nvoid rdcunv_fence_now(struct rdcunv_ctl *c); /* section 11's direct fence: CC.EN 0, no wait (command register is the host's) */\nvoid rdcunv_deadline(struct rdcunv_ctl *c, u32 ms_from_now); /* 0 clears: a stop's or a start's bound over its commands */\nint  rdcunv_disabled(struct rdcunv_ctl *c); /* CSTS.RDY read 0 after CC.EN 0, read now where it was not yet (no wait) */\n\n/* ---- inside the core: rdcunvc.c's calls for rdcunvs.c ---- */\nULONG NvmeReadReg32(IN struct rdcunv_ctl *DevExt, IN ULONG Offset);\nVOID NvmeWriteReg32(IN struct rdcunv_ctl *DevExt, IN ULONG Offset, IN ULONG Value);\nVOID NvmeWriteReg64(IN struct rdcunv_ctl *DevExt, IN ULONG Offset, IN ULONGLONG Value);\nVOID NvmeRingDoorbell(IN struct rdcunv_ctl *DevExt, IN USHORT QueueId, IN BOOLEAN IsSubmission, IN USHORT Value);\nVOID NvmeResetIoQueues(IN struct rdcunv_ctl *DevExt, IN BOOLEAN Clear);\nint  rdcunv_cmd(struct rdcunv_ctl *c, PNVME_QUEUE q, PNVME_COMMAND cmd, u32 timeout_ms);\nint  rdcunv_identify(struct rdcunv_ctl *c, u32 nsid, u32 cns);\nint  rdcunv_create_io(struct rdcunv_ctl *c);\nvoid rdcunv_reset_queues(struct rdcunv_ctl *c);\nint  rdcunv_has_bytes(const u8 *p, u32 n);\nvoid rdcunv_zero(void *p, u32 n);\nvoid rdcunv_copy(void *d, const void *s, u32 n);\nu32  rdcunv_crc32(u32 crc, const void *p, u32 n);\n\n#endif",
+      "reason": "the controller state's fields of this driver: one command at a time (record 0052, sections 8 and 9), the identity kept for the reset's comparison (section 10), the hang window and the namespaces"
+    },
+    {
+      "dest": "src/nvme/rdcunvc.c",
+      "source": "src/nvmecmd.c",
+      "kind": "insert",
+      "at": [
+        "after",
+        2
+      ],
+      "sha1": "c5c8358db93eb352fdddf6b60e293b0bd73791a4",
+      "text": "/* rdcunvc.c - RDCUCORE.BIN: the NVMe command core's register access,\n   doorbells, submission, completion walk, the admin command run and the\n   commands that make the I/O queues and read Identify data (design record\n   0052, sections 3, 7, 9 and 12).\n\n   Arrived from rdc-nvmewin's src/nvmecmd.c and src/nvmecpl.c, commit\n   0c68a6f3e21693f3febd2d0c21322ffcc4563567, by the range map\n   scripts/arrival/nvme-ranges.json with the edits it lists: the register\n   access through the host's services (ScsiPort's calls in rdc-nvmewin), the\n   64-bit register write as two 32-bit writes with no 64-bit shift, the\n   ScsiPort debug dumps left out, the completion queue's interrupt left off\n   (question 1323 (a)), the completion walk of one queue with the command\n   identifier of the one command in flight, and the walk's other command\n   kinds (shutdown, asynchronous events, log pages, pass-through) left out.\n   Written new here, in the places the map gives: the admin command run with\n   its timeout and status decode, which rdc-nvmewin's NvmeAdminSync ties to its\n   hot plug's stages, and the wrappers rdcunvs.c calls. The start, the\n   namespaces, the transfers, the reset and the stop are written new in\n   rdcunvs.c.\n\n   The source files state, as their own notice: src/nvmecmd.c \"Copyright (c)\n   2026, Yeo Kheng Meng (Stor98)\" (its head lines, above); src/nvmecpl.c none.\n   rdc-nvmewin's LICENSE:\n\n   BSD 3-Clause License\n\n   Copyright (c) 2026, Atakan Gesmeli\n   Copyright (c) 2026, Yeo Kheng Meng (Stor98)\n   Windows 9x/NT4 port and changes (nvme9x/nvment): Copyright (c) SweetLow\n\n   Redistribution and use in source and binary forms, with or without\n   modification, are permitted provided that the following conditions are met:\n\n   1. Redistributions of source code must retain the above copyright notice, this\n      list of conditions and the following disclaimer.\n\n   2. Redistributions in binary form must reproduce the above copyright notice,\n      this list of conditions and the following disclaimer in the documentation\n      and/or other materials provided with the distribution.\n\n   3. Neither the name of the copyright holder nor the names of its\n      contributors may be used to endorse or promote products derived from\n      this software without specific prior written permission.\n\n   THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS \"AS IS\"\n   AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE\n   IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE\n   DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE\n   FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL\n   DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR\n   SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER\n   CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,\n   OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE\n   OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.\n\n   rdc-nvmewin's README, its section \"License\": Copyright (c) 2025 Dominik Behr\n   (nvme2k), 2026 ages2001 (NVMENT).\n\n   The lines written new: Copyright (c) 2026 Retro Driver Consortium. Original\n   author: Yeo Kheng Meng. */\n#include \"rdcunvh.h\"\n\ntypedef UCHAR *PUCHAR;\n/* every memset of the arrived lines writes zero; no C library is linked */\n#define memset(p, v, n)     rdcunv_zero((p), (n))\n#define memcpy(d, s, n)     rdcunv_copy((d), (s), (n))\n/* one I/O queue pair (record 0052, section 8) */\n#define NvmeIoQueue(d, i)   (&(d)->IoQueue)\n/* between two looks at a completion queue: short, so that one command of a\n   request completes within the call that made it where the controller is quick */\n#define RDCUNV_POLL_US      20\n\nstatic BOOLEAN NvmeAdminSync(IN PHW_DEVICE_EXTENSION DevExt, IN PNVME_COMMAND Cmd, IN ULONG TimeoutMs);",
+      "reason": "this file's head comment below the source's head lines, the BSD 3-Clause text and the README's credit line (record 0052, section 12, step P3), the include of rdcunvh.h in place of nvmewin.h, and the names the arrived lines use mapped onto this core (no C library: question 15)"
+    },
+    {
+      "dest": "src/nvme/rdcunvc.c",
+      "source": "src/nvmecmd.c",
+      "kind": "replace",
+      "lines": [
+        26,
+        26
+      ],
+      "sha1": "88859792d6cc0dac5bda0c753627aa7098f4178a",
+      "reason": "the register read through the host's service in place of ScsiPort's",
+      "text": "    return DevExt->svc->rd32(DevExt->host, Offset);"
+    },
+    {
+      "dest": "src/nvme/rdcunvc.c",
+      "source": "src/nvmecmd.c",
+      "kind": "replace",
+      "lines": [
+        31,
+        31
+      ],
+      "sha1": "080e034586a5ebf1c716b19ec355927af7d1c630",
+      "reason": "the register write through the host's service, and none to a controller that has gone (record 0052, sections 10 and 11)",
+      "text": "    if (!DevExt->Gone) DevExt->svc->wr32(DevExt->host, Offset, Value);"
+    },
+    {
+      "dest": "src/nvme/rdcunvc.c",
+      "source": "src/nvmecmd.c",
+      "kind": "delete",
+      "lines": [
+        34,
+        42
+      ],
+      "sha1": "8ad1f5420d805b39d8ddc63ba14f3ef91120c96e",
+      "reason": "NvmeReadReg64 left out: CAP is read as two 32-bit halves, and a 64-bit shift calls the C library under Open Watcom 2"
+    },
+    {
+      "dest": "src/nvme/rdcunvc.c",
+      "source": "src/nvmecmd.c",
+      "kind": "delete",
+      "lines": [
+        45,
+        46
+      ],
+      "sha1": "03e1b73b387cbfde88d5a6cc7712ecd67157dc09",
+      "reason": "the register pointer: the writes go through the host's service"
+    },
+    {
+      "dest": "src/nvme/rdcunvc.c",
+      "source": "src/nvmecmd.c",
+      "kind": "replace",
+      "lines": [
+        47,
+        48
+      ],
+      "sha1": "3245205442371a48fab1cd524d769754c88e64a0",
+      "reason": "the two halves written through NvmeWriteReg32, the upper one read from the value's memory: no 64-bit shift, no C library",
+      "text": "    NvmeWriteReg32(DevExt, Offset, (ULONG)Value);\n    NvmeWriteReg32(DevExt, Offset + 4, ((ULONG *)&Value)[1]);"
+    },
+    {
+      "dest": "src/nvme/rdcunvc.c",
+      "source": "src/nvmecmd.c",
+      "kind": "delete",
+      "lines": [
+        125,
+        125
+      ],
+      "sha1": "78cb5d68ea8b91aa262559998fd081543c0850b7",
+      "reason": "an unused variable, which Open Watcom 2's -we refuses"
+    },
+    {
+      "dest": "src/nvme/rdcunvc.c",
+      "source": "src/nvmecmd.c",
+      "kind": "delete",
+      "lines": [
+        142,
+        157
+      ],
+      "sha1": "bac47a6461daaf0b62f40a79e8088c726a9a6d99",
+      "reason": "ScsiPort's debug dump of the command"
+    },
+    {
+      "dest": "src/nvme/rdcunvc.c",
+      "source": "src/nvmecpl.c",
+      "kind": "replace",
+      "lines": [
+        354,
+        354
+      ],
+      "sha1": "854d828f040000669a65ca1133d110a773c13f47",
+      "reason": "the walk of the one queue its caller names, the admin or the I/O queue, static to this file (one command at a time: record 0052, section 8)",
+      "text": "static BOOLEAN NvmeProcessAdminCompletion(IN PHW_DEVICE_EXTENSION DevExt, IN PNVME_QUEUE Queue)"
+    },
+    {
+      "dest": "src/nvme/rdcunvc.c",
+      "source": "src/nvmecpl.c",
+      "kind": "delete",
+      "lines": [
+        356,
+        356
+      ],
+      "sha1": "ef2c972f4ace881c67d1fc694a4578515c93a0de",
+      "reason": "the queue is the caller's"
+    },
+    {
+      "dest": "src/nvme/rdcunvc.c",
+      "source": "src/nvmecpl.c",
+      "kind": "delete",
+      "lines": [
+        396,
+        432
+      ],
+      "sha1": "ca9284447012e80477f8e92662b9e1b4a0bd3ccb",
+      "reason": "the debug dump, the shutdown's queue deletions, the asynchronous events and their log page: none is sent here (record 0052, sections 3 and 12)"
+    },
+    {
+      "dest": "src/nvme/rdcunvc.c",
+      "source": "src/nvmecpl.c",
+      "kind": "replace",
+      "lines": [
+        433,
+        433
+      ],
+      "sha1": "c875e6865f433c029773d0c3c45b2a4a41465c04",
+      "reason": "the completion of the one command in flight, known by its identifier",
+      "text": "        if (commandId == DevExt->SyncCid) {"
+    },
+    {
+      "dest": "src/nvme/rdcunvc.c",
+      "source": "src/nvmecpl.c",
+      "kind": "delete",
+      "lines": [
+        440,
+        455
+      ],
+      "sha1": "036db24a7bb5b72fa3f1ca943e55cb5c4cb5a101",
+      "reason": "the log page and pass-through kinds: not sent here"
+    },
+    {
+      "dest": "src/nvme/rdcunvc.c",
+      "source": "src/nvmecpl.c",
+      "kind": "delete",
+      "lines": [
+        462,
+        465
+      ],
+      "sha1": "11d0a643039cb53822b11295254bcd424cb497d2",
+      "reason": "the Windows 9x hot plug's arm"
+    },
+    {
+      "dest": "src/nvme/rdcunvc.c",
+      "source": "src/nvmecpl.c",
+      "kind": "insert",
+      "at": [
+        "after",
+        470
+      ],
+      "sha1": "da39a3ee5e6b4b0d3255bfef95601890afd80709",
+      "text": "static int rdcunv_status(USHORT s)\n{\n    if (s == 0) return RDCUNV_OK;\n    if (NVME_STATUS_SCT(s) == NVME_SCT_GENERIC && NVME_STATUS_SC(s) == NVME_SC_NS_WRITE_PROTECTED)\n        return RDCUNV_E_WPROT;\n    return RDCUNV_E_IO;\n}\n\n/* One command on queue q, completed or given up within timeout_ms. A command\n   given up leaves Busy set: its identifier and its entry may still be in use\n   by the controller, so only a reset (rdcunv_reset_queues) lets another in. */\nstatic int admin_halted(struct rdcunv_ctl *c, PNVME_QUEUE q)\n{\n    return q == &c->AdminQueue && c->svc->halt != NULL && c->svc->halt(c->host);\n}\n\nint rdcunv_cmd(struct rdcunv_ctl *c, PNVME_QUEUE q, PNVME_COMMAND cmd, u32 timeout_ms)\n{\n    u32 t0, csts;\n\n    if (c->Gone) return RDCUNV_E_GONE;\n    if (c->Busy) return RDCUNV_E_IO;\n    /* a window that reads all ones has gone: no doorbell is written to it */\n    if (NvmeReadReg32(c, NVME_REG_CSTS) == 0xFFFFFFFFUL) {\n        c->Gone = 1;\n        return RDCUNV_E_GONE;\n    }\n    /* the admin commands are a start's and a reset's alone: none is given once\n       the host's stop is asked (the stop's flushes are the I/O queue's) */\n    if (admin_halted(c, q)) return RDCUNV_E_HALT;\n    /* nor any past the bound over it: its wait would be over before it began */\n    if (c->HasDeadline && (s32)(c->svc->ms(c->host) - c->DeadlineMs) >= 0) return RDCUNV_E_TIMEOUT;\n    c->NextCid = (u16)(c->NextCid + 1);\n    if (c->NextCid == 0) c->NextCid = 1;\n    cmd->CDW0.Fields.CommandId = c->NextCid;\n    c->SyncCid = c->NextCid;\n    c->SyncDone = 0;\n    c->SyncStatus = 0;\n    c->SyncDw0 = 0;\n    if (!NvmeSubmitCommand(c, q, cmd)) return RDCUNV_E_IO;\n    c->Busy = 1;\n    t0 = c->svc->ms(c->host);\n    for (;;) {\n        NvmeProcessAdminCompletion(c, q);\n        /* completed: its own status is the answer, whatever becomes of the\n           controller after it (the next command finds that) */\n        if (c->SyncDone) break;\n        /* nor is one waited for past it (its doorbell may be the host's to\n           withhold): the stop's disable ends it */\n        if (admin_halted(c, q)) return RDCUNV_E_HALT;\n        csts = NvmeReadReg32(c, NVME_REG_CSTS);\n        if (csts == 0xFFFFFFFFUL) {\n            c->Gone = 1;\n            return RDCUNV_E_GONE;\n        }\n        if (csts & NVME_CSTS_CFS) return RDCUNV_E_FATAL;\n        /* looked at after the completion queue: a call parked past the\n           deadline still finds a command that completed meanwhile */\n        if (c->svc->ms(c->host) - t0 >= timeout_ms) return RDCUNV_E_TIMEOUT;\n        /* a stop's or a start's bound ends its command too (record 0052, sections 9 and 11) */\n        if (c->HasDeadline && (s32)(c->svc->ms(c->host) - c->DeadlineMs) >= 0) return RDCUNV_E_TIMEOUT;\n        c->svc->stall(c->host, RDCUNV_POLL_US);\n    }\n    c->Busy = 0;\n    return rdcunv_status(c->SyncStatus);\n}\n\nvoid rdcunv_deadline(struct rdcunv_ctl *c, u32 ms_from_now)\n{\n    c->HasDeadline = (u8)(ms_from_now != 0);\n    c->DeadlineMs = c->svc->ms(c->host) + ms_from_now;\n}\n\nstatic BOOLEAN NvmeAdminSync(IN PHW_DEVICE_EXTENSION DevExt, IN PNVME_COMMAND Cmd, IN ULONG TimeoutMs)\n{\n    DevExt->LastRc = rdcunv_cmd(DevExt, &DevExt->AdminQueue, Cmd, TimeoutMs);\n    return (BOOLEAN)(DevExt->LastRc == RDCUNV_OK);\n}",
+      "reason": "the admin command run, written new: rdc-nvmewin's NvmeAdminSync is tied to its hot plug's stages and its interrupt path; here one command is in flight at a time, every wait goes through the host's stall, which parks the controller's work stack past the call's budget (record 0052, section 9; question 1322 (a)), and the status is decoded for the block glue (section 3)"
+    },
+    {
+      "dest": "src/nvme/rdcunvc.c",
+      "source": "src/nvmecmd.c",
+      "kind": "replace",
+      "lines": [
+        315,
+        316
+      ],
+      "sha1": "d41b3a81b8a6ba3f382f371c68505d4c4408da31",
+      "reason": "the completion queue made with its interrupt off: polling only (record 0052, section 9; question 1323 (a))",
+      "text": "    // CDW11: PC=1 (bit 0), IEN=0 (bit 1): polled, no interrupt (IV=0)\n    cmd.CDW11 = NVME_QUEUE_PHYS_CONTIG;"
+    },
+    {
+      "dest": "src/nvme/rdcunvc.c",
+      "source": "src/nvmecmd.c",
+      "kind": "replace",
+      "lines": [
+        771,
+        771
+      ],
+      "sha1": "aa819e3a9e10b7e520e520691f2d745fbcf0b1b6",
+      "reason": "the page always cleared: no command is left pending across calls here",
+      "text": "    memset(Buffer, 0, NVME_PAGE_SIZE);"
+    },
+    {
+      "dest": "src/nvme/rdcunvc.c",
+      "source": "src/nvmecmd.c",
+      "kind": "insert",
+      "at": [
+        "after",
+        900
+      ],
+      "sha1": "da39a3ee5e6b4b0d3255bfef95601890afd80709",
+      "text": "int rdcunv_identify(struct rdcunv_ctl *c, u32 nsid, u32 cns)\n{\n    PHYSICAL_ADDRESS pa;\n\n    /* the call's budget looked at before the page is cleared, and so between\n       two of them, however fast they complete */\n    c->svc->stall(c->host, 1);\n    pa.QuadPart = c->mem.id_pa;\n    NvmeIdentifyInto(c, nsid, cns, c->mem.id, pa, NVMEWIN_ADMIN_TIMEOUT_MS);\n    return c->LastRc;\n}\n\n/* the I/O queue pair, completion queue first (NVMe base specification,\n   section 7.6.1) */\nint rdcunv_create_io(struct rdcunv_ctl *c)\n{\n    if (!NvmeCreateIoCQ(c, &c->IoQueue)) return c->LastRc;\n    if (!NvmeCreateIoSQ(c, &c->IoQueue)) return c->LastRc;\n    return RDCUNV_OK;\n}\n\n/* both queue pairs as after a controller reset, their pages zeroed so that a\n   stale phase bit cannot look new (record 0052, section 8) */\nvoid rdcunv_reset_queues(struct rdcunv_ctl *c)\n{\n    PNVME_QUEUE a = &c->AdminQueue;\n\n    a->SubmissionQueueHead = 0;\n    a->SubmissionQueueTail = 0;\n    a->CompletionQueueHead = a->QueueSize;\n    a->CompletionQueueTail = 0;\n    a->Outstanding = 0;\n    memset(a->SubmissionQueue, 0, NVME_PAGE_SIZE);\n    memset(a->CompletionQueue, 0, NVME_PAGE_SIZE);\n    NvmeResetIoQueues(c, TRUE);\n    c->Busy = 0;\n    c->SyncDone = 0;\n}\n\nint rdcunv_has_bytes(const u8 *p, u32 n)\n{\n    return NvmeHasBytes(p, n);\n}\n\nvoid rdcunv_zero(void *p, u32 n)\n{\n    u8 *b = (u8 *)p;\n\n    /* four bytes at a time: a queue's page within a call's budget */\n    for (; n >= 4; n -= 4, b += 4) *(u32 *)b = 0;\n    while (n--) *b++ = 0;\n}\n\nvoid rdcunv_copy(void *d, const void *s, u32 n)\n{\n    u8 *a = (u8 *)d;\n    const u8 *b = (const u8 *)s;\n\n    for (; n >= 4; n -= 4, a += 4, b += 4) *(u32 *)a = *(const u32 *)b;\n    while (n--) *a++ = *b++;\n}\n\n/* CRC-32 (IEEE 802.3, as the image's crc32), bit by bit: the core calls no\n   function of its host's for it, so that its host test needs none */\nu32 rdcunv_crc32(u32 crc, const void *p, u32 n)\n{\n    const u8 *b = (const u8 *)p;\n    u32 i, k;\n\n    crc = ~crc;\n    for (i = 0; i < n; i++) {\n        crc ^= b[i];\n        for (k = 0; k < 8; k++) crc = (crc & 1) ? (crc >> 1) ^ 0xEDB88320UL : crc >> 1;\n    }\n    return ~crc;\n}",
+      "reason": "the calls rdcunvs.c makes into the arrived lines, and the core's own byte helpers and CRC-32, written new (no C library: question 15)"
+    }
+  ],
+  "written_new": [
+    {
+      "file": "src/nvme/rdcunvs.c",
+      "reason": "the start, the namespaces, the transfers, the hang's window, the reset and the stop: rdc-nvmewin's sequences for them are too coupled to its hot plug's stages, SRBs and ScsiPort (question 1327 (a)); written new from the NVMe base specification"
+    }
+  ]
+}

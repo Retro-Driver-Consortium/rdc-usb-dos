@@ -306,6 +306,11 @@ static void test_details(void)
     sb_init(&s, buf, sizeof(buf));
     tl_detail_dev(&s, &n);
     ck(has(buf, "State:\tsafe to remove\r\n"), "dev: the stopped state");
+    n.addr = 0;
+    n.slot = 0;
+    sb_init(&s, buf, sizeof(buf));
+    tl_detail_dev(&s, &n);
+    ck(!has(buf, "Address") && has(buf, "Port:\t3, tier 2\r\nPower:\t100 mA"), "dev: no line for an address not given");
     n.driver = RDCU_UD_KBD;
     n.portstatus &= ~RDCU_PS_SAFE;
     ck(!tl_ejectable(&n), "dev: a keyboard cannot be stopped");

@@ -2,7 +2,7 @@
    of its host operations and of the client. Each check names what it holds;
    btalt.py also builds it over altered copies that it must reject.
 
-   Copyright (c) 2026 Retro Driver Consortium. Original author: Yeo Kheng Meng. */
+   Copyright (c) 2026 Retro Driver Consortium. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

@@ -265,7 +265,7 @@ Built (record 0009, section 5): run `RDCUUNI` in DOS. `/Y` accepts the listed ch
 
 #### Memory footprint guidance
 
-Built (record 0002, sections 2 and 7): the DOS shell is resident in conventional memory or a suitable UMB with `DEVICEHIGH`. With FreeDOS and JEMM386, use `DEVICE` if a BIOS-numbered USB disk is present at boot. High loading can make BIOS reads into the driver's memory fail and can leave the boot disk's controllers to the BIOS or prevent installation. The locked XMS pool defaults to 3840 KB, independently of the shell's location. `/POOL:n` selects 3840 to 6720 KB in 4 KB steps. The core and tables also use XMS. Proposed (question 1221): use the shipped build's size check and assembly or link map, reconcile the shell's selected resident end (`res_end`, reported at INIT) with the DOS memory listing, and report conventional and UMB bytes, optional residents and XMS separately. Print the applicable build figure at Setup completion. The current per-configuration resident and UMB byte counts are unknown here. The on-disk SYS file size includes initialization code.
+Built (record 0002, sections 2 and 7): the DOS shell is resident in conventional memory or a suitable UMB with `DEVICEHIGH`. With FreeDOS and JEMM386, use `DEVICE` if a BIOS-numbered USB disk is present at boot. High loading can make BIOS reads into the driver's memory fail and can leave the boot disk's controllers to the BIOS or prevent installation. The locked XMS pool defaults to 3840 KB, independently of the shell's location. `/POOL:n` selects 3840 to 6592 KB in 4 KB steps. The core and tables also use XMS. Proposed (question 1221): use the shipped build's size check and assembly or link map, reconcile the shell's selected resident end (`res_end`, reported at INIT) with the DOS memory listing, and report conventional and UMB bytes, optional residents and XMS separately. Print the applicable build figure at Setup completion. The current per-configuration resident and UMB byte counts are unknown here. The on-disk SYS file size includes initialization code.
 
 #### What exists today, and the gaps against USBWIN 1.3
 
@@ -963,7 +963,7 @@ kept here as evidence and not carried into the manual.
 
 | Component and mode | Resident bytes | Conventional / upper bytes | XMS pool (KB) | Source |
 |---|---:|---|---|---|
-| RDCUDOS.SYS, release DEVICE and DEVICEHIGH | not yet measured | not yet measured | 3840 default and minimum, up to 6720 with /POOL:n | NASM listing and /V for the resident span, MEM /C for each placement, dos-driver-switches.md and build-checks.md for the pool |
+| RDCUDOS.SYS, release DEVICE and DEVICEHIGH | not yet measured | not yet measured | 3840 default and minimum, up to 6592 with /POOL:n | NASM listing and /V for the resident span, MEM /C for each placement, dos-driver-switches.md and build-checks.md for the pool |
 | Design evidence only (an emulator reading, not a release figure): DOS shell, build at 2fd8663 | 9,707 | not yet measured | not yet measured | docs/testing/dos-host-empty-letters.md, resident part |
 | Design evidence only (emulator reading): MS-DOS 6.22, EMM386 NOEMS, DEVICEHIGH | not yet measured | 0 / 16,288 | not yet measured | docs/testing/dos-host-edges.md, CALLCOST table |
 | Design evidence only (emulator reading): FreeDOS 1.4, JEMM386 NOEMS, DEVICEHIGH | not yet measured | 0 / 16,160 | not yet measured | Same table, FreeDOS loaded-high row |
@@ -989,7 +989,7 @@ DOS pool requires more room, as shown in dos-boot.md.
 
 | Session | Conventional / upper bytes | XMS pool or retained block | Source |
 |---|---|---|---|
-| Real DOS with driver | not yet measured | 3840 KB default pool, up to 6720 KB | dos-driver-switches.md, release /V and MEM /C in the actual DOS boot |
+| Real DOS with driver | not yet measured | 3840 KB default pool, up to 6592 KB | dos-driver-switches.md, release /V and MEM /C in the actual DOS boot |
 | DOS box after boot with RDCUDOS.SYS | not yet measured | not yet measured | Compare matching boots and DOS-box MEM /C and free-memory readings, then correlate with the DOS startup log and Windows ownership |
 | DOS box after boot without RDCUDOS.SYS | not yet measured | not yet measured | Use the same Windows edition and DOS-box configuration as the comparison baseline |
 
@@ -1001,7 +1001,7 @@ for the shell or its XMS block.
 
 | Component | Conventional / upper bytes | Extended allocation | Source |
 |---|---|---|---|
-| DOS shell while Windows runs | not yet measured | 3840 KB default pool, up to 6720 KB | DOS build and startup data, MEM /C before Windows, dos-driver-switches.md |
+| DOS shell while Windows runs | not yet measured | 3840 KB default pool, up to 6592 KB | DOS build and startup data, MEM /C before Windows, dos-driver-switches.md |
 | RDCUTR12.EXE when open | not yet measured | not yet measured | rdcutr12.map and runtime allocation reading, record 0043 |
 
 Explain the DOS ownership and report the optional tree's running
@@ -1011,7 +1011,7 @@ cost separately from the DOS driver.
 
 | Component | Conventional memory used | Other allocation | Source |
 |---|---|---|---|
-| DOS shell and core | not yet measured | 3840 KB default XMS pool, up to 6720 KB | DOS table and release boot readings, dos-driver-switches.md |
+| DOS shell and core | not yet measured | 3840 KB default XMS pool, up to 6592 KB | DOS table and release boot readings, dos-driver-switches.md |
 | RDCUMOUS.DRV while loaded | not yet measured | not yet measured | rdcumous.map fixed code/data plus loader allocation reading |
 | RDCUWHL.EXE while running | not yet measured | not yet measured | rdcuwhl.map plus runtime heap and stack reading |
 | RDCUTR16.EXE while open | not yet measured | not yet measured | rdcutree.map plus runtime allocations, including request buffer |
@@ -1075,7 +1075,7 @@ device that works with the chosen setting. Use /NOUHCI, /NOOHCI,
 companions. Read RDCUTRDO /H and the startup log to verify which
 controllers are served. Use a larger /POOL only when the device set
 needs it and XMS can hold the complete allocation. Values below
-3840 KB are clamped to 3840 KB and the maximum is 6720 KB. See
+3840 KB are clamped to 3840 KB and the maximum is 6592 KB. See
 dos-driver-switches.md and dos-driver-limits.md, "How many controllers
 and devices".
 
@@ -1091,7 +1091,7 @@ are reconciled. Check missing fields as missing and do not fill them
 with file sizes.
 
 Found on the way. Older serial-integration size tables use the pool
-limit of their build. The current 6720 KB figure is recorded in
+limit of their build. The current 6592 KB figure is recorded in
 build-checks.md and dos-driver-switches.md. The build's core-window
 report alone does not give the DOS shell's UMB use or a Windows
 runtime grant.
@@ -1327,7 +1327,7 @@ Questions 1200 to 1223 are decided by the maintainers (take all recommended). Th
 
 At its end Setup prints:
 - the resident size of `RDCUDOS.SYS` for each eligible boot configuration it wrote: the build writes each resident end that INIT can select, with the settings that select it (`src/dos/rdcuinit.inc`), and Setup prints the one that configuration's effective settings select, its switches and the settings file under record 0050's precedence;
-- for each eligible boot configuration it wrote, the XMS pool that its switches and the settings file give, under record 0050's precedence and limits (a switch before the file, then the default of 3840 KB, within 3840 to 6720 KB);
+- for each eligible boot configuration it wrote, the XMS pool that its switches and the settings file give, under record 0050's precedence and limits (a switch before the file, then the default of 3840 KB, within 3840 to 6592 KB);
 - the core image's XMS.
 
 It then says that where DOS places the driver, and what Windows takes, are known only after the restart. The figures come from the build that made the files (a header the build writes), and are never typed by hand.

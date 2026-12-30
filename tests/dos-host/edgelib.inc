@@ -1,7 +1,7 @@
 ; edgelib.inc - the printing of the test programs of tests/dos-host/edgerun.py.
 ;
 ; Test code, not a driver of this project; written new in rdc-usb-dos.
-; Copyright (c) 2026 Retro Driver Consortium. Original author: Yeo Kheng Meng.
+; Copyright (c) 2026 Retro Driver Consortium.
 
 puts:   push ax                         ; the zero-ended string at SI
         push dx

@@ -56,7 +56,7 @@ static int same(void)
 
     if (strcmp(c.ver, r.ver) || strcmp(c.source, r.source) || strcmp(c.dir, r.dir) ||
         strcmp(c.inst, r.inst) || strcmp(c.at, r.at) || c.to_win != r.to_win || c.std != r.std || c.comm != r.comm ||
-        c.wapi != r.wapi || c.dos != r.dos || strcmp(c.parts, r.parts) || c.n != r.n)
+        c.wapi != r.wapi || c.dos != r.dos || c.snd30 != r.snd30 || strcmp(c.ser, r.ser) || strcmp(c.parts, r.parts) || c.n != r.n)
         return 0;
     for (i = 0; i < c.n; i++)
         if (!chs_same_kind(&c.win[i], &r.win[i]) || strcmp(c.win[i].dir, r.win[i].dir))
@@ -116,6 +116,8 @@ static void refused(void)
     ck(read_sealed(HEAD REST "Parts=SND,\r\n" W31, 1) == -1, "a list that ends in a comma");
     ck(read_sealed(HEAD REST "Parts=USB\r\n" W31, 1) == -1, "a part that is none");
     ck(read_sealed(HEAD REST W31 "Parts=SND\r\n", 1) == -1, "Parts after the Windows lines");
+    ck(!read_sealed(HEAD REST "Sound30=1\r\n" W31, 1) && r.snd30 == 1, "the yes for 3.0's sound driver");
+    ck(read_sealed(HEAD REST "Sound30=2\r\n" W31, 1) == -1, "a Sound30 that is no flag");
     for (i = 0; i < sizeof(bad) / sizeof(bad[0]); i++)
         ck(read_sealed(bad[i].text, bad[i].n) == -1 && !r.ver[0] && !r.n, bad[i].what);
     strcpy(many, HEAD REST);
@@ -194,6 +196,17 @@ int main(void)
     c.comm = c.wapi = 1;
     strcpy(c.inst, "0.1.0.0");
     strcpy(c.parts, "SER,SND,CAM,TB,XFER,BT");
+    c.snd30 = 1;
+    strcpy(c.ser, "COM4,penmount6000");
+    ck(trip(), "a serial screen");
+    strcpy(c.parts, "ALL,LAP");
+    ck(trip(), "every part and the built-in one");
+    strcpy(c.parts, "NONE,LAP");
+    ck(trip(), "the built-in part alone");
+    strcpy(c.parts, "SER,LAP");
+    ck(trip(), "one part and the built-in one");
+    strcpy(c.ser, "COM2,penmount6000,19200,IRQ10");
+    strcpy(c.parts, "SER,SND,CAM,XFER,BT,LAP");
     ck(trip(), "a full list and the other boxes");
     /* the longest values, so that the limit of the text holds them all */
     strcpy(c.inst, CHS_OLD);

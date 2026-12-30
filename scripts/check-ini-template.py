@@ -164,19 +164,19 @@ def self_test():
         raise ValueError("self-test missed a removed key")
 
     pool_rows = gen.parse_rows(table +
-                              "RdcUsbDosPoolKB|number|1536|6720|3840|/POOL:n|/POOL:{n}|-"
+                              "RdcUsbDosPoolKB|number|1536|6592|3840|/POOL:n|/POOL:{n}|-"
                               "|Memory|clamp|1|Reserves memory.\n", core)
     init = "RDCU_POOL_MAX equ RDCU_INI_DOSPOOLKB_MAX ; pool limit\n"
-    pool_docs = {gen.SWITCH_DOC: "| \x60/POOL:n\x60 | 1536 to 6720; outside 1536 to 6720 is clamped. |\n",
+    pool_docs = {gen.SWITCH_DOC: "| \x60/POOL:n\x60 | 1536 to 6592; outside 1536 to 6592 is clamped. |\n",
                  gen.SETTINGS_DOC: gen.settings_doc(pool_rows, docs[gen.SETTINGS_DOC])}
     if pool_bounds(pool_rows, init, pool_docs):
         raise ValueError("self-test rejected matching pool bounds")
-    literal = init.replace("RDCU_INI_DOSPOOLKB_MAX", "6720")
+    literal = init.replace("RDCU_INI_DOSPOOLKB_MAX", "6592")
     if len(pool_bounds(pool_rows, literal, pool_docs)) != 1:
         raise ValueError("self-test missed a literal pool maximum")
     for path in pool_docs:
         wrong_docs = dict(pool_docs)
-        wrong_docs[path] = wrong_docs[path].replace("6720", "6912", 1)
+        wrong_docs[path] = wrong_docs[path].replace("6592", "6912", 1)
         errors = pool_bounds(pool_rows, init, wrong_docs)
         if len(errors) != 1 or not errors[0].startswith(path):
             raise ValueError("self-test missed a stale pool range in " + path)

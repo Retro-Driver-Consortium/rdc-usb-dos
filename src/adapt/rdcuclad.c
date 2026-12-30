@@ -51,8 +51,10 @@
  *     RdcuClAcXferKept, and a drain whose transfer the core still holds
  *     once its cancel has returned, each complete the class transfer once
  *     with RDCUCL_E_KEPT; the slot and its bounce buffer stay the core's;
- *   - streams: none (the shared layer's cores have none; rdcuhost.h,
- *     RdcuXferSubmit refuses a StreamId), RdcuClStreamsQuery answering 0.
+ *   - streams: on the core's stream entries (rdcuhost.h, 0.49), two an
+ *     endpoint at most, each stream a route of its pipe with its own queue;
+ *     the class StreamId picks the route and the core's transfer carries 0.
+ *     A core without the entries answers RdcuClStreamsQuery 0.
  *
  * The hosts it is for (question 816): those of question 412, whose
  * deferred entry never runs while their work sequence runs nor on another
@@ -82,11 +84,12 @@
  *
  * C89, no C library.
  *
- * Copyright (c) 2026 Retro Driver Consortium. Original author: Yeo Kheng Meng.
+ * Copyright (c) 2026 Retro Driver Consortium.
  */
 
 #include "rdcuclac.h"
 #include "rdcuclsv.h"
+#include "rdcustream.h"
 
 #define AD_DEV_MAGIC    0x76446441UL    /* "AdDv" */
 #define AD_PIPE_MAGIC   0x70506441UL    /* "AdPp" */
@@ -140,13 +143,28 @@ typedef struct AdUdev AD_UDEV;
 typedef struct AdSlot AD_SLOT;
 typedef struct AdCtl AD_CTL;
 
+/* The streams one endpoint is given: one data command and one management
+   tag (record 0046, sections 5 and 9.1). */
+#define AD_STREAMS_MAX 2UL
+
+/* One ring of the core a pipe's transfers run on: the endpoint's own, or
+   one stream's. Each has its active transfer and its queue, so that a read
+   pending on one stream holds nothing on another. */
+typedef struct AdRoute {
+    RDCU_PIPE          *Core;
+    AD_SLOT            *Owner;
+    AD_SLOT            *QHead;
+    AD_SLOT            *QTail;
+} AD_ROUTE;
+
 /* One class transfer in flight: the core's transfer, reused for each of
    its parts, and the class transfer it carries. */
 struct AdSlot {
     RDCU_XFER           X;              /* Context: the slot */
     RDCUCL_XFER        *Xfer;
     RDCUCL_PIPE        *Pipe;
-    AD_SLOT            *Next;           /* the free list, or the pipe's queue */
+    AD_ROUTE           *Route;          /* set at its submission */
+    AD_SLOT            *Next;           /* the free list, or the route's queue */
     AD_SLOT            *RNext;          /* AdRefused, under the flag */
     ULONG               RSeq;           /* its place in the order refused, under the flag */
     UCHAR              *Bounce;
@@ -168,7 +186,13 @@ struct RdcuClPipe {
     RDCUCL_DEV         *Dev;
     RDCU_HOST          *Host;           /* its controller's, for the lock; kept with its memory */
     RDCUCL_PIPE        *Next;           /* the function's pipes, or the kept ones */
-    RDCU_PIPE          *Core;
+    RDCU_PIPE          *Core;           /* the endpoint's own handle */
+    AD_ROUTE            Own;            /* the endpoint itself */
+    AD_ROUTE            Stream[AD_STREAMS_MAX];     /* Stream ID n at n - 1 */
+    ULONG               Streams;        /* streams open, 0: none */
+    BOOLEAN             StreamsLost;    /* a close of them failed: the core may
+                                           have dropped the stream handles, which
+                                           are not called again */
     const UCHAR        *Ep;
     ULONG               Interface;
     ULONG               Type;           /* AD_EP_* */
@@ -178,9 +202,6 @@ struct RdcuClPipe {
     ULONG               Held;           /* a transfer of it held by the core */
     ULONG               Outstanding;    /* accepted, completion not yet returned */
     ULONG               Gen;
-    AD_SLOT            *Owner;
-    AD_SLOT            *QHead;
-    AD_SLOT            *QTail;
     AD_SLOT            *Free;
     AD_SLOT            *Slots;
     ULONG               SlotCount;
@@ -246,6 +267,7 @@ struct RdcuClDev {
     BOOLEAN             OutAdmitted;
     BOOLEAN             Unsevered;
     BOOLEAN             Kept;          /* a transfer retained for the run */
+    BOOLEAN             StreamsRefused; /* RdcuClAcStreamsRefused */
     BOOLEAN             WatchSelect;
     UCHAR               SelState;
     ULONG               Leaving;        /* RdcuClAcDetachBegin marked it, under the flag */
@@ -257,6 +279,7 @@ struct RdcuClDev {
     BOOLEAN             HoldBulkIn;    /* under the controller lock */
 };
 
+#define AD_UAS_SMALL 1024UL     /* a status or command pipe's transfer at most */
 #define AD_BOT_FIRST_EP (9 + 9)
 #define AD_BOT_VIEW_SIZE (AD_BOT_FIRST_EP + 2 * 7)
 
@@ -276,6 +299,7 @@ static struct {
 
 static void AdDone(RDCU_XFER *c);
 static void AdCtlDone(RDCU_XFER *c);
+static RDCU_STATUS AdCancelRoutes(RDCUCL_PIPE *p);
 
 static void AdCopy(UCHAR *dst, const UCHAR *src, ULONG n)
 {
@@ -1219,6 +1243,17 @@ RDCUCL_STATUS RdcuClPipeOpen(RDCUCL_DEV *dev, const UCHAR *endpoint,
     if (s != RDCUCL_OK) {
         return s;
     }
+    /* A UAS binding at SuperSpeed asks by its companions' stream count,
+       before the streams are queried: every slot costs a bounce buffer, so
+       the grant's two bound it here, and one for the data pipes, whose
+       buffers are the large ones and which carry one command at a time. */
+    if (dev->UasView != NULL && u->Speed >= RDCUCL_SPEED_SUPER) {
+        if (max > AD_UAS_SMALL) {
+            slots = 1;
+        } else if (slots > AD_STREAMS_MAX) {
+            slots = AD_STREAMS_MAX;
+        }
+    }
     if (dev->BotView != NULL) {
         if (endpoint == dev->BotView + AD_BOT_FIRST_EP) {
             endpoint = dev->BotEndpoint[0];
@@ -1336,6 +1371,7 @@ RDCUCL_STATUS RdcuClPipeOpen(RDCUCL_DEV *dev, const UCHAR *endpoint,
         AdFreePipe(p);
         return RdcuClAcMapStatus(r);
     }
+    p->Own.Core = p->Core;
     if (type == AD_EP_ISO) {
         /* the pipe's limits (rdc-usb-core record 0063, section 4.2): a core
            that gives them keeps the frame axis, places a stated start
@@ -1422,7 +1458,7 @@ static RDCU_STATUS AdPart(RDCUCL_PIPE *p, AD_SLOT *s)
         AdCopy(s->Bounce, (const UCHAR *)x->Buffer + s->Done, seg);
     }
     AdZero(c, sizeof(*c));
-    c->Pipe = p->Core;
+    c->Pipe = s->Route->Core;
     c->Buffer = s->Bounce;
     c->DevAddr = s->BounceDev;
     c->Length = seg;
@@ -1452,7 +1488,7 @@ static RDCU_STATUS AdPart(RDCUCL_PIPE *p, AD_SLOT *s)
     s->Seg = seg;
     s->InCore = 1;
     AdUnlock(p->Host, t);
-    r = RdcuXferSubmit(p->Core, c);
+    r = RdcuXferSubmit(s->Route->Core, c);
     if (r != RDCU_OK) {
         t = AdLock(p->Host);
         s->InCore = 0;
@@ -1489,8 +1525,8 @@ static void AdFinish(RDCUCL_PIPE *p, AD_SLOT *s, RDCUCL_STATUS status, ULONG act
     x->Status = status;
     x->Actual = status == RDCUCL_OK || p->Type != AD_EP_ISO ? actual : 0;
     t = AdLock(p->Host);
-    if (p->Owner == s) {
-        p->Owner = NULL;
+    if (s->Route->Owner == s) {
+        s->Route->Owner = NULL;
     }
     s->Word = AD_FREE;
     s->Xfer = NULL;
@@ -1508,7 +1544,7 @@ static void AdFinish(RDCUCL_PIPE *p, AD_SLOT *s, RDCUCL_STATUS status, ULONG act
    the pipe no longer runs, or marked by a cancel, ended as cancelled, and
    one the core refuses ended with its status, the next taken after each.
    No lock held. */
-static void AdPromote(RDCUCL_PIPE *p)
+static void AdPromoteRoute(RDCUCL_PIPE *p, AD_ROUTE *route)
 {
     AD_SLOT *n;
     RDCU_STATUS r;
@@ -1518,18 +1554,18 @@ static void AdPromote(RDCUCL_PIPE *p)
 
     for (;;) {
         t = AdLock(p->Host);
-        if (p->Owner != NULL || p->QHead == NULL) {
+        if (route->Owner != NULL || route->QHead == NULL) {
             AdUnlock(p->Host, t);
             return;
         }
-        n = p->QHead;
-        p->QHead = n->Next;
-        if (p->QHead == NULL) {
-            p->QTail = NULL;
+        n = route->QHead;
+        route->QHead = n->Next;
+        if (route->QHead == NULL) {
+            route->QTail = NULL;
         }
         n->Next = NULL;
         n->Word = AD_OWNER;
-        p->Owner = n;
+        route->Owner = n;
         if (p->State != AD_OPEN || p->Held || n->Cxl) {
             AdUnlock(p->Host, t);
             AdFinish(p, n, RDCUCL_E_CANCELLED, 0);
@@ -1543,11 +1579,22 @@ static void AdPromote(RDCUCL_PIPE *p)
         AdUnlock(p->Host, t);
         if (r == RDCU_OK) {
             if (ask) {
-                (void)RdcuXferCancelRequest(p->Core);
+                (void)RdcuXferCancelRequest(route->Core);
             }
             return;
         }
         AdFinish(p, n, st, 0);
+    }
+}
+
+/* Every route of the pipe taken up: the endpoint's and each stream's. */
+static void AdPromote(RDCUCL_PIPE *p)
+{
+    ULONG i;
+
+    AdPromoteRoute(p, &p->Own);
+    for (i = 0; i < AD_STREAMS_MAX; i++) {
+        AdPromoteRoute(p, &p->Stream[i]);
     }
 }
 
@@ -1796,11 +1843,11 @@ void RdcuClAcFenceInput(RDCUCL_PIPE *p)
     if (!p || !p->In || (p->Type != AD_EP_BULK && p->Type != AD_EP_INTERRUPT))
         return;
     t = AdLock(p->Host);
-    if (p->Owner) {
-        p->Owner->StaleInput = 1;
-        cancel = (BOOLEAN)p->Owner->InCore;
+    if (p->Own.Owner) {
+        p->Own.Owner->StaleInput = 1;
+        cancel = (BOOLEAN)p->Own.Owner->InCore;
     }
-    for (s = p->QHead; s; s = s->Next)
+    for (s = p->Own.QHead; s; s = s->Next)
         s->Cxl = 1;
     AdUnlock(p->Host, t);
     if (cancel)
@@ -1827,6 +1874,7 @@ static RDCUCL_STATUS AdSubmit(RDCUCL_XFER *x)
 {
     RDCUCL_PIPE *p;
     AD_SLOT *s;
+    AD_ROUTE *route;
     ULONG i;
     RDCU_STATUS r;
     RDCUCL_STATUS st;
@@ -1837,7 +1885,8 @@ static RDCUCL_STATUS AdSubmit(RDCUCL_XFER *x)
         return RDCUCL_E_PARAM;
     }
     p = x->Pipe;
-    if (x->Length > p->MaxLength || (x->Length != 0 && x->Buffer == NULL) || x->StreamId != 0) {
+    if (x->Length > p->MaxLength || (x->Length != 0 && x->Buffer == NULL) ||
+        (p->Streams == 0 ? x->StreamId != 0 : x->StreamId == 0 || x->StreamId > p->Streams)) {
         return RDCUCL_E_PARAM;
     }
     if (p->Type == AD_EP_ISO) {
@@ -1870,6 +1919,8 @@ static RDCUCL_STATUS AdSubmit(RDCUCL_XFER *x)
     }
     p->Free = s->Next;
     s->Next = NULL;
+    route = x->StreamId == 0 ? &p->Own : &p->Stream[x->StreamId - 1];
+    s->Route = route;
     s->Xfer = x;
     s->Done = 0;
     s->Cxl = s->StaleInput = 0;
@@ -1885,20 +1936,20 @@ static RDCUCL_STATUS AdSubmit(RDCUCL_XFER *x)
     /* behind what waits: a submit made from a completion finds the owner
        gone (AdFinish) while older transfers still queue, and they run
        first, in the order accepted; the finisher's AdPromote follows */
-    own = (BOOLEAN)(p->Type == AD_EP_ISO || (p->Owner == NULL && p->QHead == NULL));
+    own = (BOOLEAN)(p->Type == AD_EP_ISO || (route->Owner == NULL && route->QHead == NULL));
     if (own) {
         s->Word = AD_OWNER;
         if (p->Type != AD_EP_ISO) {
-            p->Owner = s;
+            route->Owner = s;
         }
     } else {
         s->Word = AD_QUEUED;
-        if (p->QTail != NULL) {
-            p->QTail->Next = s;
+        if (route->QTail != NULL) {
+            route->QTail->Next = s;
         } else {
-            p->QHead = s;
+            route->QHead = s;
         }
-        p->QTail = s;
+        route->QTail = s;
     }
     AdUnlock(p->Host, t);
     if (!own) {
@@ -1921,8 +1972,8 @@ static RDCUCL_STATUS AdSubmit(RDCUCL_XFER *x)
         /* refused: the transfer the core's at once, no completion */
         st = RdcuClAcMapStatus(r);
         t = AdLock(p->Host);
-        if (p->Owner == s) {
-            p->Owner = NULL;
+        if (route->Owner == s) {
+            route->Owner = NULL;
         }
         s->Word = AD_FREE;
         s->Xfer = NULL;
@@ -1938,7 +1989,7 @@ static RDCUCL_STATUS AdSubmit(RDCUCL_XFER *x)
     ask = (BOOLEAN)(s->Cxl && s->InCore);
     AdUnlock(p->Host, t);
     if (ask) {
-        (void)RdcuXferCancelRequest(p->Core);
+        (void)RdcuXferCancelRequest(route->Core);
     }
     return RDCUCL_OK;
 }
@@ -1951,6 +2002,7 @@ static RDCUCL_STATUS AdSubmit(RDCUCL_XFER *x)
 void RdcuClXferCancel(RDCUCL_XFER *x)
 {
     RDCUCL_PIPE *p;
+    AD_ROUTE *route;
     AD_SLOT *s = NULL;
     AD_SLOT *q;
     ULONG i;
@@ -1975,16 +2027,17 @@ void RdcuClXferCancel(RDCUCL_XFER *x)
         AdUnlock(p->Host, t);
         return;
     }
+    route = s->Route;
     if (s->Word == AD_QUEUED) {
-        for (q = p->QHead; q != NULL; q = q->Next) {
+        for (q = route->QHead; q != NULL; q = q->Next) {
             q->Cxl = 1;
             if (q == s) {
                 break;
             }
         }
-        if (p->Owner != NULL) {
-            p->Owner->Cxl = 1;
-            ask = (BOOLEAN)p->Owner->InCore;
+        if (route->Owner != NULL) {
+            route->Owner->Cxl = 1;
+            ask = (BOOLEAN)route->Owner->InCore;
         }
     } else {
         s->Cxl = 1;
@@ -1995,8 +2048,21 @@ void RdcuClXferCancel(RDCUCL_XFER *x)
     }
     AdUnlock(p->Host, t);
     if (ask) {
-        (void)RdcuXferCancelRequest(p->Core);
+        (void)RdcuXferCancelRequest(route->Core);
     }
+}
+
+/* A stream open or close whose outcome is not known: nothing more is
+   selected or bound on the function, and it counts as a kept transfer of
+   it (record 0046, section 9.1). No lock held. */
+static void AdUnsettled(RDCUCL_DEV *dev)
+{
+    if (dev == NULL) {
+        return;
+    }
+    dev->Kept = TRUE;
+    dev->SelState = AD_SEL_STOPPED;
+    AdLog("rdcuclad: the streams' state is not known\n");
 }
 
 /* ------------------------------------------------------------------ */
@@ -2027,8 +2093,8 @@ static ULONG AdSettle(RDCUCL_PIPE *p, BOOLEAN orphan)
             continue;
         }
         s->Word = (UCHAR)(orphan ? AD_ORPHAN : AD_KEPT);
-        if (p->Owner == s) {
-            p->Owner = NULL;
+        if (s->Route->Owner == s) {
+            s->Route->Owner = NULL;
         }
         if (!orphan) {
             p->Held = 1;
@@ -2111,6 +2177,7 @@ static void AdRetire(RDCUCL_PIPE *p)
 static RDCUCL_STATUS AdClose(RDCUCL_PIPE *p)
 {
     RDCU_STATUS r = RDCU_OK;
+    RDCU_STATUS routes = RDCU_OK;
     ULONG before, kept;
     BOOLEAN dead;
     RDCU_TOKEN t;
@@ -2123,7 +2190,15 @@ static RDCUCL_STATUS AdClose(RDCUCL_PIPE *p)
     }
     AdUnlock(p->Host, t);
     if (!dead) {
-        r = RdcuPipeClose(p->Core);
+        /* the streams' transfers first: the core's close of the pipe
+           cancels the endpoint's own alone, then closes the streams */
+        if (p->Streams != 0) {
+            routes = AdCancelRoutes(p);
+        }
+        r = (routes == RDCU_E_BUSY) ? routes : RdcuPipeClose(p->Core);
+        if (r == RDCU_OK && (routes == RDCU_E_KEPT || routes == RDCU_E_CANCELLED)) {
+            r = routes;
+        }
         if (r == RDCU_E_BUSY || r == RDCU_E_PARAM) {
             t = AdLock(p->Host);
             p->State = before;
@@ -2142,6 +2217,12 @@ static RDCUCL_STATUS AdClose(RDCUCL_PIPE *p)
     AdUnlock(p->Host, t);
     if (p->Dev != NULL && p->Dev->WatchSelect && (r == RDCU_E_KEPT || r == RDCU_E_CANCELLED)) {
         p->Dev->SelState = AD_SEL_STOPPED;
+    }
+    /* a close of a stream endpoint that failed leaves streams the
+       controller may still reach: kept, never a success */
+    if (p->Streams != 0 && !dead && r != RDCU_OK && r != RDCU_E_CANCELLED) {
+        AdUnsettled(p->Dev);
+        kept++;
     }
     AdRetire(p);
     if (r == RDCU_E_CANCELLED) {
@@ -2171,6 +2252,26 @@ RDCUCL_STATUS RdcuClPipeClose(RDCUCL_PIPE *p)
     return s;
 }
 
+/* The core's cancel in its work form on every route: each stream's, then
+   the endpoint's own. A word that ended or refused one is the answer;
+   else the last one that failed. */
+static RDCU_STATUS AdCancelRoutes(RDCUCL_PIPE *p)
+{
+    RDCU_STATUS r, worst = RDCU_OK;
+    ULONG i;
+
+    for (i = p->StreamsLost ? p->Streams : 0; i <= p->Streams; i++) {
+        r = RdcuXferCancel(i < p->Streams ? p->Stream[i].Core : p->Core);
+        if (r == RDCU_E_BUSY) {
+            return r;           /* a reset's gate: nothing done */
+        }
+        if (r != RDCU_OK && worst != RDCU_E_CANCELLED) {
+            worst = r;
+        }
+    }
+    return worst;
+}
+
 /* A drain that keeps the pipe: the work form of the core's cancel, the
    claims, the pipe open again unless a reset's gate holds it. Returns the
    core's answer. */
@@ -2186,7 +2287,7 @@ static RDCU_STATUS AdDrain(RDCUCL_PIPE *p)
         p->State = AD_DRAINING;
     }
     AdUnlock(p->Host, t);
-    r = RdcuXferCancel(p->Core);
+    r = AdCancelRoutes(p);
     if (r == RDCU_E_BUSY) {
         t = AdLock(p->Host);
         p->State = before;
@@ -2382,6 +2483,15 @@ RDCUCL_STATUS RdcuClAcBotView(RDCUCL_DEV *dev, const UCHAR *iface, const UCHAR *
     return RDCUCL_OK;
 }
 
+/* Work context, as the query and the open are. */
+BOOLEAN RdcuClAcStreamsRefused(RDCUCL_DEV *dev)
+{
+    BOOLEAN refused = dev->StreamsRefused;
+
+    dev->StreamsRefused = FALSE;
+    return refused;
+}
+
 BOOLEAN RdcuClAcKept(const RDCUCL_DEV *dev)
 {
     RDCU_TOKEN t = AdLock(dev->U->Host);
@@ -2429,6 +2539,10 @@ BOOLEAN RdcuClAcSelectOwed(const RDCUCL_DEV *dev)
 
 static void AdSelectResult(RDCUCL_DEV *dev, RDCU_STATUS r)
 {
+    /* a select that fails after a refusal of streams: the drive did fail */
+    if (r != RDCU_OK && r != RDCU_E_GONE) {
+        dev->StreamsRefused = FALSE;
+    }
     if (!dev->WatchSelect || dev->SelState == AD_SEL_STOPPED) return;
     switch (r) {
     case RDCU_OK:
@@ -2797,8 +2911,8 @@ RDCU_BOOL RdcuClAcXferKept(RDCU_XFER *c)
     }
     s->Word = AD_KEPT;
     s->InCore = 0;
-    if (p->Owner == s) {
-        p->Owner = NULL;
+    if (s->Route->Owner == s) {
+        s->Route->Owner = NULL;
     }
     p->Held = 1;
     p->Dev->Kept = TRUE;
@@ -2876,19 +2990,26 @@ void RdcuClAcUnbind(RDCUCL_DEV *dev)
 }
 
 /* ------------------------------------------------------------------ */
-/* Streams (section 3.10): none on the contract's shared layer          */
+/* Streams (section 3.10), on the core's entries (rdc-usb-core record  */
+/* 0123; record 0046, section 9.1)                                     */
 /* ------------------------------------------------------------------ */
 
+/* One to RDCUCL_STREAMS_PIPES_MAX pipes of one function. */
 static BOOLEAN AdSetValid(RDCUCL_PIPE *const *pipes, ULONG count)
 {
-    ULONG i;
+    ULONG i, j;
 
     if (pipes == NULL || count == 0 || count > RDCUCL_STREAMS_PIPES_MAX) {
         return FALSE;
     }
     for (i = 0; i < count; i++) {
-        if (!AdPipeValid(pipes[i])) {
+        if (!AdPipeValid(pipes[i]) || pipes[i]->Dev != pipes[0]->Dev) {
             return FALSE;
+        }
+        for (j = 0; j < i; j++) {
+            if (pipes[j] == pipes[i]) {
+                return FALSE;
+            }
         }
     }
     return TRUE;
@@ -2897,34 +3018,190 @@ static BOOLEAN AdSetValid(RDCUCL_PIPE *const *pipes, ULONG count)
 RDCUCL_STATUS RdcuClStreamsQuery(RDCUCL_PIPE *const *pipes, ULONG count,
                                  ULONG *streams, ULONG *flags)
 {
+    ULONG i, can = AD_STREAMS_MAX;
+    RDCU_U32 n, answer;
+    RDCU_STATUS r;
+
     if (!AdSetValid(pipes, count) || streams == NULL || flags == NULL) {
         return RDCUCL_E_PARAM;
     }
-    /* the device layer takes no StreamId (rdcuhost.h, RdcuXferSubmit;
-       record 0056, question 1159) */
     *streams = 0;
     *flags = 0;
+    for (i = 0; i < count; i++) {
+        if (pipes[i]->State == AD_DEAD || pipes[i]->Type != AD_EP_BULK) {
+            return RDCUCL_E_PARAM;
+        }
+        n = 0;
+        answer = 0;
+        r = RdcuPipeStreamsQuery(pipes[i]->Core, &n, &answer);
+        if (r == RDCU_E_NOT_SUPPLIED) {
+            n = 0;
+        } else if (r != RDCU_OK) {
+            return RdcuClAcMapStatus(r);
+        }
+        if (n < can) {
+            can = n;
+        }
+        if (answer & RDCU_STREAM_HC_RESTRICTED) {
+            *flags |= RDCUCL_STREAMS_HC_FLAGGED;
+        }
+    }
+    *streams = can;
+    if (can < 2) {
+        pipes[0]->Dev->StreamsRefused = TRUE;
+    }
     return RDCUCL_OK;
+}
+
+/* A clean refusal of an open: the endpoint as it was (rdcuhost.h). */
+static BOOLEAN AdStreamsUntouched(RDCU_STATUS r)
+{
+    return (BOOLEAN)(r == RDCU_E_NOT_SUPPLIED || r == RDCU_E_NOMEM || r == RDCU_E_PARAM ||
+                     r == RDCU_E_BUSY || r == RDCU_E_GONE);
 }
 
 RDCUCL_STATUS RdcuClStreamsOpen(RDCUCL_PIPE *const *pipes, ULONG count,
                                 ULONG want, ULONG flags, RDCUCL_STREAMS *answer)
 {
-    (void)flags;
+    RDCU_PIPE *handles[AD_STREAMS_MAX];
+    RDCU_U32 decl, got;
+    RDCU_STATUS r = RDCU_OK;
+    RDCUCL_STATUS s;
+    RDCUCL_PIPE *p;
+    AD_UDEV *u;
+    ULONG i, n, phase = 0;
+
     if (answer != NULL) {
         AdZero(answer, sizeof(*answer));
     }
-    if (!AdSetValid(pipes, count) || answer == NULL || want == 0) {
+    if (!AdSetValid(pipes, count) || answer == NULL || want == 0 ||
+        (flags & ~RDCUCL_STREAMS_CLIENT_RECOVERS) != 0) {
         return RDCUCL_E_PARAM;
     }
-    return RDCUCL_E_NOT_SUPPLIED;
+    s = AdGate(pipes[0]->Dev, AD_G_RESTORE, &phase);
+    if (s != RDCUCL_OK) {
+        return s;
+    }
+    if (want > AD_STREAMS_MAX) {
+        return RDCUCL_E_NOT_SUPPLIED;   /* more than the query answers */
+    }
+    for (i = 0; i < count; i++) {
+        p = pipes[i];
+        if (p->State != AD_OPEN || p->Held || p->Type != AD_EP_BULK || p->Streams != 0) {
+            return RDCUCL_E_PARAM;
+        }
+        if (p->Outstanding != 0) {
+            return RDCUCL_E_BUSY;
+        }
+    }
+    decl = (flags & RDCUCL_STREAMS_CLIENT_RECOVERS) ? RDCU_STREAM_CLIENT_RECOVERS : 0UL;
+    u = AdBeneath(pipes[0]->Dev);
+    for (i = 0; i < count; i++) {
+        p = pipes[i];
+        got = 0;
+        r = RdcuPipeStreamsOpen(p->Core, want, decl, handles, &got);
+        if (r != RDCU_OK) {
+            break;
+        }
+        for (n = 0; n < want; n++) {
+            p->Stream[n].Core = handles[n];
+        }
+        p->Streams = want;
+        if (got & RDCU_STREAM_HC_RESTRICTED) {
+            answer->Flags |= RDCUCL_STREAMS_HC_FLAGGED;
+        }
+        if (got & RDCU_STREAM_EP_ACKNOWLEDGED) {
+            answer->AckMask |= 1UL << i;
+        }
+    }
+    if (r != RDCU_OK) {
+        /* all or nothing: those opened are closed, the last first */
+        BOOLEAN clean = AdStreamsUntouched(r);
+
+        if (!clean) {
+            AdUnsettled(pipes[0]->Dev);
+        }
+        while (i-- != 0) {
+            RDCU_STATUS closed = RdcuPipeStreamsClose(pipes[i]->Core);
+
+            if (closed == RDCU_OK) {
+                pipes[i]->Streams = 0;
+            } else {
+                pipes[i]->StreamsLost = TRUE;
+                AdUnsettled(pipes[i]->Dev);
+                if (closed != RDCU_E_GONE) {    /* a drive that left did not fail */
+                    clean = FALSE;
+                }
+            }
+        }
+        if (clean) {
+            pipes[0]->Dev->StreamsRefused = TRUE;
+        }
+        AdZero(answer, sizeof(*answer));
+    } else {
+        answer->Granted = want;
+    }
+    AdBeneathEnd(u);
+    return RdcuClAcMapStatus(r);
 }
 
 RDCUCL_STATUS RdcuClStreamsClose(RDCUCL_PIPE *const *pipes, ULONG count)
 {
-    (void)AdSetValid;
-    /* no pipe of this form has streams open */
-    (void)pipes;
-    (void)count;
-    return RDCUCL_E_PARAM;
+    RDCUCL_STATUS s, out = RDCUCL_OK;
+    RDCUCL_PIPE *p;
+    RDCU_STATUS r;
+    RDCU_TOKEN t;
+    AD_UDEV *u;
+    ULONG i, any = 0;
+
+    if (!AdSetValid(pipes, count)) {
+        return RDCUCL_E_PARAM;
+    }
+    for (i = 0; i < count; i++) {
+        any |= pipes[i]->Streams;
+    }
+    if (any == 0) {
+        return RDCUCL_E_PARAM;
+    }
+    s = AdGate(pipes[0]->Dev, AD_G_QUIESCE, NULL);
+    if (s != RDCUCL_OK) {
+        return s;
+    }
+    u = AdBeneath(pipes[0]->Dev);
+    for (i = 0; i < count; i++) {
+        p = pipes[i];
+        if (p->Streams == 0) {
+            continue;
+        }
+        if (p->State == AD_DEAD) {
+            p->Streams = 0;     /* the core closed them with the pipe */
+            continue;
+        }
+        r = AdDrain(p);
+        if (r == RDCU_E_BUSY) {
+            out = RDCUCL_E_BUSY;
+            break;
+        }
+        /* closed or not, the pipe takes nothing until it is opened anew */
+        t = AdLock(p->Host);
+        p->State = AD_DRAINING;
+        AdUnlock(p->Host, t);
+        r = RdcuPipeStreamsClose(p->Core);
+        if (r == RDCU_E_BUSY) {
+            out = RDCUCL_E_BUSY;
+            break;
+        }
+        if (r != RDCU_OK) {
+            p->StreamsLost = TRUE;
+            AdUnsettled(p->Dev);
+            out = RDCUCL_E_KEPT;
+            continue;
+        }
+        p->Streams = 0;
+        if (p->Held) {
+            out = RDCUCL_E_KEPT;
+        }
+    }
+    AdBeneathEnd(u);
+    return out;
 }

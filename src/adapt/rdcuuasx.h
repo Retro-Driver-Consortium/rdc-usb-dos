@@ -1,7 +1,7 @@
 /* The DOS wrappers for the pinned UAS engine and unit core.
  *
  * SPDX-License-Identifier: GPL-2.0-or-later
- * Copyright (c) 2026 Retro Driver Consortium. Original author: Yeo Kheng Meng.
+ * Copyright (c) 2026 Retro Driver Consortium.
  */
 
 #ifndef RDCU_UASX_H

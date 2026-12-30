@@ -36,18 +36,19 @@ RDCUCL_STATUS RdcuClAcSetCtl(RDCU_HOST *host, RDCU_CTL *ctl)
 
 void rdcu_vpart_load(void) { ++parts; }
 void rdcu_vapi_hc(RDCU_HOST *host) { (void)host; }
-void RdcuMsSlAttachBegin(void) {}
-void RdcuMsSlAttachEnd(void) {}
-void RdcuMsSlDetachEnd(void) {}
-void RdcuMsSlService(void) {}
-void RdcuClChService(const RDCUCL_CLASS *cls) { (void)cls; }
-void RdcuClChTick(const RDCUCL_CLASS *cls) { (void)cls; }
 
-RDCUCL_STATUS RdcuClChAttach(const RDCUCL_CLASS *cls, ULONG flags, RDCU_HOST *host, RDCU_DEV *dev,
-                             const UCHAR *iface, const UCHAR *end, RDCUCL_HOST **out)
+/* rdcuvmsc.c's row of the storage glue */
+static unsigned storage_binds;
+static int refuse_storage;
+
+int rdcu_vmsc_bind(RDCU_HOST *host, RDCU_CTL *ctl)
 {
-    (void)cls; (void)flags; (void)host; (void)dev; (void)iface; (void)end; (void)out;
-    return RDCUCL_E_NOMEM;
+    (void)host;
+    (void)ctl;
+    if (refuse_storage)
+        return 0;
+    ++storage_binds;
+    return 1;
 }
 
 static int failures;
@@ -74,7 +75,7 @@ static int bind(u32 opts, u16 speed)
 {
     static RDCU_HOST host;
 
-    registered = parts = 0;
+    registered = parts = storage_binds = 0;
     memset(&rdcu_offered, 0, sizeof(rdcu_offered));
     rdcu_offered.settings.opts = opts;
     rdcu_offered.settings.pointer_speed = speed;
@@ -88,7 +89,9 @@ static void settings(void)
     static const struct { u32 id; const char *name; u32 value; } rows[] = {
         { 1, "RdcUsbHidReportWheel", 0 }, { 2, "RdcUsbHidMouseInterval", 2 },
         { 3, "RdcUsbHidTouchHoldTime", 450 }, { 4, "RdcUsbStorageMaxDisks", 7 },
-        { 5, "RdcUsbStorageMaxTransferKB", 32 }
+        { 5, "RdcUsbStorageMaxTransferKB", 32 }, { 6, "RdcUsbUasNoAtaPassThrough", 1 },
+        { 7, "RdcUsbUasFastReset", 1 }, { 8, "RdcUsbUasMaxCommands", 1 },
+        { 9, "RdcUsbUasFixedTag", 1 }
     };
     char what[80];
     unsigned i;
@@ -99,7 +102,7 @@ static void settings(void)
     check(asked != 0, "the binding installs the classes' settings");
     if (!asked)
         return;
-    for (i = 0; i < 5; ++i) {
+    for (i = 0; i < 9; ++i) {
         rdcu_offered.named[0].id = 99;          /* an id this reader does not know */
         rdcu_offered.named[0].value = 1234;
         rdcu_offered.named[1].id = rows[i].id;
@@ -113,24 +116,35 @@ static void settings(void)
     rdcu_offered.named[1].id = 1;
     check(asked("RdcUsbHidReportWheelX", 1111) == 1111 && asked("RdcUsb", 1111) == 1111,
           "another name is not taken for a listed one");
+    /* record 0046, section 9.8: what decides a disk's transport */
+    memset(&rdcu_offered, 0, sizeof(rdcu_offered));
+    check(asked("RdcUsbDosNoUas", 7) == 0 && asked("RdcUsbDosBotDrive", 7) == 0,
+          "no /NOUAS and no /BOTID as DOS handed them over");
+    rdcu_offered.settings.uas_flags = RDHO_UAS_OFF;
+    rdcu_offered.settings.uas_bot_drive = 0x174C55AAUL;
+    check(asked("RdcUsbDosNoUas", 0) == 1, "/NOUAS as handed over");
+    check(asked("RdcUsbDosBotDrive", 0) == 0x174C55AAUL, "/BOTID as handed over");
+    check(asked("RdcUsbDosUasBiosDisks", 0) == 1, "no BIOS disk rule in Windows");
 }
 
 int main(void)
 {
-    check(bind(0, 100) && has(&HidRow) && has(&storage_row), "both classes without a switch");
+    check(bind(0, 100) && has(&HidRow) && storage_binds == 1, "both classes without a switch");
     check(rdcu_mspeed == 50 && parts == 1, "100 percent and the optional parts");
-    check(bind(RDHO_OPT_NOHID, 200) && !has(&HidRow) && has(&storage_row) && registered == 1,
+    check(bind(RDHO_OPT_NOHID, 200) && !has(&HidRow) && storage_binds == 1 && !registered,
           "/NOHID leaves the HID class out");
     check(rdcu_mspeed == 100, "/SPEED:200 is half the percentage");
-    check(bind(RDHO_OPT_NOMSC, 25) && has(&HidRow) && !has(&storage_row) && registered == 1,
+    check(bind(RDHO_OPT_NOMSC, 25) && has(&HidRow) && !storage_binds && registered == 1,
           "/NOMSC leaves the storage class out");
     check(rdcu_mspeed == 12, "/SPEED:25, as DOS keeps it");
-    check(bind(RDHO_OPT_NOHID | RDHO_OPT_NOMSC, 400) && !registered && parts == 1,
+    check(bind(RDHO_OPT_NOHID | RDHO_OPT_NOMSC, 400) && !registered && !storage_binds && parts == 1,
           "both switches bind no class, and USB still starts");
     refuse_register = 1;
     check(!bind(0, 100), "a refused row stops the start");
-    check(!bind(RDHO_OPT_NOHID, 100), "a refused storage row stops the start");
     refuse_register = 0;
+    refuse_storage = 1;
+    check(!bind(0, 100), "a refused storage row stops the start");
+    refuse_storage = 0;
     settings();
     printf("clsmod: %d failures\n", failures);
     return failures != 0;

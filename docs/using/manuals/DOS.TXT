@@ -8,6 +8,7 @@ Contents
    3. USB CD and DVD drives in DOS
    4. The DOS tool, RDCUTRDO.EXE
    5. Generic USB transfers, RDCUXFER.EXE
+   6. Built-in touch pads, touch screens and keyboards
 
 1. USB disks and drive letters
 ------------------------------
@@ -284,3 +285,84 @@ Press Ctrl+C to stop.
 BUSY in a /BENCH result means the controller had no room or bandwidth for more
 requests. /TIME:ms sets the timeout (1 to 60,000 ms; 5 seconds, 30 for /BENCH).
 Exit code 0 is success, 1 the usage and 2 a failure or a cancellation.
+
+6. Built-in touch pads, touch screens and keyboards
+---------------------------------------------------
+
+RDCULAP.SYS serves touch pads and pointing sticks on the PS/2 port, touch
+pads and touch screens on I2C (HID over I2C), and serial touch screens.
+Setup installs it as the optional part "Built-in touch pad, touch screen
+and keyboard". To install it by hand (on FreeDOS the lines below go in
+FDCONFIG.SYS where it is used), copy from the DOS folder of the download these
+files into one folder: RDCULAP.SYS, RDCULAP.BIN and RDCULAPC.EXE, for
+Windows 3.x 386 enhanced mode RDCULAP.386, and for
+I2C devices RDCULAPI.MOD, PLATDRV.SYS, PLATCORE.BIN and PLAT.386. Without
+PLAT.386, Windows 3.1 in 386 enhanced mode stops with "Cannot find a device
+file". RDCULAP.SYS is loaded before RDCUDOS.SYS, below the memory manager,
+which must offer VCPI if it runs DOS in V86 mode:
+
+  DEVICE=C:\RDCUSB\RDCULAP.SYS
+  DEVICE=C:\RDCUSB\RDCUDOS.SYS
+
+For I2C devices this line stands above RDCULAP.SYS:
+
+  DEVICE=C:\RDCUSB\PLATDRV.SYS /NOPS2 /NOTP /NOKBC /NOSMB /NORELOC
+    /M:RDCULAPI        (on the same line)
+
+Only the first PLATDRV.SYS line in CONFIG.SYS counts. If there is one
+already, replace it with the line above. If another product needs that
+line, do without the I2C devices.
+
+For a mouse in DOS programs: RDCUDOS.SYS, or a DOS mouse driver on a BIOS
+with a PS/2 mouse interface. Programs that need a pointer drawn for them,
+such as MS-DOS EDIT, need a DOS mouse driver such as CTMOUSE with
+RDCUDOS.SYS too, loaded after it. For a built-in I2C touch pad or pointing
+stick at least one of RDCUDOS.SYS and such a BIOS must be there.
+
+Switches of RDCULAP.SYS:
+
+  /NOPS2, /NOTP     Leaves the PS/2 port to the BIOS
+  /NOKBC            Sends nothing to the keyboard controller
+  /NOHIDI           Leaves I2C devices alone
+  /I2CKBD           Types a built-in keyboard on I2C
+  /NOSTICKSCROLL    No scrolling with a pointing stick's middle button
+  /NOENHTP          A Synaptics pad stays a plain mouse in Windows 3.x
+                    386 enhanced mode
+  /NOVXD            Does not load RDCULAP.386 in Windows 3.x
+  /SERIAL:COMn,controller[,rate][,IRQn]
+                    A serial touch screen. Controllers: elo, elo4b,
+                    elo3b, elo6b, mtouch, penmount, penmount6000,
+                    penmount3000, egalax
+  /Q, /V, /D, /S, /COM1   Messages and log, as for RDCUDOS.SYS
+
+Touch pads (most Synaptics, Elantech and I2C pads): a short tap clicks, a
+tap with two fingers is a right click, tap and touch again to drag, two
+fingers turn the wheel (in DOS, in programs that ask the mouse driver for
+one). Other pads have fewer gestures.
+Two-finger scrolling in DOS programs does not work while a DOS mouse
+driver such as CTMOUSE is loaded.
+
+Touch screens on I2C: a tap is a left click, a finger held still for 0.9
+seconds and lifted a right click, a moved finger drags. On a serial touch
+screen a touch is the left button until the finger lifts.
+
+Calibration: run RDCULAPC in DOS with RDCULAP.SYS loaded, and touch
+the five crosses, lifting your finger between them. Esc stops.
+RDCULAPC /RESET removes a calibration. A serial touch screen has to be
+calibrated to put the pointer under your finger. With elo4b the button lifts
+when the screen stops sending.
+
+Keyboards on I2C: add /I2CKBD only if the built-in keyboard does not type
+in DOS. It needs the PLATDRV.SYS line directly above RDCULAP.SYS. The Pause
+key does not stop a DIR listing there: press Ctrl+S. Without RDCULAP.386, or
+with /NOVXD, Windows 3.x 386 enhanced mode does not start from such a
+keyboard alone: use WIN /S, or press a key on another keyboard first. After
+a suspend, I2C devices can stay dead until a restart.
+If Windows 3.x in 386 enhanced mode does not start with /I2CKBD, write
+STACKS=9,256 in CONFIG.SYS, the line Windows 3.1's Setup writes. With
+smaller interrupt stacks, such as DOS's own 128 bytes, it can stop at a
+screen of odd characters.
+
+In Windows 3.x 386 enhanced mode, gestures work on Synaptics touch pads.
+Other built-in PS/2 pads work there as a plain mouse. A serial touch screen
+does nothing there.

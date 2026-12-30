@@ -21,6 +21,10 @@
 #define INSTEXE  "RDCUINS.EXE"
 
 static int put_back;            /* this run put the files of an interrupted one back */
+#if defined(RDCU_WINSETUP) && !defined(UNINST)
+int rdcu_setup_line;            /* a startup file loads the driver */
+int rdcu_setup_hold;            /* asked by the window: an update, put in at the next start */
+#endif
 
 /* the host test's models: RDCU_SETUP_MODEL Setup's entry and its edits, RDCU_UNINST_MODEL the
    uninstaller's run, and RDCU_RUN_MODEL, after the first in the same file, the rest of Setup and
@@ -31,7 +35,51 @@ static int put_back;            /* this run put the files of an interrupted one 
 #endif
 
 #include "rdcuedit.h"
+#ifndef RDCU_SETUP_MODEL
+#include "rdcuheld.h"
+#endif
 
+#if defined(RDCU_WINSETUP) && defined(UNINST)
+/* the uninstaller in SETUP.EXE, a second copy of this file there: its output is the window's */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include "rdcuwins.h"
+#include "rdcuwrun.h"
+#define printf W_PRINTF
+#define printv w_printf
+#define SETUP_IN_DOS RDCU_IN_DOS
+#endif
+
+/* printf for a format that is not one literal: SETUP.EXE's printf takes no other (rdcuwrun.h) */
+#ifndef printv
+#define printv printf
+#endif
+
+/* a file read is the one this run has made of it (design record 0053, section 12.8) */
+#define SEEN(p) (ed_hold ? ed_hold->seen(p) : (p))
+#define fopen(p, m) fopen(SEEN(p), m)
+
+static int dox_yes;             /* /Y or SETUP.EXE's choices: held_left asks nothing */
+#ifdef RDCU_SETUP_MODEL
+#define held_left() 0
+#define dox_done()  ((void)0)
+#else
+static int held_left(void);
+#ifndef RDCU_WINSETUP
+static int held_told;           /* held_left changed something, and said what */
+#endif
+static char __far held_dir[PMAX];     /* the folder the user named, or the uninstaller's own */
+#ifndef UNINST
+static void dox_done(void);
+#endif
+#endif
+
+#ifdef RDCU_WINSETUP
+/* Windows fails critical errors for SETUP.EXE (SetErrorMode), and its runtime has no
+   _harderr */
+#define _harderr(handler) ((void)0)
+#else
 /* Fail critical errors such as an empty drive or a sharing violation without a prompt. */
 static int __far critical_error(unsigned deverr, unsigned errcode, unsigned __far *devhdr)
 {
@@ -39,9 +87,13 @@ static int __far critical_error(unsigned deverr, unsigned errcode, unsigned __fa
 #ifndef UNINST
     setup_critical_seen = 1;
 #endif
+#ifndef RDCU_SETUP_MODEL
+    fd_crit = 1;
+#endif
     _hardresume(_HARDERR_FAIL);
     return _HARDERR_FAIL;
 }
+#endif
 
 #endif
 
@@ -60,7 +112,17 @@ static const char comm_mode_notice[] =
 #include "rdcuver.h"
 #include "rdcupkg.h"
 #include "rdcuchs.h"
+#ifdef RDCU_WINSETUP
+/* In SETUP.EXE (design record 0053, section 11) the output is kept for the window. */
+#include "rdcuwrun.h"
+#define printf W_PRINTF
+#undef printv
+#define printv w_printf
+#define fprintf w_fprintf
+#define vprintf w_vprintf
+#endif
 #ifdef RDC_SCREENS
+#include <conio.h>
 /* With the full screens the output is shown on them (rdcscr.h). */
 #include "rdcscr.h"
 #define printf scr_printf
@@ -72,6 +134,7 @@ static const char comm_mode_notice[] =
 #define SETUP_STOPPED   4       /* /Y met a question with no safe answer: nothing changed */
 #define SETUP_CONFLICT  5       /* another DOS USB driver found (D12) */
 #define SETUP_DOWNGRADE 6       /* an older Setup than the one installed: nothing changed */
+#define SETUP_IN_DOS    7       /* in SETUP.EXE: this update is the DOS Setup's, nothing changed */
 
 /* Where Setup reads the console, and its answer under /Y (record 0048, section 10.2):
      win_choose         which Windows installations: all of them, as /ALL; a scan
@@ -178,6 +241,74 @@ static unsigned parts_mask;
 static int parts_set, parts_fresh, parts_wapi;
 static unsigned parts_before = PART_ALL;    /* what the installation there is has */
 static const char *snd_opts;                /* /O as given, for /NOSND */
+/* the built-in part (record 0058, section 8): 1 its lines are written, 0 they are taken out,
+   -1 they stay as they are; whether it can be set up at all, with what it would be ticked
+   by, and why it cannot */
+static int lap_want = -1;
+static int lap_rows;            /* the question has its seventh row */
+static int lap_line, lap_i2c, lap_no_i2c;
+static int lap_driver;          /* a startup file loads the driver */
+static struct lapans lap_a;     /* Setup's record of the answer, */
+static int lap_have_a;          /* where there is one */
+static int lap_recording;       /* this run has written it, to be marked done */
+static int lap_due;             /* the record waits for the request for the next start */
+#if defined(RDCU_WINSETUP) && !defined(UNINST)
+#endif
+static int lap_written;         /* and the part's line is saved */
+static char lap_old_dir[PMAX];  /* the folder the driver's line names */
+
+static unsigned lap_found;
+static const char *lap_no;
+static int lap_has_serial;      /* a line there names a serial touch screen */
+static char lap_serial[LAP_SERMAX];    /* one the user named now */
+static char __far lap_old_opts[256];    /* the switches of the first of our lines there */
+static char __far lap_old_popts[256];   /* and of the platform's */
+static int lap_drop_serial;     /* SETUP.EXE's box was emptied, or /SERIAL:none */
+static int lap_serial_switch;   /* /SERIAL: was given */
+static int lap_no_line;         /* Windows 95 or 98 without /DOS: no startup line is written */
+static int lap_keys_switch;     /* /I2CKBD:ON, OFF or ASK was given */
+static int lap_has_keys;        /* a line there, or the record that decides, has /I2CKBD */
+static char lap_keys[16];       /* the switch as answered now, "" for none */
+static int lap_keys_answer;     /* LAP_KEYS_ON or _OFF, where this run has an answer */
+static unsigned lap_keys_mark;  /* the BIOS's mark at that answer */
+static const char *lap_keys_end;        /* said when Setup is done */
+
+/* the answer about the built-in I2C keyboard: the switch with the BIOS's mark, or none */
+static void lap_say_keys(int on)
+{
+    lap_keys_answer = on ? LAP_KEYS_ON : LAP_KEYS_OFF;
+    lap_keys_mark = scan_bios_mark();
+    if (on)
+        sprintf(lap_keys, "/I2CKBD:%04X", lap_keys_mark);
+    else
+        lap_keys[0] = 0;
+    cfg_lap_keys = lap_keys;
+}
+
+/* 1 where the switches name the screen: "none", no /SERIAL:; else that one */
+static int lap_screen_is(const char __far *opts, const char *screen)
+{
+    char o[256], was[LAP_SERMAX];
+    int has;
+
+    _fstrcpy(o, opts);
+    has = lap_serial_take(o, was);
+    return !stricmp(screen, "none") ? !has : has && !stricmp(was, screen);
+}
+
+/* the serial screen as answered: a value, or NONE */
+static void lap_say_serial(const char *s)
+{
+    lap_drop_serial = lap_none(s);
+    strcpy(lap_serial, lap_drop_serial ? "" : s);
+}
+
+/* a screen named on Setup's line ticks the part, so that Enter does not drop it */
+static int lap_screen_ticks(int rows)
+{
+    return rows && lap_serial_switch && lap_serial[0];
+}
+static int lap_foreign;         /* another maker's mouse driver: the part is not ticked */
 static int snd_ini_unread;                  /* the settings file is there and cannot be read */
 
 static int setup_validate_pairs(void)
@@ -327,27 +458,28 @@ static int ui_win_choose(void)
 /* setup_parts' answer from a list: parts_before marked, as Enter keeps it */
 static void ui_parts(const char *const *name)
 {
-    static const char *const about[PART_COUNT] = {
+    static const char *const about[PART_ROWS] = {
         "USB serial adapters as COM ports.",
         "USB sound cards and MIDI devices.",
         "USB cameras, for programs that use the camera interface.",
         "Devices behind a Thunderbolt or USB4 port or dock.",
-        "Lets other programs transfer to and from USB devices.",
-        "USB Bluetooth adapters, for BTWIN in Windows."
+        "For programs that drive a USB device themselves.",
+        "USB Bluetooth adapters. Install BTWIN separately.",
+        "This PC's own touch pad, touch screen or keyboard."
     };
-    struct scr_row rows[PART_COUNT];
+    struct scr_row rows[PART_ROWS];
     unsigned m = parts_before;
     int i, k, cur = 0;
 
     scrd_flush_keys();
     for (;;) {
-        for (i = 0; i < PART_COUNT; i++) {
+        for (i = 0; i < PART_COUNT + lap_rows; i++) {
             rows[i].mark = m & (1u << i) ? 'x' : ' ';
             rows[i].label = name[i];
             rows[i].desc = about[i];
         }
         k = scr_menu("Choose the optional parts", "Keyboards, mice, disks and CD drives are always loaded.",
-                     rows, PART_COUNT, &cur, 0, 0);
+                     rows, PART_COUNT + lap_rows, &cur, 0, 0);
         if (k == SCR_NEXT)
             break;
         if (k == SCR_QUIT) {
@@ -383,6 +515,9 @@ static void ui_next(void)
                      ++ui_step, ui_total);
 }
 #define UI_NEXT() ui_next()
+#elif defined(RDCU_WINSETUP)
+static int ui_step, ui_total;
+#define UI_NEXT() w_progress(++ui_step, ui_total)
 #else
 #define UI_NEXT()
 #endif
@@ -434,6 +569,20 @@ static int setup_main(int argc, char **argv)
                     goto start_done;
                 }
                 parts_set = 1;
+            } else if (!strnicmp(a + 1, "SERIAL:", 7)) {
+                if (lap_none(a + 8) || lap_serial_ok(a + 8))
+                    lap_say_serial(a + 8);
+                else {
+                    setup_usage();
+                    goto start_done;
+                }
+                lap_serial_switch = 1;
+            } else if (!strnicmp(a + 1, "I2CKBD:", 7)) {
+                lap_keys_switch = lap_keys_word(a + 8);
+                if (!lap_keys_switch) {
+                    setup_usage();
+                    goto start_done;
+                }
             } else if (!strnicmp(a + 1, "W:", 2) && a[3] && strlen(a + 3) < PMAX) {
                 strcpy(win, a + 3);
                 strip_slash(win);
@@ -452,14 +601,14 @@ static int setup_main(int argc, char **argv)
             } else if (!stricmp(a + 1, "COMM")) {
                 comm_mode = 1;
             } else if (!stricmp(a + 1, "Y")) {
-                setup_yes = 1;
+                setup_yes = dox_yes = 1;
             } else if (!stricmp(a + 1, "CHOICES")) {
                 /* the file has every answer: no other switch beside it */
                 if (argc != 2) {
                     setup_usage();
                     goto start_done;
                 }
-                take = 1;
+                take = dox_yes = 1;
             } else if (!stricmp(a + 1, "Q")) {
                 ed_quiet = 1;
             } else if (!stricmp(a + 1, "PLAIN")) {
@@ -497,12 +646,25 @@ static int setup_main(int argc, char **argv)
         status = setup_show(dir);
         goto start_done;
     }
+#ifndef RDCU_SETUP_MODEL
+    strcpy(held_dir, dir);
+    full_name(held_dir);
+#endif
+    if (held_left())
+        goto start_done;
 #ifdef RDC_SCREENS
     /* /CHOICES, /Y, /Q and redirected input or output keep the plain text */
-    if (!take && !setup_yes && !ed_quiet && !plain_text && setup_console() && handle_console(1) &&
-        ui_start() && ui_quit) {
-        printf("Nothing changed.\n");
-        goto start_done;
+    if (!take && !setup_yes && !ed_quiet && !plain_text && setup_console() && handle_console(1)) {
+#ifndef RDCU_SETUP_MODEL
+        if (held_told) {        /* before the screens cover it */
+            printf("Press a key to go on.\n");
+            getch();
+        }
+#endif
+        if (ui_start() && ui_quit) {
+            printf("Nothing changed.\n");
+            goto start_done;
+        }
     }
 #endif
     if (take) {
@@ -582,7 +744,13 @@ start_done:
     status = setup_preflight(dir, nowin);
     if (status)
         return status;
-    return setup_install(src, cfg, dir, useropts ? opts : NULL, nowin, wapi);
+    status = setup_install(src, cfg, dir, useropts ? opts : NULL, nowin, wapi);
+#ifdef RDCU_WINSETUP
+    /* a run that did not get to its end leaves nothing: what it replaced waits beside its place */
+    ed_hold = NULL;
+    held_abort();
+#endif
+    return status;
 }
 
 static STATE *setup_st;         /* the state the preflight read; the changes write it */
@@ -874,6 +1042,27 @@ static void novxd_count(void *arg, const char *name, const char *opts)
     ((int *)arg)[pkg_has_switch(opts, "NOVXD") != 0]++;
 }
 
+#if defined(RDCU_WINSETUP) && !defined(UNINST)
+#endif
+
+#if defined(RDCU_WINSETUP) && !defined(UNINST)
+/* the startup file that waits for the change (rdcuheld.c, held_lap), from the one DOS has */
+static TEXT *lap_wait(const char *cfg, TEXT *config, TEXT **want, const char *dir)
+{
+    const struct ed_hold *on = ed_hold;
+    TEXT *was = t_new();
+
+    ed_hold = NULL;
+    if (!t_load(was, cfg)) {
+        ed_hold = on;
+        config = held_lap(was, config, want, dir);
+    }
+    ed_hold = on;
+    t_free(was);
+    return config;
+}
+#endif
+
 static int setup_ini(const char *jn, const char *pkg, const char *dir,
                      const char *opts, const char *cfg, int cd)
 {
@@ -885,9 +1074,16 @@ static int setup_ini(const char *jn, const char *pkg, const char *dir,
     char from[PMAX], path[PMAX], pairbuf[64];
     const char *pair, *mask = "RdcUsbDisableControllers";
     TEXT *sample = t_new(), *t = t_new(), *pairs = t_new(), *config = NULL;
+    TEXT *want = NULL;          /* the startup file as it is to be, where what is saved waits */
     int i, had, n, replace_at = 0, duplicates = 0, bad = 1;
     int cfg_change = 0, fresh = 0, letter = 0, written = 0, skipped = 0;
+    long cfg_size = -1;
+    unsigned long cfg_crc = 0;
     unsigned long before, units, bits;
+#ifdef RDCU_WINSETUP
+    unsigned done_lines = w_done_mark();    /* said of an edit before it is saved */
+    int saved = 0;
+#endif
 
     cd_on = ld_have = reserve_drives = cfg_wrote = 0;
     ld_wrote = 0;
@@ -897,6 +1093,8 @@ static int setup_ini(const char *jn, const char *pkg, const char *dir,
     if (cfg) {
         say("Updating %s\n", cfg);
         config = t_new();
+        if (f_sum(cfg, &cfg_size, &cfg_crc))
+            cfg_size = -1;
         if (t_load(config, cfg) < 0)
             goto done;
         cfg_cd_carry(NULL);
@@ -991,8 +1189,8 @@ static int setup_ini(const char *jn, const char *pkg, const char *dir,
             goto done;
         }
     /* The optional parts before the settings the user gave, which win. An installation
-       there is keeps what it has; a new one loads what was chosen, and no part where
-       nothing was. */
+       there is keeps what it has; a new one loads what was chosen, and every part the
+       computer can use where nothing was. */
     if (had != INI_NOT_TEXT) {
         unsigned want = parts_implied(parts_set ? parts_mask : parts_before, std_mode, comm_mode,
                                       parts_wapi);
@@ -1031,13 +1229,55 @@ boot_config:
     if (config) {
         before = t_sum(config);
         rtrim(tail);
-        n = cfg_add(config, dir, skipws(tail));
+        {
+            char def[256];
+            int put = 0;
+
+            if (!lap_want)
+                cfg_lap_take(config, NULL, 1);
+            n = cfg_add(config, dir, skipws(tail));
+            if (lap_want == 1 && n >= 0 && n != CFG_NOXMS && n != CFG_NOPLACE && n != CFG_LIMIT) {
+                /* a new line of the platform's only where the tables name an I2C device:
+                   PLATDRV.SYS takes memory */
+                int i2c = lap_no_i2c ? -1 : lap_i2c || (lap_found & SCAN_I2C) != 0;
+                int r;
+
+                _fstrcpy(def, lap_old_opts);
+                if (lap_no_i2c == 2 && (lap_found & SCAN_I2C))
+                    warn("another %s is loaded: the built-in I2C devices are left out",
+                         "PLATDRV.SYS");
+                _fstrcpy(cfg_lap_popts, lap_old_popts);
+                r = cfg_lap_put(config, dir, def, i2c,
+                                lap_serial[0] ? lap_serial : lap_drop_serial ? "" : NULL);
+                if (r == CFG_NOPLACE) {
+                    warn("%s would load before the built-in part's lines in some configuration: "
+                         "put them before it", SYSFILE);
+                    n = CFG_NOPLACE;
+                } else if (r)
+                    warn("no line is written for the built-in %s: no room", "touch pad part");
+                else if (i2c > 0 && !lap_line && scan_ext_kb() < PARTS_BIG_KB)
+                    warn("%s takes about 2.8 MB of memory: with this little memory the "
+                         "USB driver or Windows may get too little", "PLATDRV.SYS");
+                put = !r;
+                if (put) {
+                    const char *without = cfg_lap_missing(config);
+
+                    if (without)
+                        warn("some configuration loads %s without the built-in part's line: add "
+                             "it before that line", SYSFILE);
+                    if (i2c > 0 && !(cfg_lap_look(config) & LAP_I2C))
+                        warn("no %s line: the built-in I2C devices stay unused", "PLATDRV.SYS");
+                }
+            }
+            lap_written = put;
+        }
         if (n == CFG_NOXMS || n == CFG_NOPLACE || n == CFG_LIMIT) {
             /* no line can be written: the settings are saved all the same */
             say("  %s is as it was\n", cfg);
             t_free(config);
             config = NULL;
             cd = 0;
+            lap_written = 0;
             if (opts && *skipws(tail))
                 warn("no line is written, so these switches are not saved: %s", skipws(tail));
         } else {
@@ -1053,12 +1293,66 @@ boot_config:
                 ld_wrote = t_sum(config) != sum;
                 fresh = fresh && !n;
             }
-            cfg_change = t_sum(config) != before;
+            cfg_change = t_sum(config) != before || ed_dox;
         }
     }
+    /* as for the INI files: a DOS box may have written it since it was read */
+    if (cfg_change && f_changed(cfg, cfg_size, cfg_crc)) {
+        printf("  %s was changed while Setup was running: left as it is\n", cfg);
+        goto done;
+    }
+#if defined(RDCU_WINSETUP) && !defined(UNINST)
+    if (config && ed_hold && cfg_change)
+        config = lap_wait(cfg, config, &want, dir);
+#endif
     if (ini_save_config(jn, path, had == INI_NOT_TEXT ? NULL : t, had == 0,
                         cfg, cfg_change ? config : NULL, fresh))
         goto done;
+    /* a run for the next start notes the file as it finds it when the new one is kept beside it:
+       one written since it was read, by a DOS box, would be taken for the one replaced */
+    if (ed_hold && cfg_change) {
+        const struct ed_hold *on = ed_hold;
+
+        ed_hold = NULL;
+        i = f_changed(cfg, cfg_size, cfg_crc);
+        ed_hold = on;
+        if (i) {
+            printf("  %s was changed while Setup was running: left as it is\n", cfg);
+            goto done;
+        }
+    }
+    /* the record is done once the startup file shows it: a line, or none where cleared */
+    if (config && lap_want >= 0 && (lap_written || !lap_want) &&
+        (lap_recording || lap_have_a || lap_written)) {
+        char o[256];
+        TEXT *x = t_new();
+
+        o[0] = 0;
+        /* in a run for the next start the text in hand is taken, which waits beside the file */
+        if (ed_hold) {
+            t_free(x);
+            x = t_copy(want ? want : config);
+            cfg_lap_take(x, o, 0);
+        } else if (!t_load(x, cfg))
+            cfg_lap_take(x, o, 0);
+        t_free(x);
+        lap_a.part = lap_want;
+        lap_a.done = 1;
+        if (!ed_hold)                       /* the screen asked for is kept until the change is made */
+            lap_a.screen[0] = 0;
+        if (lap_want) {
+            lap_opts_keep(lap_a.opts, sizeof(lap_a.opts), o);
+            lap_a.plat = cfg_lap_plat != 0;
+            lap_opts_keep(lap_a.popts, sizeof(lap_a.popts), cfg_lap_popts);
+            lap_keys_agree(&lap_a);
+        }
+        lap_due = ed_hold != NULL;      /* hold_end's to write, once the change is asked for */
+        if (!lap_due && lap_ans_write(dir, &lap_a))
+            warn("cannot write %s: the next run asks again", LAPANS);
+    }
+#ifdef RDCU_WINSETUP
+    saved = 1;
+#endif
     if (cfg_change)
         lg("edited %s", cfg);
     cfg_wrote = config != NULL;
@@ -1082,6 +1376,10 @@ boot_config:
         say("Setup: %d settings were written to " DOSINI "\n", written);
     bad = 0;
 done:
+#ifdef RDCU_WINSETUP
+    if (!saved)
+        w_done_drop(done_lines);
+#endif
     if (bad)
         printf("  Cannot update " DOSINI " and boot configuration.\n");
     if (config)
@@ -1114,6 +1412,16 @@ static int setup_cd_letter(int first, int loaded_units, int *last)
     return first + units < 26 ? 'A' + first + units : 0;
 }
 
+/* from the first unit's drive of the driver loaded now, whose units DOS's block devices (blocks,
+   -1 not known) hold already; from the block devices where none is loaded */
+static int setup_cd_from(int loaded, int first, int units, int blocks, int *last)
+{
+    if (loaded)
+        return setup_cd_letter(first, units, last);
+    /* not known: no letter is taken to be free */
+    return setup_cd_letter(blocks < 0 ? 26 : blocks, 0, last);
+}
+
 #endif
 
 #ifndef RDCU_SETUP_MODEL
@@ -1132,7 +1440,7 @@ static int setup_cd_letter(int first, int loaded_units, int *last)
 #include "rdcuscan.h"
 #include "../include/rdcuapi.h"
 #include "rdcupkg.h"
-#if !defined(UNINST) && !defined(RDCU_RUN_MODEL)
+#if !defined(UNINST) && !defined(RDCU_RUN_MODEL) && !defined(RDCU_WINSETUP)
 #include "rdcumem.h"            /* the build's resident sizes (scripts/gen-memfig.py) */
 #endif
 
@@ -1154,6 +1462,11 @@ static const struct { const char *name; int need; } pkgfiles[] = {
     { TREE16, 0 }, { "RDCUTR12.EXE", 0 }, { "RDCUTRFS.EXE", 0 }, { "OEMSETUP.INF", 0 },
     { MKBEXE, 0 }, { "RDCUBOOT.BIN", 0 }, { INSTEXE, 0 }, { UNINEXE, 1 },
     { WAPICOM, 0 }, { DOSINI, 1 },
+    /* the built-in part (record 0058), with the platform's I2C pair and its Windows part */
+    { "RDCULAP.SYS", 0 }, { "RDCULAP.BIN", 0 }, { "RDCULAPI.MOD", 0 }, { "RDCULAPC.EXE", 0 },
+    { "PLATDRV.SYS", 0 }, { "PLATCORE.BIN", 0 }, { "PLAT.386", 0 },
+    /* its part for 386 enhanced mode, which RDCULAP.SYS offers from its own folder (record 0060) */
+    { "RDCULAP.386", 0 },
     /* the enhanced mode images, from the download's WIN1-3 or beside Setup (record 0048,
        section 10.4) */
 #if PKG_HAS_ENH
@@ -1186,7 +1499,13 @@ static int un_log_new;
 #ifdef UNINST
 static char bootdrv = 'C';
 #endif
+#if defined(RDCU_WINSETUP) && defined(UNINST)
+extern int warnings;            /* counted by the installer's warn, which rdcuedit.c calls */
+#elif defined(RDCU_WINSETUP)
+int warnings;
+#else
 static int warnings;
+#endif
 static char journal[16];        /* the run's journal at the boot drive's root, RDCUTX.LOG */
 
 static void strip_slash(char *p)
@@ -1203,20 +1522,22 @@ static int join(char *out, const char *dir, const char *name)
     return path_join(out, dir, name);
 }
 
+#if !defined(RDCU_WINSETUP) || !defined(UNINST)
 void warn(const char *msg, const char *arg)
 {
     printf("  WARNING: ");
-    printf(msg, arg);
+    printv(msg, arg);
     printf("\n");
     warnings++;
 }
+#endif
 
 /* ---------------------------------------------------------------- DOS */
 
 static int exists(const char *path)
 {
     unsigned a;
-    return _dos_getfileattr(path, &a) == 0 && !(a & _A_SUBDIR);
+    return _dos_getfileattr(SEEN(path), &a) == 0 && !(a & _A_SUBDIR);
 }
 
 /* 1 where nothing of the package is in this Windows for Workgroups 3.11, which Setup writes
@@ -1280,6 +1601,9 @@ static int isdir(const char *path)
 /* canonical upper-case full path (INT 21h AH=60h); the path need not exist */
 static int truename(const char *in, char *out)
 {
+#ifdef RDCU_WINSETUP
+    return w_truename(in, out);
+#else
     union REGS r;
     struct SREGS s;
     char buf[PMAX], room[PMAX + 1], *name = room + 1;
@@ -1301,6 +1625,7 @@ static int truename(const char *in, char *out)
     strcpy(out, buf);
     strip_slash(out);
     return 0;
+#endif
 }
 
 /* ASSIGN is resident: a drive letter is not the drive it was, and TRUENAME need not say so */
@@ -1344,6 +1669,13 @@ static char boot_drive(void)
     return (char)('A' + r.h.dl - 1);
 }
 
+#ifdef RDCU_WINSETUP
+/* this is the run inside Windows (design record 0053, section 11) */
+static int windows_running(void)
+{
+    return 0;
+}
+#else
 /* Windows (enhanced, standard or real mode, a DOS box of Windows 95, 98 or ME) or a task
    switcher is running */
 static int windows_running(void)
@@ -1357,6 +1689,7 @@ static int windows_running(void)
     int86(0x2F, &r, &r);
     return r.x.ax == 0;
 }
+#endif
 
 /* MS-DOS 7.x: the DOS of Windows 95/98 (Windows ME has no CONFIG.SYS at all) */
 static int dos7(void)
@@ -1528,7 +1861,7 @@ static void with_ext(char *out, const char *path, const char *ext)
 static int replace_with(const char *path)
 {
     unsigned attr = _A_NORMAL;
-    int had = exists(path), r;
+    int had = !ed_hold && exists(path), r;
 
     if (had) {
         _dos_getfileattr(path, &attr);
@@ -1538,6 +1871,19 @@ static int replace_with(const char *path)
     if (had)
         _dos_setfileattr(path, attr & (_A_RDONLY | _A_HIDDEN | _A_SYSTEM | _A_ARCH));
     return r;
+}
+
+/* the size and CRC-32 of the settings file being edited as it was read, -1 none. A DOS box of
+   386 enhanced mode runs on beside SETUP.EXE, and what it writes must not be lost */
+static long seen_size = -1;
+static unsigned long seen_crc;
+
+static int changed_since_read(const char *path)
+{
+    if (!f_changed(path, seen_size, seen_crc))
+        return 0;
+    printf("  %s was changed while Setup was running: left as it is\n", path);
+    return 1;
 }
 
 /* writes path through a staged file, never deleting it first; the original is kept once
@@ -1578,6 +1924,10 @@ static int t_save(TEXT *t, const char *path, int fresh)
     if (bad) {
         remove(tmp);
         printf("  Cannot write %s (disk full?); %s is as it was\n", tmp, path);
+        return -1;
+    }
+    if (changed_since_read(path)) {
+        remove(tmp);
         return -1;
     }
     if (replace_with(path)) {
@@ -1650,6 +2000,153 @@ static int name_ok(const char *path)
     return !truename(path, full) && !strcmp(full, path) && tx_name_ok(full);
 }
 
+#ifdef FP_FILE
+static int ask(const char *q);
+#ifndef UNINST
+static char __far dox_dir[PMAX];      /* the folder whose files this Setup puts in order and writes anew */
+#endif
+
+/* the Windows folders of dir's record, of its new one and of the one it was made from */
+static int dox_windows(const char *dir, char (*win)[PMAX], const char **list)
+{
+    static const char *const ext[] = { "", "RD$", "$$$" };
+    char path[PMAX], f[PMAX + 4];
+    int i, k, m, n = 0;
+
+    for (k = 0; k < 3; k++) {
+        STATE *t = st_new();
+
+        if (join(path, dir, STFILE)) {
+            strcpy(f, path);
+            if (k)
+                f_stage(f, path, ext[k]);
+            if (!st_read(f, t))
+                for (i = 0; i < t->nwin; i++) {
+                    for (m = 0; m < n && stricmp(win[m], t->win[i]); m++)
+                        ;
+                    if (m == n && n < MAXWIN) {
+                        strcpy(win[n], t->win[i]);
+                        list[n] = win[n];
+                        n++;
+                    }
+                }
+        }
+        st_free(t);
+    }
+    return n;
+}
+
+/* what an update or a removal made in Windows has left (design record 0053, section 12.9): 0 where
+   this program may go on. Nothing is changed before the user says so */
+static int held_left(void)
+{
+    static const char *const files[] = { "CONFIG.SYS", "FDCONFIG.SYS" };
+    static char __far win[MAXWIN][PMAX];
+    const char *list[MAXWIN];
+    char cfg[16], name[PMAX], whole[PMAX], dir[PMAX];
+    int k, i, n, asked, state, tried;
+
+    for (k = 0; k < 2; k++)
+        for (tried = 0;;) {
+            TEXT *t = t_new();
+            int r;
+
+            sprintf(cfg, "%c:\\%s", bootdrv, files[k]);
+            r = t_load(t, cfg);
+            dir[0] = 0;
+            asked = 0;
+            for (i = 0; !r && i < t->n && !asked; i++) {
+                asked = dev_line(t->l[i], FP_FILE, name, NULL);
+                if (!asked && (dir[0] || !dev_line(t->l[i], SYSFILE, name, NULL)))
+                    continue;
+                boot_path(whole, name, bootdrv);
+                dir[0] = 0;
+                if (whole[0])
+                    dir_of(dir, whole);
+            }
+            t_free(t);
+            if (r < 0) {
+                printf("Cannot read %s\n", cfg);
+                return -1;
+            }
+            /* a driver's line that was taken out by hand: the folder that is known, where a plan is
+               whole there, or the usual one */
+            if (!r && !dir[0]) {
+                sprintf(dir, "%c:\\RDCUSB", bootdrv);
+                state = held_state(strupr(held_dir));
+                if (state == HL_READY || state == HL_CUT)
+                    strcpy(dir, held_dir);
+            }
+            if (!dir[0])
+                break;
+            strupr(dir);
+            state = held_state(dir);
+            n = dox_windows(dir, win, list);
+            if (!asked && (state == HL_READY || state == HL_NONE ||
+                           (state == HL_BROKEN && !held_loose(bootdrv, dir, list, n))) && !held_clear(dir))
+                break;
+#ifdef RDCU_WINSETUP
+            printv(asked ? "Restart the computer first: an earlier change is not finished.\n" :
+                   "An earlier change was cut off. Leave Windows and run RDCUINS from the DOS folder\n"
+                   "of the download first.\n");
+            return -1;
+#else
+            if (!tried && (asked ? state == HL_READY || state == HL_CUT : state == HL_CUT)) {
+                tried = 1;
+                printf("A change of USB DOS made in Windows is not finished.\n");
+                if (!dox_yes && !ask("Finish it, or take it back, now")) {
+                    printf("Nothing changed.\n");
+                    return -1;
+                }
+                held_told = 1;
+                if (asked)
+                    held_finish(dir);
+                else
+                    held_back(dir);
+                printf("\n");
+                continue;
+            }
+#ifdef UNINST
+            printf("The change made in Windows cannot be finished. Run RDCUINS from the USB DOS\n"
+                   "download first, then " UNINEXE ".\n");
+            return -1;
+#else
+            printf("The change made in Windows cannot be finished. Setup can write every file of\n"
+                   "USB DOS anew. A file that is not Setup's gets another name and is kept.\n");
+            if (!dox_yes && !ask("Go on")) {
+                printf("Nothing changed.\n");
+                return -1;
+            }
+            held_told = 1;
+            if (held_order(bootdrv, dir, list, n)) {
+                printf("Cannot rename %s\n"
+                       "Delete the files named .U$0 to .U$9 beside it, then run RDCUINS again.\n", held_what);
+                return -1;
+            }
+            ed_dox = 1;
+            strcpy(dox_dir, dir);
+            return 0;
+#endif
+#endif
+        }
+    return 0;
+}
+
+#ifndef UNINST
+/* the end of a Setup that wrote every file anew: no line runs RDCUDOX.SYS any more */
+static void dox_done(void)
+{
+    if (!ed_dox)
+        return;
+    ed_dox = 0;
+    held_unask(dox_dir, bootdrv, 0);
+    held_unask(dox_dir, bootdrv, 1);
+    if (held_drop_program(dox_dir))
+        warn("cannot delete %s", held_what);
+}
+#endif
+#endif
+
 /* put back the files of an interrupted run before starting another transaction */
 static int recover(void)
 {
@@ -1679,6 +2176,10 @@ static int recover(void)
     ed_attrs = attr_read;
     ed_restore = attr_restore;
     ed_moved = 0;
+#ifdef UNINST
+    if (held_left())
+        return -1;
+#endif
     if (tx_recover(journal, name_ok, fixed) || un_recover(journal, name_ok)) {
         printf("The files of an interrupted run could not all be put back; see above.\n");
         return -1;
@@ -1714,6 +2215,7 @@ static int cfg_strip(const char *cfg, char *dir)
         return -1;
     }
     n = cfg_del(t, dir, bootdrv);
+    n += cfg_lap_take(t, NULL, 1);
     if (dir[0] && !dir_here(dir)) {
         cfg_nodir = 1;
         strcpy(cfg_far, dir);
@@ -1777,7 +2279,7 @@ static int find_mscdex(char *out)
         e = strchr(p, ';');
         if (e) *e++ = 0;
         else e = p + strlen(p);
-        if (!*p) continue;
+        if (!*p || strlen(p) >= PMAX) continue;
         /* a full name, as in win_scan */
         if (truename(p, full)) {
             if (*p == '.') continue;
@@ -1789,6 +2291,7 @@ static int find_mscdex(char *out)
     return found;
 }
 
+#ifndef RDCU_WINSETUP
 /* the driver loaded now, found by its interface as RDCUCD.SYS finds it (design record
    0007, sections 3.1 and 3.3): 1 with its first unit's drive and its units, from
    RDCU_FN_INFO */
@@ -1829,6 +2332,7 @@ static int drv_info(unsigned char *first, unsigned char *units)
     *units = info.units;
     return 1;
 }
+#endif
 
 /* the letter past the driver's reserved units, for MSCDEX's /L: (roadmap question 180,
    (b); design record 0009, section 4.10): from the driver's first unit's drive where it is
@@ -1836,20 +2340,23 @@ static int drv_info(unsigned char *first, unsigned char *units)
    driver's line going after every other block device driver's. */
 static int cd_letter(int *last)
 {
+#ifdef RDCU_WINSETUP
+    unsigned char f = 0, u = 0;
+    int loaded = w_drv_info(&f, &u);
+
+    return setup_cd_from(loaded, f, u, loaded ? 0 : w_block_units(), last);
+#else
     union REGS r;
     struct SREGS s;
-    unsigned char f, u = 0;
-    int first;
+    unsigned char f = 0, u = 0;
 
-    if (drv_info(&f, &u)) {
-        first = f;
-    } else {
-        segread(&s);
-        r.h.ah = 0x52;
-        intdosx(&r, &r, &s);
-        first = *((unsigned char __far *)MK_FP(s.es, r.x.bx) + 0x20);
-    }
-    return setup_cd_letter(first, u, last);
+    if (drv_info(&f, &u))
+        return setup_cd_from(1, f, u, 0, last);
+    segread(&s);
+    r.h.ah = 0x52;
+    intdosx(&r, &r, &s);
+    return setup_cd_from(0, 0, 0, *((unsigned char __far *)MK_FP(s.es, r.x.bx) + 0x20), last);
+#endif
 }
 
 /* MSCDEX's line for the CD device, with /L: past the reserved letters (cd), and RDCUWAPI.COM's
@@ -1863,10 +2370,15 @@ static int aut_install(const char *dir, int cd, int wapi, int have)
     char aut[PMAX], usual[PMAX], mx[PMAX], l[2] = "?";
     int r = 0, letter = 0, last = 0, lhave = 0, fresh, use;
     unsigned long before;
+#ifdef RDCU_WINSETUP
+    unsigned done_lines = w_done_mark();
+#endif
 
     if (cd)
         letter = cd_letter(&last);
     boot_target(aut, "AUTOEXEC.BAT", "FDAUTO.BAT");
+    if (f_sum(aut, &seen_size, &seen_crc))
+        seen_size = -1;
     /* an earlier install's RDCUWAPI.COM line in the file FreeDOS leaves unread */
     setup_boot_path(usual, "AUTOEXEC.BAT");
     if (stricmp(aut, usual)) {
@@ -1902,9 +2414,14 @@ static int aut_install(const char *dir, int cd, int wapi, int have)
         r = t_save(t, aut, fresh);
     else if (r == 0)
         say("  %s is as it was\n", aut);
+    seen_size = -1;
     t_free(t);
-    if (r)
+    if (r) {
+#ifdef RDCU_WINSETUP
+        w_done_drop(done_lines);
+#endif
         return -1;
+    }
     if (!cd)
         return 0;
     if (!letter)
@@ -1978,6 +2495,60 @@ static int uni_unread, uni_starts;
 static char (*others)[PMAX];
 static int nothers;
 #endif
+
+#ifdef RDCU_WINSETUP
+/* ---------------------------------------------------------------- a change for the next start
+   (design record 0053, section 12.8; rdcuheld.c) */
+
+static int hold_take(int n, const char *const *path)
+{
+    int r = held_take(n, path);
+
+    if (r)
+        printf("  Cannot write %s\n", held_what);
+    return r;
+}
+
+static int hold_begin(const char *dir)
+{
+    static const struct ed_hold hold = { held_seen, hold_take, held_drop, held_own };
+    const char *d[MAXWIN];
+    int i;
+
+    for (i = 0; i < nwins; i++)
+        d[i] = wins[i].dir;
+    if (held_start(bootdrv, cfg_fdos, dir, d, nwins)) {
+        printf("Cannot write %s\n", held_what);
+        return -1;
+    }
+    ed_hold = &hold;
+    return 0;
+}
+
+/* the startup file's new text in: a removal makes none */
+static int hold_publish(const char *path)
+{
+#ifdef UNINST
+    (void)path;
+    return -1;
+#else
+    ed_hold = NULL;
+    return replace_with(path);
+#endif
+}
+
+/* the k-th line of t that loads name: its switches in opts, or 0 */
+static int hold_line(TEXT *t, const char *name, int k, char *path, char *opts)
+{
+    int i;
+
+    for (i = 0; i < t->n; i++)
+        if (dev_line(t->l[i], name, path, opts) && !k--)
+            return 1;
+    return 0;
+}
+#endif
+
 
 #ifndef UNINST
 static const char *scan_win, *scan_grp;     /* set, the scan looks for the entries that name a */
@@ -2106,10 +2677,17 @@ static int ini_edit(const char *win, const char *file, int (*fn)(TEXT *, const c
     TEXT *t = t_new();
     unsigned long before;
     int r = 0, fresh;
+#ifdef RDCU_WINSETUP
+    unsigned done = w_done_mark();
+#endif
 
     join(path, win, file);
+#ifndef UNINST
+    if (f_sum(path, &seen_size, &seen_crc))
+        seen_size = -1;
+#endif
     if ((r = t_load_marked(t, path)) != 0) {
-        printf(r == INI_NOT_TEXT ? INI_TAIL_NOTICE : "  Cannot read %s\n", path);
+        printv(r == INI_NOT_TEXT ? INI_TAIL_NOTICE : "  Cannot read %s\n", path);
         t_free(t);
         return -1;
     }
@@ -2124,6 +2702,9 @@ static int ini_edit(const char *win, const char *file, int (*fn)(TEXT *, const c
 #endif
         /* no room: the whole edit abandoned, the file as it was (design record 0009, 4.5) */
         printf("  %s is too long: left as it was\n", path);
+#ifdef RDCU_WINSETUP
+        w_done_drop(done);
+#endif
         t_free(t);
         return -1;
     }
@@ -2132,12 +2713,17 @@ static int ini_edit(const char *win, const char *file, int (*fn)(TEXT *, const c
         r = t_save(t, path, fresh);
     else
         r = 0;
+    seen_size = -1;
 #else
     (void)fresh;
     if (fn == pm_remove)
         r = un_group_file(journal, t, path, t_sum(t) != before);
     else
         r = un_file(journal, t, path, t_sum(t) != before);
+#endif
+#ifdef RDCU_WINSETUP
+    if (r)
+        w_done_drop(done);
 #endif
     t_free(t);
     return r;
@@ -2163,6 +2749,10 @@ static int ios_edit(int (*fn)(TEXT *, const char *))
 /* ---------------------------------------------------------------- Windows 1 to 3 */
 
 #ifndef UNINST
+
+#ifdef RDCU_WINSETUP
+static int group_asked;                 /* a Windows is to make the program group */
+#endif
 
 /* a package file copied into the staged name beside path, then swapped in, by f_put: no
    staged file is deleted here, so that a staged name that is already there is never
@@ -2203,8 +2793,10 @@ static int windows_comm_install(const char *win, const char *pkg)
         !join(path, win, "SYSTEM.INI"))
         return -1;
     t = t_new();
+    if (f_sum(path, &seen_size, &seen_crc))
+        seen_size = -1;
     if ((r = t_load_marked(t, path)) != 0) {
-        printf(r == INI_NOT_TEXT ? INI_TAIL_NOTICE : "  Cannot read %s\n", path);
+        printv(r == INI_NOT_TEXT ? INI_TAIL_NOTICE : "  Cannot read %s\n", path);
         t_free(t);
         return -1;
     }
@@ -2215,10 +2807,10 @@ static int windows_comm_install(const char *win, const char *pkg)
     dst[COMM_HELPER] = dst_helper;
     r = setup_comm_prepare(t, win, path, src, dst);
     if (r > 0) {
-        if (comm_stray(win)) {
+        if (comm_stray(win) || changed_since_read(path)) {
             r = -1;
         } else if ((r = comm_save(journal, t, path, fresh, src, dst, name_ok)) != 0) {
-            printf(comm_swap_notice(r), path);
+            printv(comm_swap_notice(r), path);
         } else {
             lg("copied %s", dst_drv);
             lg("copied %s", dst_helper);
@@ -2292,6 +2884,44 @@ static int grp_make(const char *dir, int mixer, int camera)
     n = strlen(grp_spec);
     strcpy(grp_spec + n + 1, exe);
     return 1;
+}
+
+/* n bytes at s, with a NUL behind them, in the m bytes at b, case not counted */
+static int grp_holds(const char *b, unsigned m, const char *s, unsigned n)
+{
+    unsigned i;
+
+    for (i = 0; i + n < m; i++)
+        if (!b[i + n] && !strnicmp(b + i, s, n))
+            return 1;
+    return 0;
+}
+
+/* 1 where win has the package's group with every item of grp_spec in it */
+static int grp_whole(const char *win)
+{
+    char f[PMAX], file[PMAX], key[16], val[VMAX], *b = NULL;
+    const char *p;
+    TEXT *t = t_new();
+    FILE *g = NULL;
+    unsigned n = 0, k;
+    int i, r;
+
+    if (join(f, win, "PROGMAN.INI") && !t_load(t, f))
+        for (i = 1; i < 100 && !g; i++)
+            if (!grp_key(t, i, key, val) && pm_file(win, val, file) && grp_made(file))
+                g = fopen(file, "rb");
+    t_free(t);
+    if (g && (b = malloc(32000)) != NULL)
+        n = (unsigned)fread(b, 1, 32000, g);
+    if (g)
+        fclose(g);
+    for (p = grp_spec, r = n != 0; r && *p; p += k + (p[k] != 0)) {
+        k = strcspn(p, "|;");
+        r = grp_holds(b, n, p, k);
+    }
+    free(b);
+    return r;
 }
 
 static const char *wheel_path;      /* RDCUWHL.EXE's, or NULL: no helper written */
@@ -2404,8 +3034,13 @@ static int mouse_serial(int type, int ps2, int com)
 static int other_mouse(void)
 {
     union REGS r;
+#ifndef RDCU_WINSETUP
     unsigned char first, units;
-    int i, type = 0, ps2 = 0, com = 0;
+#endif
+    int type = 0, ps2 = 0, com = 0;
+#ifndef RDCU_WINSETUP
+    int i;
+#endif
 
     if (_dos_getvect(0x33)) {
         memset(&r, 0, sizeof(r));
@@ -2416,6 +3051,7 @@ static int other_mouse(void)
     }
     /* RDCUDOS.SYS answers as a PS/2 mouse for a USB one, on INT 33h and on the BIOS's C2h:
        where it is loaded neither says what Windows' own driver reaches */
+#ifndef RDCU_WINSETUP            /* a new installation: the driver is not loaded */
     if (drv_info(&first, &units)) {
         if (type == 4)
             type = 0;
@@ -2423,6 +3059,7 @@ static int other_mouse(void)
             com |= *(unsigned __far *)MK_FP(0x40, i * 2) != 0;
         return mouse_serial(type, 0, com);
     }
+#endif
     if (type < 1 || type > 5)
         int86(0x11, &r, &r);
     if ((type < 1 || type > 5) && (r.x.ax & 0x0004)) {
@@ -2432,8 +3069,12 @@ static int other_mouse(void)
         int86(0x15, &r, &r);
         ps2 = !r.x.cflag;
     }
+#ifdef RDCU_WINSETUP
+    com = w_bios_com();
+#else
     for (i = 0; i < 4; i++)
         com |= *(unsigned __far *)MK_FP(0x40, i * 2) != 0;
+#endif
     return mouse_serial(type, ps2, com);
 }
 #else
@@ -2590,7 +3231,9 @@ static int sound_ask(const char *file)
 {
     static char q[PMAX + VMAX + 200];
 
-    if (setup_yes || chosen || !setup_console() || !handle_console(1))
+    if (chosen)
+        return chosen->snd30;           /* SETUP.EXE's window has asked */
+    if (setup_yes || !setup_console() || !handle_console(1))
         return 0;
     sprintf(q, "Windows in %s uses the sound driver %s. Replace it with the USB one? Setup puts it "
             "back when you remove the package or leave sound out.", snd_win, file);
@@ -2787,12 +3430,19 @@ static int windows_install(const struct winst *w, const char *dir, const char *p
             return -1;
         grp_want = !r;
     }
+    /* WIN.INI left alone where the group has every item: Windows, which runs, may write it too */
+    if (ed_hold && grp_want && grp_whole(win))
+        grp_want = 0;
     if (!wheel_path && !grp_want)
         return 0;
     if (ini_edit(win, "WIN.INI", win_all, NULL, WHEELSEC))
         return -1;
-    if (grp_want)
+    if (grp_want) {
         say("  Program Manager group \"" GRPNAME "\": made at the next start of Windows\n");
+#ifdef RDCU_WINSETUP
+        group_asked = 1;
+#endif
+    }
     return 0;
 }
 #else
@@ -2857,7 +3507,8 @@ static int grp_find(const char *win, char *key, char *file)
             t_free(t);
             return -1;
         }
-        found = grp_named(b, n, GRPNAME);
+        /* the name alone could be a group of the user's own making */
+        found = grp_named(b, n, GRPNAME) && grp_made(file);
     }
     t_free(t);
     if (!found)
@@ -2884,6 +3535,20 @@ static void winini_lines(TEXT *t, const char *win)
     (void)win;
     if (comm_wide(t))
         memset(comm_refs, 1, sizeof(comm_refs));
+}
+
+/* Program Manager writes PROGMAN.INI as Windows ends: its lines are RDCUDOX.SYS's to take out */
+static int hold_groups(const char *win)
+{
+    char key[16];
+    int i;
+
+    for (i = 0; i < nwins; i++)
+        if (grp_file[i][0] && pm_entry(win, grp_file[i], key) > 0 && held_group(win, grp_file[i])) {
+            printf("  Cannot edit %s\\PROGMAN.INI from here\n", win);
+            return -1;
+        }
+    return 0;
 }
 
 static int windows_remove(const struct winst *w)
@@ -2940,7 +3605,7 @@ static int windows_remove(const struct winst *w)
             break;
         if (un_plan) {
             i = grp_shared(win, own);
-            printf(i > 0 ? GRP_SHARED : i ? GRP_UNREAD : "  %s to be deleted\n", own);
+            printv(i > 0 ? GRP_SHARED : i ? GRP_UNREAD : "  %s to be deleted\n", own);
             un_changes++;
         } else if (r != GS_GONE && grp_record(journal, win, own)) {
             /* the file recorded before the edit of PROGMAN.INI, in a transaction of its own */
@@ -2954,7 +3619,8 @@ static int windows_remove(const struct winst *w)
     if (r < 0)
         printf("  Cannot read %s\\PROGMAN.INI\n", win);
     if (r)
-        return r < 0 ? r : ini_edit(win, "PROGMAN.INI", pm_remove, win, GRPSEC);
+        return r < 0 ? r : ed_hold ? hold_groups(win) :
+               ini_edit(win, "PROGMAN.INI", pm_remove, win, GRPSEC);
     /* with no edit of it its lines are looked at all the same: what they name is kept */
     if (!join(f, win, "PROGMAN.INI") || un_ref_file(f))
         un_refs_all();
@@ -3001,7 +3667,7 @@ static void own_dir(char *out, const char *argv0)
     dir_of(out, full);
 }
 
-#ifndef RDCU_RUN_MODEL
+#if !defined(RDCU_RUN_MODEL) && !defined(RDCU_WINSETUP)
 /* the PC restarted by the keyboard controller, or from the reset address */
 static void restart_now(void)
 {
@@ -3014,7 +3680,7 @@ static void restart_now(void)
 }
 #endif
 
-#if !defined(UNINST) || defined(RDCU_RUN_MODEL)
+#if (!defined(UNINST) && !defined(RDCU_WINSETUP)) || defined(RDCU_RUN_MODEL)
 /* the restart question; mouse: Setup has set up the mouse and sound drivers of real and
    standard mode (/STD), and Windows started so before the restart may have no mouse */
 static const char *restart_question(int mouse)
@@ -3059,7 +3725,7 @@ static void restart_offer(int answered, int mouse)
 }
 #endif
 
-#if defined(UNINST) || defined(RDCU_RUN_MODEL)
+#if (defined(UNINST) && !defined(RDCU_WINSETUP)) || defined(RDCU_RUN_MODEL)
 static void restart_now(void);
 
 /* after a removal Windows was left for: the computer restarted after a key, with no question */
@@ -3099,6 +3765,10 @@ static int ask(const char *q)
    the package is in place, never made unasked; RDCUMKB.EXE lists its writes and asks again */
 static void boot_offer(const char *dir)
 {
+#ifdef RDCU_WINSETUP
+    /* the start disk's maker is a DOS program, and the choices offer none */
+    (void)dir;
+#else
     char mkb[PMAX], line[16];
     int r;
     join(mkb, dir, MKBEXE);
@@ -3147,6 +3817,7 @@ static void boot_offer(const char *dir)
     r = spawnl(P_WAIT, mkb, mkb, line, NULL);
     if (r != 0)
         printf("Not made. To make it later, run %s %s\n", mkb, line);
+#endif
 }
 
 /* the other rdc packages the boot configuration loads (record 0048, section 10.5), each named with the
@@ -3164,7 +3835,8 @@ static void setup_others(FILE *out)
         t->n = 0;
     for (i = 0; i < t->n; i++)
         for (k = 0; k < 2; k++)
-            if (!(seen >> k & 1) && dev_line(t->l[i], drv[k], driver, NULL)) {
+            if (!(seen >> k & 1) && dev_line(t->l[i], drv[k], driver, NULL) &&
+                !cfg_lap_ours(t->l[i])) {
                 if (!seen)
                     fprintf(out, "Other rdc packages:\n");
                 seen |= 1 << k;
@@ -3335,6 +4007,7 @@ static int setup_sources(const char *src, const char *dir, const char *cfg, int 
     return r == 1;
 }
 
+#ifndef RDCU_WINSETUP
 /* the memory figure (record 0048, section 10.6), for each configuration this run wrote */
 /* The index'th xHCI controller (class 0C0330) as INIT counts them for the pool: 1 found,
    0 none by that index, 2 the PCI BIOS does not say */
@@ -3439,10 +4112,11 @@ static void setup_memory(const char *cfg, const char *dir)
     if (ini)
         t_free(ini);
 }
+#endif
 
 static void setup_usage(void)
 {
-    printf("Usage: " INSTEXE " [directory] [/W:windir] [/ALL] [/NOWIN] [/STD] [/DOS] [/WAPI] [/COMM] [/SHOW] [/CHOICES] [/Y] [/Q] [/PLAIN] [/PARTS:list] [/SET:Name=value] [/O switches...]\n\n"
+    printf("Usage: " INSTEXE " [directory] [/W:windir] [/ALL] [/NOWIN] [/STD] [/DOS] [/WAPI] [/COMM] [/SHOW] [/CHOICES] [/Y] [/Q] [/PLAIN] [/PARTS:list] [/SERIAL:screen] [/I2CKBD:value] [/SET:Name=value] [/O switches...]\n\n"
            "  directory  where to install (default: %c:\\RDCUSB)\n"
            "  /W:windir  only this Windows (default: setup lists the Windows installations\n"
            "             it finds and asks which ones to set up)\n"
@@ -3464,7 +4138,10 @@ static void setup_usage(void)
            "  /Q         print only questions, warnings, failures and the outcome\n"
            "             (before /O; a /Q after /O is the driver's)\n"
            "  /PLAIN     plain text, without the full screen\n"
-           "  /PARTS:list      the optional parts to load: ALL, NONE or SER,SND,CAM,TB,XFER,BT\n"
+           "  /PARTS:list      the optional parts to load: ALL, NONE or SER,SND,CAM,TB,XFER,BT,LAP\n"
+           "  /SERIAL:screen   a serial touch screen, as COM2,elo[,rate][,IRQn], or NONE\n"
+           "  /I2CKBD:value    ON: the driver types the built-in I2C keyboard; OFF: not;\n"
+           "             ASK: Setup asks for a key of it again\n"
            "  /SET:Name=value  write a setting to " DOSINI " (repeatable, before /O)\n"
            "  /O ...     switches with keys go into " DOSINI " and the rest stay on the line\n"
            "             (not /WINVXD:, which each configuration's line keeps),\n"
@@ -3702,7 +4379,7 @@ static int setup_confirm(const char *src, const char *dir, const char *cfg, int 
     printf("It keeps a copy of each file it edits. Restart the computer afterwards.\n\n");
     if (ask("Continue"))
         return 0;
-    printf(put_back ? "Nothing else changed.\n" : "Nothing changed.\n");
+    printv(put_back ? "Nothing else changed.\n" : "Nothing changed.\n");
     return 1;
 }
 
@@ -3774,17 +4451,18 @@ static void parts_look(const char *cfg, const char *dir, int same)
         if (!ini && line && driver[0] && path_join(p, driver, DOSINI))
             ini = exists(p) && !ini_load(t, p);
     }
-    parts_before = parts_fresh ? 0 : parts_current(ini ? t : NULL, tail);
+    parts_before = parts_fresh ? scan_new_parts() : parts_current(ini ? t : NULL, tail);
     t_free(t);
 }
 
 /* The question for the optional parts, asked where Setup asks "Continue": Enter keeps the
-   marked ones, which in a new installation are none. */
+   marked ones, which in a new installation are every part the computer can use. */
 static void setup_parts(void)
 {
-    static const char *const name[PART_COUNT] = {
+    static const char *const name[PART_ROWS] = {
         "Serial ports", "Sound and MIDI", "Cameras", "Thunderbolt and USB4",
-        "USB transfers by other programs", "Bluetooth for Windows"
+        "Let DOS programs use other USB devices", "Bridge to Bluetooth App",
+        "Built-in touch pad, touch screen and keyboard"
     };
     char line[64];
     unsigned m;
@@ -3799,7 +4477,7 @@ static void setup_parts(void)
     }
 #endif
     printf("\nKeyboards, mice, disks and CD drives are always loaded. Optional parts:\n");
-    for (i = 0; i < PART_COUNT; i++)
+    for (i = 0; i < PART_COUNT + lap_rows; i++)
         printf("  %d [%c] %s\n", i + 1, parts_before & (1u << i) ? 'x' : ' ', name[i]);
     for (;;) {
         printf("Numbers to load, 0 for none, A for all, Enter for the marked ones: ");
@@ -3813,6 +4491,453 @@ static void setup_parts(void)
     parts_set = 1;
 }
 
+/* The built-in part (record 0058, section 8), before the question: what the startup file and
+   the Windows installations have, what the PC's tables name, and Setup's record. The record
+   decides where a change was begun and not finished, and where no startup line loads the
+   driver; else the lines do, so that one taken out by hand stays out */
+static void lap_look(const char *src, const char *cfg, const char *dir, int nowin)
+{
+    char p[PMAX], q[PMAX], drv[PMAX];
+    TEXT *t;
+    int i, k, look = 0;
+
+    lap_no_line = win9x_installed() && !dosdrv;
+    lap_old_opts[0] = 0;
+    lap_old_popts[0] = 0;
+    lap_old_dir[0] = 0;
+    lap_driver = 0;
+    for (k = 0; k < 2; k++) {
+        /* FreeDOS's FDCONFIG.SYS without our driver yet: the lines are still CONFIG.SYS's,
+           as for the driver's own switches */
+        if (k && (!cfg_fdos || lap_driver))
+            break;
+        if (k)
+            sprintf(p, "%c:\\CONFIG.SYS", bootdrv);
+        else
+            strcpy(p, cfg);
+        t = t_new();
+        if (!t_load(t, p)) {
+            for (i = 0; i < t->n; i++)
+                if (driver_line(t->l[i], SYSFILE, drv)) {
+                    lap_driver = 1;
+                    if (!lap_old_dir[0]) {
+                        boot_path(q, drv, bootdrv);
+                        if (*q)
+                            dir_of(lap_old_dir, q);
+                    }
+                }
+            look |= cfg_lap_look(t);
+            /* the startup file this run writes first: FreeDOS's line may be new there */
+            if (!lap_old_opts[0]) {
+                char o[256];
+
+                cfg_lap_take(t, o, 0);
+                _fstrcpy(lap_old_opts, o);
+                if (cfg_lap_popts[0])
+                    _fstrcpy(lap_old_popts, cfg_lap_popts);
+            }
+        }
+        t_free(t);
+    }
+    lap_line = (look & LAP_LINE) != 0;
+    lap_i2c = (look & LAP_I2C) != 0;
+    lap_has_serial = (look & LAP_SERIAL) != 0;
+    lap_has_keys = (look & LAP_KEYS) != 0;
+    lap_keys_answer = 0;
+    lap_keys_end = NULL;
+    cfg_lap_keys = NULL;
+    /* an unfinished change in the folder asked for; else the record of the installation the
+       line names, else the folder's, else the default folder's */
+    sprintf(p, "%c:\\RDCUSB", bootdrv);
+    lap_have_a = lap_ans_read(dir, &lap_a) && !lap_a.done;
+    if (!lap_have_a)
+        lap_have_a = (lap_old_dir[0] && lap_ans_read(lap_old_dir, &lap_a)) ||
+                     lap_ans_read(dir, &lap_a) || lap_ans_read(p, &lap_a);
+    if (!lap_old_dir[0])
+        strcpy(lap_old_dir, p);
+    /* asked for the next start and not marked made, and the lines do not show it: taken back */
+    if (lap_have_a && lap_a.done == 2 && lap_line && lap_a.part && lap_a.screen[0] &&
+        !lap_screen_is(lap_old_opts, lap_a.screen))
+        lap_a.done = 0;
+    if (lap_have_a && (lap_recorded(&lap_a, lap_driver) || !lap_line)) {
+        char o[256], was[LAP_SERMAX];
+
+        strcpy(o, lap_a.opts);
+        _fstrcpy(lap_old_opts, o);
+        if (!lap_line) {
+            lap_i2c |= lap_a.plat;
+            _fstrcpy(lap_old_popts, lap_a.popts);
+        }
+        lap_has_serial = lap_serial_take(o, was);
+        {
+            char k[256], digits[5];
+
+            strcpy(k, lap_a.opts);
+            if (lap_keys_take(k, digits))
+                lap_has_keys = 1;
+            /* a change that was not finished: its answer goes to the lines that are there */
+            if (lap_recorded(&lap_a, lap_driver) && !lap_a.done && lap_a.keys && !lap_keys_switch) {
+                lap_keys_answer = lap_a.keys;
+                lap_keys_mark = lap_a.mark;
+                lap_keys[0] = 0;
+                if (lap_a.keys == LAP_KEYS_ON)
+                    sprintf(lap_keys, digits[0] ? "/I2CKBD:%s" : "/I2CKBD", digits);
+                cfg_lap_keys = lap_keys;
+            }
+        }
+        /* a change that was not finished: the screen it was asked for, or none */
+        if (lap_recorded(&lap_a, lap_driver) && !lap_a.done && lap_a.screen[0] && !lap_serial[0] &&
+            !lap_drop_serial)
+            lap_say_serial(lap_a.screen);
+    }
+    lap_found = scan_lap();
+    lap_no = NULL;
+    sprintf(p, "%c:\\RDCHOWN.INI", bootdrv);
+    if ((look & LAP_WINHID) || exists(p))
+        lap_no = "Remove RDC WinHID's DOS driver with RDCHUNIN first.";
+    for (i = 0; !lap_no && !nowin && i < nwins; i++) {
+        t = t_new();
+        join(p, wins[i].dir, "SYSTEM.INI");
+        if (!t_load(t, p))
+            for (k = 0; k < t->n; k++) {
+                char ln[128];
+                strncpy(ln, t->l[k], sizeof(ln) - 1);
+                ln[sizeof(ln) - 1] = 0;
+                strupr(ln);
+                if (ln[0] != ';' && (strstr(ln, "RDCHID.386") || strstr(ln, "RDCMOU.DRV")))
+                    lap_no = "Remove RDC WinHID's DOS driver with RDCHUNIN first.";
+            }
+        t_free(t);
+    }
+    lap_no_i2c = !(join(p, src, "PLATDRV.SYS") && exists(p) &&
+                   join(p, src, "RDCULAPI.MOD") && exists(p));
+    if (look & LAP_PLAT_OTHER)
+        lap_no_i2c = 2;
+    lap_rows = join(p, src, "RDCULAP.SYS") && exists(p) && !lap_no;
+    /* another maker's mouse or pad driver stays as it is, and the part is not ticked */
+    lap_foreign = 0;
+    if (lap_rows && !lap_line && !lap_have_a) {
+        const char *other = NULL;
+
+        for (k = 0; k < 2 && !other; k++) {
+            if (!k)
+                strcpy(p, cfg);
+            else
+                boot_target(p, "AUTOEXEC.BAT", "FDAUTO.BAT");
+            t = t_new();
+            if (!t_load(t, p))
+                other = lap_mouse(t);
+            t_free(t);
+        }
+        if (other) {
+            warn("%s is loaded: the built-in touch pad part is left out unless you tick it", other);
+            lap_foreign = 1;
+        } else if (!lap_found && scan_pad_bios())
+            lap_found = SCAN_PAD;
+    }
+    if (lap_rows && lap_box(lap_have_a ? &lap_a : NULL, lap_line, lap_driver,
+                            lap_found && !lap_foreign))
+        parts_before |= PART_LAP;
+    if (lap_screen_ticks(lap_rows) || (lap_rows && lap_keys_switch == KEYS_ON))
+        parts_before |= PART_LAP;
+}
+
+/* the answer: /PARTS: or the question, else the record where it decides, else what is
+   there, else in a new installation what was found */
+static void lap_choose(void)
+{
+    if (parts_set) {
+        lap_want = (parts_mask & PART_LAP) != 0;
+        parts_mask &= PART_ALL;
+    } else
+        lap_want = lap_unasked(lap_have_a ? &lap_a : NULL, lap_line, lap_driver,
+                               lap_found && !lap_foreign, parts_fresh);
+    /* a serial screen named on Setup's line chooses the part, unless the list leaves it out */
+    if (lap_serial_switch && lap_serial[0]) {
+        if (!parts_set)
+            lap_want = 1;
+        else if (!lap_want)
+            warn("the serial screen %s is not set: the built-in part is not chosen", lap_serial);
+    }
+    if (lap_keys_switch == KEYS_ON) {
+        if (!parts_set)
+            lap_want = 1;
+        else if (!lap_want)
+            warn("%s is not set: the built-in part is not chosen", "/I2CKBD:ON");
+    }
+    parts_before &= PART_ALL;
+    if (lap_no && (lap_want == 1 || lap_found))
+        warn("%s The built-in touch pad part is not installed.", lap_no);
+    if (!lap_rows)
+        lap_want = -1;
+}
+
+/* the switches as they are now to be: was, with a serial screen named or dropped */
+static void lap_switches(char *out, const char *was)
+{
+    char old[LAP_SERMAX];
+
+    strcpy(out, was);
+    if (lap_serial[0] || lap_drop_serial) {
+        lap_serial_take(out, old);
+        if (lap_serial[0] && strlen(out) + strlen(lap_serial) + 10 < sizeof(lap_a.opts))
+            sprintf(out + strlen(out), "%s/SERIAL:%s", out[0] ? " " : "", lap_serial);
+    }
+}
+
+#ifdef RDCU_WINSETUP
+/* In Windows a driver may type the keyboard, and nothing is asked (record 0058, section 8):
+   the answer stays, and where there is none the DOS Setup is named. Little text: SETUP.EXE's
+   data segment is nearly full */
+static void lap_ask_keys(void)
+{
+    if (lap_want == 1 && (lap_keys_switch == KEYS_ON || lap_keys_switch == KEYS_OFF))
+        lap_say_keys(lap_keys_switch == KEYS_ON);
+    else if (!lap_no_line && lap_want == 1 && !lap_has_keys && !lap_keys_answer && !(lap_have_a && lap_a.keys) &&
+        !lap_no_i2c && (lap_found & SCAN_I2C) && (!lap_line || lap_i2c))
+        lap_keys_end = "The built-in keyboard was not tested. If it does not type, run RDCUINS "
+                       "/I2CKBD:ASK in DOS.";
+}
+#else
+/* input and output are the console itself, by DOS's device words: a printer or a serial line
+   would take the question out of sight */
+static int lap_at_console(void)
+{
+    union REGS r;
+    int h;
+
+    for (h = 0; h < 2; h++) {
+        r.x.ax = 0x4400;
+        r.x.bx = h;
+        intdos(&r, &r);
+        if (r.x.cflag || (r.x.dx & (h ? 0x82 : 0x81)) != (h ? 0x82 : 0x81))
+            return 0;
+    }
+    return 1;
+}
+
+/* the countdown of the keyboard's question */
+static const char lap_keys_ask[] =
+    "Press the K key on the keyboard built into this PC. Do not use another keyboard. "
+    "If nothing happens, or this PC has no keyboard of its own, just wait.";
+
+static void lap_keys_left(int seconds)
+{
+#ifdef RDC_SCREENS
+    if (scr_active()) {
+        scr_wait("The keyboard built into this PC", lap_keys_ask, seconds, 15);
+        return;
+    }
+#endif
+    if (seconds == 15)
+        printf("\n%s\n", lap_keys_ask);
+    printf("\r%2d seconds left ", seconds);
+    fflush(stdout);
+}
+
+/* The built-in I2C keyboard (record 0061): where the tables name an I2C device, one key of it
+   is asked for. Where none arrives, this driver is to type it; where the lines or the record
+   have an answer, it stands */
+static void lap_ask_keys(void)
+{
+    static const char again[] = "To be asked again: RDCUINS /I2CKBD:OFF, restart the computer, "
+                                "then RDCUINS /I2CKBD:ASK.";
+    char o[256], up[256], digits[5], now[16];
+    int can, got;
+
+    if (lap_want != 1)
+        return;
+    if (lap_keys_switch == KEYS_ON || lap_keys_switch == KEYS_OFF) {
+        lap_say_keys(lap_keys_switch == KEYS_ON);
+        return;
+    }
+    /* Windows 95 and 98 without /DOS get no line, so nothing is asked */
+    if (lap_no_line)
+        return;
+    _fstrcpy(o, lap_old_opts);
+    strcpy(up, o);
+    strupr(up);
+    /* a line that is there gets no platform's line beside it */
+    can = !lap_no_i2c && (lap_found & SCAN_I2C) && (!lap_line || lap_i2c) &&
+          !strstr(up, "/NOKBC") && !strstr(up, "-NOKBC") && scan_kbc();
+    sprintf(now, "%04X", scan_bios_mark());
+    if (lap_keys_switch == KEYS_ASK) {
+        /* what the driver in memory types would pass for the firmware's */
+        if (scan_typed()) {
+            warn("this driver types the built-in keyboard now, so a test would tell nothing. %s "
+                 "Have another keyboard at hand.", again);
+            return;
+        }
+    } else {
+        if (lap_has_keys) {
+            if (lap_keys_take(o, digits) && digits[0] && stricmp(digits, now))
+                warn("the BIOS has changed since the built-in keyboard was tested. To keep "
+                     "/I2CKBD: RDCUINS /I2CKBD:ON. %s", again);
+            return;
+        }
+        /* "no switch" answered under another BIOS is asked again */
+        if (lap_keys_answer || (lap_have_a && lap_a.keys &&
+            !(lap_a.keys == LAP_KEYS_OFF && lap_a.mark && lap_a.mark != scan_bios_mark())))
+            return;
+    }
+    if (!can) {
+        if (lap_keys_switch == KEYS_ASK)
+            warn("there is no built-in I2C keyboard to test %s", "here");
+        return;
+    }
+    if (scan_typed()) {
+        lap_keys_end = "The built-in keyboard was not tested: the driver in memory still types "
+                       "it. Restart the computer, then run RDCUINS /I2CKBD:ASK.";
+        return;
+    }
+    got = -1;
+    if (!chosen && !setup_yes && !windows_running() && setup_console() && lap_at_console())
+        got = scan_letter(lap_keys_left);
+    if (got < 0) {
+        lap_keys_end = "The built-in keyboard was not tested. If it does not type, run RDCUINS "
+                       "/I2CKBD:ASK in DOS.";
+        return;
+    }
+    printf("\n");
+    lap_say_keys(!got);
+    lap_keys_end = got ? "The built-in keyboard works as it is." :
+        "No K arrived, so this driver will type the built-in keyboard (/I2CKBD). If its keys "
+        "come twice: RDCUINS /I2CKBD:OFF. To be asked again: then restart and run RDCUINS "
+        "/I2CKBD:ASK.";
+}
+#endif
+
+/* an answer this run was given is kept before the first change, so that a run that fails or
+   writes no line does not lose it. Else an unfinished record stays as it is */
+static void lap_keep_answer(const char *dir)
+{
+    char o[256];
+
+    lap_recording = 0;
+    /* a change asked for in the window that the lines now show: it was made (record 0058,
+       section 8) */
+    if (lap_have_a && lap_a.done == 2 && !lap_a.part == !lap_line) {
+        lap_a.done = 1;
+        if (lap_ans_write(dir, &lap_a))
+            warn("cannot write %s: the next run asks again", LAPANS);
+    }
+    if (lap_want < 0)
+        return;
+    if (!parts_set && !lap_serial[0] && !lap_drop_serial && !lap_keys_answer &&
+        !(parts_fresh && lap_want)) {
+        lap_recording = lap_have_a && !lap_a.done;
+        return;
+    }
+    _fstrcpy(o, lap_old_opts);
+    if (lap_serial[0] || lap_drop_serial)
+        strcpy(lap_a.screen, lap_serial[0] ? lap_serial : "none");
+    else if (!lap_have_a || lap_a.done)
+        lap_a.screen[0] = 0;
+    lap_a.part = lap_want;
+    lap_a.done = 0;
+    if (lap_keys_answer) {
+        char was[5];
+
+        lap_a.keys = lap_keys_answer;
+        lap_a.mark = lap_keys_mark;
+        lap_keys_take(o, was);
+        if (lap_keys[0] && strlen(o) + strlen(lap_keys) + 2 <= sizeof(o)) {
+            size_t n = strlen(lap_keys);
+            int gap = o[0] != 0;        /* asked before the move, which leaves o[n] as it was */
+
+            memmove(o + n + gap, o, strlen(o) + 1);
+            memcpy(o, lap_keys, n);
+            if (gap)
+                o[n] = ' ';
+        }
+    }
+    lap_opts_keep(lap_a.opts, sizeof(lap_a.opts), o);
+    lap_keys_agree(&lap_a);
+    lap_a.plat = lap_i2c;
+    _fstrcpy(o, lap_old_popts);
+    lap_opts_keep(lap_a.popts, sizeof(lap_a.popts), o);
+    if (lap_ans_write(dir, &lap_a))
+        warn("cannot write %s: a run that fails forgets the answer", LAPANS);
+    else
+        lap_recording = 1;
+}
+
+/* a serial touch screen is never looked for: its port and controller are the user's to name */
+static void lap_ask_serial(void)
+{
+    static const char names[] = "Controllers: elo elo4b elo3b elo6b mtouch penmount "
+                                "penmount6000 penmount3000 egalax";
+    char line[64], now[256], o[256], was[LAP_SERMAX], ask_text[120];
+    int has;
+
+    if (chosen) {
+        if (lap_none(chosen->ser) || lap_serial_ok(chosen->ser))
+            lap_say_serial(chosen->ser);
+        return;
+    }
+    if (lap_want != 1 || lap_serial_switch || setup_yes || !setup_console() || !handle_console(1))
+        return;
+    _fstrcpy(o, lap_old_opts);
+    lap_switches(now, o);
+    has = lap_serial_take(now, was);
+    if (has)
+        sprintf(ask_text, "A serial touch screen is set: %s. Enter keeps it, NONE drops it:", was);
+    else
+        strcpy(ask_text, "A serial touch screen: its port and controller, as in COM2,elo, or "
+                         "nothing:");
+    for (;;) {
+#ifdef RDC_SCREENS
+        if (scr_active()) {
+            if (!scr_input(0, ask_text, names, line, sizeof(line)) || !line[0])
+                return;
+        } else
+#endif
+        {
+            printf("\n%s\nA rate and an IRQ may follow, as in COM2,elo,19200,IRQ5.\n%s\n", names,
+                   ask_text);
+            fflush(stdout);
+            if (!fgets(line, sizeof(line), stdin))
+                return;
+        }
+        rtrim(line);
+        if (!line[0])
+            return;
+        if (lap_none(line) || lap_serial_ok(line)) {
+            lap_say_serial(line);
+            return;
+        }
+        printf("%s is not a port and a controller.\n", line);
+    }
+}
+
+/* a serial or I2C screen's calibration goes along with an installation that moves */
+static void lap_calib_move(const char *dir)
+{
+    char from[PMAX], to[PMAX];
+
+    if (lap_old_dir[0] && stricmp(lap_old_dir, dir) && join(from, lap_old_dir, "RDCULAP.INI") &&
+        exists(from) && join(to, dir, "RDCULAP.INI") && !exists(to) && put_file(from, to))
+        warn("cannot copy %s: run RDCULAPC again", from);
+}
+
+/* a module that this package does not have would be refused by the new driver */
+static void lap_mod_drop(const char *src, const char *dir)
+{
+    char p[PMAX], old[PMAX];
+    int r;
+
+    if (join(p, src, "RDCULAPI.MOD") && !exists(p) && join(old, dir, "RDCULAPI.MOD") &&
+        stricmp(src, dir) && exists(old)) {
+        if (!ed_hold)
+            _dos_setfileattr(old, _A_NORMAL);
+        r = ed_hold ? ed_hold->drop(old) : !remove(old);
+        if (r > 0)
+            lg("deleted %s", old);
+        else if (r < 0)
+            warn("%s could not be noted for deletion: it stays", old);
+    }
+}
+
 /* the text manual's pages into <dir>\MANUALS, and the one file of an earlier version taken
    out. A page that cannot be copied is said and the install goes on */
 static void manuals_install(const char *src, const char *dir)
@@ -3821,8 +4946,9 @@ static void manuals_install(const char *src, const char *dir)
     int i, n = 0;
 
     if (join(to, dir, MANUAL) && exists(to)) {
-        _dos_setfileattr(to, _A_NORMAL);
-        if (!remove(to))
+        if (!ed_hold)
+            _dos_setfileattr(to, _A_NORMAL);
+        if (ed_hold ? ed_hold->drop(to) > 0 : !remove(to))
             lg("deleted %s", to);
     }
     pkg_manuals_dir(man, src);
@@ -3835,7 +4961,8 @@ static void manuals_install(const char *src, const char *dir)
     for (i = 0; i < PKG_MANUALS; i++) {
         if (!join(from, man, pkg_manual(i)) || !exists(from) || !join(to, sub, pkg_manual(i)))
             continue;
-        _dos_setfileattr(to, _A_NORMAL);
+        if (!ed_hold)
+            _dos_setfileattr(to, _A_NORMAL);
         if (put_file(from, to))
             warn("cannot copy %s", to);
         else
@@ -3843,6 +4970,107 @@ static void manuals_install(const char *src, const char *dir)
     }
     say("  %d manual files copied to %s\n", n, sub);
 }
+
+#ifdef RDCU_WINSETUP
+/* the startup file's new text serves the version there is as well, should the change be taken
+   back: its lines of the driver keep their switches, and none names a file still to come. How many
+   lines there are, or 0 */
+static int hold_lines(const char *cfg, const char *dir)
+{
+    static char __far o1[LMAX], o2[LMAX];
+    const struct ed_hold *on = ed_hold;
+    char p1[PMAX], p2[PMAX];
+    static const char *const more[] = { CDSYS, "RDCULAP.SYS", "PLATDRV.SYS" };
+    TEXT *was = t_new(), *is = t_new();
+    int i, k, a, b, n = 0;
+
+    a = t_load(is, cfg);
+    ed_hold = NULL;
+    b = t_load(was, cfg);
+    /* a new text comes in by two renames. Cut off between them the PC starts without CONFIG.SYS: DOS
+       must then find its command processor by itself */
+    if (!a && !b && !t_same(is, was)) {
+        char com[4];
+
+        sprintf(com, "%c:", bootdrv);
+        a = !shell_same(was, bootdrv, com);
+    }
+    if (!a && !b) {
+        for (;; n++) {
+            a = hold_line(is, SYSFILE, n, p1, o1);
+            b = hold_line(was, SYSFILE, n, p2, o2);
+            if (a != b || (a && (stricmp(p1, p2) || strcmp(o1, o2))))
+                n = -1;
+            if (n < 0 || !a)
+                break;
+        }
+        for (i = 0; i < 3; i++)
+            for (k = 0; n > 0 && hold_line(is, more[i], k, p1, o1); k++)
+                if (!hold_line(was, more[i], k, p2, o2) && (!join(p1, dir, more[i]) || !exists(p1)))
+                    n = 0;
+        /* the built-in part's lines are written with the request, and a change that is taken
+           back gives only the driver's letter back: a run that changes them is the DOS Setup's */
+        if (n > 0 && !lap_lines_same(is, was))
+            n = 0;
+    }
+    ed_hold = on;
+    t_free(was);
+    t_free(is);
+    return n < 0 ? 0 : n;
+}
+
+/* the record of an asked change, written beside what waits */
+static void lap_held(const char *dir, int done)
+{
+    const struct ed_hold *on = ed_hold;
+
+    ed_hold = NULL;
+    lap_a.done = done;
+    if (done == 1)
+        lap_a.screen[0] = 0;
+    if (lap_ans_write(dir, &lap_a))
+        warn("cannot write %s: the next run asks again", LAPANS);
+    ed_hold = on;
+}
+
+static int hold_end(const char *src, const char *cfg, const char *dir)
+{
+    char kit[PMAX];
+    int n = hold_lines(cfg, dir), r;
+
+    if (!n)
+        return SETUP_IN_DOS;
+    join(kit, src, FP_FILE);
+    /* before the request: a change the next start makes is then never left as not done, and one
+       that Setup could write no line for is, which that start leaves alone */
+    if (lap_due)
+        lap_held(dir, 2);
+    lg("asking for the next start");    /* the last write but for the request itself */
+    r = held_commit(kit, n, hold_publish);
+    ed_hold = NULL;
+    if (lap_due && r)
+        lap_held(dir, r < 0 ? 0 : 1);
+    if (r < 0) {
+        if (!stricmp(held_what, cfg))
+            return SETUP_IN_DOS;
+        printf("Cannot write %s\nThe update was not made. The earlier version stays.\n", held_what);
+        return 1;
+    }
+    if (r) {
+        lg("nothing was different");
+        printf("\nThis version is already installed. Nothing was changed.\n");
+        return 0;
+    }
+    rdcu_setup_line = 1;
+    /* the window's own line above it asks for the restart */
+    printf("\nUntil the restart the earlier version stays in use%s.\n",
+           warnings ? " (see the warnings above)" : "");
+    if (held_texts())
+        printf("Restart now if you can: if Windows saves its settings before the restart, the\n"
+               "update is taken back.\n");
+    return 0;
+}
+#endif
 
 static int setup_install(const char *src, char *cfg, char *dir,
                          const char *opts, int nowin, int wapi)
@@ -3937,18 +5165,31 @@ static int setup_install(const char *src, char *cfg, char *dir,
         setup_others(stdout);
     parts_look(cfg, dir, same);
     parts_wapi = wapi;
+    lap_look(src, cfg, dir, nowin);
     setup_parts();
 #ifdef RDC_SCREENS
     if (ui_quit) {
-        printf(put_back ? "Nothing else changed.\n" : "Nothing changed.\n");
+        printv(put_back ? "Nothing else changed.\n" : "Nothing changed.\n");
         return 1;
     }
 #endif
+    lap_choose();
+    lap_ask_serial();
+    lap_ask_keys();
     if (setup_confirm(src, dir, cfg, nowin, wapi))
         return 1;
 #ifdef RDC_SCREENS
     ui_writing = 1;
     ui_run = scr_mark();
+#endif
+#ifdef RDCU_WINSETUP
+    /* the files of an installation, which may be in use, are never replaced under Windows: the
+       run waits for the next start or is made in DOS */
+    join(to, dir, SYSFILE);
+    if (!rdcu_setup_hold && exists(to))
+        return SETUP_IN_DOS;
+    if (rdcu_setup_hold && hold_begin(dir))
+        return 1;
 #endif
     if (make_dir(dir)) {
         printf("Cannot create %s\n", dir);
@@ -3956,14 +5197,19 @@ static int setup_install(const char *src, char *cfg, char *dir,
     }
     say("Installing to %s\n", dir);
     /* from here to the end Ctrl+C and Ctrl+Break stop nothing */
+#ifndef RDCU_WINSETUP
+    /* not under Windows, whose runtime's signal() brings in WIN87EM */
     signal(SIGINT, SIG_IGN);
     signal(SIGBREAK, SIG_IGN);
+#endif
     /* the log, from the start of the changes; then the version raised, with the pruned
        Windows list, in a transaction of its own before the package swap (section 10.1) */
     join(to, dir, STLOG);
     lg_open(to);
-    lg("RDCUINS " RDCU_PKG_VERSION ": installing to %s%s", dir,
-       setup_legacy ? ", over an installation from before versions were recorded" : "");
+    lg("RDCUINS " RDCU_PKG_VERSION ": installing to %s%s%s", dir,
+       setup_legacy ? ", over an installation from before versions were recorded" : "",
+       ed_hold ? ", for the next start" : "");
+    lap_keep_answer(dir);
     join(stf, dir, STFILE);
     if (st_save(journal, stf, setup_st))
         return 1;
@@ -3994,7 +5240,7 @@ static int setup_install(const char *src, char *cfg, char *dir,
        next run knows as its own */
     if (pk_note(journal, copied, dp))
         return 1;
-#ifdef RDC_SCREENS
+#if defined(RDC_SCREENS) || defined(RDCU_WINSETUP)
     /* each copy, the swap, the startup files, each Windows, the end */
     ui_total = copied + (copied ? 1 : 0) + 1 + (nowin ? 0 : nwins) + 1;
 #endif
@@ -4011,7 +5257,7 @@ static int setup_install(const char *src, char *cfg, char *dir,
         }
     }
     if (copied) {
-        for (i = 0; i < copied; i++)
+        for (i = 0; i < copied && !ed_hold; i++)
             _dos_setfileattr(dst[i], _A_NORMAL);
         UI_NEXT();
         if (f_replace_all(journal, copied, dp)) {
@@ -4027,6 +5273,8 @@ static int setup_install(const char *src, char *cfg, char *dir,
         say("  %d files copied\n", copied);
     }
     manuals_install(src, dir);
+    lap_mod_drop(src, dir);
+    lap_calib_move(dir);
     join(to, dir, UNINEXE);
     if (exists(to) && st_wrote(journal, to))
         warn("cannot write %s", stf);
@@ -4093,11 +5341,34 @@ static int setup_install(const char *src, char *cfg, char *dir,
     }
     UI_NEXT();
     flush_disks();
+#ifndef RDCU_WINSETUP
     setup_memory(cfg, dir);
+#endif
+    /* before the restart question: the screens keep only the last lines said after it */
+    if (lap_written && (lap_serial[0] || (lap_has_serial && !lap_drop_serial)))
+        printf("Run RDCULAPC in DOS once: a serial touch screen has to be calibrated.\n");
+    if (lap_written && lap_keys_end)
+        printf("%s\n", lap_keys_end);
+#ifndef RDCU_RUN_MODEL
+    dox_done();             /* before a question, at which the PC may be switched off */
+#endif
     boot_offer(dir);
 #ifdef RDC_SCREENS
     if (scr_active())
         ui_restart_ok = cfg_has_driver(cfg);
+#endif
+#ifdef RDCU_WINSETUP
+    if (ed_hold)
+        return hold_end(src, cfg, dir);
+    rdcu_setup_line = cfg_has_driver(cfg);
+    /* in Windows the group's own item is the way named, where a group is asked for */
+    if (group_asked) {
+        printf("\n" PKG " is installed%s. %s\n"
+               "To remove it, use Uninstall in the program group " GRPNAME ".\n",
+               warnings ? " (see the warnings above)" : "",
+               cfg_has_driver(cfg) ? "Restart the computer to load it." : "");
+        return 0;
+    }
 #endif
     printf("\n" PKG " is installed%s. %s\n"
            "To remove it, run %s\\" UNINEXE ".\n",
@@ -4130,7 +5401,25 @@ static int ui_end(int status)
 }
 #endif
 
-#ifndef RDCU_RUN_MODEL
+#ifdef RDCU_WINSETUP
+int rdcu_setup_run(char *exe)
+{
+    static char choices[] = "/CHOICES";
+    char *argv[3];
+    int r;
+
+    argv[0] = exe;
+    argv[1] = choices;
+    argv[2] = NULL;
+    scan_full = truename;
+    scan_rolled = 1;
+    ed_quiet = 1;               /* questions, warnings, failures and the outcome */
+    r = setup_main(2, argv);
+    if (r)
+        w_done_show();
+    return r;
+}
+#elif !defined(RDCU_RUN_MODEL)
 /* /CHOICES: Windows closed for this run; where it succeeded, the restart that loads the new
    driver is offered; where it failed, the reason stays until a key, since Windows starts as
    soon as this program ends. A run started by hand restarts only where its last screen's
@@ -4292,6 +5581,8 @@ incomplete:
 static int edit_config(const char *cfg)
 {
     char dir[PMAX] = "";
+    if (ed_hold)
+        return 0;               /* RDCUDOX.SYS turns the lines off, which the plan has found */
     return uni_batch ? 0 : cfg_remove(cfg, dir);
 }
 
@@ -4302,7 +5593,7 @@ static int remove_package(const char *dir)
 
     printf("Removing files from %s\n", dir);
     n = un_package_remove(journal, dir, package_names(), UNINEXE, un_log_new);
-    if (join(path, dir, PKG_MANDIR))
+    if (!ed_hold && join(path, dir, PKG_MANDIR))
         rmdir(path);                /* one holding other files stays */
     return n;
 }
@@ -4318,7 +5609,7 @@ static int remove_uninstaller(const char *dir, int n)
     for (i = 0; i < nwins; i++)
         if (!stricmp(dir, wins[i].dir))
             return 0;
-    if (remove_package_dir(dir) == 0)
+    if (!ed_hold && remove_package_dir(dir) == 0)
         printf("  %s removed\n", dir);
     return 0;
 }
@@ -4375,11 +5666,17 @@ static int package_finished(const char *dir, int state)
 /* pkgfiles' names, as un_package_count and un_package_remove take them */
 static const char *const *package_names(void)
 {
-    static const char *names[NPKG + 1];
+    static const char *names[NPKG + 5];
     int i;
 
     for (i = 0; pkgfiles[i].name; i++)
         names[i] = pkgfiles[i].name;
+    /* what RDCULAPC.EXE writes beside itself (record 0062, section 7) */
+    names[i++] = "RDCULAP.INI";
+    names[i++] = "RDCULAP.NEW";
+    names[i++] = LAPANS;
+    names[i++] = LAPTMP;
+    names[i] = NULL;
     return names;
 }
 /* the run's log was not there when the files were counted */
@@ -4860,10 +6157,153 @@ static int uni_incomplete(int bad, int keep)
 {
     if (!bad && !un_left)
         return 0;
-    printf(bad == -2 ? "Nothing changed.\n" :
+    printv(bad == -2 ? "Nothing changed.\n" :
            keep ? "Uninstall is incomplete. Run " UNINEXE " /K again to keep the package.\n" :
            "Uninstall is incomplete. Run " UNINEXE " again.\n");
     return 1;
+}
+
+#ifdef RDCU_WINSETUP
+static const char *hold_kit;            /* the download's RDCUDOX.SYS */
+
+/* the lines of a startup file that load name from dir; -1 where one loads it from elsewhere, or
+   the file cannot be read */
+static int hold_count(const char *cfg, const char *name, const char *dir)
+{
+    char p[PMAX], whole[PMAX], d[PMAX];
+    TEXT *t = t_new();
+    int k, n = t_load(t, cfg) < 0 ? -1 : 0;
+
+    for (k = 0; n >= 0 && hold_line(t, name, k, p, NULL); k++) {
+        boot_path(whole, p, bootdrv);
+        dir_of(d, whole);
+        n = whole[0] && !stricmp(d, dir) ? n + 1 : -1;
+    }
+    t_free(t);
+    return n;
+}
+
+/* the file DOS reads, and the one FreeDOS leaves unread, which must have no line of the driver */
+static int hold_startup(char *cfg, char *other)
+{
+    sprintf(cfg, "%c:\\%s", bootdrv, cfg_fdos ? "FDCONFIG.SYS" : "CONFIG.SYS");
+    sprintf(other, "%c:\\%s", bootdrv, cfg_fdos ? "CONFIG.SYS" : "FDCONFIG.SYS");
+    return cfg_fdos ? 0 : 1;
+}
+
+/* the driver's lines to be turned off: 0, or -1 where that is the DOS uninstaller's to do */
+static int hold_off(const char *dir, int keep)
+{
+    char cfg[16], other[16], bak[PMAX + 4];
+    TEXT *t, *o;
+    int i, lastd = 0;
+
+    hold_startup(cfg, other);
+    if (!dir[0] || hold_count(cfg, SYSFILE, dir) < 1 || hold_count(cfg, CDSYS, dir) < 0 ||
+        hold_count(other, SYSFILE, dir) || hold_count(other, CDSYS, dir) ||
+        hold_count(cfg, "RDCULAP.SYS", dir) < 0 || hold_count(other, "RDCULAP.SYS", dir))
+        return -1;
+    /* the platform's driver with the built-in part's module, from another folder */
+    t = t_new();
+    for (i = 0; !t_load(t, cfg) && i < t->n; i++)
+        if (cfg_lap_ours(t->l[i]) && hold_count(cfg, "PLATDRV.SYS", dir) < 0) {
+            t_free(t);
+            return -1;
+        }
+    t_free(t);
+    t = t_new();
+    o = t_new();
+    with_ext(bak, cfg, BAKEXT);
+    if (!t_load(t, cfg))
+        lastd = cfg_lastdrive_del(t, st_lastdrive_ours(cfg) && t_load(o, bak) == 0 ? o : NULL) > 0;
+    t_free(o);
+    t_free(t);
+    held_off(lastd, !keep);
+    return 0;
+}
+
+static int hold_removed(int bad)
+{
+    char cfg[16], other[16];
+    int r = -1;
+
+    hold_startup(cfg, other);
+    if (!bad && !un_left)
+        r = held_commit(hold_kit, hold_count(cfg, SYSFILE, uni_stdir), hold_publish);
+    ed_hold = NULL;
+    held_abort();
+    if (bad || un_left)
+        return 1;
+    if (r < 0) {
+        if (!stricmp(held_what, cfg))
+            return SETUP_IN_DOS;
+        printf("Cannot write %s\nNothing was removed.\n", held_what);
+        return 1;
+    }
+    w_forget();
+    if (r) {
+        printf("\nNothing to remove.\n");
+        return 0;
+    }
+    printf("\nUntil the restart the driver stays in use%s.\n", warnings ? " (see the warnings above)" : "");
+    if (held_texts())
+        printf("Restart now if you can: if Windows saves its settings before the restart, the\n"
+               "removal is taken back.\n");
+    return 0;
+}
+#endif
+
+/* what the lines say of the built-in part, into Setup's record before they are taken out:
+   a later Setup then has it as it was, a line or a switch changed by hand too */
+static void lap_record_kept(const char *cfg, const char *dir)
+{
+    struct lapans a;
+    char fd[16], o[256];
+    TEXT *t;
+    int k, i, have, driver = 0, look = 0, differ = 0;
+
+    have = lap_ans_read(dir, &a);
+    /* an answer not yet carried out stays as it is */
+    if (have && !a.done)
+        return;
+    sprintf(fd, "%c:\\FDCONFIG.SYS", bootdrv);
+    o[0] = 0;
+    for (k = 0; k < 2 && !driver; k++) {
+        t = t_new();
+        if (!t_load(t, !k && exists(fd) ? fd : cfg)) {
+            for (i = 0; i < t->n; i++)
+                driver |= driver_line(t->l[i], SYSFILE, NULL);
+            look = cfg_lap_look(t);
+            differ = (look & LAP_LINE) && cfg_lap_missing(t);
+            cfg_lap_take(t, o, 0);
+            differ |= cfg_lap_differ;
+        }
+        t_free(t);
+    }
+    if (!driver || (!have && !(look & LAP_LINE)))
+        return;
+    /* asked for in the window: made where the lines show it, and else it stays as asked */
+    if (have && a.done == 2 && !a.part != !(look & LAP_LINE))
+        return;
+    a.part = (look & LAP_LINE) != 0;
+    a.done = 1;
+    a.screen[0] = 0;
+    if (a.part) {
+        lap_opts_keep(a.opts, sizeof(a.opts), o);
+        a.plat = cfg_lap_plat != 0;
+        lap_opts_keep(a.popts, sizeof(a.popts), cfg_lap_popts);
+        /* a switch that no line has was taken out by hand, and stays out */
+        if (a.keys == LAP_KEYS_ON && !(look & LAP_KEYS)) {
+            a.keys = LAP_KEYS_OFF;
+            a.mark = 0;
+        }
+        lap_keys_agree(&a);
+        if (differ)
+            warn("the built-in part's lines differ between configurations: the next Setup writes "
+                 "one of them to %s", "each, with the serial touch screen where one has it");
+    }
+    if (lap_ans_write(dir, &a))
+        warn("cannot write %s", LAPANS);
 }
 
 static int uninstall(int argc, char **argv)
@@ -4891,7 +6331,7 @@ static int uninstall(int argc, char **argv)
         else if ((a[0] == '/' || a[0] == '-') && !stricmp(a + 1, "REBOOT"))
             reboot_after = 1;
         else if ((a[0] == '/' || a[0] == '-') && !stricmp(a + 1, "Y"))
-            yes = 1;
+            yes = dox_yes = 1;
         else if ((a[0] == '/' || a[0] == '-') && !strnicmp(a + 1, "W:", 2) && a[3] && strlen(a + 3) < PMAX) {
             strcpy(win, a + 3);
             strip_slash(win);
@@ -4906,6 +6346,9 @@ static int uninstall(int argc, char **argv)
         return 2;
     }
     comm_fullpath = truename;
+#ifndef RDCU_UNINST_MODEL
+    own_dir(held_dir, argv[0]);
+#endif
     if (recover())
         return 1;
     retry = un_package_read(journal, pending);
@@ -5107,7 +6550,7 @@ static int uninstall(int argc, char **argv)
         return 0;
     }
     if (!yes && !ask("\nContinue")) {
-        printf(put_back ? "Nothing else changed.\n" : "Nothing changed.\n");
+        printv(put_back ? "Nothing else changed.\n" : "Nothing changed.\n");
         return 1;
     }
     printf("\n");
@@ -5119,15 +6562,29 @@ static int uninstall(int argc, char **argv)
         lg("RDCUUNI " RDCU_PKG_VERSION ": removing from %s%s", uni_logdir(dir),
            uni_batch ? ", Windows installations only" : keep ? ", the files kept" : "");
     }
+    if (keep && dir[0])
+        lap_record_kept(cfg, dir);
     uni_keep = keep || !dir[0];
     un_state = uni_state_done;
+#ifndef RDCU_WINSETUP
     /* from here to the end Ctrl+C and Ctrl+Break stop nothing */
     signal(SIGINT, SIG_IGN);
     signal(SIGBREAK, SIG_IGN);
+#else
+    if ((bad = hold_begin(dir[0] ? dir : uni_stdir)) != 0)
+        return 1;
+    if (!uni_batch && (bad = hold_off(dir, keep)) != 0)
+        return SETUP_IN_DOS;
+    /* the drivers named by a line first of all, or a file would have to be given back */
+    defer_cfg = 0;
+#endif
     bad = un_apply(journal, cfg, dir, keep, defer_cfg,
                    edit_all, edit_config, remove_windows_files, comm_cleanup,
                    remove_package, remove_uninstaller, keep_ini);
     flush_disks();
+#ifdef RDCU_WINSETUP
+    return hold_removed(bad);
+#endif
     if (uni_incomplete(bad, keep))
         return 1;
     if (uni_batch) {
@@ -5142,7 +6599,33 @@ static int uninstall(int argc, char **argv)
     return 0;
 }
 
-#ifndef RDCU_UNINST_MODEL
+#ifdef RDCU_WINSETUP
+int rdcu_uninst_run(char *exe, char *args, const char *kit)
+{
+    static char dox[PMAX];
+    char *argv[8], fd[16];
+    union REGS reg;
+    int argc = 1, r;
+
+    argv[0] = exe;
+    for (args = strtok(args, " "); args && argc < 7; args = strtok(NULL, " "))
+        argv[argc++] = args;
+    argv[argc] = NULL;
+    scan_full = truename;
+    ed_quiet = 1;
+    path_join(dox, kit, FP_FILE);
+    hold_kit = dox;
+    memset(&reg, 0, sizeof(reg));
+    reg.x.ax = 0x3000;
+    intdos(&reg, &reg);
+    sprintf(fd, "%c:\\FDCONFIG.SYS", boot_drive());
+    cfg_fdos = reg.h.bh == 0xFD && exists(fd);
+    r = uninstall(argc, argv);
+    ed_hold = NULL;
+    held_abort();
+    return r;
+}
+#elif !defined(RDCU_UNINST_MODEL)
 /* /REBOOT: Windows 3.x closed for the uninstaller and would start again with the driver
    still in memory; the computer restarts instead */
 int main(int argc, char **argv)

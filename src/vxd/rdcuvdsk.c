@@ -16,6 +16,7 @@
 #include "rdcuvapi.h"
 #include "rdcuvsft.h"
 #include "rdcucdif.h"
+#include "rdcuvnvm.h"
 #ifdef RDCU_TEST_HOLD
 #include "rdcuvprb.h"
 #define rdcu_vm_copy(to, from, bytes) rdcu_probe_copy(to, from, bytes)
@@ -203,9 +204,15 @@ void rdcu_vdisk_service(void)
         break;
     default:
         rdcu_vpart_stop(0);
-        request.status = !rdcu_vsto_flush();
+        request.status = (unsigned)rdcu_vsto_flush();
+        if (request.status < 2) request.status = !request.status;   /* 0 done, 1 not, 2 disks gone */
         break;
     }
+    /* record 0002, section 4.55: a removal's failure that no caller gets, past the bound
+       or its machine ended, is told by the next */
+    if (request.kind == KIND_API && request.status == RDCU_E_IO && (request.given_up || request.caller_gone) &&
+        rdcu_vapi_eject(&request.api))
+        rdcu_vapi_unheard();
     request.done = 1;
     request.given_up = 0;
     request.state = REQUEST_IDLE;
@@ -224,9 +231,10 @@ static int finished(void *context)
 static void give_up(void *context)
 {
     (void)context;
-    if (request.state == REQUEST_RUNNING)
+    if (request.state == REQUEST_RUNNING) {
         request.given_up = 1;
-    else
+        if (rdcu_vnvm) rdcu_vnvm->given_up();
+    } else
         request.state = REQUEST_IDLE;
 #ifdef RDCU_TEST_HOLD
     if (!request.given_up)
@@ -296,10 +304,12 @@ int rdcu_vdisk_flush(void)
     offer->result.v86_entry.segment = 0;
     if (!drained)
         return 0;
-    flushed = spent < limit && run(KIND_FLUSH, limit - spent) && !request.status;
-    if (!flushed || held)
+    flushed = 0;
+    if (spent < limit && run(KIND_FLUSH, limit - spent))
+        flushed = request.status == 0 ? 1 : request.status == 2 ? 2 : 0;
+    if (flushed != 1 || held)
         rdcv_log("USB disk: a cache was not written\n");
-    return flushed && !held;
+    return held ? 0 : flushed;
 }
 
 /* The buffer taken for a call. 0: another call has it, or a request given up. */
@@ -392,7 +402,7 @@ static void dos_call(const CALLER *c, const u32 *client)
     RDCU_FWD_PLAN plan;
     u32 at = rdcu_fwd_linear(client[CLIENT_ES] << 16 | (client[CLIENT_EBX] & 0xFFFF)), length, mine = 0;
     unsigned i, status = 0;
-    int error;
+    int error, dropped = 0;
 
     /* A packet without room for its status, or not the caller's to have written, gets none. */
     if (!get(c, packet, at, 1))
@@ -407,11 +417,13 @@ static void dos_call(const CALLER *c, const u32 *client)
         status = rdcu_fwd_dos_status(error);
     } else if ((mine = claim(c->vm)) == 0) {
         status = MEDIA_NOT_READY;
+        dropped = 1;
     } else {
         if (plan.access & RDCU_FWD_IN)
             rdcu_vm_copy(data, c->memory + plan.linear, plan.bytes);
         if (!current(mine)) {
             status = MEDIA_NOT_READY;
+            dropped = 1;
         } else {
             for (i = 0; i < sizeof(packet); ++i)
                 request.packet[i] = packet[i];
@@ -421,10 +433,15 @@ static void dos_call(const CALLER *c, const u32 *client)
             if (run(KIND_DOS, RDCU_DISK_MS))
                 for (i = 0; i < sizeof(packet); ++i)
                     packet[i] = request.packet[i];
-            else
+            else {
                 status = given_up_status(packet[2]);
+                /* one begun goes on, and tells of its own failure (blk_write_abs) */
+                dropped = request.state != REQUEST_RUNNING;
+            }
         }
     }
+    if (dropped && open)
+        rdcu_vsto_dropped(packet);
     if (runs(c->vm)) {
         if (!status && (plan.access & RDCU_FWD_OUT) && !(packet[4] & 0x80))
             rdcu_vm_copy(c->memory + plan.linear, data, plan.bytes);
@@ -894,6 +911,10 @@ static void bios_disk(const CALLER *c, u32 *client, u32 mine, unsigned *carry)
     case 0x03:
         if (!(cx & 0x3F) || !heads || !sectors) {
             status = BIOS_NOT_FOUND;
+            break;
+        }
+        if ((cx & 0x3F) > sectors || (client[CLIENT_EDX] >> 8 & 0xFF) >= heads) {  /* no other place of the disk */
+            status = BIOS_INVALID;
             break;
         }
         lba = ((cx >> 8 & 0xFF) | (cx & 0xC0) << 2) * heads + (client[CLIENT_EDX] >> 8 & 0xFF);

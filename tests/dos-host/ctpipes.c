@@ -447,6 +447,26 @@ ULONG hcdCfgStreamsClose(PXHCI_CORE hc, PHCD_USB_DEVICE dev, PHCD_PIPE pipe)
     return RDCU_STREAMS_SUCCESS;
 }
 
+/* no stream is opened here: the pipe operations under test ask for none */
+ULONG hcdCfgStreamsCount(PXHCI_CORE hc, PHCD_USB_DEVICE dev, PHCD_PIPE pipe, ULONG speedClass)
+{
+    (void)hc; (void)dev; (void)pipe; (void)speedClass;
+    return 0;
+}
+
+ULONG hcdCfgStreamsOpen(PXHCI_CORE hc, PHCD_USB_DEVICE dev, PHCD_PIPE pipe, ULONG speedClass,
+                        PRDCU_STREAMS_REQUEST rq, ULONG exact)
+{
+    (void)hc; (void)dev; (void)pipe; (void)speedClass; (void)rq; (void)exact;
+    return RDCU_STREAMS_INVALID_REQUEST;
+}
+
+RDCU_PIPE *RdcuXhciPipeHandle(struct _HCD_PIPE *pipe)
+{
+    (void)pipe;
+    return RDCU_NULL;
+}
+
 static int CycleCalls;
 
 VOID HcdCfgCycle(PXHCI_CORE hc, PHCD_USB_DEVICE dev)

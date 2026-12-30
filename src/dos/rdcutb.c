@@ -52,6 +52,8 @@ struct tb {
     unsigned down;                      /* a suspend or stop asked of it, not ended */
     unsigned again;                     /* made anew at the next start: stopped for Windows' start */
     unsigned up_owed;                   /* a start came before its suspend or stop ended */
+    unsigned up_failed;                 /* its last resume failed, its teardown not ended (rdcu_tb_up_done) */
+    unsigned handover;                  /* its last stop asked was for Windows, which the tunnels outlive */
     unsigned osc;                       /* the ASM4242's handover owed before the start is asked (question 959) */
     struct rdcu_osc oscr;               /* its outcome */
     RDCU_U32 nb;                        /* RdcuTbtWork's *not_before */
@@ -143,11 +145,11 @@ static unsigned long cfg_dword(void *ctx, unsigned long loc, unsigned off)
     return rdcu_plt_cfg_read(loc, off, 4);
 }
 
-void rdcu_tb_scan(const unsigned long *locs, unsigned n)
+void rdcu_tb_scan(const unsigned long *locs, unsigned n, unsigned long missed)
 {
     static const char *const why[3] = { "served", "BAR0 above 4 GB: left alone", "BAR0 holds no memory address: left alone" };
     struct ln l;
-    unsigned i;
+    unsigned i, k, np;
     unsigned long ports[RDCU_TBD_PORTS_MAX];
     if (rdcu_tb_notb || rdcu_tb_notbpcie || rdcu_tb_notbusb || rdcu_tb_pcihp) {
         l.n = 0;
@@ -206,7 +208,24 @@ void rdcu_tb_scan(const unsigned long *locs, unsigned n)
     /* the hot plug's grant, WINUSB 1.2's rule (record 0034, section 5;
        rdcutbd.c): every such port when a host interface is served, or with
        /PCIHP; none with /NOTB and no /PCIHP */
-    rdcu_hp_ports(ports, rdcu_tbd_grant(&tbd, rdcu_tb_pcihp, rdcu_tb_notb, ports));
+    np = rdcu_tbd_grant(&tbd, rdcu_tb_pcihp, rdcu_tb_notb, ports);
+    /* design record 0052, section 4: the NVMe side's survey, before the grant
+       and before any handle is made; a host interface above a port it keeps
+       out gets no handle for the run, as /NOTB leaves one */
+    if (rdcu_nv_side != 0) {
+        /* judged whole only with every function and every such port in it */
+        np = rdcu_nv_side->survey(locs, n, ports, np, missed == 0 && tbd.seen_ports <= tbd.nports);
+        for (i = k = 0; i < ntb; i++) {
+            if (rdcu_nv_side->cm_off(tb[i].loc)) {
+                say1(&tb[i], "no handle for the run: held back by the NVMe survey, for the reason logged above", 0xFFFFFFFFUL);
+                continue;
+            }
+            if (k != i) tb[k] = tb[i];
+            k++;
+        }
+        ntb = k;
+    }
+    rdcu_hp_ports(ports, np);
 }
 
 unsigned long rdcu_tb_host_loc(unsigned i)
@@ -394,7 +413,10 @@ static void ended(struct tb *t, RDCU_U32 k, RDCU_STATUS s, const RDCU_TBT_STARTE
         break;
     case RDCU_TBT_ASK_RESUME:
         t->state = H_LIVE;
-        if (s != RDCU_OK && s != RDCU_E_BUSY) t->want = RDCU_TBT_ASK_STOP;   /* it does not run */
+        if (s != RDCU_OK && s != RDCU_E_BUSY) {
+            t->want = RDCU_TBT_ASK_STOP;    /* it does not run */
+            t->up_failed = 1;
+        }
         break;
     case RDCU_TBT_ASK_STOP:
         t->stop_ended = 1;
@@ -438,7 +460,12 @@ static void drain(struct tb *t)
         }
         say(&l);
         if (rdcu_tb_act != 0)
-            rdcu_tb_act((unsigned)(t - tb), a.Kind, a.Flags, a.Port, a.MapValid ? 1 : 0, a.MapRid);
+            /* a chained router's tunnel gone leaves the host's own tunnel, whose
+               port the action carries (rdcutbt.h, Kid; a firmware's by Depth, with
+               no port), standing: told as a router left */
+            rdcu_tb_act((unsigned)(t - tb),
+                        a.Kind == RDCU_TBT_ACT_DOWN && (a.Kid != 0 || a.Depth > 1) ? RDCU_TBT_ACT_DEEP : a.Kind, a.Flags,
+                        a.Port, a.MapValid ? 1 : 0, a.MapRid);
     }
 }
 
@@ -461,6 +488,14 @@ static void teardown(struct tb *t)
     t->ctx = 0;
     t->state = H_GONE;
     t->down = 0;
+    /* the tunnels it made are not known to stand: no path it named kept. But
+       one stopped for Windows hands them on, and the next instance keeps a
+       standing tunnel without naming it again: there the names stay, until it
+       says one is down */
+    if (!(t->handover && !t->up_failed && t->carry.Word[0] != 0) &&
+        rdcu_nv_side != 0 && rdcu_nv_side->unnamed != 0)
+        rdcu_nv_side->unnamed((unsigned)(t - tb), 0xFFFFFFFFUL);
+    t->up_failed = 0;                   /* nothing of it left to wait for: an NVMe start judged anew by its port */
     say1(t, t->carry.Word[0] != 0 ? "torn down; what it handed on kept" : "torn down", 0xFFFFFFFFUL);
 }
 
@@ -642,6 +677,10 @@ void rdcu_tb_run(void)
 void rdcu_tb_down(int how)
 {
     unsigned i;
+    if (how == RDCU_TB_STARTING) {
+        rdcu_hp_forget();
+        return;
+    }
     /* the hot plug's handle: suspended, or stopped with the controllers it
        gave the seam removed and destroyed (question 942) */
     rdcu_hp_down(how);
@@ -651,11 +690,12 @@ void rdcu_tb_down(int how)
         if (t->state == H_GONE) {
             /* one torn down after a failure is made again at the start after this
                stop (question 926) */
-            if (how == RDCU_TB_STOP) t->again = 1;
+            if (how != RDCU_TB_SUSPEND) t->again = 1;
             continue;
         }
         t->up_owed = 0;
-        if (how == RDCU_TB_STOP) {
+        t->handover = how == RDCU_TB_HANDOVER;
+        if (how != RDCU_TB_SUSPEND) {
             t->again = 1;
             if (t->stop_asked || t->want == RDCU_TBT_ASK_STOP) continue;
             t->want = RDCU_TBT_ASK_STOP;
@@ -703,9 +743,24 @@ void rdcu_tb_up(void)
             continue;
         }
         t->up_owed = 1;
+        t->up_failed = 0;
         settle(t);
     }
     rdcu_hp_up();
+}
+
+int rdcu_tb_up_done(void)
+{
+    unsigned i;
+    for (i = 0; i < ntb; i++) {
+        struct tb *t = &tb[i];
+        if (t->state == H_NONE) continue;
+        if (t->up_owed || t->up_failed || t->osc || t->want == RDCU_TBT_ASK_RESUME ||
+            (t->owed & (ASK_BIT(RDCU_TBT_ASK_RESUME) | ASK_BIT(RDCU_TBT_ASK_START))))
+            return 0;
+    }
+    /* the hot plug's look at every port after the resume not yet made */
+    return !rdcu_hp_rescanning();
 }
 
 int rdcu_tb_figures(unsigned i, struct rdcu_tb_fig *f)

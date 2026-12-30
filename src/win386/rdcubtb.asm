@@ -5,7 +5,7 @@
 ; RDCU_WIN386_BT) gives when asked, and answers "nothing" where no such driver
 ; is loaded. The arguments stay on the stack (cdecl).
 ;
-; Copyright (c) 2026 Retro Driver Consortium. Original author: Yeo Kheng Meng.
+; Copyright (c) 2026 Retro Driver Consortium.
         bits 32
 
 %macro VMMCALL 1

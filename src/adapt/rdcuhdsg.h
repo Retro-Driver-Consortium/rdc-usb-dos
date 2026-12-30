@@ -17,7 +17,7 @@
  * 19), was removed with the seam (rdc-usb-core's record 0056, step 11):
  * this form is the only one, whether or not the switch is defined.
  *
- * Copyright (c) 2026 Retro Driver Consortium. Original author: Yeo Kheng Meng.
+ * Copyright (c) 2026 Retro Driver Consortium.
  */
 
 #ifndef RDCUHDSG_H

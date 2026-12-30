@@ -22,6 +22,10 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import altpar  # noqa: E402
 
 ALTERATIONS = [
+    ("the last buffer done when only taken",
+     "return more && (long)(taken - qend) >= 0;", "return (long)(taken - qend) >= 0;"),
+    ("no buffer done before it is played",
+     "return more && (long)(taken - qend) >= 0;", "return more && (long)(pos - qend) >= 0;"),
     ("a standing stream never ended",
      "return ++*idle >= SND_STALL_TICKS;", "return ++*idle >= 2 * SND_STALL_TICKS;"),
     ("a moving stream ended",

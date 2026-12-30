@@ -67,6 +67,15 @@ struct rdcu_cam_ops {
 
 struct rdcu_cam_glue;
 
+/* A host whose services come at another pace than DOS's (record 0036,
+   section 13): none is DOS's one time ahead and lateness. */
+struct rdcu_cam_queues {
+    ULONG late_us;              /* the lateness of a service admission assumes */
+    const unsigned short *ms;   /* the times ahead to try, longest first, 0 ends */
+    int (*spare)(void);         /* nonzero: a stream's blocks left what must stay free */
+    ULONG kept_pages;           /* the free run, in pages, the estimate keeps too */
+};
+
 struct rdcu_cam_slot {
     struct rdcu_cam_glue *glue;
     RDCUCL_INST *inst;
@@ -80,6 +89,7 @@ struct rdcu_cam_slot {
 
 struct rdcu_cam_glue {
     const struct rdcu_cam_ops *ops;
+    const struct rdcu_cam_queues *queues;
     ULONG pool_kb, pool_max_kb; /* the pool in use and the build's largest */
     ULONG (*clock)(void);
     struct rdcu_cam_slot slots[WINUSB_MAX_CAMS];

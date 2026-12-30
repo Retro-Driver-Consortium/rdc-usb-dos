@@ -61,6 +61,7 @@ void __cdecl rdcu_work_body(void)
 static FAB F;
 static int use_fw;
 static unsigned char Bar[16];           /* its address alone: the model answers */
+static unsigned long scan_missed;       /* functions past the scan's, rdcu_tb_scan */
 static unsigned long now_us = 9000000UL, call_t0, budget_us = 2000UL;
 static unsigned long deferred_runs, deferred_off, deferred_nest, in_deferred;
 static long heap_live;
@@ -239,9 +240,11 @@ int rdcu_hp_gone(unsigned long loc, unsigned long gen)
     seam_hp_calls++;
     return 0;
 }
-int rdcu_hp_answer(unsigned long *loc, unsigned long *gen)
+void rdcu_hp_regen(unsigned long loc, unsigned long gen, unsigned long now) { (void)loc; (void)gen; (void)now; seam_hp_calls++; }
+int rdcu_hp_unstop(unsigned long loc, unsigned long gen) { (void)loc; (void)gen; seam_hp_calls++; return 0; }
+int rdcu_hp_answer(unsigned long *loc, unsigned long *gen, unsigned long *why)
 {
-    (void)loc; (void)gen;
+    (void)loc; (void)gen; (void)why;
     return 0;
 }
 void rdcu_hp_drop(void) { seam_hp_calls++; }
@@ -391,7 +394,7 @@ static void setup_options(int fw, int dev, unsigned opts2, int hotplug)
     budget_us = 2000UL;
     mark = nlines = 0;
     rdcu_tbo_apply(opts2);
-    rdcu_tb_scan(locs, 3);
+    rdcu_tb_scan(locs, 3, scan_missed);
 }
 
 static void setup(int fw, int dev)
@@ -521,6 +524,20 @@ static void t_notbusb(void)
     CHECK(boot(20000), "the start ended");
     ticks(3000);
     CHECK(fabUsb3Up(&F, 1) && acts_up != 0, "both tunnels come up by default");
+    {
+        /* Windows' start with an offer (record 0034, section 4.5) */
+        struct rdcu_tb_fig f;
+        struct rdcu_hp_fig h;
+        unsigned long n;
+        rdcu_tb_down(RDCU_TB_HANDOVER);
+        for (n = 0; n < 30000 && !rdcu_tb_down_done(); n++) tick();
+        CHECK(fig(&f) && f.state == 3 && f.carry, "the connection manager stopped, what it hands on kept");
+        CHECK(!rdcu_hp_figures(&h) || h.state != 3, "the hot plug not destroyed");
+        CHECK(fabUsb3Up(&F, 1), "the dock's USB3 tunnel stays up under Windows");
+        rdcu_tb_up();
+        CHECK(boot(20000), "the start after Windows ended");
+        CHECK(fabUsb3Up(&F, 1), "and after the start anew");
+    }
     finish();
 
     cas = "/NOTBUSB: the USB4 dock keeps its PCI Express tunnel";
@@ -710,6 +727,36 @@ static void t_suspend_again(void)
 }
 
 /* a stop asked while the start's pass is parked; the teardown */
+/* the NVMe side as a teardown sees it: its named paths taken out */
+static unsigned long sv_unnamed_n, sv_unnamed_loc;
+static unsigned un_survey(const unsigned long *locs, unsigned n, unsigned long *ports, unsigned np, int whole)
+{
+    (void)whole;
+    (void)locs;
+    (void)n;
+    (void)ports;
+    return np;
+}
+static int un_cm_off(unsigned long loc) { (void)loc; return 0; }
+static int un_placed(unsigned long loc, unsigned long gen, unsigned long port, unsigned long id)
+{
+    (void)loc; (void)gen; (void)port; (void)id;
+    return 1;
+}
+static int un_ev(unsigned long loc, unsigned long gen) { (void)loc; (void)gen; return 1; }
+static int un_answer(unsigned long *loc, unsigned long *gen, int *clean) { (void)loc; (void)gen; (void)clean; return 0; }
+static void un_drop(void) {}
+static int un_dropped(void) { return 1; }
+static void un_named(unsigned host, unsigned long loc) { (void)host; (void)loc; }
+static void sv_unnamed(unsigned host, unsigned long loc)
+{
+    if (host != 0) return;
+    sv_unnamed_n++;
+    sv_unnamed_loc = loc;
+}
+static const struct rdcu_nv_side un_side = { un_survey, un_cm_off, un_placed, un_ev, un_ev, un_answer, un_drop,
+                                             un_dropped, un_named, sv_unnamed };
+
 static void t_stop_parked(void)
 {
     struct rdcu_tb_fig f;
@@ -728,12 +775,37 @@ static void t_stop_parked(void)
     tick();
     CHECK(fig(&f) && (f.owed & (1UL << RDCU_TBT_ASK_STOP)), "the stop asked at once, inside the gate");
     budget_us = 2000UL;
+    sv_unnamed_n = 0;
+    sv_unnamed_loc = 0;
+    rdcu_nv_side = &un_side;
     for (t = 0; t < 30000 && !rdcu_tb_down_done(); t++) tick();
+    rdcu_nv_side = 0;
     CHECK(rdcu_tb_down_done() && fig(&f) && f.state == 3, "torn down");
+    CHECK(sv_unnamed_n == 1 && sv_unnamed_loc == 0xFFFFFFFFUL, "the teardown takes every named path out of the NVMe side's set");
     CHECK(said("stop ended: 00000000") && said("torn down"), "the stop's end read, then the teardown");
     CHECK(heap_live == heap0 && dma_live == 0 && dma_bad == 0 && kept_calls == 0,
           "the state, its work stack and its block given back");
     CHECK(!rdcu_tb_shutdown(), "nothing kept at the unload after the teardown");
+}
+
+/* a stop for Windows that hands its tunnels on keeps the paths named: the next
+   instance keeps a standing tunnel and names it no second time */
+static void t_handover_names(void)
+{
+    struct rdcu_tb_fig f;
+    unsigned long t;
+    cas = "the names over Windows' start";
+    setup(0, FAB_DEV_USB4);
+    CHECK(boot(20000), "started");
+    ticks(1000);
+    sv_unnamed_n = 0;
+    rdcu_nv_side = &un_side;
+    rdcu_tb_down(RDCU_TB_HANDOVER);
+    for (t = 0; t < 30000 && !rdcu_tb_down_done(); t++) tick();
+    rdcu_nv_side = 0;
+    CHECK(fig(&f) && f.state == 3 && f.carry, "torn down, what it handed on kept");
+    CHECK(sv_unnamed_n == 0, "no named path taken out of the NVMe side's set");
+    finish();
 }
 
 /* Windows' start (1605h) and end (1606h): stopped, torn down, what it hands on
@@ -785,6 +857,7 @@ static void t_firmware(void)
 {
     struct rdcu_tb_fig f;
     unsigned long t;
+    int early = 0;
     cas = "a firmware start";
     setup(1, 0);
     CHECK(said("host interface at 0a:00.0 (8086:15bf, class 088000"), "Alpine Ridge found");
@@ -806,6 +879,23 @@ static void t_firmware(void)
     rdcu_tb_down(RDCU_TB_STOP);
     for (t = 0; t < 30000 && !rdcu_tb_down_done(); t++) tick();
     CHECK(fig(&f) && f.state == 3 && dma_live == 0, "stopped and torn down");
+
+    cas = "a resume the firmware does not answer";
+    setup(1, 0);
+    CHECK(boot(20000), "the start ended");
+    ticks(600);
+    rdcu_tb_down(RDCU_TB_SUSPEND);
+    for (t = 0; t < 20000 && !rdcu_tb_down_done(); t++) tick();
+    CHECK(rdcu_tb_up_done(), "no resume owed while suspended");
+    g_fake.OnTx = 0;
+    rdcu_tb_up();
+    for (t = 0; t < 60000 && !(fig(&f) && f.state == 3); t++) {
+        if (rdcu_tb_up_done()) early = 1;
+        tick();
+    }
+    CHECK(f.state == 3 && said("resume ended: ") && !early, "a failed resume not counted ended before its teardown");
+    CHECK(rdcu_tb_up_done(), "ended once it is torn down");
+    g_fake.OnTx = fw_tx;
 
     cas = "a firmware that does not answer";
     setup(1, 0);
@@ -876,6 +966,56 @@ static void t_handover(void)
     finish();
 }
 
+/* design record 0052, section 4: the NVMe side's survey before the grant; a
+   host interface above a kept port gets no handle, as /NOTB leaves one */
+static unsigned sv_calls, sv_np;
+static int sv_whole;
+static unsigned sv_survey(const unsigned long *locs, unsigned n, unsigned long *ports, unsigned np, int whole)
+{
+    (void)locs;
+    (void)n;
+    (void)ports;
+    sv_whole = whole;
+    sv_calls++;
+    sv_np = np;
+    return 0;
+}
+static int sv_cm_off(unsigned long loc)
+{
+    (void)loc;
+    return 1;
+}
+static const struct rdcu_nv_side sv_side = { sv_survey, sv_cm_off, 0, 0, 0, 0, 0, 0 };
+
+static void t_nvme_survey(void)
+{
+    struct rdcu_tb_fig f;
+    cas = "the NVMe survey before the grant";
+    rdcu_nv_side = &sv_side;
+    sv_calls = 0;
+    setup_options(1, 0, 0, 1);
+    rdcu_nv_side = 0;
+    CHECK(sv_calls == 1 && sv_np == 1 && sv_whole, "the survey given the one port before its grant");
+    CHECK(said("0 port(s) granted to the hot plug") && !rdcu_hp_wanted(), "the port it kept out not granted");
+    CHECK(said("no handle for the run: held back by the NVMe survey") && rdcu_tb_figures(0, &f) == 0,
+          "the host interface above it given no handle");
+    CHECK(boot(20000) && !fig(&f), "nothing made");
+    rdcu_nv_side = &sv_side;
+    scan_missed = 1;
+    setup_options(1, 0, 0, 1);
+    scan_missed = 0;
+    CHECK(sv_calls == 2 && !sv_whole, "a function past the scan's: the survey told its lists are not whole");
+    {
+        unsigned long l[18];
+        unsigned i;
+        l[0] = LOC_A;
+        for (i = 1; i < 18; i++) l[i] = LOC_P;      /* the hot plug port, seventeen times */
+        rdcu_tb_scan(l, 18, 0);
+    }
+    CHECK(sv_calls == 3 && sv_np == 16 && !sv_whole, "seventeen ports: the same");
+    rdcu_nv_side = 0;
+}
+
 int main(void)
 {
     setvbuf(stdout, 0, _IONBF, 0);
@@ -890,6 +1030,7 @@ int main(void)
     t_suspend_then_stop();
     t_suspend_again();
     t_stop_parked();
+    t_handover_names();
     t_carry();
     t_shutdown();
     t_firmware();
@@ -897,6 +1038,7 @@ int main(void)
     CHECK(heap_live == 0, "nothing of the heap left at the end");
     CHECK(seam_hp_calls == 0, "the seam's side of the hot plug never called with no port granted");
     t_hotplug_switches();
+    t_nvme_survey();
     CHECK(heap_live == 0, "nothing of the heap left after the switch cases");
     printf("tbmodel: %d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;

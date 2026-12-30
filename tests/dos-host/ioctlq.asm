@@ -3,7 +3,7 @@
 ; 4.39).
 ;
 ; Test code, not a driver of this project; written new in rdc-usb-dos.
-; Copyright (c) 2026 Retro Driver Consortium. Original author: Yeo Kheng Meng.
+; Copyright (c) 2026 Retro Driver Consortium.
 ;
 ;   IOCTLQ d
 ;     d a drive letter. For categories 08h and 48h a line of the minor codes (in hex) the

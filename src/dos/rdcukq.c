@@ -52,6 +52,7 @@ struct rdcu_kq {                        /* the shell's kq_head, kq_tail, kq */
     volatile u8 ps2_btn;
     /* change M9: the shell's kbc_hold, counted while it makes the BIOS's pointing device calls */
     volatile u8 kbc_hold;
+    volatile u8 kq_e0;                  /* the shell's: E0h while a pair is open (kq_drain) */
 };
 #define CBF_WHEEL4      0x0100          /* WINUSB's flags (inc/winapi.h 70-73), the shell's equates */
 #define CBF_AUXWIN      0x0400
@@ -69,7 +70,7 @@ static void compat_pending(void);
 static void side_send(void);
 static void kb_repay(void);
 
-#define KQ2LEN 256
+#define KQ2LEN 257      /* one over 256: the shell's block keeps one entry more free */
 static u16 kq2[KQ2LEN];
 static u16 kq2_head, kq2_tail;
 
@@ -83,11 +84,15 @@ static u8 side_n;
 #ifndef RDCU_BIOS_KBFLAGS
 #define RDCU_BIOS_KBFLAGS (*(volatile u8 *)0x417)      /* bit 3: Alt down, any keyboard */
 #endif
+#ifndef RDCU_BIOS_KBFLAGS3
+#define RDCU_BIOS_KBFLAGS3 (*(volatile u8 *)0x496)     /* bit 1: an E0h is held for the next byte */
+#endif
 
 static int kq_hw_space(void)
 {
     int used = (cb->kq_head - cb->kq_tail + WIN_KQLEN) % WIN_KQLEN;
-    return WIN_KQLEN - 1 - used;
+    /* one entry more is left free: the drain may take the tail back over an E0h */
+    return WIN_KQLEN - 2 - used;
 }
 
 static void kq_move(void)
@@ -101,7 +106,10 @@ static void kq_move(void)
 
 static int kq_space(void)
 {
-    return KQ2LEN - 1 - (int)((kq2_head - kq2_tail + KQ2LEN) % KQ2LEN) + kq_hw_space();
+    int hw = kq_hw_space();
+
+    if (hw < 0) hw = 0;         /* the tail taken back over an E0h */
+    return KQ2LEN - 1 - (int)((kq2_head - kq2_tail + KQ2LEN) % KQ2LEN) + hw;
 }
 
 static void kq_put(u8 cmd, u8 data)
@@ -143,6 +151,19 @@ static int peer_owns_aux(void)
     return ptr && ptr->aux_committed;
 }
 
+/* a byte of the keyboard waits while the BIOS holds an E0h of ours: the prefix is taken back
+   and the E0h goes again after that byte (st: the controller's status) */
+static u32 prefix_since, prefix_seen;
+static u8 prefix_timed;
+
+static void kq_prefix_back(u8 st)
+{
+    if ((st & 0x21) != 0x01 || cb->kq_e0 != 0xE0 || !(RDCU_BIOS_KBFLAGS3 & 0x02)) return;
+    RDCU_BIOS_KBFLAGS3 &= (u8)~0x02;
+    cb->kq_e0++;
+    cb->kq_tail = (u8)((cb->kq_tail + WIN_KQLEN - 1) % WIN_KQLEN);
+}
+
 /* push one queued byte into the controller if its output buffer is free */
 static void kq_drain(void)
 {
@@ -153,10 +174,14 @@ static void kq_drain(void)
     u16 ent;
     if (rdcu_opts & OPT_NOKBC) return;
     kq_move();
+    /* the half second below is one prefix's: it ends once that prefix is seen gone */
+    if (cb->kq_e0 == 0xE0 || !(RDCU_BIOS_KBFLAGS3 & 0x02)) prefix_timed = 0;
+    if (cb->kq_head == cb->kq_tail) kq_prefix_back(inb(0x64));
     if (cb->kq_head == cb->kq_tail) {
         aux_timed = 0;
         return;
     }
+    if (cb->kbc_hold) kq_prefix_back(inb(0x64));
     if (cb->kbc_hold) {                 /* record 0006, M9: the BIOS talks to the pointing device */
         aux_timed = 0;
         return;
@@ -187,7 +212,34 @@ static void kq_drain(void)
         return;
     }
     aux_timed = 0;
-    if (st & 0x03) return;
+    if (st & 0x03) {
+        kq_prefix_back(st);
+        return;
+    }
+    /* no byte of ours goes while an E0h of the PC's own is held; after the wait above for
+       an auxiliary byte nobody reads, which must not stop for it */
+    if (cb->kq_e0 != 0xE0 && (RDCU_BIOS_KBFLAGS3 & 0x02)) {
+        /* A prefix whose second byte never reaches the BIOS would hold every byte of ours
+           for good: after half a second it is dropped. The time counts while the drain keeps
+           seeing it: after a longer gap the prefix seen can be a new one. */
+        u32 now = rdcu_ms();
+
+        if (!prefix_timed || now - prefix_seen > 400) {
+            prefix_timed = 1;
+            prefix_since = now;
+        } else if (now - prefix_since > 500) {
+            RDCU_BIOS_KBFLAGS3 &= (u8)~0x02;
+        }
+        prefix_seen = now;
+        return;
+    }
+    /* the status once more, next to the command: a byte that came during the looks above
+       would be written over on a controller that holds one byte */
+    st = inb(0x64);
+    if (st & 0x03) {
+        kq_prefix_back(st);
+        return;
+    }
     e = cb->kq[cb->kq_tail];            /* taken beside its write, as scripts/check-kbc.py requires */
     outb(0x64, (u8)(e >> 8));
     for (i = 0; i < 10000 && (inb(0x64) & 0x02); i++) ;
@@ -196,6 +248,7 @@ static void kq_drain(void)
     outb(0x60, (u8)e);
 advance:
     cb->kq_tail = (u8)((cb->kq_tail + 1) % WIN_KQLEN);
+    if ((ent >> 8) == 0xD2) cb->kq_e0 = (u8)ent;
 }
 
 /* a key event of one or two bytes, as rdcukey.c gives them; the sequences this file makes
@@ -780,7 +833,7 @@ static void flush_packets(int relay)
 static void ps2_flush(void)
 {
     int reader, software_wheel, standalone, aux_wheel;
-    s32 wheel;
+    s32 wheel, pad_wheel;
 
     sync_pointer_route();
     reader = mailbox_reader();
@@ -789,8 +842,10 @@ static void ps2_flush(void)
     /* Only the physical four-byte sink takes wheel packets (record 0003,
        sections 6.4 and 6.6). A serving software wheel reader has priority. */
     aux_wheel = standalone && !c2_direct() && (cb->flags & CBF_WHEEL4);
-    wheel = 0;
-    publish_winhid(reader, &wheel);
+    /* A built-in pad's scroll reaches a program that asks for the wheel and types no keys
+       (record 0058, section 6). */
+    wheel = pad_wheel = 0;
+    publish_winhid(reader, &pad_wheel);
     if (cb->mb_btn != pointer_held()) publish_buttons(reader);
     if (!reader) {
         cb->mb_dx = cb->mb_dy = 0;
@@ -805,6 +860,7 @@ static void ps2_flush(void)
     }
     usb_wheel = 0;
     if (software_wheel) {
+        wheel += pad_wheel;
         if (reader && wheel) {
             cb->mb_dz = (signed char)clamp((s32)cb->mb_dz + wheel, 127);
             cb->mb_seq++;

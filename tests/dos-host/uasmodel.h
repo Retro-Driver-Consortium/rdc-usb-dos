@@ -13,18 +13,25 @@
 struct ModelPipe {
     RDCU_OBJ_HEAD Head;
     RDCU_XFER *Pending;
-    unsigned Address, Protocol;
+    unsigned Address, Protocol, Stream;
     int Cancel;
+    int Lost;               /* a stream handle after a failed close of its streams */
 };
 
 static RDCU_CORE model_core;
 static RDCU_CTL_HEAD model_ctl = { &model_core };
 static RDCU_OBJ_HEAD model_dev = { (RDCU_CTL *)&model_ctl };
-static struct ModelPipe model_pipe[6];
+static struct ModelPipe model_pipe[16];
 static unsigned model_alt[256], model_speed, model_length, model_open;
 static unsigned model_ready, model_commands, model_data, model_bad;
 static unsigned model_tag, model_opcode, model_phase, model_bot_data, model_bot_read_ep;
 static int model_fail_open;
+/* The core's streams: what a query answers (0: the core has none), the
+   opens and closes seen, the open that fails (its number from 1) and how,
+   and the close's answer. */
+static unsigned model_streams, model_stream_opens, model_stream_closes, model_stream_fail_at;
+static RDCU_STATUS model_stream_fail, model_stream_close_status;
+static unsigned model_lost_calls;
 struct ModelSelection {
     unsigned Ifn, Alt, Open;
     RDCU_STATUS Status;
@@ -202,6 +209,7 @@ static void ModelDone(struct ModelPipe *p, RDCU_STATUS status, unsigned length)
 static RDCU_STATUS ModelCancel(RDCU_PIPE *pipe)
 {
     struct ModelPipe *p = (struct ModelPipe *)pipe;
+    if (p->Lost) model_lost_calls++;
     if (p->Address == model_orphan && p->Pending != NULL) {
         model_late = p->Pending;
         return RDCU_E_CANCELLED;
@@ -227,10 +235,103 @@ static RDCU_BOOL ModelCancelOne(RDCU_PIPE *pipe, RDCU_XFER *x)
     return RDCU_TRUE;
 }
 
+/* The streams of an endpoint gone, what they held cancelled. */
+static void ModelDropStreams(unsigned address)
+{
+    unsigned i;
+
+    for (i = 1; i < ARRAY_SIZE(model_pipe); i++)
+        if (model_pipe[i].Stream != 0 && model_pipe[i].Address == address) {
+            model_pipe[i].Lost = 0;     /* the core's own close */
+            (void)ModelCancel((RDCU_PIPE *)&model_pipe[i]);
+            model_pipe[i].Address = model_pipe[i].Stream = 0;
+        }
+}
+
+static unsigned ModelStreamCount(void)
+{
+    unsigned i, n = 0;
+
+    for (i = 1; i < ARRAY_SIZE(model_pipe); i++)
+        n += model_pipe[i].Stream != 0;
+    return n;
+}
+
+static RDCU_STATUS ModelStreamsQuery(RDCU_PIPE *pipe, RDCU_U32 *count, RDCU_U32 *answer)
+{
+    (void)pipe;
+    *count = model_streams;
+    *answer = 0;
+    return RDCU_OK;
+}
+
+/* One-shot faults of the BIOS-disk probe, and a stream open that takes the
+   heap the binding's second pool check asks for. */
+#define MODEL_PEEK_MAX_LUN      1U
+#define MODEL_PEEK_CAPACITY     2U
+#define MODEL_PEEK_CLASS_RESET  4U
+#define MODEL_PEEK_CSW_STALL    8U
+#define MODEL_PEEK_CSW_TAG      16U     /* a status with another command's tag */
+#define MODEL_PEEK_CSW_RESIDUE  32U     /* a status that names data not sent */
+static unsigned model_peek_fault, model_stream_hog;
+static void *model_hogged;
+
+static RDCU_STATUS ModelPipeReset(RDCU_PIPE *pipe)
+{
+    (void)pipe;
+    return RDCU_OK;
+}
+
+static RDCU_STATUS ModelStreamsOpen(RDCU_PIPE *pipe, RDCU_U32 count, RDCU_U32 decl,
+                                    RDCU_PIPE **handles, RDCU_U32 *answer)
+{
+    struct ModelPipe *p = (struct ModelPipe *)pipe;
+    unsigned i, n;
+
+    (void)decl;
+    *answer = 0;
+    model_stream_opens++;
+    if (model_stream_opens == model_stream_fail_at) return model_stream_fail;
+    if (model_stream_hog && model_hogged == NULL)
+        model_hogged = rdcu_heap_alloc(rdcu_os.heap_size - rdcu_os.heap_used - 6UL * 1024);
+    if (count > model_streams) return RDCU_E_PARAM;
+    for (n = 1; n <= count; n++) {
+        for (i = 1; i < ARRAY_SIZE(model_pipe) && model_pipe[i].Address != 0; i++) {
+        }
+        if (i == ARRAY_SIZE(model_pipe)) return RDCU_E_NOMEM;
+        model_pipe[i].Address = p->Address;
+        model_pipe[i].Protocol = p->Protocol;
+        model_pipe[i].Stream = n;
+        handles[n - 1] = (RDCU_PIPE *)&model_pipe[i];
+    }
+    return RDCU_OK;
+}
+
+static RDCU_STATUS ModelStreamsClose(RDCU_PIPE *pipe)
+{
+    model_stream_closes++;
+    if (model_stream_close_status != RDCU_OK) {
+        unsigned i;
+        for (i = 1; i < ARRAY_SIZE(model_pipe); i++)
+            if (model_pipe[i].Stream != 0 &&
+                model_pipe[i].Address == ((struct ModelPipe *)pipe)->Address)
+                model_pipe[i].Lost = 1;
+        return model_stream_close_status;
+    }
+    ModelDropStreams(((struct ModelPipe *)pipe)->Address);
+    if (model_hogged != NULL) {
+        rdcu_heap_free(model_hogged);
+        model_hogged = NULL;
+    }
+    return RDCU_OK;
+}
+
 static RDCU_STATUS ModelClose(RDCU_PIPE *pipe)
 {
     struct ModelPipe *p = (struct ModelPipe *)pipe;
     RDCU_STATUS status = ModelCancel(pipe);
+
+    if (p->Stream == 0) ModelDropStreams(p->Address);
 
     if (p->Address == model_keep && model_late != NULL) status = RDCU_E_KEPT;
     if (p->Protocol == 0x62) {
@@ -244,6 +345,9 @@ static RDCU_STATUS ModelClose(RDCU_PIPE *pipe)
     model_open--;
     return status;
 }
+
+/* the drive is not there when the port is reset: no restore */
+static unsigned model_reset_gone;
 
 static RDCU_STATUS ModelReset(RDCU_DEV *dev, RDCU_U32 kind)
 {
@@ -260,11 +364,16 @@ static RDCU_STATUS ModelReset(RDCU_DEV *dev, RDCU_U32 kind)
     }
     model_resets++;
     for (i = 1; i < ARRAY_SIZE(model_pipe); i++)
-        if (model_pipe[i].Address != 0) (void)ModelClose((RDCU_PIPE *)&model_pipe[i]);
+        if (model_pipe[i].Address != 0 && model_pipe[i].Stream == 0)
+            (void)ModelClose((RDCU_PIPE *)&model_pipe[i]);
     model_phase = 0;
     model_stall = 0;
     if (model_swap) model_medium ^= 1;
     memset(model_alt, 0, sizeof(model_alt));
+    if (model_reset_gone) {
+        RdcuSvcDevResetEnd(model_host, dev, RDCU_E_GONE);
+        return RDCU_E_GONE;
+    }
     s = RdcuSvcDevResetRestore(model_host, dev);
     RdcuSvcDevResetEnd(model_host, dev, s);
     model_reset_ms = now_ms - begin;
@@ -410,8 +519,34 @@ static void ModelPoll(void)
             ModelDone(p, RDCU_E_CANCELLED, n);
             continue;
         }
+        if (p->Stream != 0 && p->Stream != (model_phase == 4 ? model_response_tag : model_tag))
+            continue;                   /* another tag's ring */
         b = p->Pending->Buffer;
         n = (unsigned)p->Pending->Length;
+        if (i == 0 && (((model_peek_fault & MODEL_PEEK_MAX_LUN) &&
+                        p->Pending->Setup[0] == 0xA1 && p->Pending->Setup[1] == 0xFE) ||
+                       ((model_peek_fault & MODEL_PEEK_CLASS_RESET) &&
+                        p->Pending->Setup[0] == 0x21 && p->Pending->Setup[1] == 0xFF))) {
+            model_peek_fault &= p->Pending->Setup[1] == 0xFE ? ~MODEL_PEEK_MAX_LUN
+                                                             : ~MODEL_PEEK_CLASS_RESET;
+            ModelDone(p, RDCU_E_IO, 0);
+            continue;
+        }
+        if (i != 0 && p->Protocol != 0x62 && p->Protocol != 1 && (p->Address & 0x80) &&
+            model_phase == 2 && model_opcode == 0x25 &&
+            (model_peek_fault & MODEL_PEEK_CAPACITY)) {
+            model_peek_fault &= ~MODEL_PEEK_CAPACITY;
+            model_phase = 0;
+            ModelDone(p, RDCU_E_IO, 0);
+            continue;
+        }
+        if (i != 0 && p->Protocol != 0x62 && p->Protocol != 1 && (p->Address & 0x80) &&
+            model_phase == 3 && model_opcode == 0x25 &&
+            (model_peek_fault & MODEL_PEEK_CSW_STALL)) {
+            model_peek_fault &= ~MODEL_PEEK_CSW_STALL;
+            ModelDone(p, RDCU_E_STALL, 0);
+            continue;
+        }
         if (i == 0) {
             const unsigned char *setup = p->Pending->Setup;
             if (model_serial && setup[0] == 0x80 && setup[1] == 6 &&
@@ -445,8 +580,10 @@ static void ModelPoll(void)
                             ((unsigned)b[20] << 8) | b[21];
                 if (model_opcode == 0x2A) model_writes[model_medium]++;
                 if (model_opcode == 0x35) model_flushes++;
+                /* with streams no READY IU: the data goes on its stream */
                 model_phase = ModelHasData() && !model_sense_format &&
-                              !(model_opcode == 0x2A && model_write_completion == 3) ? 1 : 3;
+                              !(model_opcode == 0x2A && model_write_completion == 3) ?
+                              (ModelStreamCount() ? 2 : 1) : 3;
                 model_commands++;
             } else if (p->Address == 1 && n >= 16 && b[0] == 5) {
                 model_response_tag = ((unsigned)b[2] << 8) | b[3];
@@ -586,6 +723,8 @@ static void ModelPoll(void)
                 memcpy(b, "USBS", 4);
                 memcpy(b + 4, model_tag_bot, 4);
                 if (model_no_medium && model_opcode == 0) b[12] = 1;
+                if (model_opcode == 0x25 && (model_peek_fault & MODEL_PEEK_CSW_TAG)) b[5] ^= 1;
+                if (model_opcode == 0x25 && (model_peek_fault & MODEL_PEEK_CSW_RESIDUE)) b[8] = 4;
                 model_phase = 0;
             } else {
                 continue;
@@ -597,11 +736,26 @@ static void ModelPoll(void)
             model_ticket = RdcuSvcDevAbsent(model_host, (RDCU_DEV *)&model_dev);
             /* The core closes what the class left open on an owed detach. */
             for (i = 1; i < ARRAY_SIZE(model_pipe); i++)
-                if (model_pipe[i].Address != 0)
+                if (model_pipe[i].Address != 0 && model_pipe[i].Stream == 0)
                     (void)ModelClose((RDCU_PIPE *)&model_pipe[i]);
             return;
         }
     }
+}
+
+/* One flush of the slot, which reaches the drive. A drive of this identity
+   that left with writes not flushed is told by the flush failing once, the
+   command sent and answered all the same (the class's lost-write rule); the
+   next flush succeeds. */
+static int ModelSync(unsigned unit)
+{
+    int r = UsbScsiSync(unit);
+
+    if (r == USB_ERR_IO && model_flushes == 1) {
+        model_flushes = 0;
+        r = UsbScsiSync(unit);
+    }
+    return r == USB_OK && model_flushes == 1;
 }
 
 static int ModelIoAt(unsigned unit, unsigned char opcode, unsigned char *bytes, unsigned length, ULONG lba)
@@ -707,6 +861,9 @@ static void ModelSetup(struct RdcuHost *host, unsigned speed, unsigned type,
 
     memset(model_pipe, 0, sizeof(model_pipe));
     for (i = 0; i < ARRAY_SIZE(model_pipe); i++) model_pipe[i].Head.Ctl = model_dev.Ctl;
+    MscUasForget();
+    model_streams = model_stream_opens = model_stream_closes = model_stream_fail_at = 0;
+    model_stream_fail = model_stream_close_status = RDCU_OK;
     memcpy(model_config, header, sizeof(header));
     off = sizeof(header);
     if (layout == MODEL_BOT_FIRST || (layout == MODEL_SHARED && bot_alt == 0)) {
@@ -767,6 +924,8 @@ static void ModelSetup(struct RdcuHost *host, unsigned speed, unsigned type,
     model_sense_format = model_opcode = model_bot_read_ep = 0;
     model_reserve = model_stalled_buffer = NULL;
     model_data_cancelled = model_uas_opens = model_uas_closes = 0;
+    model_peek_fault = model_stream_hog = 0;
+    model_hogged = NULL;
     model_host = host;
     host->cancel = RDCU_CANCEL_NONE;
     model_ticket = 0;
@@ -834,7 +993,7 @@ static void ModelRun(struct RdcuHost *host, unsigned speed, unsigned type,
         check(ModelIoAt(unit, 0x28, data, sizeof(data), MODEL_SEED_LBA) &&
               memcmp(data, seeded, sizeof(data)) == 0,
               "UAS reads the separately seeded high LBA", unit);
-        check(unit < UsbScsiSlotCount && UsbScsiSync(unit) == 0 && model_flushes == 1,
+        check(unit < UsbScsiSlotCount && ModelSync(unit),
               "DOS slot flush reaches UAS SYNCHRONIZE CACHE", model_flushes);
         if (unit < UsbScsiSlotCount && si.Protocol == 0x62) {
             unsigned resident = rdcu_os.heap_used;
@@ -1112,7 +1271,7 @@ static void ModelIdentity(struct RdcuHost *host)
             check(boot_pick(0) && rdcu_slot_bios(unit),
                   "first UAS disk owns drive 80h", unit);
             boot_key = bd[0].key;
-            check(boot_key == 0x095ACEFCUL, "bridged identity includes revision and USB serial", boot_key);
+            check(boot_key == 0x095ACEF5UL, "bridged identity includes revision and USB serial", boot_key);
             letter_key = cb->units[2].key;
             check((cb->units[2].state & US_PRESENT) && letter_key == (boot_key ^ 0x50000000UL),
                   "second UAS LUN identity retains its LUN bits", letter_key);
@@ -1153,9 +1312,131 @@ static void ModelIdentity(struct RdcuHost *host)
     stor_on = 0;
 }
 
+/* One loss, one refusal (design record 0002, section 4.55). A device of two units, the
+   second one's disk written and not flushed; it leaves, or its card does; back again, its
+   first removal is refused and its second made, and no other device's is refused. */
+enum { LS_CORE, LS_MARK, LS_TOLD, LS_SAME_PASS, LS_OTHER_PASS, LS_CARD_BACK, LS_CARD_AWAY, LS_OWN, LS_OWN_OTHER,
+       LS_HANDED, LS_REPLACED, LS_UNSEEN, LS_BROKEN, LS_CLEAN, LS_N };
+
+static unsigned LossPlug(struct RdcuHost *host, unsigned serial)
+{
+    ModelSetup(host, RDCU_SPEED_HIGH, HCC_EHCI, 0, 0, 0, MODEL_SHARED, NULL, 0);
+    model_two_luns = 1;
+    model_serial = serial;
+    return ModelPresent(host) + 1;
+}
+
+static unsigned LossDevice(unsigned unit)
+{
+    SCSI_SLOT_INFO si;
+    UsbScsiGetSlot(unit, &si);
+    return si.DevIndex;
+}
+
+/* another device in the slots and out again: its own removal is made at once */
+static void LossOther(struct RdcuHost *host, unsigned how)
+{
+    unsigned unit = LossPlug(host, 'A' + how);
+    rdcu_stor_watch();
+    check(unit < UsbScsiSlotCount && rdcu_stor_eject(LossDevice(unit)) == USB_OK, "one loss: another device is not refused", how);
+    (void)ModelAbsent(host);
+    rdcu_stor_watch();
+}
+
+static void ModelOneLoss(struct RdcuHost *host)
+{
+    static unsigned char control[WIN_CBTOTAL];
+    static unsigned char block[BOUNCE_SIZE + 8192], sector[8192], data[512];
+    static const char *const name[LS_N] = {
+        "the core's record alone", "DOS's mark as well", "a mark Windows told meanwhile", "back in the same pass",
+        "another in the same pass", "its card out of the reader and back", "its card out, the reader away, another there",
+        "lost by its own command, back", "lost by its own command, another there", "gone as the marks are handed over",
+        "another there as the marks are handed over", "its card out, the slots not looked at since",
+        "never pulled, every command of its removal failing", "nothing lost" };
+    unsigned unit, how, k, n, dev;
+    u32 key, key2, ssize;
+    u64 sectors;
+    int r[4];
+
+    for (how = 0; how < LS_N; how++) {
+        cb = (struct wincb *)control;
+        memset(control, 0, sizeof(control));
+        cb->slotreq = 3;
+        bounce = block;
+        secbuf = sector;
+        blk_scan_fixed();
+        blk_lost_reset(0);
+        stor_on = 1;
+        unit = LossPlug(host, 'P' + how);
+        rdcu_stor_watch();
+        memset(data, 0x3C, sizeof(data));
+        check(unit == 1 && sd[unit].reg && blk_write_abs(&sd[unit].b, 0x1234, 1, data) == 0,
+              "one loss: a write not flushed, on a unit above the first", how);
+        if (unit != 1 || !sd[unit].reg) return;
+        key = sd[unit].b.key;
+        key2 = sd[unit].b.key2;
+        sectors = sd[unit].b.sectors;
+        ssize = sd[unit].b.ssize;
+        if (how == LS_CLEAN) check(UsbScsiSync(unit) == USB_OK, "one loss: flushed", how);
+        if (how == LS_MARK || how == LS_TOLD) blk_lost_set(key, key2, sectors, ssize);
+        if (how == LS_OWN || how == LS_OWN_OTHER) {
+            sd[unit].lost = 1;                      /* its command met the departure; the detach comes later */
+            rdcu_stor_watch();
+            check(!sd[unit].reg, "one loss: out of the block layer before the detach", how);
+        }
+        if (how == LS_CARD_BACK || how == LS_CARD_AWAY || how == LS_UNSEEN) {
+            model_sense_format = 0x70;
+            model_sense_key = 2;
+            (void)ModelIo(unit, 0x28, data, 512);
+            model_sense_format = 0;
+            if (how != LS_UNSEEN) rdcu_stor_watch();
+        }
+        if (how != LS_CARD_BACK && how != LS_UNSEEN && how != LS_BROKEN) {
+            check(ModelAbsent(host), "one loss: pulled", how);
+            if (how == LS_REPLACED) (void)LossPlug(host, 'A' + how);
+            if (how == LS_HANDED || how == LS_REPLACED) {
+                rdcu_stor_losses();
+                check(blk_lost_has(key, key2, sectors, ssize), "one loss: marked before the hand-over", how);
+                if (how == LS_REPLACED) (void)ModelAbsent(host);
+            }
+            if (how == LS_OTHER_PASS) {
+                (void)LossPlug(host, 'A' + how);
+                rdcu_stor_watch();
+                check(blk_lost_has(key, key2, sectors, ssize), "one loss: marked though another is there", how);
+                (void)ModelAbsent(host);
+            }
+            if (how != LS_SAME_PASS) rdcu_stor_watch();
+            if (how == LS_TOLD) blk_lost_reset(0);  /* what Windows told does not come back */
+            if (how == LS_CARD_AWAY || how == LS_OWN_OTHER) LossOther(host, how);
+            unit = LossPlug(host, 'P' + how);
+        }
+        if (how != LS_UNSEEN) {
+            rdcu_stor_watch();
+            rdcu_stor_watch();
+        }
+        dev = LossDevice(unit);
+        if (how == LS_BROKEN) {
+            model_sense_format = 0x70;
+            model_sense_key = 4;
+        }
+        for (k = n = 0; k < 4; k++) {
+            r[k] = rdcu_stor_eject(dev);
+            n += r[k] != USB_OK;
+        }
+        model_sense_format = 0;
+        printf("one loss, %s: removals %d %d %d %d\n", name[how], r[0], r[1], r[2], r[3]);
+        check(how == LS_TOLD || how == LS_CLEAN ? n == 0 : n == 1 && r[0] != USB_OK, "one loss is refused once", how);
+        (void)ModelAbsent(host);
+        rdcu_stor_watch();
+        stor_on = 0;
+    }
+    model_serial = 0;
+    blk_lost_reset(0);
+}
+
 /* A disk DOS had over UAS, found again inside Windows (design record 0010, section 9).
    The enhanced mode VxD has no UAS: it binds the storage core alone, as
-   storage_attach in src/vxd/rdcuvcls.c does here. */
+   storage_attach in src/vxd/rdcuvmsc.c does here. */
 static unsigned ModelWindowsPresent(struct RdcuHost *host)
 {
     RDCU_DEV *dev = (RDCU_DEV *)&model_dev;
@@ -1288,6 +1569,9 @@ static void ModelRecovery(struct RdcuHost *host, unsigned type, unsigned scenari
               "reset drains the old transfer without copying its DMA buffer to DOS", model_data_cancelled);
         check(model_reset_ms < 2000, "reset does not wait for the command on its stack", model_reset_ms);
     } else {
+        if (scenario == MODEL_RESTORE_FAIL)
+            check(ModelIo(unit, 0x2A, data, sizeof(data)) && RdcuMsSlotUnflushed(unit) && model_writes[0] == 1,
+                  "a write the drive has not confirmed, before its recovery fails", model_writes[0]);
         result = MscResetDevice((RDCU_DEV *)&model_dev);
         check(model_resets == 1 && (result == RDCUCL_OK) == (scenario != MODEL_RESTORE_FAIL),
               "direct port reset returns the modeled restore outcome", result);
@@ -1302,6 +1586,14 @@ static void ModelRecovery(struct RdcuHost *host, unsigned type, unsigned scenari
     } else if (scenario == MODEL_RESTORE_FAIL) {
         check(result != 0 && model_commands == commands && !model_writes[1],
               "failed restore sends no WRITE IU", result);
+        /* record 0002, section 4.55: given up by the engine and still plugged in is not gone */
+        check(UsbScsiSync(unit) == USB_ERR_IO,
+              "a drive given up fails the flush of its writes, as one that is there", UsbScsiSlotPresent(unit));
+        check(ModelIo(unit, 0x2A, data, sizeof(data)) == 0, "no write reaches it", unit);
+        result = UsbScsiRemovalSync(unit);
+        check(result == USB_ERR_IO || result == USB_OK, "its removal is answered as one of a disk that is there", result);
+        check(UsbScsiRemovalSync(unit) == USB_OK, "and is not refused again", unit);
+        check(model_commands == commands, "nothing is sent to it", model_commands);
     } else {
         (void)RdcuScmdSense(sreq.Sense, sreq.SenseLength, &sense);
         check(model_medium == 1 && result == -2 && disk.lost && sense.Key == 6 && sense.Asc == 0x28 &&
@@ -1396,6 +1688,20 @@ static void ModelNativeProbe(struct RdcuHost *host, unsigned type,
         check(host->kept_xfers == kept + 1 && rdcu_os.dma_used == dma + 1,
               "kept GET MAX LUN retains the control DMA after absence", rdcu_os.dma_used - dma);
     }
+}
+
+static void ModelKeptProbe(struct RdcuHost *host)
+{
+    unsigned unit;
+
+    /* a GET MAX LUN the controller still owns: nothing more is asked */
+    ModelSetup(host, RDCU_SPEED_SUPER, HCC_XHCI, 2, 0, 0, MODEL_SHARED, NULL, 0);
+    model_streams = 4;
+    model_keep_max_lun = 1;
+    unit = ModelPresent(host);
+    check(unit == UsbScsiSlotCount && model_opcode == 0 && model_stream_opens == 0,
+          "a kept GET MAX LUN ends the drive's binding with no command sent", model_opcode);
+    check(ModelAbsent(host), "kept probe fixture detaches", 4);
 }
 
 static unsigned ModelKept(struct RdcuHost *host, unsigned type, int attach, int orphan, unsigned endpoint)
@@ -1499,7 +1805,7 @@ static void ModelUnwind(struct RdcuHost *host, int fragment)
     }
     heap = rdcu_os.heap_used;
     dma = rdcu_os.dma_used;
-    check(rdcu_uas_pool_room(), "unwind fixture passes UAS admission", fragment);
+    check(rdcu_uas_pool_room(0), "unwind fixture passes UAS admission", fragment);
     unit = ModelPresent(host);
     check(model_select_count >= 2 && model_selects[0].Alt == 1 &&
           model_uas_opens == (fragment ? 2 : 1) && model_uas_closes == model_uas_opens &&
@@ -1716,7 +2022,114 @@ static void ModelAmbiguousWrite(struct RdcuHost *host, unsigned type, unsigned f
     check(ModelAbsent(host), "ambiguous write fixture detaches", type);
 }
 
-static void ModelCompletedWrite(struct RdcuHost *host, unsigned completion)
+static void ModelDefaultCbi(struct RdcuHost *host, unsigned speed, unsigned refuse)
+{
+    unsigned unit;
+    unsigned char data[512];
+    SCSI_SLOT_INFO si;
+
+    ModelSetup(host, speed, HCC_XHCI, 0, 0, refuse, MODEL_SHARED, NULL, 0);
+    model_config[9 + 7] = 1;
+    unit = ModelPresent(host);
+    UsbScsiGetSlot(unit, &si);
+    check(unit < UsbScsiSlotCount && si.Protocol == 1 && model_alt[0] == 0 &&
+          ModelIoAt(unit, 0x28, data, sizeof(data), 0x1234) && data[0] == 0x31,
+          "default CBI reads with an extra UAS alternate", speed);
+    memset(data, 0xBD, sizeof(data));
+    check(unit < UsbScsiSlotCount && ModelIoAt(unit, 0x2A, data, sizeof(data), 0x1234) &&
+          memcmp(data, model_sector[0], sizeof(data)) == 0,
+          "default CBI writes with an extra UAS alternate", speed);
+    check(ModelAbsent(host), "default CBI fixture detaches", speed);
+}
+
+/* A SuperSpeed drive with both alternates on xHCI, presented. streams: the
+   core's answer to a query. */
+static char model_failed_line[120];
+
+static void ModelFailedLog(const char *line)
+{
+    if (strstr(line, "failed as UAS") != NULL) {
+        strncpy(model_failed_line, line, sizeof(model_failed_line) - 1);
+    }
+}
+
+static unsigned ModelSuper(struct RdcuHost *host, unsigned streams, unsigned fail_at,
+                           RDCU_STATUS fail)
+{
+    nbd = 0;                            /* no BIOS disk: no probe over Bulk-Only */
+    memset(bd, 0, sizeof(bd));
+    ModelSetup(host, RDCU_SPEED_SUPER, HCC_XHCI, 2, 0, 0, MODEL_SHARED, NULL, 0);
+    model_streams = streams;
+    model_stream_fail_at = fail_at;
+    model_stream_fail = fail;
+    return ModelPresent(host);
+}
+
+static unsigned ModelProtocol(unsigned unit)
+{
+    SCSI_SLOT_INFO si;
+
+    if (unit >= UsbScsiSlotCount) return 0;
+    UsbScsiGetSlot(unit, &si);
+    return si.Protocol;
+}
+
+/* The same drive coming again in this run. */
+static unsigned ModelAgain(struct RdcuHost *host)
+{
+    model_phase = model_open = 0;
+    memset(model_alt, 0, sizeof(model_alt));
+    return ModelPresent(host);
+}
+
+/* One read that is never answered, up to the engine's port reset; then
+   the drive leaves and comes again. The protocol it is bound with then. */
+static unsigned ModelResetRound(struct RdcuHost *host, unsigned *unit)
+{
+    unsigned char data[512];
+    unsigned resets = model_resets;
+
+    model_stall = model_stall_data = model_timed_poll = model_parkable = 1;
+    model_tmf_fault = MODEL_WITHHOLD_ALL;
+    model_stall_ms = now_ms;
+    (void)ModelIo(*unit, 0x28, data, sizeof(data));
+    model_stall = model_stall_data = model_timed_poll = model_parkable = 0;
+    model_tmf_fault = MODEL_TMF_OK;
+    model_stalled_xfer = NULL;
+    model_stalled_buffer = NULL;
+    check(model_resets == resets + 1, "the unanswered read ends in a port reset", model_resets);
+    if (!ModelAbsent(host)) return 0;
+    *unit = ModelAgain(host);
+    return ModelProtocol(*unit);
+}
+
+/* Section 9.3: which of the engine's port resets list a drive. */
+static void ModelUnplugReset(struct RdcuHost *host, unsigned type)
+{
+    unsigned unit;
+
+    ModelSetup(host, RDCU_SPEED_HIGH, type, 0, 0, 0, MODEL_SHARED, NULL, 0);
+    model_product = 0x5A;
+    unit = ModelPresent(host);
+    check(ModelProtocol(unit) == 0x62, "unplug fixture binds UAS", ModelProtocol(unit));
+    model_reset_gone = 1;
+    check(ModelResetRound(host, &unit) == 0x62,
+          "a drive pulled during a read is offered UAS again", type);
+    check(ModelResetRound(host, &unit) == 0x50,
+          "a second reset that finds nothing keeps a drive with Bulk-Only on it", type);
+    model_reset_gone = 0;
+    check(ModelAbsent(host), "unplug fixture detaches", type);
+
+    model_product = 0x5B;
+    unit = ModelPresent(host);
+    check(ModelProtocol(unit) == 0x62, "reset fixture binds UAS", ModelProtocol(unit));
+    check(ModelResetRound(host, &unit) == 0x50,
+          "a port reset that finds the drive again lists it", type);
+    check(ModelAbsent(host), "listed fixture detaches", type);
+    model_product = 0;
+}
+
+static void ModelCompletedWrite(struct RdcuHost *host, unsigned speed, unsigned completion)
 {
     struct sdisk disk;
     static struct blkops ops = {sd_rw, NULL, NULL};
@@ -1726,8 +2139,11 @@ static void ModelCompletedWrite(struct RdcuHost *host, unsigned completion)
     int result;
     unsigned char *saved = bounce;
 
-    ModelSetup(host, RDCU_SPEED_HIGH, HCC_XHCI, 0, 0, 0, MODEL_SHARED, NULL, 0);
+    ModelSetup(host, speed, HCC_XHCI, speed == RDCU_SPEED_SUPER ? 2 : 0, 0, 0, MODEL_SHARED,
+               NULL, 0);
+    model_streams = speed == RDCU_SPEED_SUPER ? 4 : 0;
     unit = ModelPresent(host);
+    check(ModelProtocol(unit) == 0x62, "completed write fixture binds UAS", speed);
     memset(&disk, 0, sizeof(disk));
     disk.b.priv = &disk;
     disk.b.ops = &ops;
@@ -1741,6 +2157,15 @@ static void ModelCompletedWrite(struct RdcuHost *host, unsigned completion)
     model_write_completion = completion;
     bounce = block;
     result = blk_write_abs(&disk.b, 0x1234, 2, data);
+    /* over streams the data goes out with the command, so a BUSY write may
+       have had it: it is told to DOS and not sent again */
+    if (completion == 3 && speed == RDCU_SPEED_SUPER) {
+        check(result == -1 && model_write_ius == 1 && !disk.lost && slot_gen(unit) == disk.gen,
+              "a BUSY streamed write is not sent again", model_write_ius);
+        bounce = saved;
+        check(ModelAbsent(host), "streamed BUSY fixture detaches", completion);
+        return;
+    }
     if (completion == 3) {
         check(result == 0 && model_write_ius == 2 &&
               blk_read_abs(&disk.b, 0x1234, 2, back) == 0 && memcmp(back, data, sizeof(data)) == 0,
@@ -1777,24 +2202,285 @@ static void ModelCompletedWrite(struct RdcuHost *host, unsigned completion)
     check(ModelAbsent(host), "completed write fixture detaches", completion);
 }
 
-static void ModelDefaultCbi(struct RdcuHost *host, unsigned speed, unsigned refuse)
+static void ModelStreamed(struct RdcuHost *host)
 {
-    unsigned unit;
-    unsigned char data[512];
-    SCSI_SLOT_INFO si;
+    static unsigned char large[65536];
+    unsigned char data[512], out[512];
+    unsigned unit, i, k;
+    char failed_want[120];
+    RDCU_DEV *dev = (RDCU_DEV *)&model_dev;
 
-    ModelSetup(host, speed, HCC_XHCI, 0, 0, refuse, MODEL_SHARED, NULL, 0);
-    model_config[9 + 7] = 1;
+    unit = ModelSuper(host, 4, 0, RDCU_OK);
+    check(ModelProtocol(unit) == 0x62, "SuperSpeed xHCI binds UAS with streams", ModelProtocol(unit));
+    check(ModelStreamCount() == 6 && model_stream_opens == 3,
+          "two streams on each of the three stream endpoints", ModelStreamCount());
+    if (ModelProtocol(unit) != 0x62) {
+        (void)ModelAbsent(host);
+        return;
+    }
+    for (i = 0; i < sizeof(out); i++) out[i] = (UCHAR)(i * 11U + 3U);
+    memset(data, 0, sizeof(data));
+    check(ModelIo(unit, 0x2A, out, sizeof(out)) && ModelIo(unit, 0x28, data, sizeof(data)) &&
+          memcmp(out, data, sizeof(data)) == 0 && !model_bad && model_ready == 0,
+          "a streamed write and read through the slot, no READY IU", model_ready);
+    model_parkable = 1;
+    check(ModelIo(unit, 0x28, large, sizeof(large)) && rdcu_os.breaches == 0,
+          "a streamed 64 KB read", 0);
+    model_parkable = 0;
+    check(ModelSync(unit), "a streamed cache flush", model_flushes);
+    check(MscResetDevice(dev) == RDCUCL_OK && UsbScsiSlotPresent(unit) &&
+          ModelStreamCount() == 6 && ModelIo(unit, 0x28, data, sizeof(data)),
+          "a port reset opens the streams again and keeps the slot", ModelStreamCount());
+    check(ModelAbsent(host) && ModelStreamCount() == 0, "the streamed drive detaches", ModelStreamCount());
+
+    /* a clean refusal at each of the three opens: Bulk-Only, nothing left */
+    model_failed_line[0] = 0;
+    model_log_line = ModelFailedLog;
+    for (k = 1; k <= 3; k++) {
+        unit = ModelSuper(host, 4, k, RDCU_E_NOMEM);
+        check(ModelProtocol(unit) == 0x50 && ModelStreamCount() == 0,
+              "a refused stream open closes the others and binds Bulk-Only", k);
+        check(ModelAbsent(host), "refused open fixture detaches", k);
+    }
+    /* neither a shortage nor a controller without streams lists the drive */
+    for (k = 0; k < 3; k++) {
+        unit = ModelSuper(host, k == 0 ? 4U : k - 1U, k == 0 ? 1U : 0U, RDCU_E_NOMEM);
+        check(ModelProtocol(unit) == 0x50, "a drive without streams here binds Bulk-Only", k);
+        check(ModelAbsent(host), "stream-less fixture detaches", k);
+        model_streams = 4;
+        model_stream_fail_at = 0;
+        unit = ModelAgain(host);
+        check(ModelProtocol(unit) == 0x62, "a refusal of streams leaves the drive offered UAS", k);
+        check(ModelAbsent(host), "offered-again fixture detaches", k);
+    }
+    /* a later open refused without streams, or a drive that leaves between two
+       opens, its rollback then finding it gone */
+    for (k = 0; k < 2; k++) {
+        ModelSetup(host, RDCU_SPEED_SUPER, HCC_XHCI, 2, 0, 0, MODEL_SHARED, NULL, 0);
+        nbd = 0;
+        model_streams = 4;
+        model_stream_fail_at = 2;
+        model_stream_fail = k == 0 ? RDCU_E_NOT_SUPPLIED : RDCU_E_GONE;
+        model_stream_close_status = k == 0 ? RDCU_OK : RDCU_E_GONE;
+        (void)ModelPresent(host);
+        check(ModelAbsent(host), "refused second open fixture detaches", k);
+        model_stream_fail_at = 0;
+        model_stream_close_status = RDCU_OK;
+        unit = ModelAgain(host);
+        check(ModelProtocol(unit) == 0x62, k == 0 ? "a later open refused leaves the drive offered UAS" :
+              "a drive that left between two opens is offered UAS again", k);
+        check(ModelAbsent(host), "second open fixture detaches again", k);
+    }
+    check(model_failed_line[0] == 0, "a refusal of streams is not called a failure", 0);
+    /* no streams, and the drive then fails to go back to its alternate 0 */
+    {
+        static const struct ModelSelectStep lost_restore[] = {{ RDCU_OK, 1 }, { RDCU_E_IO, 0 }};
+
+        ModelSetup(host, RDCU_SPEED_SUPER, HCC_XHCI, 0, 0, 0, MODEL_SHARED, lost_restore, 2);
+        nbd = 0;
+        (void)ModelPresent(host);
+        check(model_select_count == 2 && ModelAbsent(host), "failed restore fixture detaches",
+              model_select_count);
+        unit = ModelAgain(host);
+        check(ModelProtocol(unit) == 0x50 && model_stream_opens == 0 && model_select_count == 2,
+              "no streams and a failed restore keeps the drive on Bulk-Only", model_select_count);
+        check(ModelAbsent(host), "kept-off fixture detaches", 0);
+        model_failed_line[0] = 0;
+    }
+    /* an aborted open fails the drive */
+    unit = ModelSuper(host, 4, 1, RDCU_E_IO);
+    check(ModelAbsent(host), "aborted open fixture detaches", 0);
+    model_log_line = NULL;
+    /* the line /BOTID's two numbers are taken from */
+    sprintf(failed_want, "dos: storage: 1234:%04x failed as UAS, Bulk-Only until restart\n",
+            (unsigned)(model_product & 0xFF));
+    check(strcmp(model_failed_line, failed_want) == 0,
+          "a drive that fails as UAS is named in the log by its vendor and product", 0);
+    /* the drive is on the list now */
+    unit = ModelSuper(host, 4, 1, RDCU_E_IO);
+    check(ModelAbsent(host), "list fixture detaches", 0);
+    model_stream_opens = 0;
+    model_stream_fail_at = 0;
+    unit = ModelAgain(host);
+    check(ModelProtocol(unit) == 0x50 && model_stream_opens == 0,
+          "a drive that failed as UAS comes back over Bulk-Only", model_stream_opens);
+    check(ModelAbsent(host), "list fixture detaches again", 0);
+    /* an open whose outcome is not known: nothing bound, nothing selected after */
+    for (k = 1; k <= 3; k++) {
+        unit = ModelSuper(host, 4, k, RDCU_E_IO);
+        check(unit == UsbScsiSlotCount &&
+              model_select_count == 2 && model_selects[1].Alt == 0,
+              "an unsettled stream open binds nothing and selects no alternate", k);
+        check(ModelAbsent(host), "unsettled open fixture detaches", k);
+    }
+    /* a core without streams, and one with a single stream */
+    unit = ModelSuper(host, 0, 0, RDCU_OK);
+    check(ModelProtocol(unit) == 0x50, "no streams: Bulk-Only", 0);
+    check(ModelAbsent(host), "no-streams fixture detaches", 0);
+    unit = ModelSuper(host, 1, 0, RDCU_OK);
+    check(ModelProtocol(unit) == 0x50 && model_stream_opens == 0, "one stream: Bulk-Only", 1);
+    check(ModelAbsent(host), "one-stream fixture detaches", 1);
+
+    /* section 9.4: the BIOS's disks. The model's disk has 65536 sectors */
+    for (k = 0; k < 4; k++) {
+        ModelSetup(host, RDCU_SPEED_SUPER, HCC_XHCI, 2, 0, 0, MODEL_SHARED, NULL, 0);
+        model_streams = 4;
+        memset(bd, 0, sizeof(bd));
+        nbd = 1;
+        bd[0].secs_lo = k == 0 ? 0x10000UL : k == 1 ? 0UL : 0x20000UL;
+        bd[0].other = k == 3;
+        if (k == 3) bd[0].secs_lo = 0x10000UL;
+        unit = ModelPresent(host);
+        check(ModelProtocol(unit) == (k < 2 ? 0x50 : 0x62),
+              k == 0 ? "a disk the size of a BIOS disk stays on Bulk-Only" :
+              k == 1 ? "a BIOS disk of unknown size keeps the drive on Bulk-Only" :
+              k == 2 ? "a drive of another size than the BIOS's disks takes UAS" :
+                       "a BIOS disk on another interface is not compared", k);
+        check(ModelAbsent(host), "BIOS disk fixture detaches", k);
+    }
+    /* a Bulk-Only disk the BIOS numbers beside an interface of UAS alone,
+       in either order */
+    for (k = MODEL_BOT_FIRST; k <= MODEL_UAS_FIRST; k++) {
+        ModelSetup(host, RDCU_SPEED_SUPER, HCC_XHCI, 0, 0, 0, k, NULL, 0);
+        model_streams = 4;
+        memset(bd, 0, sizeof(bd));
+        nbd = 1;
+        bd[0].secs_lo = 0x10000UL;
+        bd[0].other = 0;
+        unit = ModelPresent(host);
+        check(ModelProtocol(unit) == 0x50 && model_stream_opens == 0,
+              "a Bulk-Only interface goes before one of UAS alone at SuperSpeed", k);
+        check(ModelAbsent(host), "two-interface fixture detaches", k);
+    }
+    nbd = 0;
+    memset(bd, 0, sizeof(bd));
+
+    /* section 9.4: the probe's own failures. GET MAX LUN that does not answer
+       is no STALL */
+    ModelSetup(host, RDCU_SPEED_SUPER, HCC_XHCI, 2, 0, 0, MODEL_SHARED, NULL, 0);
+    model_streams = 4;
+    model_peek_fault = MODEL_PEEK_MAX_LUN;
     unit = ModelPresent(host);
-    UsbScsiGetSlot(unit, &si);
-    check(unit < UsbScsiSlotCount && si.Protocol == 1 && model_alt[0] == 0 &&
-          ModelIoAt(unit, 0x28, data, sizeof(data), 0x1234) && data[0] == 0x31,
-          "default CBI reads with an extra UAS alternate", speed);
-    memset(data, 0xBD, sizeof(data));
-    check(unit < UsbScsiSlotCount && ModelIoAt(unit, 0x2A, data, sizeof(data), 0x1234) &&
-          memcmp(data, model_sector[0], sizeof(data)) == 0,
-          "default CBI writes with an extra UAS alternate", speed);
-    check(ModelAbsent(host), "default CBI fixture detaches", speed);
+    check(ModelProtocol(unit) == 0x50 && model_stream_opens == 0,
+          "a failed GET MAX LUN keeps the drive on Bulk-Only", model_stream_opens);
+    check(ModelAbsent(host), "probe fixture detaches", 0);
+    /* a capacity read that fails in its transport, and recovers */
+    ModelSetup(host, RDCU_SPEED_SUPER, HCC_XHCI, 2, 0, 0, MODEL_SHARED, NULL, 0);
+    model_streams = 4;
+    model_peek_fault = MODEL_PEEK_CAPACITY;
+    unit = ModelPresent(host);
+    check(ModelProtocol(unit) == 0x50 && model_stream_opens == 0,
+          "a probe that recovered leaves the drive on Bulk-Only", model_stream_opens);
+    check(ModelAbsent(host), "probe fixture detaches", 1);
+    /* a stalled status of the probe is read once more, as a drive that works
+       over Bulk-Only may answer it */
+    ModelSetup(host, RDCU_SPEED_SUPER, HCC_XHCI, 2, 0, 0, MODEL_SHARED, NULL, 0);
+    model_streams = 4;
+    memset(bd, 0, sizeof(bd));
+    nbd = 1;
+    bd[0].secs_lo = 0x20000UL;
+    bd[0].other = 0;
+    model_peek_fault = MODEL_PEEK_CSW_STALL | MODEL_PEEK_CLASS_RESET;
+    unit = ModelPresent(host);
+    check(ModelProtocol(unit) == 0x62 && !(model_peek_fault & MODEL_PEEK_CSW_STALL),
+          "a probe's stalled status is read once more", model_peek_fault);
+    check(ModelAbsent(host), "probe fixture detaches", 3);
+    nbd = 0;
+    memset(bd, 0, sizeof(bd));
+    /* and does not */
+    ModelSetup(host, RDCU_SPEED_SUPER, HCC_XHCI, 2, 0, 0, MODEL_SHARED, NULL, 0);
+    model_streams = 4;
+    model_peek_fault = MODEL_PEEK_CAPACITY | MODEL_PEEK_CLASS_RESET;
+    unit = ModelPresent(host);
+    check(unit == UsbScsiSlotCount && model_stream_opens == 0,
+          "a probe that does not recover leaves the drive unbound", model_stream_opens);
+    check(ModelAbsent(host), "probe fixture detaches", 2);
+
+    /* a status that does not vouch for the capacity: the size read, which
+       matches no BIOS disk, is not believed */
+    for (k = 0; k < 2; k++) {
+        ModelSetup(host, RDCU_SPEED_SUPER, HCC_XHCI, 2, 0, 0, MODEL_SHARED, NULL, 0);
+        model_streams = 4;
+        memset(bd, 0, sizeof(bd));
+        nbd = 1;
+        bd[0].secs_lo = 0x20000UL;
+        bd[0].other = 0;
+        model_peek_fault = k == 0 ? MODEL_PEEK_CSW_TAG : MODEL_PEEK_CSW_RESIDUE;
+        unit = ModelPresent(host);
+        check(model_stream_opens == 0 && ModelProtocol(unit) != 0x62,
+              k == 0 ? "a probe status with a wrong tag keeps the drive off UAS" :
+                       "a probe status with a residue keeps the drive off UAS", k);
+        model_peek_fault = 0;
+        check(ModelAbsent(host), "probe status fixture detaches", k);
+    }
+    nbd = 0;
+    memset(bd, 0, sizeof(bd));
+    /* the pool after the binding: no fault of the drive's */
+    ModelSetup(host, RDCU_SPEED_SUPER, HCC_XHCI, 2, 0, 0, MODEL_SHARED, NULL, 0);
+    model_streams = 4;
+    model_stream_hog = 1;
+    unit = ModelPresent(host);
+    check(ModelProtocol(unit) == 0x50 && ModelStreamCount() == 0 && model_stream_opens == 3,
+          "a bind that leaves no room for a further drive is undone", ModelProtocol(unit));
+    check(ModelAbsent(host), "pool fixture detaches", 0);
+    model_stream_hog = 0;
+    unit = ModelAgain(host);
+    check(ModelProtocol(unit) == 0x62, "a drive refused for pool room is offered UAS again",
+          ModelProtocol(unit));
+    check(ModelAbsent(host), "pool fixture detaches again", 0);
+
+    /* section 9.3: a restore that fails */
+    unit = ModelSuper(host, 4, 0, RDCU_OK);
+    model_stream_fail_at = model_stream_opens + 1;
+    model_stream_fail = RDCU_E_IO;
+    check(MscResetDevice(dev) != RDCUCL_OK, "the failed restore is told", 0);
+    check(ModelAbsent(host), "failed-restore fixture detaches", 0);
+    model_stream_fail_at = 0;
+    model_stream_opens = 0;
+    unit = ModelAgain(host);
+    check(ModelProtocol(unit) == 0x50 && model_stream_opens == 0,
+          "a failed restore keeps the drive on Bulk-Only afterwards", model_stream_opens);
+    check(ModelAbsent(host), "failed-restore fixture detaches again", 0);
+
+    /* the loader: Bulk-Only at SuperSpeed, a UAS-only drive not at all */
+    rdcu_mode = RDCU_MODE_BOOT;
+    unit = ModelSuper(host, 4, 0, RDCU_OK);
+    check(ModelProtocol(unit) == 0x50 && model_stream_opens == 0,
+          "the loader binds Bulk-Only", model_stream_opens);
+    check(ModelAbsent(host), "loader fixture detaches", 0);
+    ModelSetup(host, RDCU_SPEED_SUPER, HCC_XHCI, -1, 0, 0, MODEL_SHARED, NULL, 0);
+    model_streams = 4;
+    unit = ModelPresent(host);
+    check(unit == UsbScsiSlotCount && model_stream_opens == 0,
+          "the loader binds no UAS-only drive", model_stream_opens);
+    check(ModelAbsent(host), "loader UAS-only fixture detaches", 0);
+    rdcu_mode = 0;
+
+    /* a close that fails: kept, no crash */
+    unit = ModelSuper(host, 4, 0, RDCU_OK);
+    model_stream_close_status = RDCU_E_IO;
+    (void)RdcuSvcDevAbsent(host, dev);
+    rdcu_hcc_bind->service();
+    check(!UsbScsiSlotPresent(unit), "a failed stream close still removes the drive", model_stream_closes);
+
+    /* a refused open whose rollback's close fails: the first endpoint's stream
+       handles may be the core's no longer */
+    ModelSetup(host, RDCU_SPEED_SUPER, HCC_XHCI, 2, 0, 0, MODEL_SHARED, NULL, 0);
+    model_streams = 4;
+    model_stream_fail_at = 2;
+    model_stream_fail = RDCU_E_NOMEM;
+    model_stream_close_status = RDCU_E_IO;
+    model_lost_calls = 0;
+    unit = ModelPresent(host);
+    check(unit == UsbScsiSlotCount && model_stream_closes == 1 && model_lost_calls == 0,
+          "no stream handle is used after a failed close of the streams", model_lost_calls);
+    check(ModelAbsent(host), "lost streams fixture detaches", 0);
+    /* the refusal was clean, the rollback was not: the drive failed */
+    model_stream_fail_at = 0;
+    model_stream_close_status = RDCU_OK;
+    unit = ModelAgain(host);
+    check(ModelProtocol(unit) == 0x50, "a failed rollback keeps the drive on Bulk-Only afterwards", 0);
+    check(ModelAbsent(host), "failed rollback fixture detaches", 0);
 }
 
 static void TestUas(void)
@@ -1817,6 +2503,10 @@ static void TestUas(void)
     model_core.XferCancel = ModelCancel;
     model_core.XferCancelOne = ModelCancelOne;
     model_core.XferCancelRequest = ModelCancelRequest;
+    model_core.StreamsQuery = ModelStreamsQuery;
+    model_core.StreamsOpen = ModelStreamsOpen;
+    model_core.StreamsClose = ModelStreamsClose;
+    model_core.PipeReset = ModelPipeReset;
     UsbScsiInit();
     rdcu_cls_bind();
     ModelNativeBotConfig(&host);
@@ -1824,11 +2514,12 @@ static void TestUas(void)
     ModelPaddedBot(&host);
     ModelDefaultCbi(&host, RDCU_SPEED_FULL, 0);
     ModelDefaultCbi(&host, RDCU_SPEED_HIGH, 0x83);
-    ModelCompletedWrite(&host, 1);
-    ModelCompletedWrite(&host, 2);
-    ModelCompletedWrite(&host, 3);
-    ModelCompletedWrite(&host, 4);
-    ModelCompletedWrite(&host, 5);
+    for (i = 1; i <= 5; i++) {
+        ModelCompletedWrite(&host, RDCU_SPEED_HIGH, i);
+        nbd = 0;                        /* no BIOS disk: no probe over Bulk-Only */
+        memset(bd, 0, sizeof(bd));
+        ModelCompletedWrite(&host, RDCU_SPEED_SUPER, i);
+    }
     ModelLongProbe(&host);
     ModelRejectSuperEndpoint(&host);
     ModelAmbiguousWrite(&host, HCC_EHCI, MODEL_TMF_OK);
@@ -1856,10 +2547,14 @@ static void TestUas(void)
     rdcu_os_init(((u32)pool + 4095) & ~4095UL, 0x100000UL, CT_UAS_POOL_MAX, 0);
     ModelCase(&host, RDCU_SPEED_HIGH, HCC_XHCI, 2, 0, 0, 0x62);
     ModelSelections(&host);
+    ModelStreamed(&host);
+    ModelUnplugReset(&host, HCC_EHCI);
+    ModelUnplugReset(&host, HCC_XHCI);
     ModelDefaultBot(&host);
     ModelNativeProbe(&host, HCC_XHCI, NULL, MODEL_EMPTY_FIRST_BOT, 1);
     ModelCheckTmf();
     ModelIdentity(&host);
+    ModelOneLoss(&host);
     ModelWindows(&host, 0);
     ModelWindows(&host, -1);
     ModelWindows(&host, 2);
@@ -1908,5 +2603,6 @@ static void TestUas(void)
     (void)ModelKept(&host, HCC_XHCI, 0, 1, 0x83);
     (void)ModelKept(&host, HCC_EHCI, 0, 0, 0x82);
     (void)ModelKept(&host, HCC_XHCI, 0, 0, 0x82);
+    ModelKeptProbe(&host);
     rdcu_hcc_bind = NULL;
 }

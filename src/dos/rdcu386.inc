@@ -2,7 +2,7 @@
 ; needs a 386, in the part of the driver that INIT discards.
 ;
 ; Written new in rdc-usb-dos (design record 0013, section 3.3, D3).
-; Copyright (c) 2026 Retro Driver Consortium. Original author: Yeo Kheng Meng.
+; Copyright (c) 2026 Retro Driver Consortium.
 ;
 ; Every instruction here is the 8086's (the assembler holds it to that). The request
 ; entry comes here for the INIT request with the caller's DS and ES on the stack and every

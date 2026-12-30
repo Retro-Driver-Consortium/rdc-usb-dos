@@ -106,4 +106,4 @@ The mean of the 4,096 was within 3 per cent of the least in every row. A second 
 
 ## Not read
 
-A machine; the cost of a switch on one. JAIUSB itself. A program other than `FORMAT` that asks the query first (none was found among those read). MS-DOS 8.0. The other controllers: UHCI alone was read.
+A machine; the cost of a switch on one. A program other than `FORMAT` that asks the query first (none was found among those read). MS-DOS 8.0. The other controllers: UHCI alone was read.

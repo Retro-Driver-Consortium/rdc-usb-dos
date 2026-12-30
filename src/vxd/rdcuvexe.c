@@ -388,6 +388,11 @@ static void deadline_run(u32 slot)
 
 #ifdef RDCU_TEST_TRANSFER
 static u32 first_pass, pump_passes, longest_gap;
+/* The gaps between passes by size, told every GAP_PERIOD_MS and started again. */
+#define GAP_PERIOD_MS 5000UL
+#define GAP_BUCKETS 9
+static const u16 gap_edge[GAP_BUCKETS - 1] = { 6, 11, 16, 21, 31, 41, 61, 101 };
+static u32 gap_count[GAP_BUCKETS], gap_most, gap_since;
 
 static void figure(const char *name, u32 value)
 {
@@ -400,6 +405,29 @@ static void figure(const char *name, u32 value)
     text[9] = 0;
     rdcv_log(name);
     rdcv_log(text);
+}
+
+/* GAP_BUCKETS counts, of gaps under 6, 11, 16, 21, 31, 41, 61, 101 ms and longer. */
+static void gap_note(u32 now, u32 gap)
+{
+    unsigned i;
+
+    for (i = 0; i < GAP_BUCKETS - 1 && gap >= gap_edge[i]; ++i)
+        ;
+    ++gap_count[i];
+    if (gap > gap_most)
+        gap_most = gap;
+    if (now - gap_since < GAP_PERIOD_MS)
+        return;
+    figure("USB gaps at", now);
+    figure(" most", gap_most);
+    for (i = 0; i < GAP_BUCKETS; ++i) {
+        figure(" n", gap_count[i]);
+        gap_count[i] = 0;
+    }
+    rdcv_log("\n");
+    gap_most = 0;
+    gap_since = now;
 }
 
 #ifdef RDCU_TEST_HOLD
@@ -447,9 +475,12 @@ static void after_event(void)
     }
 #ifdef RDCU_TEST_TRANSFER
     if (!passed)
-        first_pass = now;
-    else if (now - last_pass > longest_gap)
-        longest_gap = now - last_pass;
+        first_pass = gap_since = now;
+    else {
+        if (now - last_pass > longest_gap)
+            longest_gap = now - last_pass;
+        gap_note(now, now - last_pass);
+    }
     ++pump_passes;
 #endif
     passed = 1;
@@ -566,6 +597,7 @@ static void work_body(void)
         rdcv_pass_begin();
 #ifdef RDCU_POLL_CLASSES
         rdcu_run_starts();
+        rdcu_stop_watch();
 #endif
         /* One pass over the controller slots per turn even if the clock
          * stands. The shared pump also limits the elapsed work budget.

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="984" viewBox="0 0 1000 984" role="img" aria-labelledby="architecture-title" aria-describedby="architecture-desc">
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1246" viewBox="0 0 1000 1246" role="img" aria-labelledby="architecture-title" aria-describedby="architecture-desc">
 <title id="architecture-title">rdc-usb-dos architecture by system</title>
 <desc id="architecture-desc">
 Setup, the RDC USB Tree and the other programs sit above four system
@@ -36,8 +36,18 @@ RDCUWHL.EXE and RDCUSND.DRV. Drives and the keyboard again come from the
 driver directly.
 
 Both drivers embed the device-kind cores of rdc-usb-function-drivers and the
-controller logic of rdc-usb-core for UHCI, OHCI, EHCI and xHCI. UAS and the
-Thunderbolt and USB4 connection manager are in the DOS driver only.
+controller logic of rdc-usb-core for UHCI, OHCI, EHCI and xHCI. UAS is in the DOS driver
+and its 386 enhanced mode driver; the Thunderbolt and USB4 connection
+manager is in the DOS driver only.
+
+Built-in touch pads, touch screens and I2C keyboards are an optional part,
+which works beside the USB driver or alone. RDCULAP.SYS, loaded from
+CONFIG.SYS, with the 32-bit image RDCULAP.BIN serves DOS and Windows as the
+DOS driver does. RDCULAPI.MOD is its I2C part and works with PLATDRV.SYS and
+PLATCORE.BIN of rdc-platform-drivers. With RDCUDOS.SYS loaded, both share one
+pointer and one owner of the keyboard controller. In 386 enhanced mode
+RDCULAP.386 takes the devices over, for I2C with PLAT.386. They embed the
+device cores of rdc-winhid.
 </desc>
 <style>
 .box { fill: #ffffff; stroke: #17212c; stroke-width: 1.4; }
@@ -57,7 +67,7 @@ Thunderbolt and USB4 connection manager are in the DOS driver only.
 .ah { fill: #17212c; }
 .colrule { stroke: #b7c2cd; stroke-width: 1; stroke-dasharray: 2 5; }
 </style>
-<rect x="0" y="0" width="1000" height="984" fill="#ffffff"/>
+<rect x="0" y="0" width="1000" height="1246" fill="#ffffff"/>
 <defs>
 <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
 <path class="ah" d="M0 0 L10 5 L0 10 z"/>
@@ -201,7 +211,7 @@ Thunderbolt and USB4 connection manager are in the DOS driver only.
 <text class="tb" x="500" y="686" text-anchor="middle">Device-kind cores (rdc-usb-function-drivers)</text>
 <text class="t" x="500" y="705" text-anchor="middle">Keyboards, mice and tablets, storage, UAS, CD and DVD, serial, sound, MIDI and cameras, from shared source</text>
 <text class="tm" x="500" y="725" text-anchor="middle">src/adapt joins them to rdc-usb-core; src/common adds the disks, the drive letters and the programming interface</text>
-<text class="tm" x="500" y="742" text-anchor="middle">UAS is in the DOS driver only. src/dos/class.commit pins the commit.</text>
+<text class="tm" x="500" y="742" text-anchor="middle">UAS: the DOS driver and its 386 enhanced mode driver. src/dos/class.commit pins the commit.</text>
 <line class="arrow" x1="500" y1="756" x2="500" y2="782" marker-end="url(#ah)"/>
 <text class="tm" x="508" y="773">transfers</text>
 <!-- row 5: controller cores -->
@@ -214,13 +224,36 @@ Thunderbolt and USB4 connection manager are in the DOS driver only.
 <text class="tm" x="508" y="878">registers</text>
 <rect class="hw" x="30" y="888" width="940" height="38" rx="3"/>
 <text class="t" x="500" y="912" text-anchor="middle">USB host controllers and the devices on them</text>
+<!-- built-in devices: an optional part beside the USB driver -->
+<text class="th" x="500" y="954" text-anchor="middle">Built-in touch pads, touch screens and I2C keyboards: an optional part, beside the USB driver or alone</text>
+<rect class="host" x="30" y="966" width="700" height="84" rx="3"/>
+<text class="tb" x="380" y="985" text-anchor="middle">The built-in input driver for DOS</text>
+<text class="tm" x="46" y="1004"><tspan class="tc">RDCULAP.SYS, RDCULAP.BIN</tspan><tspan x="250">src/builtin: loaded from CONFIG.SYS. Serves DOS and Windows as the DOS driver does</tspan></text>
+<text class="tm" x="46" y="1021"><tspan class="tc">RDCULAPI.MOD</tspan><tspan x="250">its I2C part, with PLATDRV.SYS and PLATCORE.BIN of rdc-platform-drivers</tspan></text>
+<text class="tm" x="380" y="1040" text-anchor="middle">With RDCUDOS.SYS loaded, both share one pointer and one owner of the keyboard controller</text>
+<rect class="host" x="750" y="966" width="220" height="84" rx="3"/>
+<text class="tb" x="860" y="985" text-anchor="middle">In 386 enhanced mode</text>
+<text class="tc" x="860" y="1003" text-anchor="middle">RDCULAP.386</text>
+<text class="tm" x="860" y="1020" text-anchor="middle">takes the devices over from the</text>
+<text class="tm" x="860" y="1035" text-anchor="middle">DOS driver; I2C with PLAT.386</text>
+<line class="arrow" x1="380" y1="1050" x2="380" y2="1074" marker-end="url(#ah)"/>
+<text class="tm" x="388" y="1066">embeds</text>
+<line class="arrow" x1="860" y1="1050" x2="860" y2="1074" marker-end="url(#ah)"/>
+<text class="tm" x="868" y="1066">embeds</text>
+<rect class="shared" x="30" y="1076" width="940" height="60" rx="3"/>
+<text class="tb" x="500" y="1096" text-anchor="middle">Device cores (rdc-winhid) and bus drivers (rdc-platform-drivers)</text>
+<text class="t" x="500" y="1114" text-anchor="middle">PS/2 and I2C touch pads, touch screens, gestures and calibration; the I2C controller, GPIO and ACPI</text>
+<text class="tm" x="500" y="1130" text-anchor="middle">src/dos/winhid.commit and src/dos/platform.commit pin the commits.</text>
+<line class="arrow" x1="500" y1="1136" x2="500" y2="1158" marker-end="url(#ah)"/>
+<rect class="hw" x="30" y="1160" width="940" height="34" rx="3"/>
+<text class="t" x="500" y="1182" text-anchor="middle">Keyboard controller (PS/2), I2C controllers and serial ports, and the devices on them</text>
 <!-- legend -->
-<rect class="shared" x="30" y="952" width="16" height="12" rx="2"/>
-<text class="tm" x="52" y="963">written once, shared</text>
-<rect class="shim" x="200" y="952" width="16" height="12" rx="2"/>
-<text class="tm" x="222" y="963">thin front end: no USB controller or device code</text>
-<rect class="host" x="500" y="952" width="16" height="12" rx="2"/>
-<text class="tm" x="522" y="963">one driver with controllers and devices in it</text>
-<rect class="alt" x="800" y="952" width="16" height="12" rx="2"/>
-<text class="tm" x="822" y="963">no driver, or optional</text>
+<rect class="shared" x="30" y="1214" width="16" height="12" rx="2"/>
+<text class="tm" x="52" y="1225">written once, shared</text>
+<rect class="shim" x="200" y="1214" width="16" height="12" rx="2"/>
+<text class="tm" x="222" y="1225">thin front end: no USB controller or device code</text>
+<rect class="host" x="500" y="1214" width="16" height="12" rx="2"/>
+<text class="tm" x="522" y="1225">a driver with its device code in it</text>
+<rect class="alt" x="800" y="1214" width="16" height="12" rx="2"/>
+<text class="tm" x="822" y="1225">no driver, or optional</text>
 </svg>

@@ -7,7 +7,7 @@
    events and on the work stack. A call that waits lets completions, ticks and
    other calls in, so nothing is assumed to have stayed across a wait.
 
-   Copyright (c) 2026 Retro Driver Consortium. Original author: Yeo Kheng Meng. */
+   Copyright (c) 2026 Retro Driver Consortium. */
 #include "rdcuvbt.h"
 
 #define SLOTS (RDBT_IN_BUFS + RDBT_OUT_BUFS + 1)

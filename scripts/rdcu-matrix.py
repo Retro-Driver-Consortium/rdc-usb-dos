@@ -38,7 +38,7 @@ ROWS = (
     ("Mouse wheel", "Mouse wheel", (Y, (P, 2), (Y, 3), (Y, 3), (Y, 3), (Y, 3), (Y, 3))),
     ("Tablets", "Tablets", (Y, (P, 4), (Y, 3), (Y, 3), (Y, 3), (Y, 3), (Y, 3))),
     ("Disks and sticks", "Disks and sticks", (Y, Y, Y, Y, Y, (Y, 5), (Y, 5))),
-    ("UAS drives", "UAS drives", ((Y, 6), (Y, 6), (Y, 6), (Y, 6), (Y, 6), (N, 5), (N, 5))),
+    ("UAS drives", "UAS drives", ((Y, 6), (Y, 6), (Y, 6), (Y, 6), (Y, 6), (Y, 6), (Y, 6))),
     ("CD and DVD drives", "CD and DVD drives", ((Y, 7), (Y, 7), (Y, 7), (Y, 7), (Y, 7), (Y, 7), (Y, 7))),
     ("Starting from a USB disk", "Start from a USB disk", (Y, Y, Y, Y, Y, (N, 8), (N, 8))),
     ("Safe removal", "Safe removal", (Y, Y, Y, Y, Y, Y, Y)),
@@ -47,7 +47,7 @@ ROWS = (
     ("MIDI", "MIDI", (Y, (P, 4), (P, 11), (P, 11), (Y, 11), (P, 16), (Y, 16))),
     ("Cameras", "Cameras", (Y, (P, 4), Y, Y, Y, Y, Y)),
     ("Thunderbolt and USB4 docks", "Thunderbolt/USB4 docks",
-     ((Y, 12), (Y, 12), (Y, 12), (Y, 12), (Y, 12), N, N)),
+     ((Y, 12), (Y, 12), (Y, 12), (Y, 12), (Y, 12), N, (Y, 17))),
     ("Your own USB transfers", "Own USB transfers", (Y, (P, 4), Y, Y, Y, N, N)),
     ("WINUSB programs' interface", "WINUSB programs",
      ((P, 15), (P, 4), (P, 15), (P, 15), (P, 15), (P, 13), (P, 13))),
@@ -61,25 +61,26 @@ NOTES = (
     "The wheel types cursor keys.",
     "With RDCUMOUS.DRV and, for the wheel, RDCUWHL.EXE. Setup can set both up.",
     "For DOS programs only.",
-    "Over Bulk-Only. A drive that has only UAS is not served in this mode.",
-    "At high speed, on EHCI and xHCI controllers.",
+    "The port of a disk that DOS served the older way (Bulk-Only) normally stays so.",
+    "At USB 2.0 speed on EHCI and xHCI controllers, at USB 3 speed on xHCI controllers.",
     "Load RDCUCD.SYS and MSCDEX or SHSUCDX in DOS, before Windows starts.",
     "Windows is not started in this mode from a USB disk the driver serves.",
     "With the communications driver (Setup's /COMM).",
     "For programs written for this driver. Sound Blaster programs need WINAUDIO/AUDIOWIN.",
     "Wave and MIDI: standard mode, Windows 3.1 or 3.0 with the Multimedia Extensions (/STD). "
     "Else 3.0 has beeps, synthesizer voices and, in real mode, system sounds.",
-    "The USB devices on the dock only.",
+    "The USB devices on the dock, and with /NVME its NVMe drives.",
     "The driver's status, the USB tree, disks and safe removal.",
     "WINAUDIO/AUDIOWIN cannot run Windows 3.0 in standard mode.",
     "Through RDCUWAPI.COM, without WINUSB's transfer and raw write calls.",
     "With the Sound and MIDI part chosen in Setup. Windows 3.0 needs the Multimedia Extensions.",
+    "As note 12, with the dock connected before Windows starts.",
 )
 
 
 # said once under the table
-CHOOSE = ("Serial ports, sound, MIDI, cameras, Thunderbolt and USB4, your own transfers and "
-          "Bluetooth are parts you choose in Setup.")
+CHOOSE = ("Serial ports, sound, MIDI, cameras, Thunderbolt and USB4, access to other USB devices for "
+          "DOS programs, and the bridge to a Bluetooth app (BTWIN) are parts you choose in Setup.")
 
 
 def cell(c):

@@ -108,8 +108,7 @@ collides with the recorded D6 findings or rdc-usb-windows'
 `OEMSETUP.INF` is the only built file that names the provider. The Windows 95
 INF files (below) name it in their `Provider=` line when they are built. The
 words also stand in the holder line `Copyright (c) 2026 Retro Driver
-Consortium. Original author: Yeo Kheng Meng.` in `LICENSE-docs.md` (in
-`README.md` without the original author) and at the head of the test programs' assembly (as
+Consortium.` in `LICENSE-docs.md`, in `README.md` and at the head of the test programs' assembly (as
 `tests/dos-host/barhi.asm` line 5), which name the holder (D39), not the
 provider.
 
@@ -119,6 +118,7 @@ provider.
 |---|---|---|---|
 | `RDCUDOS.SYS` | The DOS driver | `scripts/build.sh` line 268 | The package, required |
 | `RDCUCORE.BIN` | The 32-bit core image | `scripts/build.sh` line 325 | The package, required |
+| `RDCUDOX.SYS` | The program that finishes at the next start what the Windows 3.x window prepared (record 0053, section 12); draft name, one letter from `RDCUDOS.SYS` on purpose. D6 and rdc-usb-windows's `docs/names-to-avoid.md` show no collision | `out/dos`, the download's `DOS` folder | Written into the installation folder by an update made in the window, with its orders in it; gone after the next start |
 | `RDCUCD.SYS` | The CD device for MSCDEX | `scripts/build.sh` line 273 | The package |
 | `RDCUWAPI.COM` | WINUSB's programming interface for the driver | `scripts/build.sh` line 276 | The package, where the folder holds it |
 | `RDCUMOUS.DRV` | The Windows 3.x mouse driver | `scripts/build.sh` line 373 | The package, copied into Windows |
@@ -140,11 +140,19 @@ provider.
 | `RDCUCMT.EXE` | The Windows 3.x communications comparison program | Both builds link it into `out/win` | Test program, step 7f |
 | `RDCUENH.386` | The Windows 3.1x enhanced mode VxD | Both builds link it into `out/win` | Not installed yet |
 | `RDCUW30.386` | The Windows 3.0 enhanced mode VxD, draft name (record 0010, section 19.1) | Both builds link it into `out/win` | Not installed yet |
+| `RDCULAP.386` | The enhanced mode VxD for built-in devices, device id `6D42h`, DDB name `RDCULAP ` (record 0060) | `scripts/build-builtin-386.py` links it into `out/dos` | Installed by `RDCUINS`; `RDCULAP.SYS` offers it to Windows from its own folder |
 | `RDCUENHB.386` | The Windows 3.1x enhanced mode VxD with the bridge for a separately installed Bluetooth stack (record 0054); module name `RDCUENH` | Copied from the build's second pair into `out/win` | Installed by `RDCUINS` |
 | `RDCUW30B.386` | The same for Windows 3.0; module name `RDCUW30` | As above | Installed by `RDCUINS` |
 | `RDCUBTB.386` | The VxD with device id 3D34h that such a stack calls (record 0054) | As above | Installed by `RDCUINS`; loaded only where `SYSTEM.INI` names it |
 | `OEMSETUP.INF` | Windows Setup's file for `RDCUMOUS.DRV` | Both builds copy it into `out/win` | Not installed yet (task 6.5) |
 | `MANUALS\INDEX.TXT` and `INSTALL`, `SWITCHES`, `DOS`, `BOOT`, `WINDOWS`, `SOUND`, `CAMERA`, `SERIAL`, `DOCKS`, `LIMITS` `.TXT` | The manuals, one file for a subject; the group's Read Me item opens `INDEX.TXT` | Listed in `scripts/rdcu-manual.py` | The package, in `MANUALS` (task 12.6) |
+| `RDCULAP.SYS` | The DOS driver for built-in touch pads and touch screens (record 0058) | Both builds, `scripts/build-builtin.py` | The download's `dos` folder; Setup installs it where the part is chosen |
+| `RDCULAP.BIN` | Its 32-bit core | As above | As above |
+| `RDCULAPI.MOD` | Its module for I2C devices, loaded by the platform's `PLATDRV.SYS` | As above | As above |
+| `RDCULAPC.EXE` | The touch screen calibration program (record 0062) | As above | As above |
+
+`RDCULAP.INI` is the calibration file `RDCULAPC.EXE` writes beside
+`RDCULAP.SYS`, and `RDCULAP.NEW` its staged copy (record 0062, section 5).
 
 Each name in the table begins `rdcu`, case aside, and is 8.3, except
 `OEMSETUP.INF`, which Windows Setup reads by that name (question 26).
@@ -198,6 +206,13 @@ mixer settings), and the Windows 95 INF files `RDCUUSB.INF`, `RDCUDSK.INF`,
 
 `RDCUW30F.COM` (record 0001, section 5.1) is not carried: question 3 leaves the
 Windows 3.0 standard mode memory fix out.
+
+The NVMe files of design record 0052, section 7 (questions 1119 and 1327,
+answered by the maintainers), source files built into `RDCUDOS.SYS`'s image
+and not shipped as files of their own: `src/nvme/rdcunvme.h`, `rdcunvh.h`,
+`rdcunvc.c`, `rdcunvs.c` (the core's sequences, written new where the range
+and dependency audit found rdc-nvmewin's too coupled), `rdcunvb.c`, `rdcunvg.h`
+(the glue's state the block glue and the DOS host share) and `src/dos/rdcunvd.c`.
 
 `RDCUSERP.EXE` is the DOS USB serial port and rate viewer (question 1175,
 maintainers: "option (a)"; design record 0036, section 11.9).
@@ -280,6 +295,8 @@ holds the list and names the switches this driver has none of WINUSB's for:
 `/NORTCCHK`, `/POOL:n`, `/MULTITT`, `/HC:list`, `/NOHC:list` and `/IRQ`.
 `/XFERPOOL:n` is this driver's own name for the generic USB transfer reservation (record 0045).
 `/RTC` and its forms `/RTC:A` and `/RTC:C` are this driver's too (record 0004).
+`/NONVME` is this driver's own, with the setting `RdcUsbDosNoNvme` (record 0052,
+section 11; question 1325); its text is a draft.
 `/WIN`, `/NOVXD` and `/WINVXD:n` are the draft enhanced-mode switches
 in design record 0010, sections 19.5 and 19.8.
 

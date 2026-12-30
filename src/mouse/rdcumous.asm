@@ -8,7 +8,9 @@
 ; A thin front end (D8): the USB mice are RDCUDOS.SYS's, which leaves their motion in its
 ; mailbox (rdcures.inc, mq_flags to mb_absy; rdcukq.c, ps2_flush); this driver finds the
 ; mailbox through RDCUDOS.SYS's interface on INT 2Fh, whose multiplex id it finds by its
-; installation answer (rdcumx.inc), and reads it on every timer tick.
+; installation answer (rdcumx.inc), and reads it on every timer tick. Without that driver it
+; takes the mailbox of RDCULAP.SYS, the built-in devices' driver, the same way (design record
+; 0058, section 7).
 ;
 ; Left out of WINUSB's lines (record 0006, section 2): the PS/2 mouse driven through the
 ; keyboard controller (D4), Windows 95's paths (question 6), and the OLDWIN build for
@@ -19,6 +21,9 @@
 ; RDCUENH.386's protected-mode entry, if that driver is loaded, from WINUSB's lines for
 ; WINUSB.386 with this repository's VxD id (design record 0010, sections 8.2, 20.8 and
 ; 22.10; task 7.3). The VxD refuses the registration while its input delivery is closed.
+; And LapCallback with RDCULAP.386 (design record 0060, section 9), which reads a built-in
+; touch pad in its own protocol. The BIOS's pointing device route stays enabled beside it:
+; it is silent while that VxD has the pad, and works again by itself afterwards.
 ;
 ; Buttons: bit 0 left, 1 right, 2 middle, 3 back (4th), 4 forward (5th). The wheel and the
 ;   tilt are posted to the window registered with RdcUsbSetWheelWindow (RDCUWHL.EXE). Back
@@ -46,8 +51,15 @@ extern GetVersion
 ; block's offsets are src/include/rdcuapi.inc's
 %include "rdcuapi.inc"
 ; the mouse block, at the offset the public block gives (src/dos/rdcures.inc, mq_flags to mb_absy)
-MB_ROUTE        equ 0                   ; rdcures.inc, mq_flags
 CBF_WINMBOX     equ 2000h               ; rdcuc2.inc, record 0006 section 3 M6
+; RDCULAP.SYS's answer and the mailbox in its control block, at ES:DI (design record 0058,
+; section 7): dx to mb_flags stand as in the block above, from LAP_BOX
+LAP_MX_CX       equ 'LP'
+LAP_API         equ 0100h
+LAP_FLAGS       equ 12                  ; CBF_MBOX there while this driver holds the mailbox
+CBF_MBOX        equ 1000h
+LAP_BOX         equ 300                 ; the wheel word, and MB_DX to MB_FLAGS from here
+LAP_ABS         equ 2042                ; mb_absx, mb_absy
 MB_WHEELCTL     equ 2
 MB_DX           equ 4
 MB_DY           equ 6
@@ -55,7 +67,6 @@ MB_DZ           equ 8
 MB_BTN          equ 9
 MB_FLAGS        equ 11
 MB_ABSX         equ 12
-MB_ABSY         equ 14
 
 WM_WINWHEEL      equ 0400h + 3D3h
 WM_WINTILT       equ 0400h + 3D4h
@@ -79,10 +90,15 @@ VK_LEFT         equ 25h
 VK_RIGHT        equ 27h
 
 RDC_VXD_ID      equ 6D40h               ; RDCUENH.386's DDB id (src/win386/rdcuent.asm)
+LAP_VXD_ID      equ 6D42h               ; RDCULAP.386's, and its interface (rdculav.h)
+LAP_ASYNC       equ 4D50h               ; BX: the answer may come by the callback
+LAP_MESSAGE     equ 0006h               ; DI: 2 the pad was taken, 4 it was given back
+LAP_FROM_PAD    equ 0008h               ; DI: the pad's port is that VxD's
 
 segment _DATA
 event_proc      dd 0
 vxd_entry       dd 0                    ; RDCUENH.386's PM entry, set while registered
+lap_entry       dd 0                    ; RDCULAP.386's, the same
 hwnd_wheel      dw 0
 postmsg         dd 0
 user_name       db 'USER', 0
@@ -102,6 +118,13 @@ cb_off          dw 0
 old08           dd 0
 mplex           db 0                    ; the DOS driver's multiplex id, 0 none found
 wflags          db 0                    ; GetWinFlags' low byte, kept for the scan
+want_cx         dw 0                    ; the signature the scan asks for
+lap_free        dw 0                    ; RDCULAP.SYS's CX from function 03h, 1: it leaves the PS/2 device
+usb_there       db 0                    ; RDCUDOS.SYS answered: RDCULAP.SYS is not asked
+mb_fence        dw 0                    ; the route word, its bit set while the mailbox is ours
+mb_fence_bit    dw 0
+mb_wheel        dw 0                    ; the wheel word
+mb_abs          dw 0                    ; mb_absx, mb_absy behind it
 w_ticks         dw 0                    ; record 0006, M8: the timer's ticks while the mailbox is read
 ack_n           db 0                    ; a post to the helper not yet answered by RdcUsbWheelAck
 ack_t0          dw 0                    ; the tick of that post
@@ -117,6 +140,9 @@ bios_x          db 0
 bios_y          db 0
 ps2_btn         db 0                    ; enhanced mode: the PS/2 mouse's held buttons
 usb_btn         db 0                    ; and the USB mice's
+lap_btn         db 0                    ; and RDCULAP.386's sources'
+lap_pad         db 0                    ; those of them that are the PS/2 pad's
+lap_stale       db 0                    ; the BIOS's packets not believed after the pad was taken
 dos_mouse       db 0                    ; a DOS mouse driver answered INT 33h
 vmd_told        db 0                    ; VMD takes the device's kind once a session
 pic_master      db 0                    ; the PICs' mask bits as they were, IRQ 2
@@ -252,7 +278,7 @@ Enable:
         jnz .enhanced
         ; USB mice: RDCUDOS.SYS leaves the movement in its mailbox, read on every timer tick
         call mbox_setup
-        jc .nombox
+        jc .alone
         mov bl, 0Ch                     ; mailbox and BIOS capture (0049, section 5.2)
         call mbox_mode
         jc .unmap
@@ -265,8 +291,7 @@ Enable:
         pushf
         cli
         mov es, [cb_sel]
-        mov bx, [cb_off]
-        test word [es:bx+MB_ROUTE], CBF_WINMBOX
+        call fence
         jz .fenced
         mov al, [es:bx+MB_BTN]
         and al, 1Fh
@@ -279,6 +304,17 @@ Enable:
         popf_if
         pop es
         call wheel_sync
+        cmp word [want_cx], LAP_MX_CX
+        jne .nombox                     ; RDCUDOS.SYS reads the PS/2 mouse itself
+        cmp word [lap_free], 1
+        jne .nombox                     ; and RDCULAP.SYS the pad
+        call bios_ps2_enable
+        jmp .nombox
+        ; No DOS driver has the pointing device: a plain PS/2 mouse, by the BIOS (design record
+        ; 0058, section 7). A RDCUDOS.SYS that refuses is not replaced.
+.alone: cmp byte [usb_there], 0
+        jne .nombox
+        call bios_ps2_enable
         jmp .nombox
 .fenced:
         call unhook08
@@ -313,6 +349,7 @@ Enable:
         mov word [vxd_entry+2], 0
         ; a PS/2 mouse beside the USB mice, with or without RDCUENH.386
 .ps2:   call bios_ps2_enable
+        call lap_register
 .nombox:
         mov byte [enabled], 1
 .done:
@@ -321,6 +358,31 @@ Enable:
         pop ds
         pop bp
         retf 4
+; RDCULAP.386's PM entry by INT 2Fh 1684h, function 1 with BX LAP_ASYNC and CX:DX. AX 1: the
+; callback says what comes of it; 0: served from now; anything else: refused. A refusal
+; leaves nothing to disable.
+lap_register:
+        mov ax, 1684h
+        mov bx, LAP_VXD_ID
+        xor di, di
+        mov es, di
+        int 2Fh
+        mov ax, es
+        or ax, di
+        jz .x
+        mov [lap_entry], di
+        mov [lap_entry+2], es
+        mov ax, 1
+        mov bx, LAP_ASYNC
+        mov cx, cs
+        mov dx, LapCallback
+        call far [lap_entry]
+        cmp ax, 1
+        jbe .x
+        mov word [lap_entry], 0
+        mov word [lap_entry+2], 0
+.x:     ret
+
 ; INT 15h pointing device call with retries on transmission errors. AX, BX as for INT 15h.
 i15:
         push cx
@@ -341,7 +403,7 @@ i15:
         pop cx
         ret
 
-; enhanced mode: enable a real PS/2 mouse through the BIOS and tell VMD about it. As
+; Enable a PS/2 mouse through the BIOS, and in enhanced mode tell VMD about it. As
 ; Windows' own PS/2 driver does (the DDK's ps2.asm), the BIOS is called with every
 ; interrupt of the first PIC but the keyboard's and the cascade masked, and a DOS mouse
 ; driver found now is enabled again at Disable.
@@ -510,15 +572,19 @@ hook74:
         out 21h, al
         ret
 
-; standard and real mode: locate RDCUDOS.SYS's mouse block (INT 2Fh, function 00h of the
-; ids C0h to FFh in turn until one gives this repository's installation answer, in
-; protected mode through DPMI) and make a selector for it. CF set when no id answers so.
+; standard and real mode: locate the mouse block (INT 2Fh, function 00h of the ids C0h to
+; FFh in turn until one gives the installation answer, in protected mode through DPMI) and
+; make a selector for it. RDCUDOS.SYS is asked for over all ids first, so that its
+; aggregate of the mice is never passed by; only where none answers as it, RDCULAP.SYS.
+; CF set when no id answers so.
 mbox_setup:
         push es
         push di
         call far GetWinFlags
         mov [wflags], al
-        mov byte [mplex], RDCU_MX_FIRST
+        mov byte [usb_there], 0
+        mov word [want_cx], RDCU_MX_CX
+.pass:  mov byte [mplex], RDCU_MX_FIRST
 .scan:  test byte [wflags], 1
         jnz .pm
         mov ah, [mplex]                 ; real mode (Windows 3.0 WIN /R): call it directly
@@ -531,9 +597,9 @@ mbox_setup:
         jne .fail
         cmp bx, RDCU_MX_BX
         jne .fail
-        cmp cx, RDCU_MX_CX
+        cmp cx, [want_cx]
         jne .fail
-        call mb_locate                  ; DI to the mouse block, CF where the answer is neither form
+        call mb_locate                  ; DI to the mouse block, CF where the answer is not taken
         jc .fail
         mov [cb_sel], es
         mov [cb_off], di
@@ -547,10 +613,11 @@ mbox_setup:
         jne .fail
         cmp word [rmregs+10h], RDCU_MX_BX ; BX
         jne .fail
-        cmp word [rmregs+18h], RDCU_MX_CX ; CX
+        mov ax, [want_cx]
+        cmp [rmregs+18h], ax            ; CX
         jne .fail
         call mbox_map
-        jc .fail
+        jc .gone
         push es
         mov es, [cb_sel]
         mov di, [rmregs+00h]            ; DI
@@ -563,9 +630,19 @@ mbox_setup:
         jmp .x
 .unmap:
         call mbox_free
+        jmp .fail
+.gone:  cmp word [want_cx], RDCU_MX_CX  ; RDCUDOS.SYS answered, its block not mapped
+        jne .fail
+        mov byte [usb_there], 1
 .fail:  inc byte [mplex]                ; the next id, up to FFh
         jnz .scan
-        stc
+        cmp word [want_cx], LAP_MX_CX
+        je .none
+        cmp byte [usb_there], 0
+        jne .none
+        mov word [want_cx], LAP_MX_CX
+        jmp .pass
+.none:  stc
 .x:     pop di
         pop es
         ret
@@ -631,7 +708,9 @@ mbox_mode:
         jnz .pm
         mov ah, [mplex]
         mov al, 03h
+        xor cx, cx
         int 2Fh
+        mov [lap_free], cx
         clc
         ret
 .pm:    push es
@@ -642,6 +721,8 @@ mbox_mode:
         mov al, 03h
         mov [rmregs+1Ch], ax
         call mbox_simulate
+        mov ax, [rmregs+18h]
+        mov [lap_free], ax
         mov ax, [rmregs+1Ch]
         pop di
         pop es
@@ -655,13 +736,17 @@ mbox_release:
         mov byte [granted], 0
 .free:  jmp mbox_free
 
-; ES:DI the installation answer's block, DX the answer's DX: DI the mouse block, CF clear;
-; CF set where the answer is neither form (design record 0007, sections 3.2 and 11). A
-; public block (RDCB) is followed only where its major version, DH's, and its mouse
-; layout are this driver's; a DOS driver from before the public block answered DX 0001h,
-; the mouse block's layout, with ES:DI at the mouse block itself, whose first words (the
-; flags and the wheel word) are never RDCB.
+; ES:DI the installation answer's block, DX the answer's DX: DI the mouse block and where
+; its route word, wheel word and position are, CF clear; CF set where the answer is not
+; taken. RDCUDOS.SYS's (design record 0007, sections 3.2 and 11): a public block (RDCB) is
+; followed only where its major version, DH's, and its mouse layout are this driver's; a
+; DOS driver from before the public block answered DX 0001h, the mouse block's layout, with
+; ES:DI at the mouse block itself, whose first words (the flags and the wheel word) are
+; never RDCB. RDCULAP.SYS's (record 0058, section 7): DX 0100h and ES:DI its control block.
 mb_locate:
+        cmp word [want_cx], LAP_MX_CX
+        je .lap
+        mov byte [usb_there], 1         ; whatever its block, it is not replaced
         cmp word [es:di+RDCU_PB_SIG], 'RD'
         jne .old
         cmp word [es:di+RDCU_PB_SIG+2], 'CB'
@@ -673,10 +758,26 @@ mb_locate:
         cmp word [es:di+RDCU_PB_MLAYOUT], RDCU_MB_LAYOUT
         jne .no
         add di, [es:di+RDCU_PB_MOUSE]
-        clc
-        ret
+        jmp .usb
 .old:   cmp dx, RDCU_MB_LAYOUT
         jne .no
+.usb:   mov [mb_fence], di              ; the block's first word, MB_ROUTE
+        mov word [mb_fence_bit], CBF_WINMBOX
+        lea ax, [di+MB_WHEELCTL]
+        mov [mb_wheel], ax
+        lea ax, [di+MB_ABSX]
+        mov [mb_abs], ax
+        clc
+        ret
+.lap:   cmp dx, LAP_API
+        jne .no
+        lea ax, [di+LAP_FLAGS]
+        mov [mb_fence], ax
+        mov word [mb_fence_bit], CBF_MBOX
+        lea ax, [di+LAP_ABS]
+        mov [mb_abs], ax
+        add di, LAP_BOX
+        mov [mb_wheel], di
         clc
         ret
 .no:    stc
@@ -752,9 +853,19 @@ Disable:
         cmp byte [enabled], 0
         je .done
         mov byte [enabled], 0           ; a delivery this interrupted posts nothing more
+        cmp word [lap_entry+2], 0
+        je .nolap
+        mov ax, 2                       ; RDCULAP.386: the pad to Windows' keyboard driver
+        call far [lap_entry]
+        mov word [lap_entry], 0
+        mov word [lap_entry+2], 0
+.nolap:
         call bios_ps2_disable
         mov byte [ps2_btn], 0
         mov byte [usb_btn], 0
+        mov byte [lap_btn], 0
+        mov byte [lap_pad], 0
+        mov byte [lap_stale], 0
         call pend_clear
         cmp word [vxd_entry+2], 0
         je .novxd
@@ -855,10 +966,11 @@ wheel_sync:
         cli
         call reader_box
         jz .p
-        and word [es:bx+MB_WHEELCTL], 0FFFEh
+        mov bx, [mb_wheel]
+        and word [es:bx], 0FFFEh
         cmp word [hwnd_wheel], 0
         je .p
-        or word [es:bx+MB_WHEELCTL], 1
+        or word [es:bx], 1
 .p:     popf_if
         pop bx
         pop es
@@ -872,9 +984,19 @@ reader_box:
         cmp byte [armed], 0
         je .x
         mov es, [cb_sel]
-        mov bx, [cb_off]
-        test word [es:bx+MB_ROUTE], CBF_WINMBOX
+        call fence
 .x:     ret
+
+; ES the mailbox's segment: ZF set where the route word no longer names this driver's
+; reader, BX the mouse block
+fence:
+        push ax
+        mov bx, [mb_fence]
+        mov ax, [mb_fence_bit]
+        test [es:bx], ax
+        mov bx, [cb_off]
+        pop ax
+        ret
 
 ; Each tick (Timer08): a post to the helper not answered for two seconds (36 ticks)
 ; drops its registration as RdcUsbSetWheelWindow with 0 drops it, and the DOS driver's
@@ -1341,6 +1463,7 @@ MouseCallback:
         cli                             ; a PS/2 report between would read absmode
         mov [usb_btn], cl
         or cl, [ps2_btn]
+        or cl, [lap_btn]
         test di, 1                      ; RDCUENH.386: tablet position
         jz .rel
         mov byte [absmode], 1
@@ -1358,6 +1481,70 @@ MouseCallback:
 %ifdef RDCU_TEST_TRANSFER
         mov ax, 5244h                   ; the probe's sign that this ran (rdcuvinb.c), which puts AX back
 %endif
+        retf
+
+; Called by RDCULAP.386 in the same way. CL every button of its sources, CH those of them
+; that are the PS/2 pad's; DI bit 0 a position, bit 3 the pad's port is that VxD's; or 2, the
+; pad was taken, and 4, given back. Of the pad's two routes one alone is believed: a report
+; with bit 3 lets go what the BIOS's route holds, as a packet of the BIOS's (Irq12) lets go
+; what CH named last, so that a packet Windows still had in hand holds no button.
+global LapCallback
+LapCallback:
+        push ds
+        push es
+        push bp
+        push di
+        push si
+        push dx
+        push cx
+        push bx
+        push ax
+        push ax
+        mov ax, DGROUP
+        mov ds, ax
+        pop ax
+        pushf
+        cli
+        test di, LAP_MESSAGE
+        jz .report
+        mov al, bl                      ; bit 0: the pad's port is the VxD's now
+        xor bx, bx
+        xor cx, cx
+        xor dx, dx
+        xor si, si
+        ; Windows' keyboard driver may still have packets in hand from before, up to 32
+        ; bytes of them: a button in one of those is an old one.
+        mov byte [lap_stale], 0
+        test di, 4                      ; what the BIOS's route holds, if any, is new too
+        jnz .told
+        test al, 1                      ; READY, but given back since: what comes is new,
+        jz .told                        ; and what has come holds
+        mov byte [lap_stale], 11
+        mov byte [ps2_btn], 0
+.told:  xor ax, ax
+        xor di, di
+.report:
+        mov [lap_btn], cl
+        mov [lap_pad], ch
+        test di, LAP_FROM_PAD
+        jz .both
+        mov byte [ps2_btn], 0
+.both:  or cl, [ps2_btn]
+        or cl, [usb_btn]
+        test di, 1
+        jz .send
+        mov byte [absmode], 1
+.send:  call post
+        popf_if
+        pop ax
+        pop bx
+        pop cx
+        pop dx
+        pop si
+        pop di
+        pop bp
+        pop es
+        pop ds
         retf
 
 ; enhanced mode, IRQ 12: the BIOS reads the packet and calls BiosCallback, then delivered
@@ -1396,7 +1583,11 @@ Irq12:
         cmp byte [bios_flag], 0
         je .x
         mov byte [bios_flag], 0
-        mov cl, [bios_stat]
+        cmp byte [lap_stale], 0
+        je .fresh
+        dec byte [lap_stale]
+        jmp .x
+.fresh: mov cl, [bios_stat]
         movzx ax, byte [bios_x]
         test cl, 10h
         jz .xp
@@ -1408,7 +1599,12 @@ Irq12:
 .yp:    neg bx
         and cl, 07h
         mov [ps2_btn], cl
+        mov ch, [lap_pad]               ; the pad is Windows' again: see LapCallback
+        not ch
+        and [lap_btn], ch
+        mov byte [lap_pad], 0
         or cl, [usb_btn]
+        or cl, [lap_btn]
         xor dx, dx
         xor si, si
         call post
@@ -1577,19 +1773,21 @@ Timer08:
         mov ch, [es:bx+MB_FLAGS]
         ; Pending fields and held changes are authoritative: mb_seq can wrap
         ; all the way back to the last value (0049, sections 3 and 7.1).
+        ; RDCULAP.SYS makes no new publication while its unread bit is set.
         mov di, ax
         or di, si
         or di, dx
         jnz .pending
-        test ch, 77h                    ; absolute-valid and the five press bits
+        test ch, 0F7h                   ; unread, absolute-valid and the five press bits
         jnz .pending
         cmp cl, [last_buttons]
         je .empty
 .pending:
         test ch, 1
         jz .consume
-        mov ax, [es:bx+MB_ABSX]
-        mov si, [es:bx+MB_ABSY]
+        mov di, [mb_abs]
+        mov ax, [es:di]
+        mov si, [es:di+2]
         mov byte [absmode], 1
 .consume:
         mov word [es:bx+MB_DX], 0
@@ -1627,14 +1825,21 @@ Timer08:
         jz .one
         push cx
         or cl, ch
-        call deliver                    ; movement and the press
+        call .send                      ; movement and the press
         pop cx
         xor ax, ax
         xor bx, bx
         xor dx, dx
         xor si, si
-.one:   call deliver
+.one:   call .send
         jmp .done
+        ; with a PS/2 mouse beside the mailbox: Irq12 may come in between (post)
+.send:  cmp byte [ps2bios], 0
+        je deliver
+        cli
+        mov [usb_btn], cl
+        or cl, [ps2_btn]
+        jmp post
 .empty: popf_if
 .done:  pop es
         pop bp

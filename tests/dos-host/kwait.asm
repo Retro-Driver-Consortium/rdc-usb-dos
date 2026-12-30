@@ -2,7 +2,7 @@
 ; the readings of tests/dos-host/irqbase.py (design record 0004, section 4).
 ;
 ; Test code, not a driver of this project; written new in rdc-usb-dos.
-; Copyright (c) 2026 Retro Driver Consortium. Original author: Yeo Kheng Meng.
+; Copyright (c) 2026 Retro Driver Consortium.
 ;
 ; KWAIT W   waits in the keyboard BIOS, INT 16h function 00h, key after key,
 ;           until Esc: a program inside INT 16h, DOS not entered

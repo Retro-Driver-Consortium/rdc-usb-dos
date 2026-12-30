@@ -4,7 +4,7 @@
 ; No USB controller is taken then, unless /HC: names the controllers to serve. No write is
 ; made to ports 60h or 64h here.
 ;
-; Copyright (c) 2026 Retro Driver Consortium. Original author: Yeo Kheng Meng.
+; Copyright (c) 2026 Retro Driver Consortium.
 ;
 ; Included twice. With RDCU_KBC_COPY_PART set: the copy from above 1 MB and its tables, among
 ; INIT's ordinary code, because the early part (rdcudos.asm, early_begin) has no room for them.

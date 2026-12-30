@@ -3,7 +3,7 @@
 ; 0040:00F0 for TOOLHOOK.COM to put back (toolhook.asm).
 ;
 ; Test code, not a driver of this project; written new in rdc-usb-dos.
-; Copyright (c) 2026 Retro Driver Consortium. Original author: Yeo Kheng Meng.
+; Copyright (c) 2026 Retro Driver Consortium.
 ;
 ; Build: nasm -f bin -o SAVE2F.SYS save2f.asm
 

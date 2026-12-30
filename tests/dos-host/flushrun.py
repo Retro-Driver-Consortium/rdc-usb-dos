@@ -113,7 +113,7 @@ class Flush(T.Tool):
             return
         self.exit_codes({"EF": 3, "ES": 0})
         self.want("EF", ef, [r"^Flush failed; the device may still have unwritten data\.$",
-                             r"^Do not remove it: part of it may be stopped\. /E again stops the rest\.$"])
+                             r"^Do not remove it\. Try /E again\.$"])
         if any("safely" in ln for ln in ef):
             self.fail("EF.TXT: can be removed safely, after a removal that failed")
         if not tf or any("safe to remove" in ln for ln in tf):

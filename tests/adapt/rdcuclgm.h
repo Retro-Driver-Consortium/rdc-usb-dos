@@ -5,7 +5,7 @@
  * rdcuclgm.c's with a device on its root port 1, so that the test itself
  * includes no header of the interim seam. A host test's code.
  *
- * Copyright (c) 2026 Retro Driver Consortium. Original author: Yeo Kheng Meng.
+ * Copyright (c) 2026 Retro Driver Consortium.
  */
 
 #ifndef RDCUCLGM_H

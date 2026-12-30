@@ -3,7 +3,7 @@
    Bluetooth controller, the transfers over rdc-usb-core's host contract and
    the DMA pool, and the input host. Built with RDCU_WIN386_BT alone.
 
-   Copyright (c) 2026 Retro Driver Consortium. Original author: Yeo Kheng Meng. */
+   Copyright (c) 2026 Retro Driver Consortium. */
 #include "rdcuvsvc.h"
 #include "rdcuclcb.h"
 #include "rdcuvinp.h"
@@ -61,7 +61,8 @@ static int bt_info(void *dev, struct rdbt_info *out)
 static void *bt_buffers(void *dev, unsigned long bytes, unsigned long *phys)
 {
     u32 at = 0;
-    void *p = rdcu_run_dma((u32)bytes, 4096, 0, &at);
+    /* out of the computer's own share of the block, not a dock's */
+    void *p = rdcu_run_dma((u32)bytes, 4096, 0, &at, 0);
 
     (void)dev;
     *phys = at;

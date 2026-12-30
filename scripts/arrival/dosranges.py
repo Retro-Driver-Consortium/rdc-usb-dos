@@ -133,9 +133,22 @@ def read_plan(args):
             try:
                 raw = subprocess.check_output(["git", "-C", root, "cat-file", "blob", ref],
                                               stderr=subprocess.PIPE)
-                sources[src] = R.split_lines(raw.decode("ascii").replace("\r\n", "\n"))
+                text = raw.decode("ascii" if "source_nonascii" not in m else "latin-1")
+                if "source_nonascii" in m:
+                    # a byte above 7Fh read as the map's mark: such a line is pinned and
+                    # left out, never taken (rdc-nvmewin's src/nvmewin.h has one in a comment)
+                    text = "".join(ch if ord(ch) < 0x80 else m["source_nonascii"] for ch in text)
+                sources[src] = R.split_lines(text.replace("\r\n", "\n"))
             except (OSError, subprocess.CalledProcessError, UnicodeDecodeError) as e:
                 raise R.MapError("%s: cannot read ASCII source from %s" % (ref, root)) from e
+            # a map that pins its files by the SHA-256 they have as checked out (a source whose
+            # .gitattributes gives every text file CRLF, as rdc-nvmewin's: record 0052, section 12)
+            pins = m.get("source_sha256_crlf")
+            if pins is not None:
+                crlf = raw.replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
+                if not isinstance(pins, dict) or hashlib.sha256(crlf).hexdigest() != pins.get(src):
+                    raise R.MapError("%s: its SHA-256 as checked out is not the map's (%s)"
+                                     % (ref, pins.get(src) if isinstance(pins, dict) else None))
         return R.Plan(m, sources)
     root = args.source_dir or os.environ.get(m.get("source_env") or "", "")
     if not root:
@@ -752,7 +765,7 @@ def self_test():
     finally:
         shutil.rmtree(tmpd, ignore_errors=True)
     # the active maps' destinations, read without a copy of their sources
-    for name in ("atst", "boot", "cam", "camprog", "mix", "sound", "tree"):
+    for name in ("atst", "boot", "cam", "camprog", "mix", "nvme", "sound", "tree"):
         mp = os.path.join(HERE, name + "-ranges.json")
         try:
             for e in destination_errors(R.Plan(read_json(mp), {}), mp):

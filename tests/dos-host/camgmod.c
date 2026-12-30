@@ -166,17 +166,18 @@ static RDCUCL_STATUS stream_info(RDCUCL_PIPE *pipe, RDCU_ISO_INFO *iso, ULONG *s
     return RDCUCL_OK;
 }
 
-/* The largest pool, RDCU_POOL_MAX 6720 KB, splits into 2,688 KB of heap
-   and 1,008 DMA pages (docs/testing/build-checks.md), and the default, 3840
+/* The largest pool, RDCU_POOL_MAX 6592 KB, splits into 2,636 KB of heap
+   and 989 DMA pages (docs/testing/build-checks.md), and the default, 3840
    KB, into 1,536 KB and 576; both here empty, before
    any controller's or other device's allocation, the pages from a 64 KB
    boundary. The adapter's sizes are the DOS image's (wcc386 -zp4): a pipe
    of 112 bytes, a slot of 168 and a packet of 16 (rdcuclad.c
    RdcuClAcStreamBytes, AdBoundary); 64 page-block entries (rdcuos.c
    RDCU_BIG_MAX). */
-#define SHIPPED_HEAP (2688UL * 1024)
+#define SHIPPED_HEAP (2636UL * 1024)
 #define DEFAULT_HEAP (1536UL * 1024)
 #define DEFAULT_PAGES 576
+#define SHIPPED_PAGES 989
 static ULONG shipped_heap_bytes = SHIPPED_HEAP;
 #define SHIPPED_PAGE_BASE 0x400000UL
 static int shipped;
@@ -569,6 +570,60 @@ static int uvc_offered(void)
    plans 29 x 21 packets of 3,072 bytes, 76 ms, short of the timing's 98:
    refused in every pool. Motion-JPEG 640 x 480 plans 29 x 32 of 2,048 bytes,
    116 ms, and fits the largest pool, not the default. */
+/* Enhanced mode's queues and EHCI's usual ring of 128 descriptors, which the
+   core's pool may have to grow four pages for, beside the 128 KB kept. */
+static void usual_ring(void)
+{
+    static const unsigned short times[] = { 16, 0 };
+    static const struct rdcu_cam_queues queues = { 1000, times, NULL, 32 };
+    const struct rdcu_cam_queues *was = glue.queues;
+    struct rdcu_cam_block ring = pipe_blocks[0], other = pipe_blocks[1];
+    ULONG runs = page_runs, size = page_bytes, heap_size = heap_bytes;
+    RDCUVD_PLAN plan = estimate;
+    int info = use_pipe_info;
+
+    glue.queues = &queues;
+    use_pipe_info = 0;
+    memset(pipe_blocks, 0, sizeof(pipe_blocks[0]) * 2);
+    pipe_blocks[0].kind = RDCU_CAM_RING;
+    pipe_blocks[0].bytes = RDCU_CAM_EHCI_USUAL;
+    pipe_blocks[1].kind = RDCU_CAM_HEAP;
+    pipe_blocks[1].bytes = 64;
+    heap_bytes = 8 * 1024 * 1024UL;
+    page_runs = 1;
+    estimate.FourCC = WINUSB_FCC_MJPG;
+    estimate.Speed = RDCU_SPEED_HIGH;
+    estimate.Iso = 1;
+    estimate.EpInterval = 1;
+    estimate.FrameBytes = 38400;
+    estimate.FrameAlloc = 42496;
+    estimate.PacketBytes = estimate.Payload = 512;
+    estimate.Packets = 32;
+    estimate.Transfers = 4;                     /* 128 packets */
+    estimate.TransferBytes = 16384;
+    estimate.QueuedUs = 16000;
+    page_bytes = 35 * 4096UL;
+    CHECK(call(RDCU_FN_CAM_MODES, 1, 0, sizeof(buf)) == RDCU_E_OK &&
+          !((const struct rdcu_cammode *)buf)[0].maxsize);
+    page_bytes = 36 * 4096UL;
+    CHECK(call(RDCU_FN_CAM_MODES, 1, 0, sizeof(buf)) == RDCU_E_OK &&
+          ((const struct rdcu_cammode *)buf)[0].maxsize);
+    /* A batch the ring cannot hold is not listed, whatever is free. */
+    page_bytes = 128 * 4096UL;
+    estimate.Transfers = 6;                     /* 192 packets */
+    estimate.QueuedUs = 24000;
+    CHECK(call(RDCU_FN_CAM_MODES, 1, 0, sizeof(buf)) == RDCU_E_OK &&
+          !((const struct rdcu_cammode *)buf)[0].maxsize);
+    glue.queues = was;
+    pipe_blocks[0] = ring;
+    pipe_blocks[1] = other;
+    page_runs = runs;
+    page_bytes = size;
+    heap_bytes = heap_size;
+    estimate = plan;
+    use_pipe_info = info;
+}
+
 static void shipped_pool(void)
 {
     static const ULONG packet_bytes[] = {512, 1024, 3072, 1024, 2048};
@@ -580,10 +635,10 @@ static void shipped_pool(void)
        with the default's, each to the block's 16 bytes; YUY2 640 x 480 has
        none. */
     static const ULONG least_heap[2][2][5] = {
-        {{686368, 540208, 0, 506416, 1203488},
+        {{686368, 540208, 0, 506416, 1269040},
          {686368, 540208, 0, 506416, 2907840}},
-        {{732848, 586688, 0, 552896, 1250128},
-         {732848, 586688, 0, 552896, 2757824}}
+        {{732864, 586704, 0, 552912, 1250144},
+         {732864, 586704, 0, 552912, 2757840}}
     };
     unsigned mode, pool, hc, before;
     char pool_line[100];
@@ -606,7 +661,7 @@ static void shipped_pool(void)
             shipped_hc = hcs[hc];
             CHECK(fits == (mode != 2 && !(mode == 4 && pool)));
             shipped_heap_bytes = heap_size;
-            shipped_pages = pool ? DEFAULT_PAGES : 1008;
+            shipped_pages = pool ? DEFAULT_PAGES : SHIPPED_PAGES;
             CHECK(heap_size + shipped_pages * 4096 == (pool ? 3840UL : RDCU_POOL_MAX_KB) * 1024UL);
             CHECK(uvc_offered() == fits);
             logged[0] = 0;
@@ -698,7 +753,7 @@ static void shipped_pool(void)
     actual = estimate;
     actual.EpInterval = 1;
     shipped_heap_bytes = SHIPPED_HEAP;
-    shipped_pages = 1008;
+    shipped_pages = SHIPPED_PAGES;
     pipe_info.MaxPackets = 128;
     logged[0] = 0;
     CHECK(call(RDCU_FN_CAM_START, 1, 0, 0) == RDCU_E_SMALL && !strcmp(logged, pool_line));
@@ -707,7 +762,7 @@ static void shipped_pool(void)
     shipped_hc = RDCU_CAM_HC_XHCI;
     pipe_info.MaxPackets = 254;
     for (hc = 0; hc < 2; ++hc) {
-        shipped_pages = hc ? 1008 : 4;
+        shipped_pages = hc ? SHIPPED_PAGES : 4;
         logged[0] = 0;
         CHECK(uvc_offered() == (int)hc);
         CHECK(call(RDCU_FN_CAM_START, 1, 0, 0) == (hc ? RDCU_E_UNSUPPORTED : RDCU_E_SMALL));
@@ -758,7 +813,7 @@ static void lower_rates(void)
     rates[1] = 666666;
     nrates = 2;
     /* The full rate where it fits. */
-    shipped_pages = 1008;
+    shipped_pages = SHIPPED_PAGES;
     CHECK(call(RDCU_FN_CAM_MODES, 1, 0, sizeof(buf)) == RDCU_E_OK &&
           m[0].maxsize && m[0].interval == 333333);
     CHECK(call(RDCU_FN_CAM_START, 1, 0, 0) == RDCU_E_OK && last_interval == 333333);
@@ -1069,6 +1124,7 @@ int rdcu_cam_model(void)
     deep_queues();
     shipped_pool();
     lower_rates();
+    usual_ring();                   /* last: it leaves the planner's times set */
     rdcu_cam_detach(&glue, &c);
     CHECK(call(RDCU_FN_CAM_DEVS, 0, 0, sizeof(buf)) == RDCU_E_OK &&
           devs[1].gone && !devs[1].active);

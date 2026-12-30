@@ -30,7 +30,7 @@ static struct {
     u32 sweeps, sweep_due, sweep_active, passes, budget_ticks, state, sp, core_sp, last_pass;
 } w;
 static struct { int unhold, stop_req, start_req, stopped, back_req; } apm;
-static struct { int req, back_req, quiet; } wb;     /* record 0051, section 6: the boot link's asks, no offer */
+static struct { int req, back_req, quiet, offered; } wb;     /* record 0051, section 6: the boot link's asks, no offer */
 static const struct { void (*service)(void); } *rdcu_hcc_bind;
 
 #define TB_LOCS 1
@@ -170,7 +170,7 @@ static u32 rdcu_hcc_start_all(void) { event('B'); return 1; }
 #define rdcu_ser_register()
 #define irq_table_log()
 #define irq_plan()
-#define rdcu_tb_scan(p, n) ((void)(p), (void)(n))
+#define rdcu_tb_scan(p, n, m) ((void)(p), (void)(n), (void)(m))
 #define hand_hide()
 #define boot_hide() 0
 #define run_end()
@@ -194,6 +194,9 @@ static u32 rdcu_hcc_start_all(void) { event('B'); return 1; }
 #define rdcu_tb_starting() 0
 #define rdcu_hp_settling() 0
 #define hp_busy() 0
+#define rdcu_nv_serve()
+#define rdcu_nv_starting() 0
+#define rdcu_nv_figures()
 #define rdcu_stor_boot()
 #define rdcu_stor_summary(s)
 #define rdcu_api_keep()

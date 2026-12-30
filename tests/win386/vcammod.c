@@ -23,6 +23,7 @@ static unsigned short answer;
 static char last_line[128];
 static unsigned long blocks[8][2];      /* stand-ins, by address */
 static void *seen;
+static unsigned long alloc_size = 600000UL, run_bytes = 262144UL;
 
 struct rdcu_cam_glue *rdcu_camh_register(const struct rdcu_camh_ops *o,
     const struct rdcu_cam_plan_scratch *scratch, ULONG pool_kb, ULONG pool_max_kb)
@@ -48,7 +49,7 @@ unsigned short rdcu_cam_call(struct rdcu_cam_glue *g, struct rdcu_apireq *r, UCH
     CHECK(g == &fake_glue);
     if (r->fn == RDCU_FN_CAM_STOP) { ++stops; stopped_slot = r->arg0; }
     if (call_allocates) {
-        seen = rdcu_big_alloc(600000UL);
+        seen = rdcu_big_alloc(alloc_size);
         if (seen) rdcu_big_free(seen);
     }
     return answer;
@@ -58,7 +59,7 @@ unsigned rdcu_run_dma_runs(void *context, unsigned capacity,
                            void (*put)(void *, unsigned, u32, u32))
 {
     CHECK(capacity);
-    put(context, 0, 0x01000000UL, 262144UL);
+    put(context, 0, 0x01000000UL, run_bytes);
     return 1;
 }
 
@@ -139,6 +140,18 @@ int main(void)
     CHECK(!seen && heap_allocs == 1 && part_allocs == 1);
     refuse_alloc = call_allocates = 0;
 
+    /* A stream's buffers below 64 KB are pages too, so that they do not fill
+       the heap; a few hundred bytes stay the heap's. */
+    call_allocates = 1;
+    alloc_size = 16384UL;
+    call(p, RDCU_FN_CAM_DEVS, 0, 1);
+    CHECK(part_allocs == 2 && part_frees == 2 && heap_allocs == 1);
+    alloc_size = 192UL;
+    call(p, RDCU_FN_CAM_DEVS, 0, 1);
+    CHECK(part_allocs == 2 && heap_allocs == 2);
+    alloc_size = 600000UL;
+    call_allocates = 0;
+
     /* The machine that started a stream ends: its stream alone is stopped. */
     CHECK(call(p, RDCU_FN_CAM_START, 1, 0x80001000UL) == RDCU_E_OK);
     p->vm_gone(0x80002000UL);
@@ -184,6 +197,14 @@ int main(void)
     CHECK(!ops->queue_ms());            /* the hand-over's value, as the cores got it */
     rdcu_offered.settings.entries[RDCU_SET_ISO_QUEUE_MS].value = 77;
     CHECK(ops->queue_ms() == 77);
+    rdcu_offered.settings.entries[RDCU_SET_ISO_QUEUE_MS].value = 320;
+    CHECK(ops->queue_ms() == 128);      /* as the cores were given it */
+    CHECK(ops->queues && ops->queues->late_us == 10000UL && ops->queues->ms[0] == 120);
+    CHECK(ops->queues->ms[1] && ops->queues->ms[1] < 120);
+    CHECK(ops->queues->spare());
+    run_bytes = 100000UL;               /* less than what must stay free */
+    CHECK(!ops->queues->spare());
+    run_bytes = 262144UL;
     memset(&host, 0, sizeof(host));
     rdcu_offered.pci[0].bdf = 0x38;
     rdcu_offered.pci[0].type = 2;
@@ -191,8 +212,8 @@ int main(void)
     CHECK(ops->hc(&host) == RDCU_CAM_HC_EHCI);
     CHECK(ops->usbdev(&host, NULL) && ops->usbdev(&host, NULL) != ops->usbdev(&host, NULL));
     CHECK(ops->pool_entries() == VCAM_BLOCKS);
-    CHECK(ops->pool_runs(1, runs, 4, put) == 1 && runs[0].bytes == 262144UL - VCAM_DMA_KEEP);
-    CHECK(ops->pool_runs(0, runs, 4, put) == 1 && runs[0].bytes == VCAM_FRAME_BYTES);
+    CHECK(ops->pool_runs(1, runs, 4, put) == 1 && runs[0].bytes == 262144UL);
+    CHECK(ops->pool_runs(0, runs, 4, put) == 1 && runs[0].bytes == VCAM_CLASS_BYTES);
     ops->log(RDCU_CAM_NOTICE_POOL, 0, 0);
     CHECK(strstr(last_line, "memory"));
     printf("Win386 camera part model passed\n");

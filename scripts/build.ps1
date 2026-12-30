@@ -444,6 +444,19 @@ foreach ($c in @(@('tests\dist\disttest.py'), @('tests\using\usingtest.py'),
     $DocOut | ForEach-Object { Write-Host "  $_" }
     if ($null -eq $DocRc -or $DocRc -ne 0) { throw "the check $($c[0]) failed ($DocRc); nothing was built" }
 }
+
+# The timer entry's request and result numbers: the header's own, and every copy of them
+$TimerOut = @()
+$global:LASTEXITCODE = -1
+try {
+    $TimerOut = @(& $Py -I -B "$Repo\scripts\check-timer-requests.py" 2>&1 | ForEach-Object { "$_" })
+    $TimerRc = $global:LASTEXITCODE
+} catch {
+    $TimerOut += "the timer request check could not be run: $_"
+    $TimerRc = -1
+}
+$TimerOut | ForEach-Object { Write-Host "  $_" }
+if ($null -eq $TimerRc -or $TimerRc -ne 0) { throw "the timer request check failed ($TimerRc); nothing was built" }
 function TextLog {
     Add-Content -Encoding ASCII $Log "> $Py -I -B $Repo\scripts\check-text.py"
     Add-Content -Encoding ASCII $Log $TextOut
@@ -467,6 +480,8 @@ function TextLog {
     Add-Content -Encoding ASCII $Log $KbcOut
     Add-Content -Encoding ASCII $Log "> $Py -I -B $Repo\scripts\check-handover.py"
     Add-Content -Encoding ASCII $Log $HoOut
+    Add-Content -Encoding ASCII $Log "> $Py -I -B $Repo\scripts\check-timer-requests.py"
+    Add-Content -Encoding ASCII $Log $TimerOut
 }
 
 # The host tests of this repository's arithmetic helpers (design record 0005, section 4), run
@@ -520,7 +535,7 @@ if ($Target -ne 'candidate') {
     if (-not $PoolBound) { throw 'No DOS pool bound in src/dos/rdcuikey.inc.' }
     $PoolMaxKb = $PoolBound.Matches[0].Groups[1].Value
     $PoolDef = "-DRDCU_POOL_MAX_KB=$PoolMaxKb"
-    $TestPoolMost = 6656        # the test image's own most (docs/testing/build-checks.md)
+    $TestPoolMost = 6592        # the test image's own most (docs/testing/build-checks.md)
     $DO = Join-Path $Repo 'obj\dos'
     $DOut = Join-Path $Repo 'out\dos'
     # -Target size: folders of its own, so that a build made before is left as it is
@@ -665,6 +680,20 @@ if ($Target -ne 'candidate') {
     Run "$DO\hpmodel.exe"
     $hpo = @('hpmodel', 'rdcutsv', 'rdcuctx' | ForEach-Object { "$DO\hpmodel\$_.obj" }) + @($hpu | ForEach-Object { "$DO\hpmodel\$_.obj" })
     Run $Py -B "$TD\hpalter.py" @AltJ --src $DS --work "$DO\hpalter" -- wcl386 -q -bt=nt -l=nt -w0 "-I$CoreDir\src\include" "-I$CoreDir\src\usb4" "-fo={dir}\" "-fe={exe}" "{hp}" @hpo "$DO\swthost.obj"
+    # the NVMe disks (design record 0052, section 15): the command core on the controller model
+    # (tests\nvme\nvtest.c, nvmodel.c over src\nvme\rdcunvc.c and rdcunvs.c) and nvalter.py's
+    # altered copies of the core; then the DOS host and the block glue (nvdtest.c over
+    # rdcunvd.c, rdcunvb.c, the core, rdcuctx.c and the model) and nvdalter.py's altered copies
+    # of rdcunvd.c and rdcunvb.c, linked with the objects of the first build
+    $NvT = "$Repo\tests\nvme"
+    New-Item -ItemType Directory -Force "$DO\nvtest", "$DO\nvdtest" | Out-Null
+    Run wcl386 -q -bt=nt -l=nt -wx -we "-I$DS" "-I$Repo\src\nvme" "-I$NvT" "-fo=$DO\nvtest\" "-fe=$DO\nvtest.exe" "$NvT\nvtest.c" "$NvT\nvmodel.c" "$Repo\src\nvme\rdcunvc.c" "$Repo\src\nvme\rdcunvs.c"
+    Run "$DO\nvtest.exe"
+    Run $Py -B "$NvT\nvalter.py" @AltJ --src "$Repo\src\nvme" --work "$DO\nvalter" -- wcl386 -q -bt=nt -l=nt -w0 "-I$DS" "-I$Repo\src\nvme" "-I$NvT" "-fo={dir}\" "-fe={exe}" "$NvT\nvtest.c" "$NvT\nvmodel.c" "{s}" "{c}"
+    Run wcl386 -q -bt=nt -l=nt -wx -we "-I$DS" "-I$Repo\src\nvme" "-I$Repo\src\common" "-I$NvT" "-fo=$DO\nvdtest\" "-fe=$DO\nvdtest.exe" "$NvT\nvdtest.c" "$NvT\nvmodel.c" "$DS\rdcunvd.c" "$Repo\src\nvme\rdcunvb.c" "$Repo\src\nvme\rdcunvc.c" "$Repo\src\nvme\rdcunvs.c" "$DS\rdcuctx.c" "$DO\swthost.obj"
+    Run "$DO\nvdtest.exe"
+    $nvdo = @('nvdtest', 'nvmodel', 'rdcunvc', 'rdcunvs', 'rdcuctx' | ForEach-Object { "$DO\nvdtest\$_.obj" })
+    Run $Py -B "$NvT\nvdalter.py" @AltJ --src $Repo --work "$DO\nvdalter" -- wcl386 -q -bt=nt -l=nt -w0 "-I$DS" "-I$Repo\src\nvme" "-I$Repo\src\common" "-I$NvT" "-fo={dir}\" "-fe={exe}" "{d}" "{b}" @nvdo "$DO\swthost.obj"
     # the ASM4242's platform handover on DOS (design record 0034, section 11.5, lane D7):
     # oscmodel.c, rdcuosc.c over rdc-usb-core's ACPI half (cm_osc.c, cm_oscc.c) and, where the
     # core holds it, its SMBIOS half (cm_oscs.c, RDCU_OSCS), in the core's qemu flavour, with the
@@ -786,7 +815,7 @@ if ($Target -ne 'candidate') {
     # frees a controller of each class
     # (the class side's headers too, which rdcuapid.c's contract form includes: section 4.47.3)
     $ClBigMem = '-DRDCU_CL_BIGMEM'
-    $CtCl = @("-I$ClassDir\src\basic\storage", "-I$ClassDir\src\basic\uas", "-I$ClassDir\src\basic\hid", "-I$ClassDir\src\basic\cdrom", "-I$ClassDir\src\include", "-I$ClassDir\src\common", "-I$Repo\src\adapt")
+    $CtCl = @('-DRDCUMS_TAKE_LOST', "-I$ClassDir\src\basic\storage", "-I$ClassDir\src\basic\uas", "-I$ClassDir\src\basic\hid", "-I$ClassDir\src\basic\cdrom", "-I$ClassDir\src\include", "-I$ClassDir\src\common", "-I$Repo\src\adapt")
     $AudioInc = @("-I$ClassDir\src\class\audio", "-I$ClassDir\src\class\midi")
     $AudioUnits = @(Get-ChildItem "$ClassDir\src\class\audio\*.c", "$ClassDir\src\class\midi\*.c" | Where-Object Name -NotIn @("rdcuauwg.c", "rdcumdwg.c") | Sort-Object Name)
     $CtSerialDir = "$ClassDir\src\class\serial"
@@ -953,12 +982,12 @@ if ($Target -ne 'candidate') {
     Run "$DO\loadmodel.exe"
     # the take-over's match of a disk to a BIOS disk, and of one with no boot signature
     # (record 0002, sections 4.5 and 4.34); then altered copies of rdcubm.c, each of which it must fail
-    RunTestCc wcl386 -q -bt=nt -l=nt -wx -we "-I$Repo\src\common" "-I$DS" "-fo=$DO\" "-fe=$DO\bmmodel.exe" "$TD\bmmodel.c"
+    RunTestCc wcl386 -q -bt=nt -l=nt -wx -we "-I$Repo\src\common" "-I$DS" "-I$Repo\src\include" "-fo=$DO\" "-fe=$DO\bmmodel.exe" "$TD\bmmodel.c"
     Run "$DO\bmmodel.exe"
     RunTestCc wcl386 -q -bt=nt -l=nt -wx -we "-I$DS" "-fo=$DO\" "-fe=$DO\bsmodel.exe" "$TD\bsmodel.c"
     Run "$DO\bsmodel.exe"
     Run $Py -B "$TD\bsalter.py" @AltJ --src "$DS\rdcubscr.c" --work "$DO\bsalter" -- wcl386 -q -bt=nt -l=nt -w0 "-I{dir}" "-I$DS" "-fo={dir}\" "-fe={exe}" "$TD\bsmodel.c"
-    Run $Py -B "$TD\bmalter.py" @AltJ --src "$DS\rdcubm.c" --work "$DO\bmalter" -- wcl386 -q -bt=nt -l=nt -w0 "-I$Repo\src\common" "-I{inc}" "-I$DS" "-fo={inc}\" "-fe={exe}" "$TD\bmmodel.c"
+    Run $Py -B "$TD\bmalter.py" @AltJ --src "$DS\rdcubm.c" --work "$DO\bmalter" -- wcl386 -q -bt=nt -l=nt -w0 "-I$Repo\src\common" "-I{inc}" "-I$DS" "-I$Repo\src\include" "-fo={inc}\" "-fe={exe}" "$TD\bmmodel.c"
     # the USB Tree in enhanced mode (record 0010, section 24): the list of devices stopped for
     # their removal, the walk of DOS's file tables and the VxD's device ids; then altered copies
     # of each, each of which its model must fail
@@ -1053,12 +1082,16 @@ if ($Target -ne 'candidate') {
     # its A20, INT 13h return and processor test, the driver's own lines run on an interpreter
     # (design record 0013, sections 3.1 to 3.3)
     Run $Py -B "$Repo\tests\dos-host\shellvec.py" @AltJ --nasm $Nasm --work "$DO\shellvec"
+    # the handlers' pointers put back at INT 19h (design record 0019)
+    Run $Py -B "$TD\rstunhook.py" --nasm $Nasm --work "$DO\rstunhook"
     Run $Py -B "$TD\shellapi.py" --nasm $Nasm --work "$DO\shellapi" --obj $DO --contract ('0x{0:X8}' -f $Contract) --api-version $ApiVersion --built "$DOut\RDCUDOS.SYS" --settings-count $OfferCount
     # the CD device's requests, to the image and to the VxD (design record 0010, section 21.1)
     Run $Py -B "$TD\cdstub.py" @AltJ --nasm $Nasm --work "$DO\cdstub" --obj $DO --contract ('0x{0:X8}' -f $Contract) --settings-count $OfferCount
     Run $Py -B "$TD\mousrdr.py" --nasm $Nasm --work "$DO\mousrdr"
     Run $Py -B "$TD\kbcmodel.py" --nasm $Nasm --work "$DO\kbcmodel"
     Run $Py -B "$Repo\tests\dos-host\initroom.py" --nasm $Nasm --src $DS --include "$Repo\src\include" --obj $DO --contract ('0x{0:X8}' -f $Contract) --api-version $ApiVersion --settings-count $OfferCount
+    # the driver in an upper memory block smaller than its file (record 0002, section 4.56)
+    Run $Py -B "$TD\initfits.py" --nasm $Nasm --src $DS --include "$Repo\src\include" --obj $DO --contract ('0x{0:X8}' -f $Contract) --api-version $ApiVersion --settings-count $OfferCount
     Run $Py -B "$TD\stagroom.py" --nasm $Nasm --work "$DO\stagroom" --obj $DO --contract ('0x{0:X8}' -f $Contract) --settings-count $OfferCount
     Run $Py -B "$TD\earlyroom.py" --nasm $Nasm --src $DS --include "$Repo\src\include" --obj $DO --contract ('0x{0:X8}' -f $Contract) --api-version $ApiVersion --settings-count $OfferCount
     Run $Py -B "$TD\pinread.py"
@@ -1149,7 +1182,7 @@ if ($Target -ne 'candidate') {
     # rdcustor.c with the test settings (section 4.5), the DOS host's frame check (section 4.47.10),
     # and the core's ASM4242 units in their qemu flavour,
     # so that the emulator's firmware build and board profile are known there and nowhere else
-    $CTD = @('-DRDCU_ON_CONTRACT', '-DRDCU_DOS_AUDIO', $ClBigMem) + $ApiDef
+    $CTD = @('-DRDCU_ON_CONTRACT', '-DRDCU_DOS_AUDIO', '-DRDCUMS_TAKE_LOST', $ClBigMem) + $ApiDef
     $VideoDir = "$ClassDir\src\class\video"
     $CamFlags = @('-DRDCU_CAM_GLUE', "-I$VideoDir", "-I$ClassDir\src\include")
     $CFC = @($CF | Where-Object { $_ -ne "-I$DS" })
@@ -1184,6 +1217,14 @@ if ($Target -ne 'candidate') {
     # design record 0007, section 16: the log on rdc-usb-core's text ring and export, with the
     # core's src\common for usblogx.h
     Run wcc386 @CF @CTD $CoreInc "-I$CoreDir\src\common" "-fo=$DO\rdculgx.obj" "$DS\rdculgx.c"; $objs += 'rdculgx'
+    # the NVMe disks behind a tunnel (design record 0052, section 7): the command core, the block
+    # glue and the DOS host, inside RDCUDOS.SYS's image
+    # the NVMe part (record 0055, section 6): its own units take rdcunvbrn.h's names for the
+    # entries the base calls; rdcunvbb.c is the base's side
+    foreach ($f in 'rdcunvc', 'rdcunvs') { Run wcc386 @CF @CTD "-I$Repo\src\nvme" $CommonInc "-fo=$DO\$f.obj" "$Repo\src\nvme\$f.c"; $objs += $f }
+    Run wcc386 @CF @CTD "-I$Repo\src\nvme" $CommonInc "-fi=$DS\rdcunvbrn.h" "-fo=$DO\rdcunvb.obj" "$Repo\src\nvme\rdcunvb.c"; $objs += 'rdcunvb'
+    foreach ($u in 'rdcunvd', 'rdcunvbp') { Run wcc386 @CF @CTD "-I$Repo\src\nvme" $CommonInc "-fi=$DS\rdcunvbrn.h" "-fo=$DO\$u.obj" "$DS\$u.c"; $objs += $u }
+    Run wcc386 @CF @CTD "-I$Repo\src\nvme" $CommonInc "-fo=$DO\rdcunvbb.obj" "$DS\rdcunvbb.c"; $objs += 'rdcunvbb'
     # design record 0034's units: rdcutsv.c, the services of its handles (its own names alone,
     # section 11.2; question 919); rdcutb.c, the connection managers; rdcutbd.c, the scan; rdcuhp.c,
     # the hot plug; and the core's src\usb4 units they reach, its view's rdcutbv.c and cm_status.c
@@ -1195,6 +1236,7 @@ if ($Target -ne 'candidate') {
     $SndUnits = @($AudioUnits | ForEach-Object { $_.BaseName }) + @('rdcusndbp')
     $CamUnits = @('rdcucamg', 'rdcucamp', 'rdcucamh', 'rdcuvdco', 'rdcucambp')
     $SerUnits = @('rdcusrg', 'rdcusrac', 'rdcusrch', 'rdcusrpt', 'rdcusrcl', 'rdcusrft', 'rdcusrfb', 'rdcusrpl', 'rdcusrcp', 'rdcusrcx', 'rdcusrbp')
+    $NvUnits = @('rdcunvc', 'rdcunvs', 'rdcunvb', 'rdcunvd', 'rdcunvbp')
     $TbUnits = @('rdcutsv', 'rdcutb', 'rdcutbo', 'rdcutbd', 'rdcuhp', 'rdcutbp', 'rdcutbt', 'rdcupcihp', 'tbt_pcihp', 'tbt_brnum',
         'tbt_topo', 'tbt_u4cm', 'tbt_xdp', 'tbt_hw', 'tbt_icm', 'tbt_ring', 'cm_live', 'cm_vals', 'rdcutbv', 'cm_status', 'rdcutbn',
         'rdcuosc', 'cm_osc', 'cm_oscc', 'cm_oscs')
@@ -1204,7 +1246,7 @@ if ($Target -ne 'candidate') {
     }
     Run wcc386 @CFT @CTD $CoreInc "-I$CoreDir\src\usb4" $CommonInc "-fo=$DO\rdcutbb.obj" "$DS\rdcutbb.c"
     $objs += 'rdcutbb'
-    foreach ($n in 1, 2, 3, 4, 5) { Run $Nasm -f obj "-DRDCU_BOUND=$n" -o "$DO\rdcupb$n.obj" "$DS\rdcupart.asm" }
+    foreach ($n in 1, 2, 3, 4, 5, 6) { Run $Nasm -f obj "-DRDCU_BOUND=$n" -o "$DO\rdcupb$n.obj" "$DS\rdcupart.asm" }
     foreach ($u in @('rdcutbt', 'rdcupcihp', 'tbt_pcihp', 'tbt_brnum', 'tbt_topo', 'tbt_u4cm', 'tbt_xdp', 'tbt_hw', 'tbt_icm', 'tbt_ring', 'cm_live', 'cm_vals', 'rdcutbv', 'cm_status')) {
         Run wcc386 @CFT @CTD $CoreInc "-I$CoreDir\src\usb4" "-fo=$DO\$u.obj" "$CoreDir\src\usb4\$u.c"
         $objs += $u
@@ -1289,14 +1331,15 @@ if ($Target -ne 'candidate') {
         $serPart = @()
         $sndPart = @()
         $camPart = @()
+        $nvPart = @()
         foreach ($f in $objs) {
             $o = if ($f -eq 'rdcuos') { $v[1] } elseif ($f -eq 'rdcusvc') { $v[2] } elseif ($f -eq 'rdcustor') { $v[3] } elseif ($v[0] -ne '' -and $oscTest.ContainsKey($f)) { $oscTest[$f] } else { $f }
             if ($v[0] -ne '' -and $f -in @('rdcuusb', 'rdcuhcc', 'rdcuini3')) { $o = "${f}t" }
-            if ($f -in $TbUnits) { $part += "file $DO\$o.obj" } elseif ($f -in $SndUnits) { $sndPart += "file $DO\$o.obj" } elseif ($f -in $CamUnits) { $camPart += "file $DO\$o.obj" } elseif ($f -in $SerUnits) { $serPart += "file $DO\$o.obj" } else { $l += "file $DO\$o.obj" }
+            if ($f -in $TbUnits) { $part += "file $DO\$o.obj" } elseif ($f -in $SndUnits) { $sndPart += "file $DO\$o.obj" } elseif ($f -in $CamUnits) { $camPart += "file $DO\$o.obj" } elseif ($f -in $SerUnits) { $serPart += "file $DO\$o.obj" } elseif ($f -in $NvUnits) { $nvPart += "file $DO\$o.obj" } else { $l += "file $DO\$o.obj" }
         }
         if ($v[0] -ne '') { $l += "file $DO\rdcufrmt.obj" }
         # the parts last, between their boundaries (record 0055, section 6.1)
-        $l += @("file $DO\rdcupb1.obj") + $part + @("file $DO\rdcupb2.obj") + $sndPart + @("file $DO\rdcupb3.obj") + $camPart + @("file $DO\rdcupb4.obj") + $serPart + @("file $DO\rdcupb5.obj")
+        $l += @("file $DO\rdcupb1.obj") + $part + @("file $DO\rdcupb2.obj") + $sndPart + @("file $DO\rdcupb3.obj") + $camPart + @("file $DO\rdcupb4.obj") + $serPart + @("file $DO\rdcupb5.obj") + $nvPart + @("file $DO\rdcupb6.obj")
         Lnk "$DO\$($v[4]).lnk" $l
         Run wlink "@$DO\$($v[4]).lnk"
         NoRuntimeHelpers "$DO\$($v[4]).map" -all
@@ -1377,6 +1420,15 @@ if ($Target -ne 'candidate') {
     $WOut = Join-Path $Repo 'out\win'
     foreach ($d in $WO, $WOut) { if (Test-Path $d) { Remove-Item -Recurse -Force $d } }
     New-Item -ItemType Directory -Force $WO, $WOut | Out-Null
+    # the DOS driver for built-in devices (design record 0058): its device code from rdc-winhid at
+    # src\dos\winhid.commit (RDCU_WINHID) and the platform that commit names (RDCU_PLATFORM)
+    Run $Py -I -B "$Repo\scripts\build-builtin.py" --watcom "$W" --nasm "$Nasm" --obj "$WO\builtin" --out "$DOut"
+    Run $Py -I -B "$Repo\scripts\build-builtin-386.py" --watcom "$W" --nasm "$Nasm" --obj "$WO\builtin386" --out "$DOut"
+    # that driver and RDCUDOS.SYS together, on the interpreter, and altered copies of either
+    Run $Py -I -B "$Repo\tests\builtin-dos\together.py" --nasm "$Nasm" --core "$CoreDir" --gen "$DO" --work "$WO\together"
+    Run $Py -I -B "$Repo\tests\builtin-dos\together.py" --nasm "$Nasm" --core "$CoreDir" --gen "$DO" --work "$WO\together" --alter
+    Run $Py -I -B "$Repo\tests\builtin-dos\keys.py" --nasm "$Nasm" --core "$CoreDir" --gen "$DO" --work "$WO\keys"
+    Run $Py -I -B "$Repo\tests\builtin-dos\keys.py" --nasm "$Nasm" --core "$CoreDir" --gen "$DO" --work "$WO\keys" --alter
     Run $Py -I -B "$Repo\scripts\rdcu-package.py" --dos "$DOut" --contract $ContractHex --package "$DO" --settings-count $OfferCount
     Run $Py -I -B "$Repo\tests\win386\locator.py" --contract $ContractHex --nasm "$Nasm" --work "$WO\locator" --settings-count $OfferCount
     Run $Py -I -B "$Repo\tests\win386\rdcupkg.py" --work "$WO\package-check" --core "$CoreDir" --classes "$ClassDir"
@@ -1431,18 +1483,29 @@ if ($Target -ne 'candidate') {
     # the enhanced mode admission gate as the installer's programs are compiled with it
     $GateD = @(& $Py -I -B "$Repo\scripts\rdcu-package.py" --gate-defines)
     if ($LASTEXITCODE -ne 0) { throw 'the enhanced mode gate could not be read' }
-    foreach ($f in 'rdcuwset', 'rdcuchs', 'rdcuscan', 'rdcuwins', 'rdcupkg', 'rdcuedit') {
-        Run wcc -q -ml -zw -bt=windows -zt=1024 -zm -ox -s -wx -we "-I$W\h\win" "-I$Repo\src\installer" @GateD "-fo=$WO\s_$f.obj" "$Repo\src\installer\$f.c"
+    # -zt=256, and 128 for the engine: its data would not fit DGROUP beside its stack with more
+    foreach ($f in 'rdcuwset', 'rdcuchs', 'rdcuwins') {
+        Run wcc -q -ml -zw -bt=windows -zt=256 -zm -ox -s -wx -we "-I$W\h\win" "-I$Repo\src\installer" @GateD "-fo=$WO\s_$f.obj" "$Repo\src\installer\$f.c"
     }
+    # the DOS Setup's engine, run by the window (design record 0053, section 11), what it needs
+    # under Windows, and the update that RDCUDOX.SYS puts in at the next start (section 12)
+    foreach ($f in 'rdcusetu', 'rdcuwrun', 'rdcuscan', 'rdcupkg', 'rdcuedit', 'rdcuheld', 'rdcuhdos', 'rdcudox', 'rdcudoxp') {
+        Run wcc -q -ml -zw -bt=windows -zt=128 -zm -ox -s -wx -we "-I$W\h\win" "-I$Repo\src\installer" @GateD -DRDCU_WINSETUP "-fo=$WO\s_$f.obj" "$Repo\src\installer\$f.c"
+    }
+    # the engine once more as RDCUUNI, for the removal in the window
+    Run wcc -q -ml -zw -bt=windows -zt=32 -zm -ox -s -wx -we "-I$W\h\win" "-I$Repo\src\installer" @GateD -DRDCU_WINSETUP -DUNINST "-fo=$WO\s_rdcuunin.obj" "$Repo\src\installer\rdcusetu.c"
     Run wrc -q -r -bt=windows "-I$W\h\win" "-I$Repo\src\installer" "-I$WO\icons" "-fo=$WO\rdcuwset.res" "$Repo\src\installer\rdcuwset.rc"
     Lnk "$WO\setup.lnk" @(
         'system windows', "name $WOut\SETUP.EXE",
-        "option quiet, eliminate, heapsize=4096, stack=12288, map=$WO\setup.map, modname=RDCUSETW",
+        "option quiet, eliminate, nofarcalls, heapsize=4096, stack=16384, map=$WO\setup.map, modname=RDCUSETW",
         "option description 'RDC USB for DOS Setup (RDC)'",
         "option stub=$WO\rdcustub.exe", "option resource=$WO\rdcuwset.res",
         "file $WO\s_rdcuwset.obj", "file $WO\s_rdcuchs.obj", "file $WO\s_rdcuscan.obj",
-        "file $WO\s_rdcuwins.obj", "file $WO\s_rdcupkg.obj", "file $WO\s_rdcuedit.obj", "file $WO\rdcurmh.obj")
+        "file $WO\s_rdcuwins.obj", "file $WO\s_rdcupkg.obj", "file $WO\s_rdcuedit.obj", "file $WO\s_rdcusetu.obj",
+        "file $WO\s_rdcuwrun.obj", "file $WO\s_rdcuheld.obj", "file $WO\s_rdcuhdos.obj",
+        "file $WO\s_rdcudox.obj", "file $WO\s_rdcudoxp.obj", "file $WO\s_rdcuunin.obj", "file $WO\rdcurmh.obj")
     Run wlink "@$WO\setup.lnk"
+    Run $Py -I -B "$Repo\scripts\check-dgroup.py" "$WO\setup.map"
     # the Windows 3.0 sound driver of real and standard mode (design record 0035, section 6,
     # step S6), from WINUSB 1.4-pre's src/win/winbeep.c by scripts\arrival\sound-ranges.json:
     # its pure parts' host test first, built for the build host and run, then their altered
@@ -1560,6 +1623,10 @@ if ($Target -ne 'candidate') {
     if (Test-Path $IO) { Remove-Item -Recurse -Force $IO }
     New-Item -ItemType Directory -Force $IO, "$IO\run" | Out-Null
     $env:INCLUDE = "$W\h;$W\h\nt"
+    RunTestCc wcl386 -q -bt=nt -l=nt -wx -we "-I$SI" "-fo=$IO\" "-fe=$IO\guardtest.exe" "$TI\guardtest.c" "$SI\rdcuedit.c" "$SI\rdcupkg.c" "$SI\rdcuwins.c" "$SI\rdcuchs.c"
+    New-Item -ItemType Directory -Force "$IO\guard" | Out-Null
+    Push-Location "$IO\guard"
+    try { Run "$IO\guardtest.exe" } finally { Pop-Location }
     RunTestCc wcl386 -q -bt=nt -l=nt -wx -we "-I$SI" "-fo=$IO\" "-fe=$IO\insttest.exe" "$TI\insttest.c" "$SI\rdcuedit.c" "$SI\rdcupkg.c" "$SI\rdcuwins.c" "$SI\rdcuchs.c"
     $env:INCLUDE = "$W\h"
     $InstMap = @()
@@ -1588,20 +1655,41 @@ if ($Target -ne 'candidate') {
     RunTestCc wcl386 -q -bt=nt -l=nt -wx -we "-I$SI" "-fo=$IO\" "-fe=$IO\chstest.exe" "$TI\chstest.c" "$SI\rdcuchs.c" "$SI\rdcupkg.c"
     Run "$IO\chstest.exe"
     Run $Py -B "$TI\chsalter.py" @AltJ --src "$SI\rdcuchs.c" --work "$IO\chsalter" -- wcl386 -q -bt=nt -l=nt -w0 "-I$SI" "-fe={exe}" "$TI\chstest.c" "{src}" "$SI\rdcupkg.c"
+    # RDCUDOX.SYS, which finishes at the next start what the Windows 3.x window prepared (design
+    # record 0053, section 12): its steps and Setup's part before them on a model of a disk, cut
+    # and failed at every write, and their altered copies; then the program, a flat 16-bit image
+    RunTestCc wcl386 -q -bt=nt -l=nt -wx -we "-I$SI" "-fo=$IO\" "-fe=$IO\doxtest.exe" "$TI\doxtest.c" "$SI\rdcudox.c" "$SI\rdcuheld.c" "$SI\rdcudoxp.c" "$SI\rdcuedit.c" "$SI\rdcupkg.c" "$SI\rdcuwins.c"
+    Run "$IO\doxtest.exe"
+    Run $Py -B "$TI\doxalter.py" @AltJ --src "$SI\rdcudox.c" --held "$SI\rdcuheld.c" --work "$IO\doxalter" -- wcl386 -q -bt=nt -l=nt -w0 "-I$SI" "-fe={exe}" "$TI\doxtest.c" "{src}" "{held}" "$SI\rdcudoxp.c" "$SI\rdcuedit.c" "$SI\rdcupkg.c" "$SI\rdcuwins.c"
+    $env:INCLUDE = "$W\h"
+    foreach ($f in 'rdcudox', 'rdcudoxd') { Run wcc -q -bt=dos -ms -3 -zl -zls -s -os -wx -we "-I$SI" "-fo=$IO\x_$f.obj" "$SI\$f.c" }
+    Run $Nasm -w+all -w-reloc-abs-word -w-reloc-rel-word -f obj -o "$IO\rdcudoxa.obj" "$SI\rdcudoxa.asm"
+    @('format raw bin', "name $IO\RDCUDOX.SYS", "option quiet, map=$IO\rdcudox.map, nodefaultlibs",
+        'disable 1014, 1023', "file $IO\rdcudoxa.obj", "file $IO\x_rdcudox.obj",
+        "file $IO\x_rdcudoxd.obj") | Set-Content -Encoding ascii "$IO\rdcudox.lnk"
+    Run wlink "@$IO\rdcudox.lnk"
+    Run $Py -B "$TI\doximg.py" "$IO\RDCUDOX.SYS" "$IO\rdcudox.map" "$SI\rdcudox.h"
+    Copy-Item "$IO\RDCUDOX.SYS" "$DOut\RDCUDOX.SYS"
+    $env:INCLUDE = "$W\h;$W\h\nt"
+    # what Setup asks a PC about its built-in pad: the ACPI walk and INT 15h C2h (record 0058)
+    RunTestCc wcl386 -q -bt=nt -l=nt -wx -we "-I$SI" "-fo=$IO\" "-fe=$IO\lapftest.exe" "$TI\lapftest.c"
+    Run "$IO\lapftest.exe"
+    Run $Py -B "$TI\lapfalter.py" --src "$SI\rdculapf.h" --work "$IO\lapfalter" -- wcl386 -q -bt=nt -l=nt -w0 "-I{inc}" "-I$SI" "-fe={exe}" "$TI\lapftest.c"
     # the full screens' restart question and exit text (design record 0056)
     RunTestCc wcl386 -q -bt=nt -l=nt -wx -we "-I$SI" "-fo=$IO\" "-fe=$IO\scrtest.exe" "$TI\scrtest.c" "$SI\rdcscr.c"
     Run "$IO\scrtest.exe"
     $env:INCLUDE = "$W\h"
-    # -zt=1024: arrays of 1 KB or more go to far segments, which keeps DGROUP under 64 KB
+    # -zt=256: arrays of 256 bytes or more go to far segments, which keeps DGROUP under 64 KB
     $GateD = @(& $Py -I -B "$Repo\scripts\rdcu-package.py" --gate-defines)
     if ($LASTEXITCODE -ne 0) { throw 'the enhanced mode gate could not be read' }
-    $IC = @('-q', '-ml', '-bt=dos', '-zt=1024', '-ox', '-s', '-wx', '-we', "-I$SI", '-DRDC_SCREENS') + $GateD
+    $IC = @('-q', '-ml', '-bt=dos', '-zt=256', '-ox', '-s', '-wx', '-we', "-I$SI", '-DRDC_SCREENS') + $GateD
     # -zm: a segment a function; the module is past what one 64 KB code segment holds
     Run wcc @IC -zm "-fo=$IO\rdcuedit.obj" "$SI\rdcuedit.c"
     Run wcc @IC "-fo=$IO\rdcuwins.obj" "$SI\rdcuwins.c"
     Run wcc @IC "-fo=$IO\rdcupkg.obj" "$SI\rdcupkg.c"
     Run wcc @IC "-fo=$IO\rdcuchs.obj" "$SI\rdcuchs.c"
     Run wcc @IC "-fo=$IO\rdcuscan.obj" "$SI\rdcuscan.c"
+    foreach ($f in 'rdcuheld', 'rdcuhdos', 'rdcudox', 'rdcudoxp') { Run wcc @IC "-fo=$IO\$f.obj" "$SI\$f.c" }
     # the resident sizes Setup prints (design record 0048, section 10.6), from the release
     # shell's symbol map into the installer's obj folder
     Run $Py -B "$Repo\scripts\gen-memfig.py" --self-test
@@ -1616,7 +1704,8 @@ if ($Target -ne 'candidate') {
         $Scrd = if ($p[0] -eq 'rdcuins') { "file $IO\rdcscrd.obj" }
         Lnk "$IO\$($p[0]).lnk" (@('system dos', "name $DOut\$($p[1])", "option quiet, stack=12288, map=$IO\$($p[0]).map",
             "file $IO\$($p[0]).obj", "file $IO\rdcuedit.obj", "file $IO\rdcuwins.obj", "file $IO\rdcupkg.obj",
-            "file $IO\rdcuscan.obj", "file $IO\rdcuchs.obj", "file $IO\rdcscr.obj") + @($Scrd | Where-Object { $_ }))
+            "file $IO\rdcuscan.obj", "file $IO\rdcuchs.obj", "file $IO\rdcscr.obj", "file $IO\rdcuheld.obj",
+            "file $IO\rdcuhdos.obj", "file $IO\rdcudox.obj", "file $IO\rdcudoxp.obj") + @($Scrd | Where-Object { $_ }))
         Run wlink "@$IO\$($p[0]).lnk"
         Run $Py -I -B "$Repo\scripts\check-dgroup.py" "$IO\$($p[0]).map"
     }
@@ -1993,7 +2082,7 @@ if ($Target -ne 'candidate') {
     }
     Say ''
     Say 'target               bytes  SHA-256'
-    foreach ($t in 'RDCUDOS.SYS', 'RDCUCORE.BIN', 'test\RDCUCORE.BIN', 'RDCUCD.SYS', 'RDCUWAPI.COM', '..\win\RDCUENH.386', '..\win\RDCUW30.386', '..\win\RDCUENHB.386', '..\win\RDCUW30B.386', '..\win\RDCUBTB.386', '..\win\RDCUMOUS.DRV', '..\win\RDCUWHL.EXE', '..\win\RDCUGRP.EXE', '..\win\SETUP.EXE', '..\win\RDCUBEEP.DRV', '..\win\RDCUSND.DRV', 'RDCUINS.EXE', 'RDCUUNI.EXE', 'RDCUSBD.INI', 'RDCUTRDO.EXE', 'test\TOOLTEST.EXE', 'RDCUBNCH.EXE', 'RDCUXFER.EXE', 'RDCUSERP.EXE', 'RDCUATST.EXE', 'test\BNCHTEST.EXE', '..\win\RDCUTR16.EXE', '..\win\RDCUTR12.EXE', 'RDCUTRFS.EXE', 'test\TREETEST.EXE', '..\win\RDCUMIX.EXE', 'test\MIXTEST.EXE', '..\win\RDCUCAM.EXE', 'test\RDCUBS.BIN', 'test\RDCUBOOT.BIN', 'RDCUBOOT.BIN', 'RDCUMKB.EXE', 'test\MKBTEST.EXE', 'test\RDCUDOSF.SYS', '..\win\RDCUCOMM.DRV', '..\win\RDCUCSV.EXE', '..\win\RDCUCMT.EXE', '..\win\RDCUTIM.EXE', 'RDCUPT17.EXE', '..\win\OEMSETUP.INF', 'test\AUDTEST.EXE') {
+    foreach ($t in 'RDCUDOS.SYS', 'RDCUCORE.BIN', 'test\RDCUCORE.BIN', 'RDCUCD.SYS', 'RDCUWAPI.COM', '..\win\RDCUENH.386', '..\win\RDCUW30.386', '..\win\RDCUENHB.386', '..\win\RDCUW30B.386', '..\win\RDCUBTB.386', '..\win\RDCUMOUS.DRV', '..\win\RDCUWHL.EXE', '..\win\RDCUGRP.EXE', '..\win\SETUP.EXE', '..\win\RDCUBEEP.DRV', '..\win\RDCUSND.DRV', 'RDCUINS.EXE', 'RDCUUNI.EXE', 'RDCUDOX.SYS', 'RDCUSBD.INI', 'RDCUTRDO.EXE', 'test\TOOLTEST.EXE', 'RDCUBNCH.EXE', 'RDCUXFER.EXE', 'RDCUSERP.EXE', 'RDCUATST.EXE', 'test\BNCHTEST.EXE', '..\win\RDCUTR16.EXE', '..\win\RDCUTR12.EXE', 'RDCUTRFS.EXE', 'test\TREETEST.EXE', '..\win\RDCUMIX.EXE', 'test\MIXTEST.EXE', '..\win\RDCUCAM.EXE', 'test\RDCUBS.BIN', 'test\RDCUBOOT.BIN', 'RDCUBOOT.BIN', 'RDCUMKB.EXE', 'test\MKBTEST.EXE', 'test\RDCUDOSF.SYS', '..\win\RDCUCOMM.DRV', '..\win\RDCUCSV.EXE', '..\win\RDCUCMT.EXE', '..\win\RDCUTIM.EXE', 'RDCUPT17.EXE', '..\win\OEMSETUP.INF', 'test\AUDTEST.EXE') {
         $f = Join-Path $DOut $t
         Say ('{0,-19} {1,6}  {2}' -f $t, (Get-Item $f).Length, (Get-FileHash -Algorithm SHA256 $f).Hash.ToLower())
     }

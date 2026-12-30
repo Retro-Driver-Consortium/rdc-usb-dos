@@ -47,7 +47,7 @@
 # Exit 0 when the test built with no warning and passed, and every broken
 # copy was caught, every way asked for; 1 otherwise.
 #
-# Copyright (c) 2026 Retro Driver Consortium. Original author: Yeo Kheng Meng.
+# Copyright (c) 2026 Retro Driver Consortium.
 
 [CmdletBinding()]
 param(
@@ -177,7 +177,7 @@ $Mutants = @(
 
 function Build-Test {
     # Builds test $Name from $Srcs with the include path $Inc and
-    # RDCU_ON_CONTRACT defined. Returns the exe path, or "" when the build
+    # RDCU_ON_CONTRACT and RDCUMS_TAKE_LOST (as the images) defined. Returns the exe path, or "" when the build
     # failed; $script:Warn gets the warnings.
     param([string]$C, [string]$Dir, [string]$Name, [string[]]$Srcs, [string[]]$Inc)
     New-Item -ItemType Directory -Force -Path $Dir | Out-Null
@@ -196,14 +196,14 @@ function Build-Test {
         $ErrorActionPreference = "Continue"
         if ($C -eq "msvc6") {
             $i = @($inc | ForEach-Object { "-I$_" })
-            $stamp = Get-TestStamp "cl.exe" $srcs $inc "-nologo -W3 -DRDCU_ON_CONTRACT $($i -join ' ') -Fe$exe -Fo$Dir\" -ToolDirs $kitDirs
+            $stamp = Get-TestStamp "cl.exe" $srcs $inc "-nologo -W3 -DRDCU_ON_CONTRACT -DRDCUMS_TAKE_LOST $($i -join ' ') -Fe$exe -Fo$Dir\" -ToolDirs $kitDirs
             $reuse = Test-TestReuse $exe $stamp $log -Rebuild:$Rebuild -Hold
-            if (-not $reuse) { & cl.exe -nologo -W3 -DRDCU_ON_CONTRACT @i "-Fe$exe" "-Fo$Dir\" @srcs *> $log; $built = $LASTEXITCODE }
+            if (-not $reuse) { & cl.exe -nologo -W3 -DRDCU_ON_CONTRACT -DRDCUMS_TAKE_LOST @i "-Fe$exe" "-Fo$Dir\" @srcs *> $log; $built = $LASTEXITCODE }
         } else {
             $i = @($inc | ForEach-Object { "-i=$_" })
-            $stamp = Get-TestStamp "wcl386.exe" $srcs $inc "-zq -w3 -bt=nt -dRDCU_ON_CONTRACT $($i -join ' ') -fe=$exe -fo=$Dir\" -ToolDirs $kitDirs
+            $stamp = Get-TestStamp "wcl386.exe" $srcs $inc "-zq -w3 -bt=nt -dRDCU_ON_CONTRACT -dRDCUMS_TAKE_LOST $($i -join ' ') -fe=$exe -fo=$Dir\" -ToolDirs $kitDirs
             $reuse = Test-TestReuse $exe $stamp $log -Rebuild:$Rebuild -Hold
-            if (-not $reuse) { & wcl386.exe -zq -w3 -bt=nt -dRDCU_ON_CONTRACT @i "-fe=$exe" "-fo=$Dir\" @srcs *> $log; $built = $LASTEXITCODE }
+            if (-not $reuse) { & wcl386.exe -zq -w3 -bt=nt -dRDCU_ON_CONTRACT -dRDCUMS_TAKE_LOST @i "-fe=$exe" "-fo=$Dir\" @srcs *> $log; $built = $LASTEXITCODE }
         }
         $ErrorActionPreference = $old
         $script:Warn = @(Get-Content -LiteralPath $log | Where-Object { $_ -match "warning|Warning!" })
@@ -259,7 +259,7 @@ function Build-Glue {
     return Build-Test $C $Dir "rdcuclgd" (@("$Root\tests\adapt\rdcuclgd.c", "$Root\tests\adapt\rdcuclgm.c",
         $u["rdcuclcb.c"], $u["rdcuclch.c"], "$Root\src\adapt\rdcuclad.c",
         $u["rdcuhdsg.c"], $u["rdcumssg.c"], $u["rdcumssl.c"],
-        $u["rdcumssv.c"], "$ClassDir\src\common\rdcuclut.c", "$ClassDir\src\common\rdcuscmd.c", "$CoreDir\tests\host\fakehost.c",
+        $u["rdcumssv.c"], "$ClassDir\src\common\rdcuclut.c", "$ClassDir\src\common\rdcuscmd.c", "$ClassDir\src\common\rdcuclsx.c", "$CoreDir\tests\host\fakehost.c",
         "$cs\rdcufront.c", "$cs\rdcudev.c", "$cs\rdcuctl.c", "$cs\rdcukept.c", "$cs\usbxfer.c", "$cs\usbenum.c",
         "$cs\usbhub.c", "$cs\usbclass.c", "$cs\usbutil.c", "$cs\dmapool.c", "$cs\usbsched.c") + $logw + $uas + @("$ClassDir\src\basic\cdrom\rdcuomc.c")) `
         @("$ClassDir\src\include", "$ClassDir\src\common", "$Root\src\adapt", "$ClassDir\src\basic\hid", "$ClassDir\src\basic\storage", "$ClassDir\src\basic\uas", "$ClassDir\src\basic\cdrom",

@@ -31,5 +31,8 @@
 #define rdcu_tsv_svc_wait_cancelled  rdcux_tsv_svc_wait_cancelled
 #define rdcu_tsv_svc_wait_cancel     rdcux_tsv_svc_wait_cancel
 #define rdcu_tsv_svc_wake_work       rdcux_tsv_svc_wake_work
+#define rdcu_tb_host_loc             rdcux_tb_host_loc
+#define rdcu_tb_up_done              rdcux_tb_up_done
+#define rdcu_hp_nv                   rdcux_hp_nv
 
 #endif /* RDCUTBRN_H */

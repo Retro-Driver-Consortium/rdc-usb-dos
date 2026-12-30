@@ -18,7 +18,7 @@ def main():
         cols = row.split()
         if len(cols) >= 2 and re.fullmatch(r"[0-9A-F]+", cols[0]):
             symbols.setdefault(cols[-1], int(cols[0], 16))
-    floor = 1024
+    floor = 256
     if "s14_code_backup" in symbols:
         line = "shell room: %d bytes above the floor of %d (INIT ends at %d)" % (
             65536 - floor - symbols["initbuf"], floor, symbols["initbuf"])

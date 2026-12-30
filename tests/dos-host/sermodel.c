@@ -608,6 +608,13 @@ RDCU_STATUS RdcuXferCancel(RDCU_PIPE *p)
     return RDCU_OK;
 }
 RDCU_STATUS RdcuPipeClose(RDCU_PIPE *p) { return RdcuXferCancel(p); }
+/* no serial device has bulk streams */
+RDCU_STATUS RdcuPipeStreamsQuery(RDCU_PIPE *p, RDCU_U32 *count, RDCU_U32 *answer)
+{ (void)p; (void)count; (void)answer; return RDCU_E_NOT_SUPPLIED; }
+RDCU_STATUS RdcuPipeStreamsOpen(RDCU_PIPE *p, RDCU_U32 count, RDCU_U32 declaration,
+                                RDCU_PIPE **streams, RDCU_U32 *answer)
+{ (void)p; (void)count; (void)declaration; (void)streams; (void)answer; return RDCU_E_NOT_SUPPLIED; }
+RDCU_STATUS RdcuPipeStreamsClose(RDCU_PIPE *p) { (void)p; return RDCU_E_NOT_SUPPLIED; }
 RDCU_STATUS RdcuPipeReset(RDCU_PIPE *p)
 {
     if (p->addr == EP_OUT) {

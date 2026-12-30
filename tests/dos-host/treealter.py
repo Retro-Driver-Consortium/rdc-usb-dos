@@ -60,6 +60,8 @@ ALTERATIONS = {
     # vapimodel.c: a device of two storage interfaces
     "vapiej": [
         ("one interface alone removed", "    return a == b || (rdcu_stor_same != 0 && rdcu_stor_same(a, b));", "    return a == b;"),
+        ("a failed flush answered, its loss kept", "    if (ej_owed) rdcu_slot_told();", "    ;"),
+        ("a failed flush of no slot", "nothing stopped\\n\", dev, i, st);\n            ej_failed((int)i, st);", "nothing stopped\\n\", dev, i, st);"),
     ],
     "vapiids": [
         ("the interfaces taken apart", "    return d != RDCU_NULL && rdcu_storage_dev(b) == d;", "    return a == b;"),

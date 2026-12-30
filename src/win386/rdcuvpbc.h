@@ -3,7 +3,7 @@
  * calls, so that tests/dos-host/prbmodel.c reads it). The includer gives u32,
  * RDCU_CLIENT_DWORDS and the CLIENT_ indices.
  *
- * Copyright (c) 2026 Retro Driver Consortium. Original author: Yeo Kheng Meng.
+ * Copyright (c) 2026 Retro Driver Consortium.
  */
 #define EFLAGS_IOPL 0x3000UL
 #define EFLAGS_RF 0x10000UL

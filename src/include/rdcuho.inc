@@ -2,13 +2,18 @@
 %ifndef RDCUHO_INC
 %define RDCUHO_INC
 RDHO_SIGNATURE  equ 4F484452h
-RDHO_VERSION    equ 14
+RDHO_VERSION    equ 20
 RDHO_DMA_KB     equ 1024
+RDHO_DMA_DOCK_KB equ 2048
 RDHO_PCI_MAX    equ 16
 RDHO_UNIT_MAX   equ 16
 RDHO_BIOS_MAX   equ 8
 RDHO_CD_MAX     equ 8
 RDHO_NAMED_MAX  equ 16
+RDHO_NVME_MAX   equ 2
+RDHO_UNIT_UAS   equ 1
+RDHO_BIOS_UAS   equ 2
+RDHO_UAS_OFF    equ 1
 %ifndef RDHO_CORE_SETTING_COUNT
     %error "Supply the selected core's RDCU_SET_COUNT"
 %elif RDHO_CORE_SETTING_COUNT < 8
@@ -102,7 +107,9 @@ struc RDHO_SETTINGS
 .count          resw 1
 .entries        resb RDHO_SETTING_MAX * RDHO_SETTING_size
 .bridge         resd 1
-.reserved       resb 8
+.uas_bot_drive  resd 1
+.uas_flags      resb 1
+.reserved       resb 3
 endstruc
 
 struc RDHO_UNIT
@@ -116,7 +123,8 @@ struc RDHO_UNIT
 .sectors        resd 1
 .serial         resd 1
 .media_generation resb 1
-.reserved       resb 3
+.transport      resb 1
+.reserved       resb 2
 .crc            resd 1
 .port           resd 1
 .route          resd 1
@@ -138,7 +146,8 @@ endstruc
 
 struc RDHO_CD
 .present        resb 1
-.reserved       resb 3
+.transport      resb 1
+.reserved       resb 2
 .key            resd 1
 .key2           resd 1
 .port           resd 1
@@ -183,6 +192,34 @@ struc RDHO_NAMED
 .value          resd 1
 endstruc
 
+struc RDHO_NVME
+.bdf            resw 1
+.vendor         resw 1
+.device         resw 1
+.flags          resw 1
+.class_rev      resd 1
+.bar0           resd 1
+.barlen         resd 1
+.generation     resd 1
+.pages_pa       resd 1
+.bounce_pa      resd 1
+endstruc
+
+RDHO_LOST_MAX   equ 8
+RDHO_LOST_KNOWN equ 1
+struc RDHO_MARK
+.key            resd 1
+.key2           resd 1
+.last           resd 1
+.ssize          resd 1
+endstruc
+
+struc RDHO_LOST
+.word           resb 1
+.unnamed        resb 3
+.marks          resb RDHO_LOST_MAX * RDHO_MARK_size
+endstruc
+
 struc RDHO_TABLES
 .signature      resd 1
 .size           resw 1
@@ -196,6 +233,8 @@ struc RDHO_TABLES
 .cds            resb RDHO_CD_MAX * RDHO_CD_size
 .stops          resb RDHO_STOP_MAX * RDHO_STOP_size
 .named          resb RDHO_NAMED_MAX * RDHO_NAMED_size
+.lost           resb RDHO_LOST_size
+.nvme           resb RDHO_NVME_MAX * RDHO_NVME_size
 endstruc
 RDHO_SIZE       equ RDHO_BLOCK_size
 

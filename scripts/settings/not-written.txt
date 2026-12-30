@@ -11,6 +11,9 @@
 /XHCITO:n written only as the user gives it after the installer's /O
 /XPALIGN:n written only as the user gives it after the installer's /O
 /XDBREAD:n written only as the user gives it after the installer's /O
+/NOUAS written only as the user gives it after the installer's /O
+/BOTID:n written only as the user gives it after the installer's /O
+/UASBIOS written only as the user gives it after the installer's /O
 /NOHID written only as the user gives it after the installer's /O
 /NOKBC written only as the user gives it after the installer's /O
 /NOMSC written only as the user gives it after the installer's /O
@@ -50,6 +53,7 @@
 /NOTBPCIE written only as the user gives it after the installer's /O
 /NOTBUSB written only as the user gives it after the installer's /O
 /PCIHP written only as the user gives it after the installer's /O
+/NVME written only as the user gives it after the installer's /O
 #
 # The wheel helper's keys the installer does not write: the helper takes the default
 # documented for each when its key is absent; the installer writes the two a user changes

@@ -64,6 +64,15 @@ void *kmalloc_align(u32 size, u32 align)
 static u8 *rm[8];
 void *plat_rm(u32 segoff) { return rm[segoff & 7]; }
 void plat_unit_changed(int unit) { (void)unit; }
+static char lost[16];           /* the letters said as not written, in order */
+static int nlost, no_text;      /* no_text: the screen shows graphics */
+int plat_lost_say(int letter)
+{
+    if (no_text) return 0;
+    if (nlost < 15) lost[nlost++] = (char)letter;
+    lost[nlost] = 0;
+    return 1;
+}
 static unsigned matches;         /* disks offered to the BIOS match */
 void rdcu_bios_match(struct blkdev *d) { (void)d; matches++; }
 
@@ -392,6 +401,51 @@ static void case_mbr512(void)
         fd.calls = 0;
         blk_dos_request(pkt);
         check(status() == 0x8108 && fd.calls == 0, "512: read track beyond the volume: not found, nothing read");
+        /* write track (41h): an NVMe disk's made at its own sector, or not at all */
+        fd.b.kind = DK_NVME;
+        memset(io, 0xA5, 512);
+        ip = io + 1024;
+        rm[2] = ip;
+        rm[3] = io;
+        memset(ip, 0, 16);
+        pkt[0x0E] = 0x41;
+        le16(ip + 1, 1);                /* head 1, sector 0: LBA 63, the volume's first */
+        le16(ip + 7, 1);
+        le32(ip + 9, 3);
+        fd.calls = fd.writes = 0;
+        U(0)->state |= US_CHANGED;
+        blk_dos_request(pkt);
+        check(status() == 0x810F && fd.calls == 0, "512: write track to a unit DOS has not mounted anew: refused, nothing written");
+        U(0)->state &= ~US_CHANGED;
+        le16(ip + 1, 0);
+        le16(ip + 5, 62);               /* LBA 62: before the volume */
+        blk_dos_request(pkt);
+        check(status() == 0x8108 && fd.calls == 0, "512: write track before the volume: not found, nothing written");
+        fd.b.kind = DK_USB;             /* a USB disk's: as WINUSB has it */
+        fd.writes = 0;
+        blk_dos_request(pkt);
+        check(status() == 0x0100 && fd.writes == 1,
+              "512: a USB disk's write track below the hidden sectors: taken as the volume's own sector");
+        fd.b.kind = DK_NVME;
+        fd.calls = fd.writes = 0;
+        {
+            u8 g[8];
+            memcpy(g, U(0)->bpb + 13, 8);
+            le16(U(0)->bpb + 13, 4);        /* 4 sectors, 32768 heads, no hidden sectors */
+            le16(U(0)->bpb + 15, 32768);
+            le32(U(0)->bpb + 17, 0);
+            le16(ip + 3, 32768);
+            le16(ip + 5, 0);
+            blk_dos_request(pkt);
+            check(status() == 0x8108 && fd.calls == 0, "512: write track whose address passes 32 bits: not found, nothing written");
+            memcpy(U(0)->bpb + 13, g, 8);
+        }
+        le16(ip + 1, 1);
+        le16(ip + 3, 0);
+        le16(ip + 5, 5);
+        blk_dos_request(pkt);
+        check(status() == 0x0100 && fd.writes == 1 && rw(0, 0, 5, 1, io + 2048) == 0x0100 && !memcmp(io, io + 2048, 512),
+              "512: write track within the volume: at its own sector");
     }
     unplug();
     check(!(U(0)->state & US_PRESENT), "512: the unit empty after the disk went");
@@ -417,6 +471,125 @@ static void case_first(u32 bs)
     check(blk_write_abs(&fd.b, 1000, 8, io) != 0 && fd.b.crc0 == crc32(0, b, 512), "first sector: a failed write elsewhere leaves it");
     check(blk_write_abs(&fd.b, 0, 8, io) != 0 && fd.b.crc0 == 0, "first sector: not known after a write that failed");
     fd.wfail = 0;
+    unplug();
+}
+
+/* record 0002, section 4.55: what may not be on the disk, told once */
+#define TAKE()  blk_lost_take(fd.b.key, fd.b.key2, fd.b.sectors, fd.b.ssize)
+#define HAS()   blk_lost_has(fd.b.key, fd.b.key2, fd.b.sectors, fd.b.ssize)
+
+static void case_unwritten(u32 bs)
+{
+    u8 b[512], t = 0x06;
+    u32 s = 64, n = 32768;
+    fd_make(&fd, bs, 40000, 0x1078);
+    mbr(b, 1, &t, &s, &n);
+    put512(&fd, 0, b, 512);
+    fat16_bs(b, n * (bs / 512), s * (bs / 512), "STICKLOST  ", 512);
+    put512(&fd, s * (bs / 512), b, 512);
+    plug();
+    fill(io, 8 * 512, 9);
+    check(blk_write_abs(&fd.b, 1000, 8, io) == 0 && !TAKE(), "lost: a write made leaves nothing");
+    fd.wfail = -1;
+    check(blk_write_abs(&fd.b, 1000, 8, io) != 0, "lost: a write fails");
+    check(TAKE(), "lost: a failed write is kept");
+    check(!TAKE(), "lost: told once");
+    blk_write_abs(&fd.b, 1000, 8, io);
+    blk_write_abs(&fd.b, 1000, 8, io);
+    fd.wfail = 0;
+    check(blk_write_abs(&fd.b, 1000, 8, io) == 0 && !TAKE(), "lost: made at a retry, nothing kept");
+    fd.wfail = -1;
+    blk_write_abs(&fd.b, 1000, 8, io);
+    fd.wfail = 0;
+    blk_write_abs(&fd.b, 1008, 8, io);
+    check(TAKE(), "lost: a write beside it does not cover it");
+    fd.wfail = -1;
+    blk_write_abs(&fd.b, 1000, 8, io);
+    fd.wfail = 0;
+    blk_write_abs(&fd.b, 1002, 4, io);
+    check(TAKE(), "lost: a write inside it does not cover it");
+    fd.wfail = -1;
+    blk_write_abs(&fd.b, 1000, 8, io);
+    fd.wfail = 0;
+    blk_write_abs(&fd.b, 996, 8, io);
+    blk_write_abs(&fd.b, 1004, 8, io);
+    check(!TAKE(), "lost: covered from both its ends");
+    fd.wfail = -1;
+    blk_write_abs(&fd.b, 1000, 8, io);
+    blk_write_abs(&fd.b, 2000, 8, io);
+    blk_write_abs(&fd.b, 3000, 8, io);
+    fd.wfail = 0;
+    blk_write_abs(&fd.b, 1000, 8, io);
+    blk_write_abs(&fd.b, 3000, 8, io);
+    check(TAKE(), "lost: three failures, the one not made again kept");
+    fd.wfail = -1;
+    blk_write_abs(&fd.b, 1000, 8, io);
+    blk_write_abs(&fd.b, 2000, 8, io);
+    blk_write_abs(&fd.b, 3000, 8, io);
+    fd.wfail = 0;
+    blk_write_abs(&fd.b, 3000, 8, io);
+    blk_write_abs(&fd.b, 1000, 8, io);
+    blk_write_abs(&fd.b, 2000, 8, io);
+    check(!TAKE(), "lost: three failures, all made again");
+    fd.wfail = -1;
+    for (s = 0; s < 5; s++) blk_write_abs(&fd.b, 1000 + 100 * s, 8, io);
+    fd.wfail = 0;
+    for (s = 0; s < 4; s++) blk_write_abs(&fd.b, 1000 + 100 * s, 8, io);
+    check(TAKE(), "lost: past the places, the fifth not made again kept");
+    fd.wfail = -3;
+    check(blk_write_abs(&fd.b, 1000, 8, io) != 0 && TAKE(), "lost: a protection refusal by a disk not known protected is kept");
+    fd.wfail = 0;
+    fd.b.wprot = 1;
+    check(blk_write_abs(&fd.b, 1000, 8, io) != 0 && !TAKE(), "lost: a write to a protected disk is not kept");
+    fd.b.wprot = 0;
+    /* a write request never made (the enhanced mode driver's): kept as a failed one */
+    mount(0);
+    memset(pkt, 0, sizeof(pkt));
+    pkt[0] = 0x1E;
+    pkt[2] = 0x08;
+    rm[1] = io;
+    le32(pkt + 0x0E, 1);
+    le16(pkt + 0x12, 4);
+    le16(pkt + 0x14, 100);
+    check(blk_dos_dropped(pkt) && HAS() && HAS(), "lost: a dropped write is kept, and asked without forgetting");
+    blk_dos_request(pkt);
+    check(status() == 0x0100 && !TAKE(), "lost: DOS's retry of it made, nothing kept");
+    /* an NVMe disk keeps its own marks: none here, for a dropped write neither */
+    fd.b.kind = DK_NVME;
+    fd.wfail = -1;
+    check(blk_write_abs(&fd.b, 1000, 8, io) != 0 && !HAS(), "lost: an NVMe disk's failed write makes no mark here");
+    fd.wfail = 0;
+    s = fd.writes;
+    check(blk_dos_dropped(pkt) && fd.writes == s && !HAS(), "lost: an NVMe disk's dropped write marks nothing");
+    s = 64;
+    TAKE();
+    if (bs > 512) {
+        /* part of a sector whose read fails: no write sent, nothing told or marked here */
+        fd.fail0 = 0;
+        fd.fail1 = fd.b.sectors;
+        s = fd.writes;
+        check(blk_write_abs(&fd.b, 1001, 1, io) != 0 && fd.writes == s && !HAS(),
+              "lost: an NVMe disk's partial write whose read failed: nothing marked here");
+        fd.fail1 = 0;
+        s = 64;
+    }
+    fd.b.kind = DK_USB;
+    fd.b.wprot = 1;
+    check(!blk_dos_dropped(pkt) && !HAS(), "lost: a disk protected since its mount drops nothing");
+    fd.b.wprot = 0;
+    pkt[2] = 0x04;
+    check(!blk_dos_dropped(pkt) && !HAS(), "lost: a dropped read is nothing");
+    pkt[2] = 0x08;
+    le16(pkt + 0x14, 0xFFFF);
+    le32(pkt + 0x1A, U(0)->sectors - 2);       /* its last two sectors and two past them */
+    check(!blk_dos_dropped(pkt) && !HAS(), "lost: a dropped write past the volume would not have been made");
+    le16(pkt + 0x14, 100);
+    U(0)->state |= US_WPROT;
+    check(!blk_dos_dropped(pkt) && !HAS(), "lost: nor one to a unit write-protected");
+    U(0)->state &= ~US_WPROT;
+    U(0)->state |= US_FOREIGN;
+    check(!blk_dos_dropped(pkt) && !HAS(), "lost: nor one to a volume DOS cannot mount");
+    U(0)->state &= ~US_FOREIGN;
     unplug();
 }
 
@@ -608,6 +781,113 @@ static void case_beyond2t(void)
     mount(0);
     check(rw(0, 0, 0, 1, io) == 0x0100 && memcmp(io, b, 512) == 0 && fd.lastlba == 600000000UL,
           "3 TB, 4K: the boot sector read from block 600,000,000");
+    unplug();
+}
+
+/* record 0002, section 4.11: a write dropped after a change is said once, with the unit's
+   letter; a refusal with nothing dropped after it says nothing */
+static void case_lost(void)
+{
+    u8 b[512], t[2] = { 0x06, 0x06 };
+    u32 s[2] = { 63, 100000UL }, n[2] = { 65536, 65536 };
+    fd_make(&fd, 512, 262144, 0x1500);
+    mbr(b, 2, t, s, n);
+    put512(&fd, 0, b, 512);
+    fat16_bs(b, n[0], s[0], "FIRST      ", 512);
+    put512(&fd, s[0], b, 512);
+    fat16_bs(b, n[1], s[1], "SECOND     ", 512);
+    put512(&fd, s[1], b, 512);
+    cb->dosver = 0x0616;
+    plug();
+    mount(0);
+    mount(1);
+    fill(io, 512, 1);
+    nlost = 0;
+    lost[0] = 0;
+    check(rw(0, 1, 100, 1, io) == 0x0100 && !nlost, "lost: a write of an unchanged unit says nothing");
+    unplug();
+    plug();                                 /* the stick back: both units changed */
+    fd.writes = 0;
+    check(rw(0, 1, 100, 1, io) == 0x810F && !nlost, "lost: the first write refused: nothing dropped, nothing said");
+    check(rw(0, 1, 100, 1, io) == 0x0100 && strcmp(lost, "D") == 0, "lost: the write tried again is dropped: D: said");
+    check(rw(0, 1, 101, 1, io) == 0x0100 && rw(0, 1, 102, 1, io) == 0x0100 && strcmp(lost, "D") == 0 && !fd.writes,
+          "lost: the writes after it say nothing more, and none is made");
+    check(rw(1, 1, 100, 1, io) == 0x810F && rw(1, 1, 100, 1, io) == 0x0100 && strcmp(lost, "DE") == 0,
+          "lost: the second unit's own drop: E: said");
+    mount(0);
+    mount(1);
+    nlost = 0;
+    lost[0] = 0;
+    check(rw(0, 1, 100, 1, io) == 0x0100 && fd.writes == 1 && !nlost, "lost: after DOS built the BPB, written and nothing said");
+    unplug();
+    check(rw(0, 1, 100, 1, io) == 0x8102 && !nlost, "lost: no disk, the first write not ready: nothing said");
+    no_text = 1;
+    check(rw(0, 1, 100, 1, io) == 0x0100 && !nlost, "lost: a drop while the screen shows graphics: nothing drawn");
+    no_text = 0;
+    plug();
+    check(rw(0, 0, 0, 1, io) == 0x0100 && strcmp(lost, "D") == 0, "lost: said at the next request with a text screen");
+    mount(0);
+    mount(1);
+    nlost = 0;
+    lost[0] = 0;
+    unplug();
+    plug();
+    check(rw(0, 1, 100, 1, io) == 0x810F, "lost: a new change: the first write refused");
+    mount(0);
+    check(rw(0, 1, 100, 1, io) == 0x0100 && !nlost, "lost: the BPB built before a second write: nothing was dropped, nothing said");
+    unplug();
+}
+
+/* A disk of 512-byte blocks larger than 2 TB, GPT, as the DOS host gives it (rdcubm.c: 2^32
+   blocks, what READ(10) addresses): the partition below the limit a unit; the one across it and
+   the one that starts beyond it none, and said in the log */
+static void case_beyond2t_512(void)
+{
+    u8 b[512];
+    u64 first[3] = { 2048, 0xFFFF0000UL, ((u64)1 << 32) + 0x100000UL };
+    u64 last[3] = { 2048 + 65535, ((u64)1 << 32) + 65535, ((u64)1 << 32) + 0x100000UL + 65535 };
+    fd_make(&fd, 512, (u64)1 << 32, 0x1301);
+    gpt(&fd, 3, first, last);
+    fat16_bs(b, 131072, 0xFFFF0000UL, "ACROSS2T   ", 512);
+    put512(&fd, 0xFFFF0000UL, b, 512);
+    fat16_bs(b, 65536, 2048, "BELOW2T    ", 512);
+    put512(&fd, 2048, b, 512);
+    cb->dosver = 0x0616;
+    plug();
+    check((U(0)->state & US_PRESENT) && U(0)->lba == 2048 && !(U(1)->state & US_PRESENT), "3 TB, 512: one unit, below 2 TB: none for the volume across it");
+    check(logged("partition past block FFFFFFFFh: no drive letter"), "3 TB, 512: the partitions left out are in the log");
+    unplug();
+    /* a volume across the limit that holds no FAT yet gets no letter either: formatted later
+       from its letter it would be written across it */
+    fd_make(&fd, 512, (u64)1 << 32, 0x1302);
+    {
+        u64 f1[1] = { 0xFFFF0000UL }, l1[1] = { ((u64)1 << 32) + 65535 };
+        gpt(&fd, 1, f1, l1);
+    }
+    memset(b, 0, 512);
+    memcpy(b + 3, "NTFS    ", 8);
+    b[12] = 2;
+    put512(&fd, 0xFFFF0000UL, b, 512);
+    plug();
+    check(!(U(0)->state & US_PRESENT), "3 TB, 512: another file system across the limit: no letter");
+    unplug();
+    /* sixteen entries past the limit, then one below it: those left out take no place */
+    fd_make(&fd, 512, (u64)1 << 32, 0x1303);
+    {
+        u64 f1[17], l1[17];
+        int i;
+        for (i = 0; i < 16; i++) {
+            f1[i] = ((u64)1 << 32) + 0x1000UL * i;
+            l1[i] = f1[i] + 0xFFF;
+        }
+        f1[16] = 2048;
+        l1[16] = 2048 + 65535;
+        gpt(&fd, 17, f1, l1);
+    }
+    fat16_bs(b, 65536, 2048, "SEVENTEENTH", 512);
+    put512(&fd, 2048, b, 512);
+    plug();
+    check((U(0)->state & US_PRESENT) && U(0)->lba == 2048, "3 TB, 512: the seventeenth entry, below the limit, a unit");
     unplug();
 }
 
@@ -1397,6 +1677,46 @@ static void case_kept(void)
     blk_unregister(&z.b);
 }
 
+/* design record 0052, section 13, point 1 (question 1320 (a)): an NVMe disk
+   is never offered to the BIOS match, whose priv is the storage glue's; it
+   gets its units as a USB disk does */
+static void case_nvme(void)
+{
+    u8 b[512], t = 0x06;
+    u32 s = 63, n = 200000;
+    fd_make(&fd, 512, 262144, 0x5001);
+    mbr(b, 1, &t, &s, &n);
+    put512(&fd, 0, b, 512);
+    fat16_bs(b, n, 63, "NVME       ", 512);
+    put512(&fd, 63, b, 512);
+    fd.b.kind = DK_NVME;
+    matches = 0;
+    plug();
+    check(matches == 0, "nvme: not offered to the BIOS match");
+    check((U(0)->state & US_PRESENT) && U(0)->lba == 63, "nvme: its unit made as a USB disk's");
+    unplug();
+    fd.b.kind = DK_USB;
+    plug();
+    check(matches == 1, "nvme: a USB disk still offered to it");
+    unplug();
+    fd.b.kind = DK_NVME;
+    fd.b.wprot = 1;
+    plug();
+    U(0)->state &= ~US_CHANGED;
+    memset(b, 0x5A, 512);
+    check((U(0)->state & US_WPROT) && rw(0, 1, 900, 1, b) == 0x8100, "a write to a disk write protected: refused");
+    fd.b.wprot = 0;
+    check(rw(0, 1, 900, 1, b) == 0x0100, "its protection cleared since the mount: written");
+    unplug();
+    fd.b.kind = DK_USB;
+    fd.b.wprot = 1;
+    plug();
+    U(0)->state &= ~US_CHANGED;
+    fd.b.wprot = 0;
+    check(rw(0, 1, 900, 1, b) == 0x8100, "a USB disk protected at its mount: refused until it is mounted again");
+    unplug();
+}
+
 int main(void)
 {
     cb = (struct wincb *)cbmem;
@@ -1415,6 +1735,8 @@ int main(void)
     blk_scan_fixed();
     check(cb->nunits == 4 && cb->nslots == 4, "four empty units with /R:4");
     case_mbr512();
+    case_unwritten(512);
+    case_unwritten(4096);
     case_first(512);
     case_first(4096);
     case_mbr4k();
@@ -1425,6 +1747,8 @@ int main(void)
     case_big(0x0616);
     case_big(0x070A);
     case_beyond2t();
+    case_lost();
+    case_beyond2t_512();
     case_flush();
     cb->dosver = 0x0616;
     case_tables(512);
@@ -1444,6 +1768,7 @@ int main(void)
     case_ioctlq(0x070A, 1);
     case_ioctlq(0x0800, 1);
     case_nounits();
+    case_nvme();
     printf("blkmodel: %u checks, %u failures\n", checks, failures);
     return failures != 0;
 }

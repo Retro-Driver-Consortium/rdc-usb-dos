@@ -66,7 +66,7 @@ struct sdisk {
     u32 gen;
     u32 reg;
     int bios;
-    u32 said, used, lost, lostgen;
+    u32 said, used, lost, spent, lostgen;
     u32 held, hcrc, hgone;
 };
 static struct sdisk sd[SCSI_MAX_SLOTS];
@@ -133,6 +133,10 @@ static int size_served(u32 bs) { return bs == 512 || bs == 4096; }
 static void copy_text(char *o, const u8 *in, int n) { (void)in; (void)n; o[0] = 0; }
 static void UsbFormat(char *o, unsigned long n, const char *f, ...) { (void)n; (void)f; o[0] = 0; }
 static void UsbScsiGetSlot(int i, SCSI_SLOT_INFO *si) { *si = slots[i]; }
+/* the core's record of a loss (rdcumssl.c), taken once; ctlink has the real one */
+static int core_lost[SCSI_MAX_SLOTS];
+static int RdcuMsSlotUnflushed(int i) { (void)i; return 0; }
+static int UsbScsiTakeLost(int i, int leaving) { int was = core_lost[i]; (void)leaving; core_lost[i] = 0; return was; }
 void rdcu_cd_watch(void) { }
 static void MscDetach(SDEV *Dev) { (void)Dev; }
 
@@ -167,6 +171,7 @@ u32 rdcu_dev_bdf(u32 id)                /* rdcuusb.c's: no device's controller k
     (void)id;
     return 0;
 }
+#include "rdculost.c"
 #include "rdcubm.c"
 /* a device's absence as the image's storage row tells it on rdc-usb-core's host contract
    (src/dos/rdcuclb.c, record 0002, section 4.47.3): a device that was offered a storage
@@ -268,6 +273,20 @@ int main(void)
     check(sd[0].gen == slots[0].MediaGen && sd[0].used == 0, "1: its commands go to the medium now there");
     check(hold_wait() == 0, "1: the request served");
     check(strstr(logbuf, "is back: served as before") != NULL && hold.back == 1, "1: said and counted");
+
+    /* 1b. the stop's flush failed, and the stick left with it: marked while held, and the
+       mark stands once it is served again (section 4.55) */
+    machine();
+    rdcu_stor_hold();
+    gone();
+    core_lost[0] = 1;
+    rdcu_stor_watch();
+    check(sd[0].held == 1 && !core_lost[0] && blk_lost_has(0x111, 0, 131072, 512), "1b: held with a loss: marked");
+    now_ms = 2000;
+    rdcu_stor_hold_started();
+    medium(0x111, 131071, 0x5A);
+    rdcu_stor_watch();
+    check(sd[0].held == 0 && unregisters == 0 && rdcu_slot_lost(0) && !rdcu_slot_lost(0), "1b: served again: told once");
 
     /* 2. another medium of the same identity and size: gone, the new one registered */
     machine();

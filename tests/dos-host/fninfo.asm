@@ -4,7 +4,7 @@
 ; tests/dos-host/fnrun.py.
 ;
 ; Test code, not a driver of this project; written new in rdc-usb-dos.
-; Copyright (c) 2026 Retro Driver Consortium. Original author: Yeo Kheng Meng.
+; Copyright (c) 2026 Retro Driver Consortium.
 ;
 ; What it does, each step printed on a line of its own:
 ;   the scan: AH from C0h to FFh, AL 00h, BX and CX 0, until AL FFh, BX 'RD', CX 'CU'

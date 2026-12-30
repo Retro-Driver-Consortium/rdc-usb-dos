@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MPL-2.0 */
-/* Copyright (c) 2026 Retro Driver Consortium. Original author: Yeo Kheng Meng. */
+/* Copyright (c) 2026 Retro Driver Consortium. */
 /* This Source Code Form is subject to the terms of the Mozilla Public
    License, v. 2.0. If a copy of the MPL was not distributed with this file,
    You can obtain one at https://mozilla.org/MPL/2.0/. */
@@ -757,7 +757,7 @@ struct rdcu_input {
 
 struct rdcu_diskinfo {
     unsigned char index;                /* +0   the disk's index, RDCU_FN_RAWREAD's arg0 */
-    unsigned char kind;                 /* +1   3 USB */
+    unsigned char kind;                 /* +1   2 NVMe, 3 USB */
     unsigned char present;              /* +2   a medium is there */
     unsigned char shared;               /* +3   BIOS disk 80h + shared - 1 is this disk; 0 none */
     unsigned long sectors_lo;           /* +4   the device's sectors */
@@ -851,7 +851,9 @@ struct rdcu_ring {
     unsigned long rd;                   /* +12  the consumer: bytes taken */
     unsigned long pos;                  /* +16  playback: bytes heard; capture: bytes recorded */
     unsigned long flags;                /* +20  RDCU_RF_ */
-    unsigned long rsv[2];               /* +24  0 */
+    unsigned long rsv[2];               /* +24  the program writes 0; the driver's: in a playback
+                                           ring rsv[0] is the bytes the device has taken, which
+                                           lead pos by what is on its way */
 };
 
 /* RDCU_FN_AUD_DEVS: WINUSB's struct winauddev (its winapi.h 695-707), 64 bytes */

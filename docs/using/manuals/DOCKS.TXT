@@ -11,9 +11,11 @@ The computer's firmware settings (their names differ):
   2. Select "No Security" or "User Authorization", not "Secure Connect".
   3. Enable PCI Express resource reservation if it is offered.
 
-Not served: an NVMe drive, a monitor, or another function of a dock that is
-not a USB controller. No dock devices are served in Windows 3.x in 386
-enhanced mode or while Windows 95, 98 or ME runs.
+Not served: a monitor, an NVMe drive without /NVME, or another function of
+a dock that is neither a USB controller nor an NVMe drive.
+
+In Windows 3.1 and 3.11 386 enhanced mode, connect the dock before Windows
+starts. No dock devices are served while Windows 95, 98 or ME runs.
 
 The switches /NOTB, /NOTBPCIE, /NOTBUSB and /PCIHP are in SETTINGS.TXT.
 

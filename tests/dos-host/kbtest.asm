@@ -2,7 +2,7 @@
 ; tests/dos-host/readrun.py (Print Screen and Pause).
 ;
 ; Test code, not a driver of this project; written new in rdc-usb-dos.
-; Copyright (c) 2026 Retro Driver Consortium. Original author: Yeo Kheng Meng.
+; Copyright (c) 2026 Retro Driver Consortium.
 ;
 ; KBT P n   takes INT 05h for n seconds and counts its calls, then gives the
 ;           vector back and prints: KBT INT5=hhhh

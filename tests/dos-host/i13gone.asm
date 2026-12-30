@@ -2,7 +2,7 @@
 ; the readings of tests/dos-host/edgerun.py (design record 0018, section 8, idea 2).
 ;
 ; Test code, not a driver of this project; written new in rdc-usb-dos.
-; Copyright (c) 2026 Retro Driver Consortium. Original author: Yeo Kheng Meng.
+; Copyright (c) 2026 Retro Driver Consortium.
 ;
 ;   I13GONE dd      dd the drive number in hex: 03h and 02h of sector 1, 43h and 42h of LBA
 ;                   10, 40 and 70000, the writes of a pattern; a line of each: the call, CF

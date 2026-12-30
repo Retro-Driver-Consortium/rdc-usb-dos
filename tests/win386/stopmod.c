@@ -13,6 +13,8 @@
 #ifndef DISK_MODEL
 #include "rdcuclch.h"
 #include "rdcuhdsg.h"
+#include "rdcuvnvm.h"
+const struct rdcu_vnvm_part *rdcu_vnvm;     /* rdcuvxfr.c's; 0: no NVMe part */
 #endif
 
 #define CHECK(c) do { if (!(c)) { fprintf(stderr, "%d: %s\n", __LINE__, #c); exit(1); } } while (0)
@@ -73,6 +75,15 @@ static u32 signal_at;
 static int transfer_done, unbound, sleeping, halt_seen;
 
 static int is(const char *name) { return !strcmp(mode, name); }
+
+/* Record 0034, section 4.5: row 0, slot 1, is the hot plug's in every "dock"
+   scenario; "planar-pulled" leaves it unmarked. */
+static int dock(void) { return !strncmp(mode, "dock-", 5); }
+static void pull(void);
+static int dock_fails_start(void)
+{
+    return is("dock-start-fails") || is("dock-pulled-in-start") || is("dock-start-unfenced");
+}
 
 /* The /IRQ scenarios: both controllers on IRQ 11, exclusive (section 22.11). */
 #define IRQ_HANDLE 0x4BUL
@@ -163,6 +174,10 @@ RDCU_STATUS RdcuCtlStart(RDCU_CTL *ctl, const RDCU_START *start, RDCU_STARTED *s
 {
     CHECK(block.result.pci[ctl->host->row] == RDHO_STARTING);
     CHECK(start->Settings[RDCU_SET_DEBUG_LEVEL].Value == 3);
+    /* no more isochronous queue than the camera part counts on (record 0036),
+       but for xHCI, whose full-speed ring must hold the sound's 150 ms */
+    CHECK(start->Settings[RDCU_SET_ISO_QUEUE_MS].Value ==
+          (start->Id.Class == RDCU_PCI_CLASS_XHCI ? 320UL : RDCU_VXD_ISO_QUEUE_MS));
     CHECK(start->ClockResolutionMs == (VMM_VERSION == 0x0300 && !fake_tsc_present ? 16UL : 2UL));
     CHECK(!(start->PciCommand & 4) == !is("bios-owned"));
     CHECK(start->Id.Class != RDCU_PCI_CLASS_XHCI || routed == 1);
@@ -180,6 +195,17 @@ RDCU_STATUS RdcuCtlStart(RDCU_CTL *ctl, const RDCU_START *start, RDCU_STARTED *s
         sleeping = 1;
         (void)RdcuSvcSleep(ctl->host, 60000);
         CHECK(!"a fenced start ran again");
+    }
+    if (dock_fails_start() && ctl->host->slot) {
+        CHECK(command(ctl->host, 6) == RDCU_OK);
+        if (is("dock-start-unfenced")) {
+            RdcuSvcDmaKeep(ctl->host);
+            fake_cfg_readonly = 1;
+        }
+        if (!is("dock-pulled-in-start"))
+            return RDCU_E_FAILED;
+        pull();
+        return RDCU_E_GONE;
     }
     if (is("swapped") && ctl->host->slot) {
         /* Another function at the address: nothing of ours is written to it. */
@@ -237,7 +263,7 @@ void RdcuCtlDeferred(RDCU_CTL *ctl)
     }
     if (pending && xfer_at && (s32)(rdcv_ms() - xfer_at) >= 0)
         settle(cancels ? RDCU_E_CANCELLED : RDCU_OK);
-    if (is("core-fails") && ctl->works > 1 && ctl->host->slot)
+    if ((is("core-fails") || is("dock-core-fails")) && ctl->works > 1 && ctl->host->slot)
         RdcuSvcReportFailed(ctl->host, 7, NULL);
 }
 
@@ -258,6 +284,11 @@ static int long_pass;
 RDCU_U32 RdcuCtlWork(RDCU_CTL *ctl, RDCU_U32 *next)
 {
     CHECK(ctl->step == 1 || (ctl->step == 2 && rdcu_stop_running()));
+    /* a controller taken out is entered only as gone */
+    if (ctl->host->cancel == RDCU_CANCEL_GONE && !rdcu_stop_terminal()) {
+        ++ctl->works;
+        return RDCU_WORK_IDLE;
+    }
     ++ctl->works;
     if (long_pass && !ctl->host->slot) {
         /* A pass of 9 ms with one section of 4 ms under the core's lock, once. */
@@ -296,8 +327,22 @@ RDCU_U32 RdcuCtlWork(RDCU_CTL *ctl, RDCU_U32 *next)
 
 RDCU_BOOL RdcuCtlStop(RDCU_CTL *ctl, RDCU_BOOL gone)
 {
-    CHECK(!gone && ctl->step == 2);
+    if (gone) {
+        /* as the xHCI core: the halt of what is gone is not proven, its memory kept */
+        CHECK((dock() || is("planar-pulled")) && ctl->host->slot && ctl->step < 3);
+        order[ordered++] = ctl->host->slot;
+        ctl->step = 3;
+        RdcuSvcDmaKeep(ctl->host);
+        return RDCU_FALSE;
+    }
+    CHECK(ctl->step == 2);
     order[ordered++] = ctl->host->slot;
+    if (is("dock-pulled-in-stop") && ctl->host->slot) {
+        pull();
+        ctl->step = 3;
+        RdcuSvcDmaKeep(ctl->host);
+        return RDCU_FALSE;
+    }
     if (is("stuck") && !ctl->host->slot) {
         while (RdcuSvcSleep(ctl->host, 1000) != RDCU_WAIT_CANCELLED)
             ;
@@ -319,8 +364,9 @@ RDCU_BOOL RdcuCtlStop(RDCU_CTL *ctl, RDCU_BOOL gone)
 
 RDCU_BOOL RdcuCtlHalt(RDCU_CTL *ctl)
 {
-    u32 bus = ctl->host->bdf >> 3;
-    CHECK(!is("unfenced") ? !(rdcv_pci_raw(0, bus, 0, 4) & 4) : 1);
+    u32 bdf = ctl->host->bdf;
+    CHECK(!is("unfenced") && !is("dock-start-unfenced") && !is("dock-silent")
+          ? !(rdcv_pci_raw(bdf >> 8, (bdf >> 3) & 31, bdf & 7, 4) & 4) : 1);
     ++ctl->halts;
     ++halt_seen;
     return RDCU_TRUE;
@@ -341,6 +387,7 @@ void RdcuCtlClose(RDCU_CTL *ctl)
 {
     if (is("start-fails") || !ctl->step)
         return;
+    CHECK(!dock_fails_start() || !ctl->host->slot || !"a failed start closed twice");
     CHECK(ctl->step == 3 && ctl->delivery == RDCU_IRQ_NONE);
     /* The last handler is gone before Close. */
     CHECK(!with_irq() || ctl->host->slot || is("irq-mask-owed") || (slave_mask & IRQ_BIT));
@@ -395,7 +442,9 @@ int rdcu_vdisk_flush(void)
 {
     CHECK(!rdcu_stop_pending() && (!created || !ctls[0].host->cancel));
     ++flushes;
-    return !is("unflushed");
+    /* the disks missed are gone (2), or a cache of another disk not written (0) */
+    if (is("dock-pulled-unflushed") || is("stick-pulled-unflushed")) return 2;
+    return !is("unflushed") && !is("dock-pulled-other-unflushed");
 }
 void rdcu_vdisk_close(void) { ++closes; }
 #endif
@@ -479,6 +528,8 @@ void rdcu_transfer_finish(const volatile RDHO_BLOCK *b, u32 generation)
     CHECK(b == &block && generation == 3 && b->result.terminal == RDHO_EXIT_SAFE);
     transfer_done = 1;
 }
+
+static void pull(void) { fake_fn[0].cfg[0] = 0xFFFFFFFFUL; }
 
 static void row(unsigned i, unsigned type, unsigned dev, u32 bar)
 {
@@ -741,8 +792,13 @@ static void prepare(void)
 #endif
     fake_tsc_present = !is("no-tsc") && !is("clock-no-tsc") && !is("caught-up") &&
                        !is("timed-work") && !is("late-flush");
+    /* the fence's second look waits on the counter, which must then advance */
+    if (dock() || is("planar-pulled"))
+        fake_tsc_read_us = 1;
     row(0, is("xhci") ? 3 : 1, 3, 0x02000000UL);
     row(1, 2, 4, 0x02010000UL);
+    if (dock())
+        rdcu_offered.pci[0].reserved[1] = is("dock-no-memory") ? RDHO_ROW_PLUGGED | 0x80 : RDHO_ROW_PLUGGED;
     block.header.state = RDHO_OFFERED;
     block.header.target = RDHO_WIN31;
     rdcu_offered.settings.ownership = with_irq() ? RDHO_SW_IRQ : 0;
@@ -751,6 +807,7 @@ static void prepare(void)
     for (i = 0; i < RDCU_SET_COUNT; ++i)
         rdcu_offered.settings.entries[i].id = i;
     rdcu_offered.settings.entries[RDCU_SET_DEBUG_LEVEL].value = 3;
+    rdcu_offered.settings.entries[RDCU_SET_ISO_QUEUE_MS].value = 320;
     block.dma_phys = 0x01000000UL;
     block.dma_bytes = PAGES * 4096UL;
     memset(memory, 0x5A, sizeof(memory));
@@ -762,9 +819,31 @@ static void prepare(void)
     CHECK(!rdcv_alloc(16));
     rdcu_exec_dma_range(linear, block.dma_phys, block.dma_bytes);
     CHECK(rdcv_dma_init((u32)heap, sizeof(heap)) && rdcv_alloc(16));
+    /* a dock's NVMe drive with no USB controller of it or of the computer */
+    if (is("nvme-only"))
+        rdcu_offered.pci[0].disposition = rdcu_offered.pci[1].disposition = RDHO_EXCLUDED;
+    if (is("dock-silent")) {
+        /* the dock's controller behind a port that goes on showing a card */
+        rdcu_offered.pci[0].bdf |= 0x100;
+        fake_fn[0].bus = 1;
+        fake_fn[2].bus = 0;
+        fake_fn[2].dev = 9;
+        fake_fn[2].fn = 0;
+        memset(fake_fn[2].cfg, 0, sizeof(fake_fn[2].cfg));
+        fake_fn[2].cfg[0] = 0x15D38086UL;
+        fake_fn[2].cfg[1] = 0x00100000UL;
+        fake_fn[2].cfg[3] = 0x00010000UL;
+        fake_fn[2].cfg[6] = 0x00010100UL;
+        fake_fn[2].cfg[13] = 0x60;
+        fake_fn[2].cfg[0x60 / 4] = 0x01420010UL;
+        fake_fn[2].cfg[0x78 / 4] = 0x00400000UL;       /* presence detect */
+        fake_nfn = 3;
+    }
     CHECK(rdcu_run_prepare(&block, &resident, linear));
     CHECK(!created && fake_fn[0].cfg[1] == fake_fn[1].cfg[1] &&
           fake_fn[1].cfg[1] == (is("bios-owned") ? 6UL : 2UL));
+    if (is("nvme-only"))
+        rdcu_run_nvme(1);
     block.result.phase = RDHO_PREPARED;
 }
 
@@ -873,13 +952,60 @@ int main(int argc, char **argv)
     if (is("moved"))
         fake_fn[1].cfg[4] = 0x02020000UL;
     fake_cfc_outs = 0;
+    if (is("dock-gone-before-start"))
+        pull();
     rdcu_run_open();
     CHECK(block.result.phase == RDHO_RUNNING);
+    if (is("nvme-only")) {
+        fake_run_ms(100);
+        CHECK(!created);
+        rdcu_poll_exit();
+        CHECK(block.result.terminal == RDHO_EXIT_SAFE && transfer_done && !halt_seen);
+        return 0;
+    }
     fake_run_ms(is("early-exit") ? 0 : is("exit-in-start") ? 3 : 400);
     if (is("changed") || is("moved")) {
         /* The offer no longer names this controller, or its window moved. */
         CHECK(created == 1 && !ctls[0].step && block.result.pci[1] == RDHO_UNTOUCHED);
         CHECK(!fake_cfc_outs && block.result.terminal == RDHO_EXIT_RETAIN);
+        return 0;
+    }
+    if (is("dock-start-unfenced")) {
+        /* Its memory access cannot be ended: USB stops as a whole. */
+        CHECK(block.result.terminal == RDHO_EXIT_RETAIN && !transfer_done);
+        return 0;
+    }
+    if (is("dock-gone-before-start") || is("dock-no-memory") || dock_fails_start()) {
+        /* The computer's own goes on; the dock's is never touched again. */
+        CHECK(block.result.phase == RDHO_RUNNING && !rdcu_stop_pending() && !halt_seen);
+        CHECK(created == (dock_fails_start() ? 2U : 1U) && ctls[0].step == 1);
+        rdcu_poll_exit();
+        CHECK(block.result.terminal == RDHO_EXIT_SAFE && transfer_done && ordered == 1 && !order[0]);
+        CHECK(block.result.pci[0] == (RDHO_CLEAN | RDHO_IRQ_PROVED) &&
+              block.result.pci[1] == (RDHO_CLEAN | RDHO_IRQ_PROVED));
+        return 0;
+    }
+    if (is("dock-pulled") || is("dock-core-fails") || is("planar-pulled") || is("dock-moved")) {
+        CHECK(created == 2);
+        if (is("dock-moved"))
+            fake_fn[0].cfg[4] = 0;
+        else if (!is("dock-core-fails"))
+            pull();
+        fake_cfc_outs = 0;
+        fake_run_ms(300);
+        /* It alone is stopped, as gone, and released; its memory stays kept. */
+        CHECK(block.result.phase == RDHO_RUNNING && !rdcu_stop_pending() && !halt_seen);
+        CHECK(ordered == 1 && order[0] == 1 && ctls[1].step == 6 && ctls[0].step == 1 && unbound == 1);
+        /* Nothing is written to what is gone; one still there loses its memory access. */
+        CHECK(is("dock-core-fails") || is("dock-moved") ? !(fake_fn[0].cfg[1] & 4) : !fake_cfc_outs);
+        CHECK(lines("USB controller gone\n") == 1);
+        looks = 0;
+        fake_run_ms(300);
+        CHECK(looks && ordered == 1);
+        rdcu_poll_exit();
+        CHECK(block.result.terminal == RDHO_EXIT_SAFE && transfer_done && ctls[0].step == 7);
+        CHECK(block.result.pci[0] == (RDHO_CLEAN | RDHO_IRQ_PROVED) &&
+              block.result.pci[1] == (RDHO_CLEAN | RDHO_IRQ_PROVED));
         return 0;
     }
     if (is("start-fails") || is("core-fails") || is("bind-refused") || is("swapped")) {
@@ -962,7 +1088,27 @@ int main(int argc, char **argv)
         return 0;
     }
     before = fake_us;
+    if (is("dock-pulled-at-exit") || is("dock-pulled-unflushed") || is("dock-pulled-other-unflushed") ||
+        is("dock-silent"))
+        pull();
     rdcu_poll_exit();
+    if (is("dock-silent")) {
+        /* one read of all ones with its slot still full proves nothing: DOS does not take USB back */
+        CHECK(block.result.terminal == RDHO_EXIT_RETAIN && !transfer_done);
+        return 0;
+    }
+    if (is("dock-pulled-other-unflushed")) {
+        /* the pulled dock does not excuse another disk's cache */
+        CHECK(block.result.terminal == RDHO_EXIT_RETAIN && !transfer_done);
+        return 0;
+    }
+    if (dock()) {
+        CHECK(block.result.terminal == RDHO_EXIT_SAFE && transfer_done && !halt_seen);
+        CHECK(ctls[0].step == 7 && ctls[1].step == (is("dock-clean") ? 7U : 6U) && ordered == 2);
+        CHECK(block.result.pci[0] == (RDHO_CLEAN | RDHO_IRQ_PROVED) &&
+              block.result.pci[1] == (RDHO_CLEAN | RDHO_IRQ_PROVED));
+        return 0;
+    }
     CHECK(pinned && block.result.phase == RDHO_EXIT && !timer_handle && !event_handle && !defer_handle);
     if (is("stuck") || is("suspended-start")) {
         CHECK(fake_us - before >= RDCU_STOP_MS * 1000UL &&

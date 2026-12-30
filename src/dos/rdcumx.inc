@@ -192,6 +192,7 @@ mx_mode:
         mov [cs:m33_btn], ax
         or word [cs:cb+CB_FLAGS], CBF_MBOX
 .route: mov al, [cs:ptr_res+RDCU_PTR_RES_AUX_COMMITTED]
+        and al, 1                       ; 2, nobody's port, is standalone
         mov [cs:ptr_res+RDCU_PTR_RES_ROUTE], al  ; 0 standalone, 1 combined software
 %endif
 .x:     popf
