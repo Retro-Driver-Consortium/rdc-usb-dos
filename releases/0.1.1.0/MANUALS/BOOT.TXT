@@ -1,0 +1,23 @@
+Starting DOS from a USB disk
+----------------------------
+
+If the BIOS cannot start the USB disk, RDCUBOOT can start a bootable
+DOS installation on a USB disk with 512-byte sectors.
+
+  1. In the download's DOS folder or the installation folder, run
+     RDCUMKB A: (RDCUBOOT.BIN and RDCUCORE.BIN beside it). Use a 1.44 MB
+     FAT12 floppy with no BPB hidden sectors (720 KB is only the maker's
+     floor). Or give the letter of a BIOS-bootable primary FAT12 or FAT16
+     partition with one matching entry, other than DOS's boot partition.
+     Either target needs 512-byte sectors and room for both files.
+  2. Review and confirm. The old boot sector is saved.
+  3. For driver takeover, copy RDCUDOS.SYS and RDCUCORE.BIN together onto
+     the USB disk. In its CONFIG.SYS (or FDCONFIG.SYS if used), add the
+     DEVICE= line after XMS. Use the USB disk's drive
+     letter as it will be when DOS boots from it.
+  4. Plug in the USB disk. Boot the floppy via the boot order or menu.
+     For a partition, make it active with FDISK or choose it in a boot
+     manager, then boot from it.
+
+See LIMITS.TXT, "Known limits of the DOS driver", for BIOS disk reads,
+Windows startup and disk removal.

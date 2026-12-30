@@ -1,0 +1,19 @@
+RDC USB: the manuals of the DOS driver
+======================================
+
+Open a file with EDIT or Notepad. Setup copies the files to the MANUALS
+folder under the driver's folder, for example C:\RDCUSB\MANUALS.
+
+  INSTALL.TXT   What works on which system; installing and removing
+  SWITCHES.TXT  The switches of the DOS driver and its log
+  DOS.TXT       Disks, keyboards, mice, CD drives and the DOS programs
+  BOOT.TXT      Starting DOS from a USB disk
+  WINDOWS.TXT   The Windows 3.x mouse driver and the USB Tree
+  SOUND.TXT     USB sound and MIDI
+  CAMERA.TXT    USB cameras
+  SERIAL.TXT    USB serial ports
+  DOCKS.TXT     Thunderbolt and USB4 docks
+  LIMITS.TXT    What the driver does not do; reporting a problem
+
+SETTINGS.TXT in the download's top folder lists every switch and setting.
+To write your own program or driver, see the DEV folder of the download.

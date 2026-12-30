@@ -1,0 +1,232 @@
+The switches and settings
+=========================
+
+The DOS driver, RDCUDOS.SYS, reads its settings from RDCUSBD.INI beside it
+and from the switches on its DEVICE= line in CONFIG.SYS (or FDCONFIG.SYS).
+A switch overrides the file, and the file overrides the default. In the
+file, each setting is a line Key=value under [RdcUsb]; the shipped file
+holds every key, commented out with a semicolon. A flag is set by 1.
+Capitals and small letters are the same. RDCUTRDO /L shows which file
+the driver read and where each setting came from. MANUALS\SWITCHES.TXT says
+more about each one.
+
+Example:  DEVICE=C:\RDCUSB\RDCUDOS.SYS /R:4 /SPEED:150
+          (C: being the boot drive and RDCUSB the folder Setup installed into)
+
+
+The driver's switches and their keys
+------------------------------------
+
+Controllers
+  /NOUHCI /NOOHCI /NOEHCI /NOXHCI   RdcUsbDisableControllers   default 0
+      Leave every controller of that type to the BIOS. The key adds the
+      bits 1 UHCI, 2 OHCI, 4 EHCI, 8 xHCI.
+  /HC:list      RdcUsbDosControllers       default empty
+      Serve only these controllers, by PCI location bb:dd.f, separated by
+      commas: /HC:00:14.0. Up to sixteen, at most 95 characters.
+  /NOHC:list    RdcUsbDosSkipControllers   default empty
+      Leave these controllers to the BIOS, in the same form.
+  /IRQ          RdcUsbUseInterrupts        default 1
+      Use controller interrupts beside polling.
+  /POLL         RdcUsbUseInterrupts=0
+      Use no controller interrupt.
+  /NORTC        RdcUsbDosRtc=0
+      Do not take the clock's interrupt unless /RTC is given.
+  /XHCITO:n     RdcUsbXhciCommandTimeoutMs default 5000, 1000 to 60000
+      The xHCI command timeout in milliseconds.
+  /MULTITT      RdcUsbHubMultiTt           default 0
+      A translator for each port of a capable USB 2.0 hub behind EHCI.
+  /NOROUTE      RdcUsbDosNoRoute           default 0
+      Leave Intel xHCI port routing as the BIOS set it.
+  /NOTB         RdcUsbDosNoTb              default 0
+      Leave Thunderbolt and USB4 host interfaces alone. With /PCIHP,
+      hot-plug ports are still watched.
+  /NOTBPCIE     RdcUsbDosNoTbPcie          default 0
+      The driver creates no PCI Express tunnels; firmware still can.
+  /NOTBUSB      RdcUsbDosNoTbUsb           default 0
+      The driver creates no USB3 tunnels.
+  /PCIHP        RdcUsbDosPciHotplug        default 0
+      Watch PCI Express hot-plug ports even with no Thunderbolt or USB4 host.
+  /NVME         RdcUsbDosNvme              default 0
+      Serve NVMe drives in Thunderbolt and USB4 docks.
+
+Memory
+  /POOL:n       RdcUsbDosPoolKB            default 3840, 1536 to 6592
+      Extended memory kept for USB controllers and devices, in KB. Without
+      it, with sound and cameras both left out, the default is 1536 with no
+      USB 3 (xHCI) controller and 2560 with one.
+  /XFERPOOL:n   RdcUsbDosXferPoolKB        default 128, 128 to 256
+      Memory for generic USB transfers (RDCUXFER), in KB.
+
+Disks
+  /R:n          RdcUsbDosReserveDrives     default 2, 1 to 16
+      Drive letters reserved for USB disks. Without it the driver may
+      reserve more for the partitions of removable disks present at
+      startup.
+  /NOMSC        RdcUsbDosNoMsc             default 0
+      Leave USB disks and sticks alone.
+  /NOUAS        RdcUsbDosNoUas             default 0
+      Do not use UAS. Every USB disk works the older way (Bulk-Only). A
+      drive that can only do UAS does not work then.
+  /BOTID:vvvv:pppp
+                RdcUsbDosBotDrive          default 0
+      Do not use UAS for this drive model. Give its vendor and product
+      number, four digits each. The driver's log shows them when a drive
+      fails with UAS. A drive that supports only UAS then does not work.
+      The digits are hexadecimal. In the file the two numbers are
+      written as one: 0x and eight hexadecimal digits, the vendor's four
+      first.
+  /UASBIOS      RdcUsbDosUasBiosDisks      default 0
+      Allow UAS at USB 3 speed also for a disk the BIOS already uses.
+      Without this switch, such a disk works the older way.
+
+Keyboards and mice
+  /SPEED:n      RdcUsbDosPointerSpeed      default 100, 25 to 400
+      The pointer speed of USB mice, in percent.
+  /NOHID        RdcUsbDosNoHid             default 0
+      Leave USB keyboards, mice and tablets alone.
+  /NOKBC        RdcUsbDosNoKbc             default 0
+      Write no keys or mouse data to the keyboard controller.
+
+Serial ports
+  /NOSER        RdcUsbDosNoSerial          default 0
+      Leave USB serial adapters alone.
+  /COM:n        RdcUsbDosComBase           default 1, 1 to 8
+      The first COM number given to a USB serial port; numbers the BIOS
+      already uses for COM1 to COM4 are skipped.
+
+Other parts
+  /NOSND        RdcUsbDosNoSound           default 0
+      Leave USB sound and MIDI devices alone.
+  /NOCAM        RdcUsbDosNoCamera          default 0
+      Leave USB cameras alone.
+  /NOXFER       RdcUsbDosNoXfer            default 0
+      Reserve no transfer buffers, so that programs cannot make USB
+      transfers of their own.
+  /NOBT         RdcUsbDosNoBt              default 0
+      Leave the Bluetooth bridge for Windows off.
+
+Timing
+  /RTC, /RTC:A  RdcUsbDosRtc=1             default 0
+      Add USB polls on the real-time clock's interrupt.
+  /RTC:C        RdcUsbDosRtc=2
+      The same, calling the BIOS's handler only when it has work to do.
+  /NORTCCHK     RdcUsbDosNoRtcCheck        default 0
+      On a 386 or 486, do not check the real-time clock for a sped-up timer.
+      On every computer, also do what /NORTC does.
+
+xHCI controllers
+  /XPALIGN:n    RdcUsbXhciPacketAlign      default 1
+      Keep a transfer's links on packet boundaries: 0 off, 1 on for the
+      controllers that need it, 2 on for every xHCI controller.
+  /XDBREAD:n    RdcUsbXhciDoorbellReadback default 1
+      Read a doorbell back after ringing it: 0, 1 or 2, as /XPALIGN.
+
+Windows in 386 enhanced mode
+  /WINVXD:n     RdcUsbDosWinVxd            default 0, 30 or 31
+      Select the companion: 30 for RDCUW30.386 (Windows 3.0), 31 for
+      RDCUENH.386 (Windows 3.1x). The driver must load with DEVICE=.
+  /NOVXD        RdcUsbDosNoVxd             default 0
+      Load no companion, even with a selector.
+  /WIN          RdcUsbDosWin               default 0
+      No USB service in DOS; needs a companion and conventional memory.
+
+Messages and the log
+  /Q            RdcUsbDosQuiet             default 0
+      Print only errors while loading.
+  /V            RdcUsbDosVerbose           default 0
+      Print the details of loading.
+  /D            RdcUsbDebugLevel=3         default 2, 0 to 4
+      More lines in the log.
+  /COM1         RdcUsbDosLogCom1           default 0
+      Send the log to COM1 at 115200 bits a second, 8N1.
+  /S            RdcUsbDosLogScreen         default 0
+      Also write the log on the text screen.
+
+The settings file
+  /NOINI
+      Do not read RDCUSBD.INI at this startup.
+
+
+The keys without a switch
+-------------------------
+
+  RdcUsbIsoQueueMs          default 320
+      Isochronous queue per pipe, in milliseconds; 0 for the usual queue.
+  RdcUsbUsb3Hubs            default 1
+      0 serves only the USB 2 part of USB 3 hubs.
+  RdcUsbVendorConfig        default 1
+      1 prefers a later vendor configuration over CDC networking.
+  RdcUsbStorageMaxDisks     default 4, 1 to 8
+      USB storage unit slots.
+  RdcUsbStorageMaxTransferKB  default 0
+      Largest storage transfer in KB; 0 for the transport's own limit.
+  RdcUsbUasNoAtaPassThrough default 0
+      1 turns off ATA PASS-THROUGH on USB Attached SCSI.
+  RdcUsbUasFastReset        default 0
+      1 resets a USB Attached SCSI device sooner after an error.
+  RdcUsbUasMaxCommands      default 0
+      The most USB Attached SCSI commands queued; 0 for no cap.
+  RdcUsbUasFixedTag         default 0
+      1 uses one fixed USB Attached SCSI command tag.
+  RdcUsbHidReportWheel      default 1
+      0 ignores the mouse wheel.
+  RdcUsbHidMouseInterval    default 0
+      The mouse polling interval in milliseconds; 0 for the mouse's own.
+  RdcUsbHidTouchHoldTime    default 900
+      The touch hold time in milliseconds.
+  RdcUsbSerialRxTransfers   default 2, 1 to 16
+      Receive transfers for each USB serial port.
+  RdcUsbSerialRxSize        default 1024, 64 to 16384
+      Bytes in each USB serial receive transfer.
+
+
+Setup: RDCUINS.EXE
+------------------
+
+RDCUINS [directory] [/W:windir] [/ALL] [/NOWIN] [/STD] [/DOS] [/WAPI]
+        [/COMM] [/SHOW] [/CHOICES] [/Y] [/Q] [/PLAIN] [/PARTS:list]
+        [/SET:Name=value] [/O switches...] [/?]
+
+  directory  where to install (default \RDCUSB on the boot drive)
+  /W:windir  set up only this Windows
+  /ALL       set up every Windows found, without asking
+  /NOWIN     the DOS driver only; no Windows is changed, except that with
+             /DOS the IOS.INI of Windows 95, 98 or ME still gets the
+             driver's safe-list entry
+  /STD       set up the mouse, wheel and sound for Windows 3.0 and 3.1
+             started in real or standard mode (386 enhanced mode is set up
+             without it)
+  /DOS       Windows 95, 98 or ME: also load RDCUDOS.SYS from CONFIG.SYS
+             (run it in MS-DOS mode, or on ME from a start disk)
+  /WAPI      load RDCUWAPI.COM from AUTOEXEC.BAT, for programs written
+             for WINUSB; where Windows 95, 98 or ME is installed the line is
+             not added (load it by hand in MS-DOS mode)
+  /COMM      set up RDCUCOMM.DRV for Windows 3.x in real or standard mode
+  /PLAIN       plain text, without the full screen
+  /PARTS:list  the optional parts to load: ALL, NONE or any of
+             SER,SND,CAM,TB,XFER,BT with commas between them
+  /CHOICES   the choices made in SETUP.EXE, which gives this command
+  /SHOW      show the driver's lines and its settings file; change nothing
+  /Y         ask nothing
+  /Q         print less
+  /?         show these switches
+  /SET:Name=value  write one setting to RDCUSBD.INI; repeat for more;
+             give it before /O
+  /O ...     the driver's switches: those with a key go into RDCUSBD.INI,
+             the rest onto the DEVICE= line. Without /O an existing
+             installation keeps its switches. /WINVXD: is not taken after
+             /O: use /SET:RdcUsbDosWinVxd=30 or 31, or edit the DEVICE= line.
+
+
+The uninstaller: RDCUUNI.EXE
+----------------------------
+
+RDCUUNI [/K] [/W:windir] [/Y] [/REBOOT]
+
+  /K         keep the package's files; the startup and Windows files are
+             changed all the same
+  /W:windir  clean only this Windows (default every Windows found); the
+             rest of the package goes too where no other Windows needs it
+  /Y         ask nothing: change what it lists
+  /REBOOT    restart the computer when done, after a key press
