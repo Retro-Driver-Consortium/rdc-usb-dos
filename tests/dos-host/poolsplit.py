@@ -85,7 +85,7 @@ MAX_TRANSFER = 65536         # the adapter's largest (rdcuclac.h); UHCI's own on
 FEEDBACK_UFRAMES = 8         # a feedback endpoint served every 1 ms: bInterval 1 at full speed
                              # (USB Audio 1.0, section 4.6.2.1), and the high-speed model's
 
-BUILD_MAX = 6720             # KB, the shipped /POOL:n maximum
+BUILD_MAX = 6592             # KB, the shipped /POOL:n maximum
 
 # A heap block's header (rdcuos.c, struct hblk): the allocator rounds each
 # block's bytes, header included, up to a multiple of 16.
@@ -734,13 +734,13 @@ def combinations(model):
         ('a 320 by 240 camera and a stick, on EHCI', 'EHCI', stick + model.camera(CAMERA_SMALL), 3840),
         ('a 640 by 480 Motion-JPEG camera and a stick, on EHCI', 'EHCI', stick + model.camera(CAMERA_JPEG), 5940),
         ('a 320 by 240 camera, then full-speed sound, on EHCI', 'EHCI',
-         stick + model.camera(CAMERA_SMALL) + split_sound, 5272),
+         stick + model.camera(CAMERA_SMALL) + split_sound, 5280),
         ('a 320 by 240 camera, then 125 us sound, on EHCI', 'EHCI',
          stick + model.camera(CAMERA_SMALL) + fast, 5592),
         ('125 us sound, then a 320 by 240 camera, on EHCI', 'EHCI',
          stick + fast + model.camera(CAMERA_SMALL), 4152),
         ('a 320 by 240 camera on xHCI', 'xHCI', stick + model.camera(CAMERA_SMALL, 'xHCI', True), 3840),
-        ('a 640 by 480 YUY2 camera alone on EHCI', 'EHCI', model.camera(CAMERA_LARGE), 'heap'),
+        ('a 640 by 480 YUY2 camera alone on EHCI', 'EHCI', model.camera(CAMERA_LARGE), 'pages'),
         ('48 kHz sound on xHCI in the sizing configuration', '', model.sound('xHCI', DVD, pad=True), 4080),
     ]
 

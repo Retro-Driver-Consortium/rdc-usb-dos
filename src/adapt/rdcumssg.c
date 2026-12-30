@@ -22,7 +22,7 @@
  * defined.
  *
  * SPDX-License-Identifier: GPL-2.0-or-later
- * Copyright (c) 2026 Retro Driver Consortium. Original author: Yeo Kheng Meng.
+ * Copyright (c) 2026 Retro Driver Consortium.
  */
 
 #include "rdcumssc.h"
@@ -35,8 +35,9 @@
 #include "rdcuasiu.h"
 #include "rdcuuasx.h"
 #include "rdcuclac.h"
+#include "rdcuclsx.h"
 
-int rdcu_uas_pool_room(void);
+int rdcu_uas_pool_room(int streams);
 void rdcu_uas_copy(void *Dst, const void *Src, ULONG Bytes);
 
 #define MSC_DT_CONFIG       2       /* USB 2.0, table 9-5 */
@@ -46,6 +47,18 @@ void rdcu_uas_copy(void *Dst, const void *Src, ULONG Bytes);
 #define MSC_PROTO_CBI       0x01
 #define MSC_PROTO_BOT       0x50    /* USB Mass Storage Class, table 2 */
 #define MSC_PROTO_UAS       0x62
+#define MSC_DT_SS_COMPANION 0x30    /* USB 3.2, 9.6.7 */
+
+/* the capacity read before UAS at SuperSpeed (record 0046, section 9.4) */
+#define MSC_CBW_BYTES       31UL
+#define MSC_CSW_BYTES       13UL
+#define MSC_PEEK_BYTES      64UL    /* the CBW, the CSW or the data */
+#define MSC_PEEK_MS         3000UL
+#define MSC_PEEK_TRIES      5
+#define MSC_PEEK_LUNS       8
+
+/* drives kept off UAS for the run (section 9.3) */
+#define MSC_FAILED_MAX      8
 
 struct MscBinding {
     RDCUCL_HOST *Host;
@@ -54,6 +67,7 @@ struct MscBinding {
     RDCUCL_AC_UAS_CONFIG UasConfig;
     RDCUMS_INST *Units;
     RDCUUAS_MU   Mu;
+    BOOLEAN    (*MuGivenUp)(void *Context);     /* asked of Mu, not of this binding */
     void        *CommandData;
     void        *KeptData;
     ULONG        Ifn;
@@ -61,7 +75,69 @@ struct MscBinding {
     UCHAR        Alternate;
     UCHAR        Protocol;
     BOOLEAN      Stopping;
+    ULONG        Id;            /* vendor << 16 | product */
+    ULONG        Serial;        /* a hash of the serial number's descriptor */
+    BOOLEAN      HasBot;        /* there is a Bulk-Only alternate too */
 };
+
+static struct { ULONG Id, Serial; } MscFailed[MSC_FAILED_MAX];
+static unsigned MscFailedCount;
+static BOOLEAN MscFailedFull;   /* a ninth drive failed: UAS offered to none */
+/* Drives with one port reset that did not come back. */
+static struct { ULONG Id, Serial; } MscStruck[MSC_FAILED_MAX];
+static unsigned MscStruckCount;
+/* A setting or a rule kept the probed drive off UAS, so the streams are not
+   what the probe's line reports. */
+static BOOLEAN MscKeptByRule;
+
+void MscUasForget(void)
+{
+    MscFailedCount = 0;
+    MscFailedFull = FALSE;
+    MscStruckCount = 0;
+}
+
+static ULONG MscSerialHash(const RDCU_DEV_INFO *info)
+{
+    ULONG h = 0x811C9DC5UL, i;
+
+    for (i = 0; info->Serial != NULL && i < info->SerialLength; i++) {
+        h = (h ^ info->Serial[i]) * 0x01000193UL;
+    }
+    return h;
+}
+
+static BOOLEAN MscHasFailed(ULONG id, ULONG serial)
+{
+    unsigned i;
+
+    for (i = 0; i < MscFailedCount; i++) {
+        if (MscFailed[i].Id == id && MscFailed[i].Serial == serial) {
+            return TRUE;
+        }
+    }
+    return MscFailedFull;
+}
+
+static void MscRemember(const struct MscBinding *b)
+{
+    char line[120];
+
+    if (MscHasFailed(b->Id, b->Serial)) {
+        return;
+    }
+    if (MscFailedCount < MSC_FAILED_MAX) {
+        MscFailed[MscFailedCount].Id = b->Id;
+        MscFailed[MscFailedCount].Serial = b->Serial;
+        MscFailedCount++;
+    } else {
+        MscFailedFull = TRUE;
+    }
+    RdcuClUtFormat(line, sizeof(line),
+                   "dos: storage: %04x:%04x failed as UAS, Bulk-Only until restart\n",
+                   b->Id >> 16, b->Id & 0xFFFFUL);
+    RdcuClLogLine(line);
+}
 
 /* The engine's attach allocations may be left behind after a kept
    completion. The adapter owns separate memory for every core transfer. */
@@ -202,13 +278,16 @@ static BOOLEAN MscProbeStep(struct MscProbe *probe)
 }
 
 /* Scan the descriptors of one alternate as part of the configuration
-   walk. Keep exactly the fields the shared UAS parser consumes at high
-   speed, including the first usage after each endpoint. */
+   walk. Keep exactly the fields the shared UAS parser consumes, including
+   each endpoint's companion at SuperSpeed and the first usage after each
+   endpoint. */
 struct MscPipes {
     ULONG Addresses;
     unsigned Count;
     BOOLEAN Invalid;
     BOOLEAN HaveEndpoint;
+    BOOLEAN Super;              /* a SuperSpeed device's configuration */
+    unsigned Companions;        /* endpoints of the UAS view given theirs */
     RDCUCL_AC_UAS_CONFIG Config;
 };
 
@@ -219,7 +298,7 @@ static void MscPipeDesc(struct MscPipes *pipes, const UCHAR *d, BOOLEAN uas)
     if (d[1] == MSC_DT_ENDPOINT) {
         pipes->HaveEndpoint = FALSE;
         if (d[0] < 7 || (d[3] & 3U) != 2 || (d[2] & 0x70U) != 0 || (d[2] & 15U) == 0 ||
-            (uas ? RdcuClUtGet16(d + 4) != 512 : (RdcuClUtGet16(d + 4) & 0x7FFU) == 0)) {
+            (uas ? RdcuClUtGet16(d + 4) != (pipes->Super ? 1024 : 512) : (RdcuClUtGet16(d + 4) & 0x7FFU) == 0)) {
             pipes->Invalid = TRUE;
             return;
         }
@@ -239,6 +318,12 @@ static void MscPipeDesc(struct MscPipes *pipes, const UCHAR *d, BOOLEAN uas)
             pipes->Config.Length += 7;
             pipes->HaveEndpoint = TRUE;
         }
+    } else if (uas && pipes->Super && pipes->HaveEndpoint && d[1] == MSC_DT_SS_COMPANION && d[0] >= 6 &&
+               pipes->Companions + 1 == pipes->Count) {
+        RdcuClUtCopy(pipes->Config.Bytes + pipes->Config.Length, d, 6);
+        pipes->Config.Bytes[pipes->Config.Length] = 6;
+        pipes->Config.Length += 6;
+        pipes->Companions++;
     } else if (uas && pipes->HaveEndpoint && d[1] == UAS_DESC_PIPE_USAGE && d[0] >= 4) {
         RdcuClUtCopy(pipes->Config.Bytes + pipes->Config.Length, d, 4);
         pipes->Config.Bytes[pipes->Config.Length] = 4;
@@ -262,7 +347,8 @@ static void MscRecordAlternate(struct MscAlternates *alts, const UCHAR *iface,
         alts->Bot = iface;
         alts->BotEndpoint[0] = pipes->Config.Endpoint[0];
         alts->BotEndpoint[1] = pipes->Config.Endpoint[1];
-    } else if (iface == alts->Uas && !pipes->Invalid && iface[4] == 4 && pipes->Count == 4) {
+    } else if (iface == alts->Uas && !pipes->Invalid && iface[4] == 4 && pipes->Count == 4 &&
+               (!pipes->Super || pipes->Companions == 4)) {
         pipes->Config.Bytes[2] = (UCHAR)pipes->Config.Length;
         alts->HighBulk = UasParseConfig(pipes->Config.Bytes, pipes->Config.Length, &parsed) == UAS_CFG_OK;
         if (alts->HighBulk) {
@@ -351,6 +437,7 @@ static BOOLEAN MscCollect(struct MscProbe *probe, struct MscAlternates *list,
             if (uas || d[7] == MSC_PROTO_BOT) {
                 iface = d;
                 RdcuClUtSet(&pipes, 0, sizeof(pipes));
+                pipes.Super = (BOOLEAN)(info->Speed >= RDCU_SPEED_SUPER);
                 if (uas) {
                     pipes.Config.Bytes[0] = 9;
                     pipes.Config.Bytes[1] = MSC_DT_CONFIG;
@@ -458,6 +545,36 @@ static BOOLEAN MscWriteMayHaveRun(const RDCUMS_XCMD *cmd, BOOLEAN admitted)
     return TRUE;
 }
 
+/* Whether the engine has asked a port reset of its own. */
+static BOOLEAN MscEngineReset(struct MscBinding *b)
+{
+    RDCUUAS_STATS stats;
+
+    RdcuUasStats(b->Engine, &stats);
+    return (BOOLEAN)(stats.Counters[RDCUUAS_CTR_PORT_RESETS] != 0);
+}
+
+/* The engine's port reset did not bring the drive back. A drive pulled
+   during a transfer and a drive too stuck to be reset look the same here,
+   so the first such reset lists nothing. The second lists a drive that can
+   still work over Bulk-Only. */
+static void MscStrike(const struct MscBinding *b)
+{
+    unsigned i;
+
+    for (i = 0; i < MscStruckCount; i++) {
+        if (MscStruck[i].Id == b->Id && MscStruck[i].Serial == b->Serial) {
+            MscRemember(b);
+            return;
+        }
+    }
+    if (MscStruckCount < MSC_FAILED_MAX) {
+        MscStruck[MscStruckCount].Id = b->Id;
+        MscStruck[MscStruckCount].Serial = b->Serial;
+        MscStruckCount++;
+    }
+}
+
 static void MscUasCommand(void *context, RDCUMS_XCMD *cmd)
 {
     struct MscBinding *b = (struct MscBinding *)context;
@@ -498,6 +615,16 @@ static void MscUasCommand(void *context, RDCUMS_XCMD *cmd)
         (void)RdcuClAcWatchOut(b->Dev, bounce);
     }
     RdcuUasMuCommand(&b->Mu, cmd);
+    /* given up by the engine: the drive is there and answers nothing */
+    if (cmd->Status == RDCUUAS_SRB_NO_DEVICE && !b->Stopping &&
+        !RdcuClCbDeparted(RdcuClChDev(b->Host))) {
+        RDCU_DEV_INFO here;
+
+        RdcuUasStats(b->Engine, &stats);
+        if (!stats.Gone && RdcuDevInfo(RdcuClChDev(b->Host), &here) == RDCU_OK) {
+            MscRemember(b);
+        }
+    }
     if (watchWrite && bounce != NULL) {
         admitted = RdcuClAcWatchOut(b->Dev, NULL);
     }
@@ -546,6 +673,27 @@ ULONG RdcuMsXportLun(const RDCUMS_XPORT *transport, UCHAR unit)
     return b->Mu.Lun[unit];
 }
 
+/* the storage core's question of its transport: is the drive only given up by the engine,
+   and still plugged in? It fails a flush then, where a drive that left has none */
+static BOOLEAN MscUasGivenUp(void *context)
+{
+    struct MscBinding *b = (struct MscBinding *)context;
+
+    return b->MuGivenUp(&b->Mu);
+}
+
+int RdcuMsSlotUnflushed(int slot)
+{
+    RDCUMS_UNIT *unit = UsbScsiSlotUnit(slot);
+    RDCUMS_UNIT_INFO info;
+
+    if (unit == NULL) {
+        return 0;
+    }
+    RdcuMsUnitInfo(unit, &info);
+    return info.Unflushed || info.InHand;
+}
+
 static void MscStopUas(struct MscBinding *b)
 {
     b->Stopping = TRUE;
@@ -590,6 +738,8 @@ static RDCUCL_STATUS MscStartUas(struct MscBinding *b, const RDCUCL_DEV_INFO *in
     /* These optional callbacks require the original RDCUUAS_MU context. */
     transport.WakeGeneration = NULL;
     transport.Qualification = NULL;
+    b->MuGivenUp = transport.GivenUp;
+    transport.GivenUp = MscUasGivenUp;
     RdcuClChPeer(b->Host, &RdcuUasClass, b->Engine);
     if (luns.Count == 0) {
         return RDCUCL_E_NOT_SUPPLIED;
@@ -606,6 +756,202 @@ static RDCUCL_STATUS MscStartUas(struct MscBinding *b, const RDCUCL_DEV_INFO *in
         return RDCUCL_E_FAILED;
     }
     return s;
+}
+
+/* One Bulk-Only command with 8 bytes of data IN, or none read: 0 done,
+   1 the device answered a failed status, -1 the transport did. */
+static int MscPeekCommand(RDCUCL_SYNC *sync, RDCUCL_PIPE *in, RDCUCL_PIPE *out,
+                          UCHAR *buf, ULONG lun, UCHAR opcode, ULONG tag)
+{
+    ULONG moved = 0, got = 0;
+    UCHAR data[8];
+    RDCUCL_STATUS s;
+
+    RdcuClUtSet(buf, 0, MSC_CBW_BYTES);
+    buf[0] = 'U'; buf[1] = 'S'; buf[2] = 'B'; buf[3] = 'C';
+    buf[4] = (UCHAR)tag;
+    buf[8] = 8;
+    buf[12] = 0x80;
+    buf[13] = (UCHAR)lun;
+    buf[14] = 10;
+    buf[15] = opcode;
+    s = RdcuClSyncTransfer(sync, out, buf, MSC_CBW_BYTES, 0, MSC_PEEK_MS, &moved);
+    if (s != RDCUCL_OK || moved != MSC_CBW_BYTES) {
+        return -1;
+    }
+    s = RdcuClSyncTransfer(sync, in, buf, 8, RDCUCL_XF_SHORT_OK, MSC_PEEK_MS, &got);
+    if (s == RDCUCL_E_STALL) {
+        if (RdcuClPipeReset(in) != RDCUCL_OK) {
+            return -1;
+        }
+        got = 0;
+    } else if (s != RDCUCL_OK) {
+        return -1;
+    }
+    RdcuClUtCopy(data, buf, 8);
+    /* A status sent in place of the data does not fit the 8 bytes asked,
+       or leaves none to read here: either way the answer is -1. */
+    s = RdcuClSyncTransfer(sync, in, buf, MSC_CSW_BYTES, RDCUCL_XF_SHORT_OK, MSC_PEEK_MS, &moved);
+    /* a stalled status is read once more, as the storage core reads it
+       (BOT 1.0, section 6.7.2) */
+    if (s == RDCUCL_E_STALL && RdcuClPipeReset(in) == RDCUCL_OK) {
+        s = RdcuClSyncTransfer(sync, in, buf, MSC_CSW_BYTES, RDCUCL_XF_SHORT_OK, MSC_PEEK_MS, &moved);
+    }
+    if (s != RDCUCL_OK || moved != MSC_CSW_BYTES) {
+        return -1;
+    }
+    if (RdcuClUtGet32(buf) != 0x53425355UL || RdcuClUtGet32(buf + 4) != tag || buf[12] > 1) {
+        return -1;
+    }
+    /* a residue: not all of the 8 bytes are the drive's answer */
+    if (buf[12] != 0 || got != 8 || RdcuClUtGet32(buf + 8) != 0) {
+        return 1;
+    }
+    RdcuClUtCopy(buf, data, 8);
+    return 0;
+}
+
+/* Bulk-Only reset recovery (BOT 1.0, section 5.3.4): the class reset, then
+   both halts cleared. */
+static BOOLEAN MscPeekRecover(struct MscBinding *b, RDCUCL_PIPE *in, RDCUCL_PIPE *out, ULONG ifn)
+{
+    UCHAR setup[8];
+    ULONG got = 0;
+
+    RdcuClUtSet(setup, 0, sizeof(setup));
+    setup[0] = 0x21;
+    setup[1] = 0xFF;
+    setup[4] = (UCHAR)ifn;
+    return (BOOLEAN)(RdcuClDevControl(b->Dev, setup, NULL, 0, MSC_PEEK_MS, &got) == RDCUCL_OK &&
+                     RdcuClPipeReset(in) == RDCUCL_OK && RdcuClPipeReset(out) == RDCUCL_OK);
+}
+
+/* Whether any unit of the drive, read over Bulk-Only with nothing published,
+   may be a disk the BIOS numbers. Every doubt is a yes. *stuck: the device
+   may be left inside a command, or a pipe of the probe was not closed: the
+   drive is not to be bound. */
+static BOOLEAN MscBiosDisk(struct MscBinding *b, const struct MscAlternates *alts, ULONG ifn,
+                           BOOLEAN *stuck)
+{
+    static const UCHAR getMaxLun[8] = { 0xA1, 0xFE, 0, 0, 0, 0, 1, 0 };
+    RDCUCL_PIPE *in = NULL, *out = NULL;
+    RDCUCL_PIPE_CAPS caps;
+    RDCUCL_SYNC *sync;
+    UCHAR *buf, setup[8];
+    ULONG lun, maxLun = 0, got = 0, tag = 0, i, last, size, lo, hi;
+    BOOLEAN yes = TRUE;
+    RDCUCL_STATUS s;
+    int r, tries;
+
+    *stuck = FALSE;
+    sync = (RDCUCL_SYNC *)RdcuClMemAlloc(sizeof(*sync));
+    buf = (UCHAR *)RdcuClMemAlloc(MSC_PEEK_BYTES);
+    if (sync == NULL || buf == NULL) {
+        goto done;
+    }
+    if (alts->Bot[3] != 0 || !RdcuClAcKnownDefault(b->Dev)) {
+        if (RdcuClIfSelect(b->Dev, ifn, alts->Bot[3]) != RDCUCL_OK) {
+            goto done;
+        }
+    }
+    caps.MaxPackets = 0;
+    caps.Interval = 0;
+    caps.Transfers = 1;
+    caps.MaxLength = 1024;
+    for (i = 0; i < 2; i++) {
+        const UCHAR *ep = alts->BotEndpoint[i];
+
+        if (RdcuClPipeOpen(b->Dev, ep, &caps, (ep[2] & 0x80) ? &in : &out) != RDCUCL_OK) {
+            goto done;
+        }
+    }
+    if (in == NULL || out == NULL) {
+        goto done;
+    }
+    RdcuClSyncInit(sync, b->Host, 1024);
+    RdcuClUtCopy(setup, getMaxLun, 8);
+    setup[4] = (UCHAR)ifn;
+    s = RdcuClDevControl(b->Dev, setup, buf, 1, MSC_PEEK_MS, &got);
+    if (s == RDCUCL_OK && got == 1) {
+        maxLun = buf[0];
+    } else if (s != RDCUCL_E_STALL) {
+        goto done;      /* a STALL alone means one unit (BOT 1.0, section 3.2) */
+    }
+    if (maxLun >= MSC_PEEK_LUNS) {
+        goto done;
+    }
+    for (lun = 0; lun <= maxLun; lun++) {
+        r = 1;
+        for (tries = 0; tries < MSC_PEEK_TRIES && r == 1; tries++) {
+            if (tries != 0) {
+                (void)RdcuClSleep(b->Host, 100);
+            }
+            r = MscPeekCommand(sync, in, out, buf, lun, 0x25, ++tag);      /* READ CAPACITY(10) */
+        }
+        if (r < 0 && !MscPeekRecover(b, in, out, ifn)) {
+            *stuck = TRUE;
+        }
+        if (r != 0) {
+            goto done;
+        }
+        last = RdcuClUtGetBe32(buf);
+        size = RdcuClUtGetBe32(buf + 4);
+        if (size < 512 || size > 4096 || (size & (size - 1)) != 0) {
+            goto done;
+        }
+        if (last == 0xFFFFFFFFUL) {     /* 2^32 blocks or more */
+            lo = 0xFFFFFFFFUL;
+            hi = 0xFFFFFFFFUL;
+        } else {
+            size /= 512;
+            lo = (last + 1UL) * size;
+            for (i = 0; (1UL << i) < size; i++) {
+            }
+            hi = i != 0 ? (last + 1UL) >> (32 - i) : 0;
+        }
+        /* the BIOS's count may be in the disk's own blocks */
+        if (rdcu_uas_bios_may_be(lo, hi) ||
+            (last != 0xFFFFFFFFUL && rdcu_uas_bios_may_be(last + 1UL, 0))) {
+            goto done;
+        }
+    }
+    yes = FALSE;
+done:
+    /* a request the controller still owns, GET MAX LUN's on the default
+       pipe too: nothing more is asked of the drive */
+    if (RdcuClAcKept(b->Dev)) {
+        *stuck = TRUE;
+    }
+    if (in != NULL && RdcuClPipeClose(in) != RDCUCL_OK) {
+        *stuck = TRUE;
+    }
+    if (out != NULL && RdcuClPipeClose(out) != RDCUCL_OK) {
+        *stuck = TRUE;
+    }
+    if (sync == NULL || !sync->Kept) {
+        RdcuClMemFree(buf);
+        RdcuClMemFree(sync);
+    }
+    return yes;
+}
+
+/* Section 9.2: what keeps a drive with a usable UAS alternate on Bulk-Only
+   before anything is sent to it. */
+static const char *MscUasKeptOff(const struct MscBinding *b, BOOLEAN hasBot)
+{
+    if (RdcuClChSetting("RdcUsbDosNoUas", 0) != 0) {
+        return "/NOUAS";
+    }
+    if (RdcuClChSetting("RdcUsbDosBotDrive", 0) == b->Id) {
+        return "named for Bulk-Only";
+    }
+    if (MscHasFailed(b->Id, b->Serial)) {
+        return "it failed as UAS before";
+    }
+    if (rdcu_uas_hold_bot(RdcuClChDev(b->Host), hasBot)) {
+        return "served over Bulk-Only before";
+    }
+    return NULL;
 }
 
 static void MscLogBinding(ULONG ifn, ULONG protocol)
@@ -625,7 +971,9 @@ static RDCUCL_STATUS MscBind(RDCUCL_HOST *host, RDCUCL_DEV *dev, ULONG ifn,
     struct MscAlternates alts;
     struct MscBinding *b;
     RDCU_U32 controller;
-    BOOLEAN triedUas = FALSE, probedUas = FALSE, cleanNativeRefusal;
+    BOOLEAN triedUas = FALSE, probedUas = FALSE, cleanNativeRefusal, uas, super;
+    BOOLEAN noStreams = FALSE;
+    const char *why;
     RDCUCL_STATUS s;
 
     *inst = NULL;
@@ -642,19 +990,56 @@ static RDCUCL_STATUS MscBind(RDCUCL_HOST *host, RDCUCL_DEV *dev, ULONG ifn,
     b->Dev = dev;
     b->Ifn = ifn;
     controller = RDCU_CTL_CORE(RDCU_DEV_CTL(RdcuClChDev(host)))->Class;
+    b->Id = ((ULONG)RdcuClUtGet16(info.Device + 8) << 16) | RdcuClUtGet16(info.Device + 10);
+    {
+        RDCU_DEV_INFO core;
+
+        b->Serial = RdcuDevInfo(RdcuClChDev(host), &core) == RDCU_OK ? MscSerialHash(&core) : 0;
+    }
 
     RdcuClAcWatchSelect(dev, TRUE);
-    if (alts.HighBulk) {
+    uas = alts.HighBulk;
+    super = (BOOLEAN)(info.Speed >= RDCUCL_SPEED_SUPER);
+    why = uas ? MscUasKeptOff(b, (BOOLEAN)(alts.Bot != NULL)) : NULL;
+    if (why == NULL && uas && super && alts.Bot != NULL &&
+        RdcuClChSetting("RdcUsbDosUasBiosDisks", 0) == 0) {
+        BOOLEAN stuck;
+
+        if (MscBiosDisk(b, &alts, ifn, &stuck)) {
+            why = "may be a BIOS disk (/UASBIOS changes this)";
+        }
+        if (stuck) {
+            RdcuClLogLine("dos: storage: the drive did not recover from the capacity read, not bound\n");
+            RdcuClMemFree(b);
+            return RDCUCL_E_KEPT;
+        }
+    }
+    if (why != NULL) {
+        char line[120];
+
+        RdcuClUtFormat(line, sizeof(line), "dos: storage: staying on Bulk-Only, %s\n", why);
+        RdcuClLogLine(line);
+        uas = FALSE;
+        MscKeptByRule = TRUE;
+    }
+    if (uas) {
         triedUas = TRUE;
-        if (!rdcu_uas_pool_room() ||
+        if (!rdcu_uas_pool_room((int)super) ||
             (b->CommandData = RdcuClMemAlloc(RDCUCL_AC_MAX_TRANSFER)) == NULL) {
             RdcuClLogLine("dos: storage: UAS pool allowance unavailable\n");
             s = RDCUCL_E_NOMEM;
         } else {
             probedUas = TRUE;
             b->UasConfig = alts.UasConfig;
+            b->HasBot = (BOOLEAN)(alts.Bot != NULL);
             RdcuClAcUasView(dev, &b->UasConfig);
             s = MscStartUas(b, &info);
+            if (s == RDCUCL_OK && super && !rdcu_uas_pool_room(2)) {
+                RdcuClLogLine("dos: storage: UAS leaves too little pool for another drive\n");
+                RdcuMsClass.Detach(b->Units);
+                b->Units = NULL;
+                s = RDCUCL_E_NOMEM;
+            }
             if (RdcuClAcKept(dev)) {
                 if (s == RDCUCL_OK) {
                     RdcuMsClass.Detach(b->Units);
@@ -671,12 +1056,20 @@ static RDCUCL_STATUS MscBind(RDCUCL_HOST *host, RDCUCL_DEV *dev, ULONG ifn,
             return s;
         }
         MscStopUas(b);
+        /* asked after the teardown: a failed restore of the alternate counts */
+        noStreams = RdcuClAcStreamsRefused(dev);
+        /* A shortage of memory or a controller without streams is not the
+           drive's fault: another port may serve it (record 0046, 9.3). */
+        if (probedUas && !noStreams && s != RDCUCL_E_NOMEM &&
+            s != RDCUCL_E_GONE && s != RDCUCL_E_CANCELLED) {
+            MscRemember(b);
+        }
         if (MscProbeStops(s) || !RdcuClAcMaySelect(dev)) {
             RdcuClLogLine("dos: storage: UAS refused, interface not settled\n");
             RdcuClMemFree(b);
             return MscProbeStops(s) ? s : RDCUCL_E_KEPT;
         }
-    } else if (alts.Uas != NULL && info.Speed >= RDCUCL_SPEED_SUPER) {
+    } else if (alts.Uas != NULL && super && !alts.HighBulk) {
         RdcuClLogLine("dos: storage: SuperSpeed UAS streams unavailable\n");
     }
 
@@ -801,7 +1194,13 @@ static RDCUCL_STATUS MscResetRestore(RDCUCL_INST *inst)
     RDCUCL_STATUS s;
 
     if (b->Engine != NULL) {
-        return RdcuUasClass.ResetRestore(b->Engine);
+        s = RdcuUasClass.ResetRestore(b->Engine);
+        /* Restore runs only after a port reset that found the drive. */
+        if (s != RDCUCL_E_GONE && s != RDCUCL_E_CANCELLED &&
+            (s != RDCUCL_OK || MscEngineReset(b))) {
+            MscRemember(b);
+        }
+        return s;
     }
     if (b->BotAlt != 0) {
         s = RdcuClIfSelect(b->Dev, b->Ifn, b->BotAlt);
@@ -820,6 +1219,9 @@ static void MscResetEnd(RDCUCL_INST *inst, RDCUCL_STATUS s)
         /* Invalidate removable media before the engine pumps its queue.
            The unit hook does not wait for a command below this reset. */
         RdcuMsClass.ResetEnd(b->Units, s);
+        if (s == RDCUCL_E_GONE && b->HasBot && MscEngineReset(b)) {
+            MscStrike(b);
+        }
         RdcuUasClass.ResetEnd(b->Engine, s);
     } else {
         RdcuMsClass.ResetEnd(b->Units, s);
@@ -874,7 +1276,9 @@ static void MscLogProbe(struct MscProbe *probe, const UCHAR *end, RDCU_U32 contr
     RdcuClUtFormat(line, sizeof(line), "dos: storage: probe %s device %04x:%04x speed %u descriptors %u %s%s\n",
                    location, (ULONG)RdcuClUtGet16(info->Device + 8),
                    (ULONG)RdcuClUtGet16(info->Device + 10), info->Speed, (ULONG)probe->Descriptors, outcome,
-                   info->Speed >= RDCU_SPEED_SUPER ? " (SuperSpeed UAS streams unavailable)" : "");
+                   info->Speed >= RDCU_SPEED_SUPER && !MscKeptByRule &&
+                           (binding == NULL || binding->Protocol != MSC_PROTO_UAS)
+                       ? " (SuperSpeed UAS streams unavailable)" : "");
     RdcuClLogLine(line);
 }
 
@@ -887,7 +1291,8 @@ RDCUCL_STATUS MscAttach(RDCU_HOST *Host, RDCU_DEV *Dev, const UCHAR *If, const U
     UCHAR index[256];
     RDCU_U32 controller;
     unsigned rank, i, count = 0, slots = 0;
-    BOOLEAN valid, high;
+    BOOLEAN valid, high;    /* high: a speed and controller UAS is offered at */
+    BOOLEAN botFirst = FALSE;
     RDCUCL_HOST *bound = NULL;
     RDCUCL_STATUS s;
 
@@ -910,11 +1315,22 @@ RDCUCL_STATUS MscAttach(RDCU_HOST *Host, RDCU_DEV *Dev, const UCHAR *If, const U
         return RDCUCL_E_GONE;
     }
     controller = RDCU_CTL_CORE(RDCU_DEV_CTL(Dev))->Class;
-    high = valid && info.Speed == RDCUCL_SPEED_HIGH &&
-           (controller == RDCU_PCI_CLASS_EHCI || controller == RDCU_PCI_CLASS_XHCI);
+    high = valid && ((info.Speed == RDCUCL_SPEED_HIGH &&
+                      (controller == RDCU_PCI_CLASS_EHCI || controller == RDCU_PCI_CLASS_XHCI)) ||
+                     (info.Speed >= RDCUCL_SPEED_SUPER && controller == RDCU_PCI_CLASS_XHCI));
+    /* Record 0046, section 9.4: at SuperSpeed an interface with a Bulk-Only
+       alternate may hold the disk the BIOS numbers, so it goes before one of
+       UAS alone, which the first binding would leave it unserved behind. */
+    if (high && info.Speed >= RDCUCL_SPEED_SUPER &&
+        RdcuClChSetting("RdcUsbDosUasBiosDisks", 0) == 0) {
+        for (i = 0; i < count; i++) {
+            if (list[index[order[i]] - 1].Bot != NULL) botFirst = TRUE;
+        }
+    }
     RdcuMsSlAttachBegin();
+    MscKeptByRule = FALSE;
     s = RDCUCL_E_NOT_SUPPLIED;
-    for (rank = 0; rank < 2; rank++) {
+    for (rank = 0; rank < 3; rank++) {
         for (i = 0; i < count; i++) {
             if (RdcuClCbDeparted(Dev) || !MscProbeStep(&probe)) {
                 s = RDCUCL_E_GONE;
@@ -922,7 +1338,8 @@ RDCUCL_STATUS MscAttach(RDCU_HOST *Host, RDCU_DEV *Dev, const UCHAR *If, const U
             }
             candidate = &list[index[order[i]] - 1];
             candidate->HighBulk = high && candidate->HighBulk;
-            if (candidate->HighBulk != (rank == 0)) continue;
+            if (rank != (botFirst && candidate->HighBulk && candidate->Bot == NULL ? 2U :
+                         candidate->HighBulk ? 0U : 1U)) continue;
             MscOffer = candidate;
             s = RdcuClChAttachCollected(&MscClass, Host, Dev, candidate->Default, &info, &bound);
             MscOffer = NULL;

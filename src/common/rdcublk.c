@@ -102,7 +102,7 @@ int blk_read_abs(struct blkdev *d, u64 lba512, u32 cnt512, void *buf)
     return 0;
 }
 
-int blk_write_abs(struct blkdev *d, u64 lba512, u32 cnt512, const void *buf)
+static int write_abs(struct blkdev *d, u64 lba512, u32 cnt512, const void *buf)
 {
     u32 spd = d->ssize / 512;
     const u8 *in = buf;
@@ -136,6 +136,16 @@ int blk_write_abs(struct blkdev *d, u64 lba512, u32 cnt512, const void *buf)
         in += take * 512; lba512 += take; cnt512 -= take;
     }
     return 0;
+}
+
+#include "rdculost.c"             /* what a disk may lack (section 4.55) */
+
+int blk_write_abs(struct blkdev *d, u64 lba512, u32 cnt512, const void *buf)
+{
+    int r = write_abs(d, lba512, cnt512, buf);
+    /* a write to a disk known write-protected leaves nothing waiting, and its caller knows */
+    if ((r != -3 || !d->wprot) && cnt512) blk_lost_note(d, lba512, lba512 + cnt512, r != 0);
+    return r;
 }
 
 static u64 dev_sectors512(struct blkdev *d)
@@ -457,6 +467,16 @@ static int scan_parts(struct blkdev *d, struct pent *pe, int max, int foreign)
     return n < 0 ? n : k;
 }
 
+/* a disk of 2^32 blocks or more: the commands reach no block past FFFFFFFFh (sd_rw), so a
+   partition whose last block (the disk's, as its table has it) is past it, where writes would
+   fail part way, gets no letter and takes no place in the list, whatever it holds now */
+static int past_reach(struct blkdev *d, u64 last)
+{
+    if (!rdcu_shr64(d->sectors, 32) || !rdcu_shr64(last, 32)) return 0;
+    kprintf("  partition past block FFFFFFFFh: no drive letter\n");
+    return 1;
+}
+
 static int scan_parts_raw(struct blkdev *d, struct pent *pe, int max)
 {
     int n = 0, i, guard;
@@ -495,7 +515,8 @@ static int scan_parts_raw(struct blkdev *d, struct pent *pe, int max)
             if (!(*(u32 *)e | *(u32 *)(e + 4) | *(u32 *)(e + 8) | *(u32 *)(e + 12))) continue;   /* unused */
             first = *(u32 *)(e + 32) | rdcu_shl64(*(u32 *)(e + 36), 32);
             last = *(u32 *)(e + 40) | rdcu_shl64(*(u32 *)(e + 44), 32);
-            if (last < first || last - first >= 0xFFFFFFFFUL) continue;     /* too big for a letter */
+            if (last < first || past_reach(d, last)) continue;
+            if (last - first >= 0xFFFFFFFFUL) continue;                     /* too big for a letter */
             if (rdcu_shr64(first, 32) >= 256 / (d->ssize / 512)) continue;          /* beyond 512 TB */
             pe[n].type = 0x0E; pe[n].novol = (u8)gpt_novol(e); pe[n].start = first; pe[n].size = (u32)(last - first + 1);
             n++;
@@ -510,6 +531,7 @@ static int scan_parts_raw(struct blkdev *d, struct pent *pe, int max)
             if (!ext) ext = s;
             continue;
         }
+        if (past_reach(d, (u64)s + (sz - 1))) continue;
         pe[n].type = e[4]; pe[n].novol = (u8)(e[4] == 0xEE || !mbr_table(mbr)); pe[n].start = s; pe[n].size = sz; n++;
     }
     if (ext) {
@@ -520,7 +542,8 @@ static int scan_parts_raw(struct blkdev *d, struct pent *pe, int max)
             if (secbuf[510] != 0x55 || secbuf[511] != 0xAA) break;
             e1 = secbuf + 446;
             e2 = secbuf + 462;
-            if (e1[4] && !is_ext_type(e1[4]) && *(u32 *)(e1 + 12) && cur + *(u32 *)(e1 + 8) >= cur) {
+            if (e1[4] && !is_ext_type(e1[4]) && *(u32 *)(e1 + 12) &&
+                !past_reach(d, (u64)cur + *(u32 *)(e1 + 8) + (*(u32 *)(e1 + 12) - 1)) && cur + *(u32 *)(e1 + 8) >= cur) {
                 pe[n].type = e1[4]; pe[n].novol = (u8)!mbr_table(mbr);
                 pe[n].start = cur + *(u32 *)(e1 + 8);
                 pe[n].size = *(u32 *)(e1 + 12);
@@ -748,6 +771,9 @@ void blk_scan_fixed(void)
    its partitions that DOS already has as drives stay with DOS */
 static void match_bios(struct blkdev *d)
 {
+    /* an NVMe disk is never given a BIOS number, and its priv is not the
+       storage glue's (design record 0052, section 13, point 1; question 1320 (a)) */
+    if (d->kind == DK_NVME) return;
     rdcu_bios_match(d);
 }
 
@@ -927,10 +953,21 @@ static u32 cb_farptr(void *field)
    answered as done, so that a DOS that keeps writing the same buffers after Fail
    comes to its media check, and nothing of the old disk reaches the new one.
    1: this write is dropped. */
+/* the units (by bit) whose dropped writes are still to be said on the screen, and those
+   said of, or owed, since DOS built their BPB: once for a change, not for every write */
+#ifndef RDCU_POLL_CLASSES       /* the DOS driver's: the VxD drops no write (rdcu_vsto_dos) */
+static u16 lost_owed, lost_said;
+#endif
+
 static int stale_write(struct winunit *u)
 {
     int letter = 'A' + cb->firstdrive + (int)(u - cb->units);
     if (u->state & US_DROPW) {
+#ifndef RDCU_POLL_CLASSES
+        u16 bit = (u16)(1 << (u - cb->units));
+        lost_owed |= (u16)(bit & ~lost_said);
+        lost_said |= bit;
+#endif
         kprintf("%c: write to a changed unit dropped\n", letter);
         return 1;
     }
@@ -984,7 +1021,10 @@ static int dos_rw(u8 *pkt, struct winunit *u, int wr)
         setst(pkt, ST_ERR | ST_DONE | E_NOTFOUND);
         return 0;
     }
-    if (wr && (u->state & US_WPROT)) {
+    /* Not WINUSB's: for an NVMe disk the disk's own state too, which its controller's reset
+       may clear after the mount (design record 0052, section 3); the write itself refuses
+       the rest */
+    if (wr && (u->state & US_WPROT) && (d->kind != DK_NVME || d->wprot)) {
         *(u16 *)(pkt + 0x12) = 0;
         setst(pkt, ST_ERR | ST_DONE | E_WP);
         return 0;
@@ -997,6 +1037,28 @@ static int dos_rw(u8 *pkt, struct winunit *u, int wr)
     }
     setst(pkt, ST_DONE);
     return 0;
+}
+
+/* design record 0002, section 4.55: the enhanced mode driver's, for a request it gave
+   up before its worker began it. The sectors of a write that dos_rw would have made are
+   kept as a failed write's, so that DOS's Retry that is made forgets them; no generic
+   IOCTL's write comes here (rdcuvfwd.c refuses it first) */
+int blk_dos_dropped(const u8 *pkt)
+{
+    struct winunit *u;
+    struct blkdev *d;
+    u16 cnt;
+    u32 start;
+    if ((pkt[2] != 0x08 && pkt[2] != 0x09) || pkt[1] >= cb->nunits) return 0;
+    u = &cb->units[pkt[1]];
+    d = unit_disk(u);
+    if (!d || !(u->state & US_PRESENT) || (u->state & (US_CHANGED | US_WPROT | US_FOREIGN)) || d->wprot) return 0;
+    cnt = *(const u16 *)(pkt + 0x12);
+    start = *(const u16 *)(pkt + 0x14);
+    if (start == 0xFFFF && pkt[0] >= 0x1E) start = *(const u32 *)(pkt + 0x1A);
+    if (!cnt || start >= u->sectors || cnt > u->sectors - start) return 0;
+    blk_lost_note(d, unit_lba(u) + start, unit_lba(u) + start + cnt, 1);
+    return 1;
 }
 
 static void geom(struct winunit *u, u16 *heads, u16 *spt, u16 *cyl)
@@ -1070,7 +1132,7 @@ static int dos_ioctl(u8 *pkt, struct winunit *u)
         u16 head = *(u16 *)(p + 1), cy = *(u16 *)(p + 3), sec = *(u16 *)(p + 5), n = *(u16 *)(p + 7);
         u8 *buf = plat_rm(*(u32 *)(p + 9));
         u32 hidden = *(u32 *)(u->bpb + 17);
-        u32 abs = ((u32)cy * heads + head) * spt + sec;
+        u32 track = (u32)cy * heads + head, abs = track * spt + sec;
         int r;
         if (!d || !(u->state & US_PRESENT)) {
             /* as the other writes to an emptied slot: refused once, then dropped */
@@ -1089,6 +1151,13 @@ static int dos_ioctl(u8 *pkt, struct winunit *u)
         }
         if (u->state & US_FOREIGN) {
             setst(pkt, ST_ERR | ST_DONE | (fn == 0x41 ? E_WP : E_NOTFOUND));
+            return 0;
+        }
+        /* Not WINUSB's, an NVMe disk's alone (design record 0052): a CHS address past 32
+           bits is not found, never wrapped to a sector of the unit, and one before the
+           volume's first sector is not found, read or written */
+        if (d->kind == DK_NVME && (track > (0xFFFFFFFFUL - sec) / spt || abs < hidden)) {
+            setst(pkt, ST_ERR | ST_DONE | E_NOTFOUND);
             return 0;
         }
         abs = abs >= hidden ? abs - hidden : abs;
@@ -1120,7 +1189,7 @@ static int ioctl_served(u8 cat, u8 fn)
 
 void (*blk_poll_hook)(void);
 
-int blk_dos_request(u8 *pkt)
+static int dos_request(u8 *pkt)
 {
     u8 unit = pkt[RH_UNIT], cmd = pkt[RH_CMD];
     struct winunit *u;
@@ -1167,6 +1236,9 @@ int blk_dos_request(u8 *pkt)
             struct blkdev *d = unit_disk(u);
             if (d) unit_mount(u, d, FS_NONE);
             u->state &= ~(US_CHANGED | US_DROPW | US_ASKED);
+#ifndef RDCU_POLL_CLASSES
+            lost_said &= (u16)~(1 << unit);
+#endif
         }
         *(u32 *)(pkt + 0x12) = cb_farptr(ubpbx(u));
         setst(pkt, ST_DONE);
@@ -1203,4 +1275,18 @@ int blk_dos_request(u8 *pkt)
     }
     setst(pkt, ST_ERR | ST_DONE | E_BADCMD);
     return 0;
+}
+
+/* DOS's request, and after it the message owed for a dropped write: inside a request the
+   screen is DOS's; where it shows no text, the next request says it */
+int blk_dos_request(u8 *pkt)
+{
+    int r = dos_request(pkt);
+#ifndef RDCU_POLL_CLASSES
+    int k;
+    for (k = 0; lost_owed >> k; k++)
+        if (((lost_owed >> k) & 1) && plat_lost_say('A' + cb->firstdrive + k))
+            lost_owed &= (u16)~(1 << k);
+#endif
+    return r;
 }

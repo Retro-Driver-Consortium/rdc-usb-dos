@@ -24,6 +24,9 @@ struct choices {
     int to_win;                 /* 1: Windows starts again when RDCUINS ends */
     int std, comm, wapi, dos;   /* /STD, /COMM, /WAPI and /DOS */
     char parts[28];             /* /PARTS: as given (record 0055), "" where the window asked nothing */
+    int snd30;                  /* 1: a yes to replacing Windows 3.0's sound driver with the USB one */
+    char ser[32];               /* a serial touch screen as /SERIAL: takes it, "none" to drop
+                                   the line's, or "" */
     int n;
     struct winst win[MAXWIN];   /* ver, the kind's flag and dir */
 };

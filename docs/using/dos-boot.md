@@ -7,7 +7,7 @@
 ## What you need
 
 - A 386 or later with a PCI BIOS, and DOS 5.0 or later (or FreeDOS). For `RDCUDOS.SYS` to take the disk over, the USB disk needs an XMS driver.
-- Memory estimates: 7 MB for the loader alone, 11 MB with `RDCUDOS.SYS` at its default pool, or 14 MB with `/POOL:6720`. The amount the BIOS reserves can raise these estimates. See "The memory it keeps".
+- Memory estimates: 7 MB for the loader alone, 11 MB with `RDCUDOS.SYS` at its default pool, or 14 MB with `/POOL:6592`. The amount the BIOS reserves can raise these estimates. See "The memory it keeps".
 - A USB disk with a bootable DOS installation, of 512-byte sectors.
 - For a start floppy: a formatted FAT12 floppy of 1.44 MB or more with 512-byte sectors and no hidden sectors in its BPB. The maker rejects floppies smaller than 720 KB. The supplied core is too large to fit on a 720 KB floppy.
 - For a start partition: a primary FAT12 or FAT16 partition of an internal hard disk, of 512-byte sectors, that the computer can start (made active or chosen in a boot manager). It must not be the partition DOS itself started from while you make it, and exactly one primary partition-table entry may describe it.

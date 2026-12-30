@@ -17,7 +17,7 @@
 ;   BOXT X hhhh       the XMS handle's count of locks and its KB, on the screen
 ;
 ; Test code, not a driver of this project; written new in rdc-usb-dos.
-; Copyright (c) 2026 Retro Driver Consortium. Original author: Yeo Kheng Meng.
+; Copyright (c) 2026 Retro Driver Consortium.
 ;
 ; Build: nasm -f bin -o BOXT.COM boxtest.asm
 

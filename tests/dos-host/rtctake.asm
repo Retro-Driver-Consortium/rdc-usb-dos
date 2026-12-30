@@ -3,7 +3,7 @@
 ; with the driver's faster poll (design record 0004, section 5.2).
 ;
 ; Test code, not a driver of this project; written new in rdc-usb-dos.
-; Copyright (c) 2026 Retro Driver Consortium. Original author: Yeo Kheng Meng.
+; Copyright (c) 2026 Retro Driver Consortium.
 ;
 ; It hooks INT 70h with a handler of its own that reads register C, counts,
 ; sends the two ends of interrupt and does not chain; sets the rate 256 Hz

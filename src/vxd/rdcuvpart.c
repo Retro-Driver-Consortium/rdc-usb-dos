@@ -9,7 +9,7 @@
 #include "rdcuvprt.h"
 
 #define PAGE_FIXED_ZERO 0x09UL
-#define HELD_MAX 16u
+#define HELD_MAX 96u            /* a camera's stream takes 33 */
 #define USERS_MAX 64u           /* machines alive at once that have called a part */
 #define MAPS_MAX 32u            /* the sound engine's streams */
 

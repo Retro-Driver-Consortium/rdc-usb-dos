@@ -30,7 +30,7 @@
  * with the seam (rdc-usb-core's record 0056, step 11): this form is the
  * only one, whether or not RDCU_ON_CONTRACT is defined.
  *
- * Copyright (c) 2026 Retro Driver Consortium. Original author: Yeo Kheng Meng.
+ * Copyright (c) 2026 Retro Driver Consortium.
  */
 
 #include "rdcuhdsg.h"

@@ -48,7 +48,7 @@
 # Exit 0 when the test built with no warning and passed, and every broken
 # copy was caught, every way asked for; 1 otherwise.
 #
-# Copyright (c) 2026 Retro Driver Consortium. Original author: Yeo Kheng Meng.
+# Copyright (c) 2026 Retro Driver Consortium.
 
 [CmdletBinding()]
 param(
@@ -128,11 +128,11 @@ $Mutants = @(
     @{ Name = "copy-in-offset"; File = "rdcuclad.c"; Rule = "each IN part copied to the buffer's start";
        Edits = @(, @("AdCopy((UCHAR *)x->Buffer + s->Done, s->Bounce, got);", "AdCopy((UCHAR *)x->Buffer, s->Bounce, got);")) },
     @{ Name = "owner-many"; File = "rdcuclad.c"; Rule = "every submit given to the core at once";
-       Edits = @(, @("    own = (BOOLEAN)(p->Type == AD_EP_ISO || (p->Owner == NULL && p->QHead == NULL));", "    own = TRUE;")) },
+       Edits = @(, @("    own = (BOOLEAN)(p->Type == AD_EP_ISO || (route->Owner == NULL && route->QHead == NULL));", "    own = TRUE;")) },
     @{ Name = "owner-jumps-queue"; File = "rdcuclad.c"; Rule = "a submit made while older transfers queue is given to the core at once";
-       Edits = @(, @("    own = (BOOLEAN)(p->Type == AD_EP_ISO || (p->Owner == NULL && p->QHead == NULL));", "    own = (BOOLEAN)(p->Type == AD_EP_ISO || (p->Owner == NULL));")) },
+       Edits = @(, @("    own = (BOOLEAN)(p->Type == AD_EP_ISO || (route->Owner == NULL && route->QHead == NULL));", "    own = (BOOLEAN)(p->Type == AD_EP_ISO || (route->Owner == NULL));")) },
     @{ Name = "drain-open"; File = "rdcuclad.c"; Rule = "a drain that leaves the pipe taking transfers";
-       Edits = @(, @("    if (before == AD_OPEN) {$NL        p->State = AD_DRAINING;$NL    }$NL    AdUnlock(p->Host, t);$NL    r = RdcuXferCancel(p->Core);", "    AdUnlock(p->Host, t);$NL    r = RdcuXferCancel(p->Core);")) },
+       Edits = @(, @("    if (before == AD_OPEN) {$NL        p->State = AD_DRAINING;$NL    }$NL    AdUnlock(p->Host, t);$NL    r = AdCancelRoutes(p);", "    AdUnlock(p->Host, t);$NL    r = AdCancelRoutes(p);")) },
     @{ Name = "cancel-noask"; File = "rdcuclad.c"; Rule = "RdcuClXferCancel asks the core nothing";
        Edits = @(, @("        ask = (BOOLEAN)s->InCore;", "        ask = FALSE;")) },
     @{ Name = "promote-cxl"; File = "rdcuclad.c"; Rule = "a queued transfer marked by a cancel given to the core";

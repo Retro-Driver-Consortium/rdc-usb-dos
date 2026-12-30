@@ -72,6 +72,7 @@ void *kmalloc_align(u32 size, u32 align)
 static u8 rmbuf[4][4096];
 void *plat_rm(u32 segoff) { return rmbuf[segoff & 3]; }
 void plat_unit_changed(int unit) { (void)unit; }
+int plat_lost_say(int letter) { (void)letter; return 1; }
 
 /* ---- the storage core, as rdcumssc.h declares what rdcurw.c and rdcubm.c use ---- */
 typedef unsigned char UCHAR;
@@ -104,15 +105,21 @@ typedef struct {
 static SCSI_SLOT_INFO slots[SCSI_MAX_SLOTS];
 static ULONG UsbScsiSlotCount = SCSI_MAX_SLOTS;
 static void UsbScsiGetSlot(int i, SCSI_SLOT_INFO *si) { *si = slots[i]; }
+/* the core's record of a loss (rdcumssl.c), taken once; ctlink has the real one */
+static int core_lost[SCSI_MAX_SLOTS];
+static int RdcuMsSlotUnflushed(int i) { (void)i; return 0; }
+static int UsbScsiTakeLost(int i, int leaving) { int was = core_lost[i]; (void)leaving; core_lost[i] = 0; return was; }
 static int UsbScsiSlotPresent(int i) { return slots[i].Present; }
 
 /* what each slot holds and answers: its medium, the responses put before it, the
    commands it was sent and those the medium answered */
 #define STICK   131072UL
+static u32 size = STICK;         /* the sticks' sectors: section 8 takes others */
 static struct {
     u32 medium;                 /* the medium in the slot now */
     int inj, srb, key, asc;     /* inj responses still to give: srb, or a check condition with key/asc */
     unsigned cmds, served, written;
+    u32 lba, n, op;             /* the last command the medium answered */
 } dev[SCSI_MAX_SLOTS];
 
 static void medium_sector(u32 medium, u32 lba, u8 *b)
@@ -123,6 +130,7 @@ static void medium_sector(u32 medium, u32 lba, u8 *b)
     b[4] = (u8)lba;
     b[5] = (u8)(lba >> 8);
     b[6] = (u8)(lba >> 16);
+    b[7] = (u8)(lba >> 24);
     b[510] = 0x55;
     b[511] = 0xAA;
 }
@@ -156,6 +164,9 @@ static int UsbScsiExecute(SCSI_REQ *r)
         return 1;
     }
     dev[t].served++;
+    dev[t].lba = lba;
+    dev[t].n = n;
+    dev[t].op = r->Cdb[0] == 0x2A && r->Direction != SCSI_DIR_OUT ? 0 : r->Cdb[0];
     if (r->Cdb[0] == 0x28) {
         for (i = 0; i < n; i++) medium_sector(dev[t].medium, lba + i, (u8 *)r->Data + i * 512);
     } else {
@@ -172,7 +183,7 @@ struct sdisk {
     int slot;
     u32 gen, reg;
     int bios;
-    u32 said, used, lost, lostgen;
+    u32 said, used, lost, spent, lostgen;
 };
 static struct sdisk sd[SCSI_MAX_SLOTS];
 static SCSI_REQ sreq;
@@ -251,7 +262,7 @@ static void stick(int slot, u32 medium, u32 id)
 {
     slots[slot].Present = slots[slot].MediaReady = 1;
     slots[slot].BlockSize = 512;
-    slots[slot].LastLba = STICK - 1;
+    slots[slot].LastLba = size - 1;
     slots[slot].Identity = id;
     slots[slot].MediaGen = 1;
     dev[slot].medium = medium;
@@ -263,7 +274,7 @@ static void bios_disk(u32 drive, u32 medium)
     static u8 buf[512];
     memset(&bin, 0, sizeof(bin));
     bin.drive = drive;
-    bin.secs_lo = STICK;
+    bin.secs_lo = size;
     bin.chs = STICK;
     bin.ok = 1;
     bin.buf = (u32)buf;
@@ -303,19 +314,20 @@ static void machine(void)
     for (i = 0; i < SCSI_MAX_SLOTS; i++) dev[i].cmds = dev[i].served = dev[i].written = 0;   /* the match's reads */
 }
 
-/* an INT 13h transfer of one sector, as the shell hands it over: its status */
+/* an INT 13h transfer of n sectors, or of one, as the shell hands it over: its status */
 static struct i13req q;
-static u16 i13(u32 disk, u32 lba, int wr)
+static u16 i13n(u32 disk, u32 lba, u32 n, int wr)
 {
     memset(&q, 0, sizeof(q));
     q.status = 0xFFFF;
     q.disk = disk | (wr ? 0x80000000UL : 0);
     q.lba_lo = lba;
-    q.buflen = 512;
+    q.buflen = n * 512;
     q.buf = disk & 3;
     serve_i13(&q);
     return q.status;
 }
+static u16 i13(u32 disk, u32 lba, int wr) { return i13n(disk, lba, 1, wr); }
 
 /* the sector the last read gave: of medium m at lba */
 static int gave(u32 disk, u32 m, u32 lba)
@@ -461,6 +473,58 @@ int main(void)
     dev[0].key = 7;
     dev[0].asc = 0x27;
     check(blk_write_abs(&sd[0].b, 5, 1, buf) == -3, "6: the read before a part's write refused as protected");
+
+    /* 7. 2 TB and more, blocks of 512 bytes (record 0002, section 4.11's neighbour): the log
+       names no count of 0, and no command crosses block FFFFFFFFh */
+    {
+        static u8 big[32 * 512];
+        machine();
+        c0 = dev[0].cmds;
+        check(blk_read_abs(&sd[0].b, 0xFFFFFFF0UL, 32, big) != 0 && blk_write_abs(&sd[0].b, 0xFFFFFFF0UL, 32, big) != 0 &&
+              dev[0].cmds == c0, "7: a transfer across block FFFFFFFFh: refused, nothing sent");
+        check(blk_read_abs(&sd[0].b, 0xFFFFFFF8UL, 8, big) == 0 && dev[0].cmds == c0 + 1,
+              "7: a transfer that ends at block FFFFFFFFh is sent");
+        machine();
+        stick(3, 0xD1, 0x444);
+        slots[3].LastLba = 0xFFFFFFFFUL;
+        loglen = 0;
+        logbuf[0] = 0;
+        rdcu_stor_watch();
+        check(strstr(logbuf, "4294967295 sectors or more of 512 bytes") != NULL && !strstr(logbuf, " 0 sectors"),
+              "7: the log of a disk of 2 TB or more");
+    }
+
+    /* 8. a BIOS disk to its own end (record 0051, section 4.4): the last sector and a
+       transfer that ends at it are moved; the sector past the end, and a transfer that
+       runs over it, are answered 04h with nothing sent. The shell's CHS service holds no
+       cylinder, so this is where the end is held, whatever the BIOS's geometry left out:
+       64 MB, a last cylinder that is not whole, 16 GB, 143 GB, 2 TB */
+    {
+        static const u32 ends[] = { 131072UL, 131077UL, 1UL << 25, 300000000UL, 0xFFFFFFFFUL };
+        unsigned i, s0, w0;
+        for (i = 0; i < sizeof(ends) / sizeof(ends[0]); i++) {
+            size = ends[i];
+            machine();
+            sprintf(what, "8: %lu sectors: ", size);
+            check(bd[0].state == BS_SERVED && bd[1].state == BS_SERVED, say(what, "served"));
+            check(i13(0, size - 1, 0) == 0 && q.done == 512 && gave(0, 0xA1, size - 1), say(what, "the last sector read"));
+            w0 = dev[0].written;
+            check(i13(0, size - 1, 1) == 0 && q.done == 512 && dev[0].written == w0 + 1 && dev[0].lba == size - 1 &&
+                  dev[0].n == 1 && dev[0].op == 0x2A, say(what, "the last sector written"));
+            for (wr = 0; wr < 2; wr++) {
+                s0 = dev[0].cmds;
+                check(i13n(0, size - 8, 8, wr) == 0 && q.done == 8 * 512 && dev[0].cmds == s0 + 1 &&
+                      dev[0].lba == size - 8 && dev[0].n == 8 && dev[0].op == (wr ? 0x2Au : 0x28u),
+                      say(what, "eight sectors that end at the last"));
+                s0 = dev[0].cmds;
+                check(i13(0, size, wr) == 0x04 && q.done == 0 && dev[0].cmds == s0, say(what, "one past the end refused"));
+                check(i13n(0, size - 7, 8, wr) == 0x04 && q.done == 0 && dev[0].cmds == s0,
+                      say(what, "a transfer over the end refused whole"));
+            }
+            check(i13(1, size - 1, 0) == 0 && gave(1, 0xB1, size - 1), say(what, "the other disk's last sector its own"));
+        }
+        size = STICK;
+    }
 
     printf("rwmodel: %u checks, %u failed\n", checks, failures);
     if (failures) printf("%s", logbuf);

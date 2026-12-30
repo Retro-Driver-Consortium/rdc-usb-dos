@@ -1,6 +1,6 @@
 /*
  * The pinned UHCI interrupt queue through the DOS and class interfaces.
- * Copyright (c) 2026 Retro Driver Consortium. Original author: Yeo Kheng Meng.
+ * Copyright (c) 2026 Retro Driver Consortium.
  */
 #include <stdio.h>
 #include <stdlib.h>

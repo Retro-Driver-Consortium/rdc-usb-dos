@@ -1,0 +1,82 @@
+RDC USB: Windows 3.x
+====================
+
+1. The Windows 3.x mouse driver and the wheel helper
+----------------------------------------------------
+
+RDCUMOUS.DRV serves a USB mouse through RDCUDOS.SYS in Windows 3.0 real
+mode and Windows 3.0 or 3.1 standard mode. Load RDCUDOS.SYS from the
+active DOS startup file. In these modes RDCUDOS.SYS reads PS/2 mice and
+touchpads through the BIOS for motion and three buttons. PS/2 wheels are
+unavailable. RDCUWHL.EXE handles the USB wheel. In 386 enhanced mode
+RDCUMOUS.DRV moves a USB mouse through the enhanced mode driver (/WINVXD),
+which Setup arranges, and a PS/2 mouse through the BIOS, without its wheel.
+
+Setting it up by hand
+
+  1. Copy RDCUMOUS.DRV and RDCUWHL.EXE into C:\WINDOWS\SYSTEM.
+  2. In SYSTEM.INI, section [boot], set mouse.drv=rdcumous.drv.
+  3. In WIN.INI, section [windows], add rdcuwhl.exe to load=.
+  4. Start Windows with WIN /S (standard mode) or, on Windows 3.0, WIN /R
+     (real mode).
+
+The helper's settings
+
+In WIN.INI, section [RdcUsbWheel], read when the helper starts:
+
+  RdcUsbWheelLines
+      3. Lines scrolled for each notch of the wheel, 1 to 20.
+
+  RdcUsbWheelInvert
+      0. 1 turns the wheel's direction round.
+
+  RdcUsbXButtons
+      1. 1: the fourth and fifth buttons type Alt+Left and Alt+Right (back
+      and forward). Windows 3.1 only: on Windows 3.0 the two buttons do
+      nothing.
+
+  RdcUsbAutoScroll
+      1. 1: a click of the wheel over a window with a scroll bar starts
+      autoscroll; the next click or any key ends it.
+
+  RdcUsbAutoScrollSpeed
+      100. Autoscroll's speed in percent, 10 to 1000.
+
+  RdcUsbNoAutoScroll
+      Internet Explorer_Server,_WwG,EXCEL7,MozillaWindowClass,
+      OperaWindowClass. Window classes, separated by commas, where a
+      click of the wheel does not start autoscroll. Programs get no middle
+      click from this driver.
+
+The DOS driver's /SPEED:n sets the pointer speed at load time. The
+wheel helper applies a saved RdcUsbMouseSpeed when it starts.
+
+2. The USB Tree for Windows 3.x
+-------------------------------
+
+RDCUTR16.EXE, the counterpart of WINUSB's USBTREE.EXE, shows driver status,
+controllers, disks, partitions, a USB device tree with details, and the
+log. Driver details include the RDCUTRDO /B view where the driver serves
+a Thunderbolt or USB4 host interface. The tool stops USB storage for safe
+removal, saves its views as text and sets USB mouse speed.
+
+It needs RDCUDOS.SYS loaded and Windows 3.0 real mode (WIN /R) or Windows
+3.0 or 3.1 standard mode (WIN /S). In 386 enhanced mode it shows the
+devices and stops a storage device for removal, checking for open files;
+it keeps no log there and does not set the mouse speed.
+
+  1. Copy RDCUTR16.EXE to a folder of your choice.
+  2. Open it from File Manager or Program Manager.
+
+The mouse speed
+
+  1. Select a USB mouse and choose Mouse speed... (interface 0.4 or later).
+  2. Move the scroll bar to set 25 to 400 percent. The speed changes as
+     the bar moves. Default sets 100.
+  3. Choose OK to keep and save the speed, or Cancel to put it back.
+
+The speed is saved in WIN.INI, section [RdcUsbWheel]:
+
+  RdcUsbMouseSpeed
+      Written by the Mouse speed dialog, on OK. The pointer speed in
+      percent, 25 to 400.

@@ -3,7 +3,7 @@
    operations. rdcuvbtg.c binds the table to the core; tests/win386/btmod.c
    supplies a model.
 
-   Copyright (c) 2026 Retro Driver Consortium. Original author: Yeo Kheng Meng. */
+   Copyright (c) 2026 Retro Driver Consortium. */
 #ifndef RDCUVBT_H
 #define RDCUVBT_H
 

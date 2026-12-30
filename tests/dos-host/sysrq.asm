@@ -2,7 +2,7 @@
 ; tests/dos-host/readrun.py (design record 0003, section 3.1).
 ;
 ; Test code, not a driver of this project; written new in rdc-usb-dos.
-; Copyright (c) 2026 Retro Driver Consortium. Original author: Yeo Kheng Meng.
+; Copyright (c) 2026 Retro Driver Consortium.
 ;
 ; SYSR n    hooks INT 15h and INT 05h for n seconds and counts: INT 15h function
 ;           4Fh (the BIOS's keyboard intercept) with AL 54h (SysRq's make) and

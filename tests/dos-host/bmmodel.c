@@ -71,7 +71,7 @@ struct sdisk {
     u32 gen;
     u32 reg;
     int bios;
-    u32 said, used, lost, lostgen;
+    u32 said, used, lost, spent, lostgen;
 };
 static struct sdisk sd[SCSI_MAX_SLOTS];
 static u8 sec0[SCSI_MAX_SLOTS][512];    /* each slot's sector 0 */
@@ -139,13 +139,27 @@ static int size_served(u32 bs) { return bs == 512 || bs == 4096; }
 static void copy_text(char *o, const u8 *in, int n) { (void)in; (void)n; o[0] = 0; }
 static void UsbFormat(char *o, unsigned long n, const char *f, ...) { (void)n; (void)f; o[0] = 0; }
 static void UsbScsiGetSlot(int i, SCSI_SLOT_INFO *si) { *si = slots[i]; }
+/* the core's record of losses (rdcumssl.c, RDCUMS_TAKE_LOST): known: told by nobody yet;
+   dirty: writes not flushed, a loss once the disk is served no more. ctlink has the real one */
+static u8 core_known[SCSI_MAX_SLOTS], core_dirty[SCSI_MAX_SLOTS];
+static int UsbScsiTakeLost(int i, int leaving)
+{
+    int lost = core_known[i] || (leaving && core_dirty[i]);
+    core_known[i] = 0;
+    if (leaving) core_dirty[i] = 0;
+    return lost;
+}
+static int RdcuMsSlotUnflushed(int i) { return core_dirty[i]; }
 void rdcu_cd_watch(void) { }
 void blk_unregister(struct blkdev *d) { (void)d; }
 static void sector0(int slot, int kind);
 int blk_register(struct blkdev *d);
 static void MscDetach(SDEV *Dev)
 {
-    if (Dev->slot >= 0) slots[Dev->slot].Present = slots[Dev->slot].MediaReady = 0;
+    if (Dev->slot >= 0) {
+        slots[Dev->slot].Present = slots[Dev->slot].MediaReady = 0;
+        slots[Dev->slot].DevIndex = 0xFF;       /* as the core's slot with no device */
+    }
 }
 
 /* rdcuhold.c's part of the slots' watch (record 0002, section 4.42): nothing is held
@@ -176,7 +190,14 @@ u32 rdcu_dev_bdf(u32 id)
     return id <= SCSI_MAX_SLOTS ? dev_ctl[id] : 0;
 }
 
+#include "rdculost.c"
 #include "rdcubm.c"
+/* the marks' part of a hand-over's tables (rdcuho.h, whose host header is not this model's) */
+#define RDHO_LOST_MAX   8
+#define RDHO_MARK_FLUSHED 0x80000000UL
+typedef struct { u32 key, key2, last, ssize; } RDHO_MARK;
+typedef struct { u8 word, unnamed[3]; RDHO_MARK marks[RDHO_LOST_MAX]; } RDHO_LOST;
+#include "rdculho.h"
 
 /* the link's storage side (record 0051, sections 5.1 and 6; section 15 of main): the
    time, and rdcuwbc.c's answer whether a device is where a BIOS disk's was */
@@ -424,6 +445,7 @@ static SDEV arrive(ULONG id, u32 secs, int kind)
     if (i == SCSI_MAX_SLOTS) for (i = 0; i < SCSI_MAX_SLOTS; i++) if (!slots[i].Present) break;
     slots[i].Present = slots[i].MediaReady = 1;
     slots[i].used = 1;
+    slots[i].DevIndex = 0;
     slots[i].BlockSize = 512;
     slots[i].LastLba = secs - 1;
     slots[i].Identity = id;
@@ -1306,8 +1328,474 @@ static void refind_cases(void)
     code_bytes_case(1);        /* a volume without 55 AA is one too */
 }
 
+/* design record 0052, section 13, point 0: the PCI location of every valid
+   EDD 3.0 path kept, whatever its interface, for the NVMe survey */
+static void path_tests(void)
+{
+    u32 pci = 0x55;
+    machine();
+    edd_loc = 0x0310;
+    bios_disk(0, IDE, IDE, S_MBR, 1, I_ATA);
+    edd_loc = 0x0420;
+    bios_disk(1, STICK, STICK, S_BLANK, 1, I_USB);
+    edd_loc = 0x0500;
+    bios_disk(2, IDE, IDE, S_MBR, 1, I_BADSUM);
+    edd_loc = 0;
+    check(rdcu_bios_path(0, &pci) && pci == 0x0310 + 1, "path: an ATA disk's PCI location kept");
+    check(rdcu_bios_path(1, &pci) && pci == 0x0420 + 1, "path: a USB disk's PCI location kept");
+    check(rdcu_bios_path(2, &pci) && pci == 0, "path: a path not valid gives none");
+    check(!rdcu_bios_path(3, &pci) && !rdcu_bios_path(CB_MAXBIOS, &pci), "path: a disk not read is not");
+    edd_isa = 1;
+    bios_disk(3, IDE, IDE, S_MBR, 1, I_ATA);
+    edd_isa = 0;
+    check(rdcu_bios_path(3, &pci) && pci == 0, "path: a host bus that is not PCI gives none");
+    bios_disk(4, IDE, IDE, S_MBR, 1, I_NONE);
+    check(!rdcu_bios_path(4, &pci), "path: a disk whose EDD answer was not read is not read");
+    bin.n08 = 9;
+    bin.n08_ok = 1;
+    check(rdcu_bios_count(&pci) && pci == 9, "count: INT 13h 08h's count before the shell's clamp");
+    bin.n08_ok = 0;
+    check(!rdcu_bios_count(&pci), "count: a failed 08h gives none");
+    bin.n08_ok = 1;
+    rdcu_mode = RDCU_MODE_BOOT;
+    check(!rdcu_bios_count(&pci), "count: none in mode 2");
+    rdcu_mode = RDCU_MODE_DOS;
+}
+
+/* design record 0002, section 4.55: what may not be on a disk, walked over the slots. The
+   table is rdculost.c's and the slots' questions and watch are rdcubm.c's */
+static void lost_new(void)
+{
+    machine();
+    memset(sd, 0, sizeof(sd));
+    memset(marks, 0, sizeof(marks));
+    memset(core_known, 0, sizeof(core_known));
+    memset(core_dirty, 0, sizeof(core_dirty));
+    unnamed = 0;
+}
+
+/* a write to the slot's disk, made or failed */
+static void wrote(int slot, int failed) { blk_lost_note(&sd[slot].b, 8, 16, failed); }
+
+/* the disk marked in one slot comes back in another: what: 0 a higher slot, 1 a lower one,
+   2 a lower one within one pass of the watch, 3 asked before the new slot has its disk */
+static void moved_case(int what)
+{
+    SDEV a, b, c;
+    lost_new();
+    b = arrive(0x222, STICK, S_MBR);
+    a = arrive(0x111, STICK, S_MBR2);
+    if (what == 0) {                        /* a in the lower slot, b above it */
+        SDEV x = a;
+        a = b;
+        b = x;
+        slots[a.slot].Identity = 0x111;
+        slots[b.slot].Identity = 0x222;
+    }
+    rdcu_stor_watch();
+    wrote(a.slot, 1);
+    stor_detach(&b);
+    if (what != 2) {
+        stor_detach(&a);
+        rdcu_stor_watch();
+    }
+    if (what != 2) {
+        c = arrive(0x333, STICK, S_MBR);    /* another drive in the slot a left */
+        if (c.slot == a.slot) {
+            rdcu_stor_watch();
+            check(!rdcu_slot_lost(c.slot), "4.55: another drive in the slot takes nothing");
+        }
+        slots[c.slot].Present = 0;
+    }
+    slots[a.slot].Present = 0;
+    c = b;                                  /* the slot b left, and a comes to it */
+    slots[c.slot].Present = slots[c.slot].MediaReady = 1;
+    slots[c.slot].Identity = 0x111;
+    slots[c.slot].LastLba = STICK - 1;
+    slots[c.slot].MediaGen++;
+    check(c.slot != a.slot && (what == 0 ? c.slot > a.slot : c.slot < a.slot), "4.55: the case's slots");
+    if (what != 3) rdcu_stor_watch();
+    check(rdcu_slot_lost(c.slot), "4.55: the disk's mark is asked for where it is now");
+    check(!rdcu_slot_lost(c.slot) && !blk_lost_has(0x111, 0, (u64)STICK, 512), "4.55: told once, nowhere else");
+}
+
+static void size_case(void)
+{
+    SDEV a;
+    lost_new();
+    a = arrive(0x111, STICK, S_MBR2);
+    rdcu_stor_watch();
+    wrote(a.slot, 1);
+    slots[a.slot].LastLba++;                /* a disk of another size, the same identity */
+    slots[a.slot].MediaGen++;
+    rdcu_stor_watch();
+    check(!rdcu_slot_lost(a.slot), "4.55: a disk of another size takes nothing");
+    wrote(a.slot, 1);
+    slots[a.slot].MediaReady = 0;           /* no medium: the size it last had */
+    rdcu_stor_watch();
+    check(rdcu_slot_lost(a.slot), "4.55: with no medium, the last disk's");
+    check(blk_lost_has(0x111, 0, (u64)STICK, 512), "4.55: and no other size's");
+    slots[a.slot].MediaReady = 1;
+    slots[a.slot].LastLba--;
+    slots[a.slot].MediaGen++;
+    rdcu_stor_watch();
+    check(rdcu_slot_lost(a.slot), "4.55: the first disk back hears its own");
+}
+
+/* a disk of as many sectors of another size; and a slot that never had a medium */
+static void ssize_case(void)
+{
+    SDEV a, b;
+    lost_new();
+    a = arrive(0x111, STICK, S_MBR2);
+    rdcu_stor_watch();
+    wrote(a.slot, 1);
+    slots[a.slot].BlockSize = 4096;
+    slots[a.slot].MediaGen++;
+    rdcu_stor_watch();
+    check(!rdcu_slot_lost(a.slot), "4.55: a disk of another sector size takes nothing");
+    b = arrive(0x222, STICK, S_MBR);
+    slots[b.slot].Identity = 0x111;         /* the marked disk's identity, no medium read */
+    slots[b.slot].MediaReady = 0;
+    rdcu_stor_watch();
+    check(!rdcu_slot_lost(b.slot), "4.55: a slot that never had a medium takes no mark");
+    blk_lost_unheard();
+    check(!rdcu_slot_lost(b.slot) && blk_lost_has(0x111, 0, (u64)STICK, 512), "4.55: nor makes one");
+    {
+        u32 k, k2, ss, n, held = 0;
+        u64 sec;
+        for (n = 0; n < BLK_MARKS; n++) held += blk_lost_row(n, &k, &k2, &sec, &ss);
+        check(held == 1, "4.55: the marked disk's is the only one");
+    }
+    slots[a.slot].BlockSize = 512;
+    slots[a.slot].MediaGen++;
+    rdcu_stor_watch();
+    check(rdcu_slot_lost(a.slot), "4.55: the marked disk hears it");
+}
+
+static u32 marks_held(void)
+{
+    u32 k, k2, ss, n, held = 0;
+    u64 sec;
+    for (n = 0; n < BLK_MARKS; n++) held += blk_lost_row(n, &k, &k2, &sec, &ss);
+    return held;
+}
+
+/* a slot used again: the last disk's size is forgotten with its device */
+static void reused_case(int what)
+{
+    SDEV a;
+    lost_new();
+    a = arrive(0x111, STICK, S_MBR2);
+    rdcu_stor_watch();
+    wrote(a.slot, 1);
+    stor_detach(&a);
+    rdcu_stor_watch();
+    /* another device, or the same one again: an empty reader in that slot */
+    slots[a.slot].Present = 1;
+    slots[a.slot].DevIndex = 0;
+    slots[a.slot].MediaReady = 0;
+    slots[a.slot].MediaGen++;
+    if (what) slots[a.slot].Identity = 0x222;
+    rdcu_stor_watch();
+    unnamed = 0xFFFFFF;
+    check(!rdcu_slot_lost(a.slot), what ? "4.55: an empty one of another identity takes nothing, the flag included"
+                                        : "4.55: a device come anew with no medium takes nothing, the flag included");
+    check(marks_held() == 1 && unnamed == 0xFFFFFF, "4.55: the mark and the flag are still there");
+    unnamed = 0;
+    blk_lost_unheard();
+    check(marks_held() == 1 && !unnamed && blk_lost_has(0x111, 0, (u64)STICK, 512), "4.55: and nothing is made of it");
+}
+
+/* a unit stopped for its removal is not present and still its device's: the size stands */
+static void stopped_case(void)
+{
+    SDEV a;
+    lost_new();
+    a = arrive(0x111, STICK, S_MBR2);
+    rdcu_stor_watch();
+    wrote(a.slot, 1);
+    slots[a.slot].Present = slots[a.slot].MediaReady = 0;
+    rdcu_stor_watch();
+    check(rdcu_slot_lost(a.slot), "4.55: a stopped unit's mark is still asked for");
+}
+
+/* record 0051, section 6: the units given up while the boot group is offered to Windows.
+   What the storage core knows of each disk is marked by that disk, never told of the next */
+static void units_off_case(void)
+{
+    SDEV a, b;
+    lost_new();
+    a = arrive(0x111, STICK, S_MBR2);
+    rdcu_stor_watch();
+    core_dirty[a.slot] = 1;
+    rdcu_wb_units_off();
+    check(!sd[a.slot].reg && blk_lost_has(0x111, 0, (u64)STICK, 512) && !core_dirty[a.slot],
+          "4.55: a unit given up for Windows: its loss marked first");
+    stor_detach(&a);
+    rdcu_wb_units_on();
+    b = arrive(0x222, STICK, S_MBR);
+    rdcu_stor_watch();
+    check(b.slot == a.slot && sd[b.slot].reg && !rdcu_slot_lost(b.slot) && blk_lost_has(0x111, 0, (u64)STICK, 512),
+          "4.55: another disk in the slot after: not told the first one's loss");
+}
+
+/* what the storage core knows was lost goes into the marks, by the disk that had it */
+static void core_case(void)
+{
+    SDEV a, b;
+    u32 i;
+    lost_new();
+    a = arrive(0x111, STICK, S_MBR2);
+    b = arrive(0x222, STICK, S_MBR);
+    rdcu_stor_watch();
+    core_dirty[a.slot] = 1;
+    rdcu_stor_watch();
+    check(!marks_held() && core_dirty[a.slot], "4.55: writes not flushed of a disk still served are no loss");
+    core_known[a.slot] = 1;
+    rdcu_stor_watch();
+    check(blk_lost_has(0x111, 0, (u64)STICK, 512) && marks_held() == 1, "4.55: a loss known by now is marked while the disk stays");
+    check(rdcu_slot_lost(a.slot) && !rdcu_slot_lost(a.slot), "4.55: and told once");
+    core_known[a.slot] = 1;
+    check(rdcu_slot_lost(a.slot) && !rdcu_slot_lost(a.slot), "4.55: known since the last pass: told by the question itself");
+
+    /* another device has the slot by the next pass, with the same index and present */
+    core_dirty[a.slot] = 1;
+    slots[a.slot].Identity = 0x333;
+    slots[a.slot].MediaGen++;
+    rdcu_stor_watch();
+    check(blk_lost_has(0x111, 0, (u64)STICK, 512) && !blk_lost_has(0x333, 0, (u64)STICK, 512) && marks_held() == 1,
+          "4.55: another device in the slot by the next pass: the loss is the first one's");
+    check(!rdcu_slot_lost(a.slot), "4.55: and not told of the other");
+
+    /* a slot with no disk of ours is not asked: its record stays */
+    lost_new();
+    a = arrive(0x111, STICK, S_MBR2);
+    b = arrive(0x222, STICK, S_MBR);
+    rdcu_stor_watch();
+    stor_detach(&b);
+    rdcu_stor_watch();
+    core_known[b.slot] = 1;
+    rdcu_stor_watch();
+    rdcu_stor_losses();
+    check(!marks_held() && core_known[b.slot], "4.55: a slot with no disk served makes no mark");
+    core_known[b.slot] = 0;
+
+    /* every disk before a hand-over: nothing is watched for it */
+    b = arrive(0x222, STICK, S_MBR);
+    rdcu_stor_watch();
+    core_dirty[a.slot] = core_known[b.slot] = 1;
+    rdcu_stor_losses();
+    check(blk_lost_has(0x111, 0, (u64)STICK, 512) && blk_lost_has(0x222, 0, (u64)STICK, 512), "4.55: every disk's loss before a hand-over");
+
+    /* a removal that failed has told it, the core's record included */
+    core_known[a.slot] = core_dirty[a.slot] = 1;
+    rdcu_slot_failed(a.slot);
+    check(blk_lost_has(0x111, 0, (u64)STICK, 512), "4.55: a failed removal: marked before anybody is answered");
+    rdcu_slot_told();
+    check(!blk_lost_has(0x111, 0, (u64)STICK, 512) && !core_known[a.slot] && !core_dirty[a.slot] &&
+          blk_lost_has(0x222, 0, (u64)STICK, 512), "4.55: told by a failed removal: this disk's alone, whole");
+    /* another disk in the slot before the answer: the failed one's mark is told, not its own */
+    core_dirty[a.slot] = 1;
+    rdcu_slot_failed(a.slot);
+    slots[a.slot].LastLba = 2 * STICK - 1;
+    slots[a.slot].MediaGen++;
+    rdcu_stor_watch();
+    check(sd[a.slot].reg && sd[a.slot].b.sectors == 2 * (u64)STICK, "4.55: another card in the slot");
+    wrote(a.slot, 1);
+    rdcu_slot_told();
+    check(!blk_lost_has(0x111, 0, (u64)STICK, 512) && blk_lost_has(0x111, 0, 2 * (u64)STICK, 512), "4.55: the answer tells the failed disk's loss, not the new one's");
+    check(rdcu_slot_lost(a.slot) && !rdcu_slot_lost(a.slot), "4.55: whose own is told by its removal");
+    /* it goes before the answer: owed to its next removal */
+    core_dirty[a.slot] = 1;
+    rdcu_slot_failed(a.slot);
+    stor_detach(&a);
+    rdcu_stor_watch();
+    check(blk_lost_has(0x111, 0, 2 * (u64)STICK, 512), "4.55: it went before the answer: still owed");
+    blk_lost_take(0x111, 0, 2 * (u64)STICK, 512);
+    for (i = 0; i < SCSI_MAX_SLOTS; i++) sd[i].b.sectors = 0;
+    rdcu_slot_failed(a.slot);
+    rdcu_slot_told();
+    check(marks_held() == 1, "4.55: a slot that had no disk has nothing told");
+
+    /* a flush tells a mark once, and leaves it to the removal */
+    check(!blk_lost_flush(0x111, 0, (u64)STICK, 512) && marks_held() == 1, "4.55: a flush of a disk with no mark");
+    check(blk_lost_flush(0x222, 0, (u64)STICK, 512) && !blk_lost_flush(0x222, 0, (u64)STICK, 512), "4.55: a flush tells it once");
+    blk_lost_set(0x222, 0, (u64)STICK, 512);
+    check(blk_lost_flush(0x222, 0, (u64)STICK, 512), "4.55: and a newer loss again");
+    wrote(b.slot, 0);
+    check(!blk_lost_flush(0x222, 0, (u64)STICK, 512), "4.55: a write made is no loss");
+    sd[b.slot].b.sectors = STICK;
+    wrote(b.slot, 1);
+    check(blk_lost_flush(0x222, 0, (u64)STICK, 512), "4.55: a failed write is");
+    check(blk_lost_take(0x222, 0, (u64)STICK, 512) && !marks_held(), "4.55: the removal tells it all the same");
+}
+
+/* two sticks that cannot be told apart share the mark */
+static void equal_case(void)
+{
+    SDEV a, b;
+    lost_new();
+    a = arrive(0x111, STICK, S_MBR2);
+    b = arrive(0x111, STICK, S_MBR2);
+    rdcu_stor_watch();
+    wrote(a.slot, 1);
+    check(rdcu_slot_lost(b.slot) && !rdcu_slot_lost(a.slot), "4.55: equal disks: one refusal, whichever is asked");
+    blk_lost_unheard();
+    check(rdcu_slot_lost(a.slot), "4.55: an answer nobody got is told again");
+    blk_lost_heard();
+    blk_lost_unheard();
+    check(!rdcu_slot_lost(a.slot) && !rdcu_slot_lost(b.slot), "4.55: one that was heard is not");
+}
+
+/* record 0002, section 4.55's table: the rows a slot's disk goes through */
+static void table_case(void)
+{
+    SDEV a;
+    RDHO_LOST t;
+    u32 i;
+    lost_new();
+    a = arrive(0x111, STICK, S_MBR2);
+    rdcu_stor_watch();
+    check(!rdcu_slot_spent(a.slot), "4.55: nothing told: a failed flush is news");
+    wrote(a.slot, 1);
+    core_dirty[a.slot] = 1;
+    check(rdcu_slot_lost(a.slot) && rdcu_slot_spent(a.slot) && !core_dirty[a.slot], "4.55: told, with what was not flushed: a failed flush is no news");
+    core_dirty[a.slot] = 1;
+    check(!rdcu_slot_spent(a.slot), "4.55: written since, by any way: it is");
+    core_dirty[a.slot] = 0;
+    stor_detach(&a);
+    rdcu_stor_watch();
+    a = arrive(0x111, STICK, S_MBR2);
+    rdcu_stor_watch();
+    check(!rdcu_slot_spent(a.slot), "4.55: a disk come anew starts again");
+
+    /* the card is changed between a failure and the word that nobody got it */
+    lost_new();
+    a = arrive(0x111, STICK, S_MBR2);
+    rdcu_stor_watch();
+    blk_lost_heard();
+    core_dirty[a.slot] = 1;
+    rdcu_slot_failed(a.slot);
+    rdcu_slot_told();
+    slots[a.slot].LastLba = 2 * STICK - 1;
+    slots[a.slot].MediaGen++;
+    rdcu_stor_watch();
+    blk_lost_unheard();
+    check(!rdcu_slot_lost(a.slot) && blk_lost_has(0x111, 0, (u64)STICK, 512), "4.55: nobody got it: owed to the card that failed, not to the new one");
+    /* an answer waits for its hearer: a place told gives way, and only when no other is free */
+    lost_new();
+    blk_lost_set(1, 0, 100, 512);
+    blk_lost_take(1, 0, 100, 512);
+    for (i = 2; i < 2 + BLK_MARKS - 1; i++) blk_lost_set(i, 0, 100, 512);
+    blk_lost_unheard();
+    check(blk_lost_has(1, 0, 100, 512) && marks_held() == BLK_MARKS && !unnamed, "4.55: a free place before one told");
+    blk_lost_take(1, 0, 100, 512);
+    blk_lost_set(99, 0, 100, 512);
+    check(marks_held() == BLK_MARKS && !unnamed, "4.55: one told before a loss past the table");
+    blk_lost_set(98, 0, 100, 512);
+    check(unnamed && blk_lost_take(98, 0, 100, 512) && !unnamed, "4.55: past the table, told");
+    blk_lost_unheard();
+    check(unnamed && blk_lost_take(98, 0, 100, 512), "4.55: and owed again");
+    blk_lost_heard();
+    blk_lost_unheard();
+    check(!unnamed, "4.55: heard: not");
+    lost_new();
+    blk_lost_set(1, 0, 0, 512);
+    check(!marks_held() && !unnamed, "4.55: no mark of a disk whose size is not known");
+
+    /* through Windows and back: a mark a flush has told is told by no other flush */
+    lost_new();
+    blk_lost_set(1, 0, 100, 512);
+    blk_lost_set(2, 0, 100, 4096);
+    blk_lost_flush(2, 0, 100, 4096);
+    blk_lost_set(3, 0, 100, 512);
+    blk_lost_take(3, 0, 100, 512);
+    for (i = 0; i < 2; i++) {
+        lost_to_tables(&t);
+        blk_lost_reset(0);
+        lost_from_tables(&t);
+    }
+    check(marks_held() == 2 && !blk_lost_flush(2, 0, 100, 4096) && blk_lost_flush(1, 0, 100, 512) &&
+          blk_lost_take(2, 0, 100, 4096) && blk_lost_take(1, 0, 100, 512), "4.55: the hand-over keeps who was told");
+    blk_lost_heard();
+}
+
+static void full_case(void)
+{
+    SDEV a, b;
+    u32 i;
+    int held = 1;
+    lost_new();
+    for (i = 0; i < BLK_MARKS; i++) blk_lost_set(0x1000 + i, 0, 100, 512);
+    a = arrive(0x111, STICK, S_MBR2);
+    b = arrive(0x222, STICK, S_MBR);
+    rdcu_stor_watch();
+    wrote(b.slot, 0);
+    check(!rdcu_slot_lost(b.slot), "4.55: a full table: nothing said while nothing more is lost");
+    wrote(a.slot, 1);
+    for (i = 0; i < BLK_MARKS; i++) held &= blk_lost_has(0x1000 + i, 0, 100, 512);
+    check(held, "4.55: no mark is given up for room");
+    stor_detach(&a);
+    stor_detach(&b);
+    rdcu_stor_watch();
+    a = arrive(0x333, STICK, S_MBR);
+    rdcu_stor_watch();
+    check(!rdcu_slot_lost(a.slot), "4.55: the loss past the table is not told of another disk");
+    wrote(a.slot, 0);
+    check(!rdcu_slot_lost(a.slot), "4.55: nor once that one is written");
+    stor_detach(&a);
+    rdcu_stor_watch();
+    a = arrive(0x111, STICK, S_MBR2);
+    rdcu_stor_watch();
+    check(rdcu_slot_lost(a.slot) && !rdcu_slot_lost(a.slot), "4.55: the disk past the table hears it, once");
+    /* two past the table, of two bits */
+    blk_lost_set(0x111, 0, (u64)STICK, 512);
+    blk_lost_set(0x222, 0, (u64)STICK, 512);
+    check(blk_lost_take(0x222, 0, (u64)STICK, 512) && blk_lost_take(0x111, 0, (u64)STICK, 512) &&
+          !blk_lost_take(0x222, 0, (u64)STICK, 512) && !blk_lost_take(0x111, 0, (u64)STICK, 512),
+          "4.55: two disks past the table, each told once");
+    /* every place in the word that goes over a hand-over is used, and no other */
+    unnamed = 0;
+    for (i = 0; i < 4096; i++) blk_lost_set(0x1234567 * i, i, (u64)i + 1, 512);
+    check(unnamed == 0xFFFFFF, "4.55: the losses past the table take 24 bits");
+}
+
+static int synced;
+static void sync_hook(void)
+{
+    synced++;
+    blk_lost_set(0x555, 0, 100, 512);
+}
+
+/* a hand-over's word is taken before the marks are read or made */
+static void word_case(void)
+{
+    lost_new();
+    blk_lost_sync = sync_hook;
+    synced = 0;
+    check(blk_lost_take(0x555, 0, 100, 512) && synced == 1, "4.55: the host's word taken first, once");
+    blk_lost_sync = 0;
+}
+
 int main(void)
 {
+    path_tests();
+    {
+        int w;
+        for (w = 0; w < 4; w++) moved_case(w);
+    }
+    size_case();
+    ssize_case();
+    reused_case(0);
+    reused_case(1);
+    stopped_case();
+    core_case();
+    units_off_case();
+    equal_case();
+    table_case();
+    full_case();
+    word_case();
     /* 1. a blank stick the BIOS numbered: matched on its count and its all-zero sector */
     machine();
     bios_disk(0, IDE, IDE, S_MBR, 1, I_ATA);

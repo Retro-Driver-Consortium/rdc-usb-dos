@@ -68,11 +68,12 @@ IMAGES = ("RDCUENH.386", "RDCUW30.386")
 # what the download must hold, whatever its own list says
 NAMES = IMAGES + (
     "OEMSETUP.INF", "RDCUATST.EXE", "RDCUBEEP.DRV", "RDCUBNCH.EXE", "RDCUBOOT.BIN", "RDCUCAM.EXE",
-    "RDCUCD.SYS", "RDCUCOMM.DRV", "RDCUCORE.BIN", "RDCUCSV.EXE", "RDCUDOS.SYS", "RDCUGRP.EXE",
-    "RDCUINS.EXE", "RDCUMIX.EXE", "RDCUMKB.EXE", "RDCUMOUS.DRV",  "RDCUSBD.INI",
+    "RDCUCD.SYS", "RDCUCOMM.DRV", "RDCUCORE.BIN", "RDCUCSV.EXE", "RDCUDOS.SYS", "RDCUDOX.SYS",
+    "RDCUGRP.EXE", "RDCUINS.EXE", "RDCUMIX.EXE", "RDCUMKB.EXE", "RDCUMOUS.DRV",  "RDCUSBD.INI",
     "RDCUSERP.EXE", "RDCUSND.DRV", "RDCUTR12.EXE", "RDCUTR16.EXE", "RDCUTRDO.EXE", "RDCUTRFS.EXE",
     "RDCUUNI.EXE", "RDCUWAPI.COM", "RDCUWHL.EXE", "RDCUXFER.EXE")
 COMM = ("RDCUCOMM.DRV", "RDCUCSV.EXE")      # copied into Windows' SYSTEM only, with /COMM
+HELPER = ("RDCUDOX.SYS",)     # written by an update made in Windows alone
 SETTINGS = "RDCUSBD.INI"
 # what Setup makes in its folder besides the package's files
 OWN = ("RDCUINS.INI", "RDCUINS.LOG", "RDCUSBD.CRC", "RDCUSBD.RDU")
@@ -506,7 +507,7 @@ class Dist(instrun.Inst):
         c, s, base = self.res["checks"], self.states[k], self.states["00"]
         c[what + ": exit 0, no staged file left"] = self.code[k] == 0 and not s.left()
         folder = {p[len("/RDCUSB/"):]: d for p, d in s.files.items() if p.startswith("/RDCUSB/")}
-        want = {n: d for n, d in self.built.items() if n not in COMM}
+        want = {n: d for n, d in self.built.items() if n not in COMM + HELPER}
         c[what + ": every file of the package, each the download's"] = \
             want.keys() <= folder.keys() and all(folder[n] == d for n, d in want.items() if n != SETTINGS)
         text, sample = folder.get(SETTINGS, b""), want[SETTINGS]

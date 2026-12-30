@@ -50,7 +50,7 @@
 # A copy's test image named by its own folder keeps the test cache's lock and
 # stamp apart from every other copy's (testcache.ps1).
 #
-# Copyright (c) 2026 Retro Driver Consortium. Original author: Yeo Kheng Meng.
+# Copyright (c) 2026 Retro Driver Consortium.
 
 function Start-AltParProgram {
     # A test program started as Start-Process -NoNewWindow -PassThru would

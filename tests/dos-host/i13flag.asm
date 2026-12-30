@@ -9,7 +9,7 @@
 ; 15h and 02h (one sector of the first hard disk) with IF set and clear.
 ;
 ; Test code, not a driver of this project; written new in rdc-usb-dos.
-; Copyright (c) 2026 Retro Driver Consortium. Original author: Yeo Kheng Meng.
+; Copyright (c) 2026 Retro Driver Consortium.
 ;
 ; Build: nasm -f bin -o I13FLAG.COM i13flag.asm
 

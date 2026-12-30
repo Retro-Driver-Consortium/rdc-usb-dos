@@ -1023,6 +1023,8 @@ rdcu_ho_dma_reserve:
         call rdcu_ho_dma_xms
         mov [cs:ho_block + RDHO_BLOCK.tables_phys], ax
         mov [cs:ho_block + RDHO_BLOCK.tables_phys + 2], dx
+        ; 1 MB, which the DOS core may raise to 2 MB for a dock
+        mov dword [cs:ho_block + RDHO_BLOCK.dma_bytes], RDHO_DMA_KB * 1024
         mov al, RDCU_TA_HO_MEMORY       ; the DOS core weighs it before anything is reserved
         call rdcu_ho_core
         cmp eax, RDCU_TR_HO_MEMORY_OK
@@ -1030,7 +1032,9 @@ rdcu_ho_dma_reserve:
         test byte [cs:ho_switches], RDHO_SW_NOVXD
         jnz .decline
         mov ah, 09h
-        mov dx, RDHO_DMA_KB + 4
+        mov edx, [cs:ho_block + RDHO_BLOCK.dma_bytes]
+        shr edx, 10
+        add dx, 4
         call rdcu_ho_dma_xms
         cmp ax, 1
         jne .decline
@@ -1051,7 +1055,8 @@ rdcu_ho_dma_reserve:
         call e9_dec
         mov al, ' '
         call e9_chr
-        mov eax, (RDHO_DMA_KB + 4) * 1024
+        mov eax, [cs:ho_block + RDHO_BLOCK.dma_bytes]
+        add eax, 4096
         call e9_dec
         mov al, ' '
         call e9_chr
@@ -1065,10 +1070,10 @@ rdcu_ho_dma_reserve:
         jc .unwind
         and eax, 0FFFFF000h
         jz .unwind
-        cmp eax, 0FFFFFFFFh - RDHO_DMA_KB * 1024
-        ja .unwind
+        mov edx, eax
+        add edx, [cs:ho_block + RDHO_BLOCK.dma_bytes]
+        jc .unwind
         mov [cs:ho_block + RDHO_BLOCK.dma_phys], eax
-        mov dword [cs:ho_block + RDHO_BLOCK.dma_bytes], RDHO_DMA_KB * 1024
         ; The XMS move and the mark, the page's address and, below it, the BIOS tick count's
         ; low 12 bits, have their own bytes: the offer's result area is the VxD's, and a
         ; refused start publishes nothing that would clear it.
@@ -1091,7 +1096,8 @@ rdcu_ho_dma_reserve:
         mov [si+10], dx
         mov [si+12], ecx
         mov [si+16], eax
-.again: mov cx, RDHO_DMA_KB / 4
+.again: mov ecx, [ho_block + RDHO_BLOCK.dma_bytes]
+        shr ecx, 12
 .mark:  mov ah, 0Bh
         call rdcu_ho_dma_xms
         dec ax
@@ -1112,11 +1118,13 @@ rdcu_ho_dma_reserve:
         mov eax, [ho_block + RDHO_BLOCK.tables_phys]
         mov si, ho_move
         mov [si+16], eax
-        sub dword [si+12], RDHO_DMA_KB * 1024
+        mov eax, [ho_block + RDHO_BLOCK.dma_bytes]
+        sub [si+12], eax
         jmp .again
 .unwind:
         call rdcu_ho_dma_release_inner
 .decline:
+        mov dword [cs:ho_block + RDHO_BLOCK.dma_bytes], 0
         mov byte [cs:ho_dma_declined], 1
 .done:  pop es
         pop ds
@@ -1380,7 +1388,10 @@ rdcu_ho_terminal_exit:
         cmp byte [cs:ho_dma_locked], 1
         jne .bad
         cmp dword [cs:ho_block + RDHO_BLOCK.dma_bytes], RDHO_DMA_KB * 1024
+        je .sized
+        cmp dword [cs:ho_block + RDHO_BLOCK.dma_bytes], RDHO_DMA_DOCK_KB * 1024
         jne .bad
+.sized:
         cmp byte [cs:ho_result + RDHO_RESULT.terminal], RDHO_EXIT_SAFE
         jne .bad
         cmp word [cs:ho_result + RDHO_RESULT.reserved0], 0

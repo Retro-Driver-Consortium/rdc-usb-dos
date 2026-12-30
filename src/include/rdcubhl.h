@@ -17,7 +17,7 @@
  * and values, so that the DOS driver builds without that header.
  *
  * Written new in rdc-usb-dos.
- * Copyright (c) 2026 Retro Driver Consortium. Original author: Yeo Kheng Meng.
+ * Copyright (c) 2026 Retro Driver Consortium.
  */
 #ifndef RDCUBHL_H
 #define RDCUBHL_H

@@ -51,6 +51,7 @@ tm_bl           db 0                    ; the rate, 00h to 1Fh
 tm_bh           db 0                    ; the delay, 0 to 3
 ps2_btn         db 0                    ; record 0006, change M7: a PS/2 mouse's buttons, a packet's bits 0 to 2
 kbc_hold        db 0                    ; record 0006, change M9: counted while the BIOS's pointing device calls run
+kq_e0           db 0                    ; the data byte of the last keyboard byte written: E0h, a pair is open
 CBF_C2H         equ 8000h               ; not WINUSB's: a handler is kept (c2_handler)
 CBF_WINMBOX     equ 2000h               ; not WINUSB's: the Windows mouse driver reads the mailbox (rdcumx.inc)
 CB_C2HEAD       equ c2_head - cb

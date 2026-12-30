@@ -5,6 +5,8 @@
 
 #include "rdcuho.h"
 
+struct blkdev;
+
 /* What the resident stubs push before the far call (rdcudos.asm, rdcui13.inc, rdcucall.inc). */
 enum { RDCU_VDISK_DOS, RDCU_VDISK_BIOS, RDCU_VDISK_CD, RDCU_VDISK_API };
 
@@ -39,7 +41,9 @@ void rdcu_vdisk_open(void);             /* Init_Complete, with the offer Running
 void rdcu_vdisk_service(void);          /* work stack, each pass */
 int rdcu_vdisk_pending(void);
 int rdcu_vdisk_given_up(void);
-int rdcu_vdisk_flush(void);             /* Sys_VM_Terminate; 0: a cache was not written */
+/* Sys_VM_Terminate; 1: every cache written; 2: only disks that are gone missed theirs; 0: a cache
+   was not written */
+int rdcu_vdisk_flush(void);
 void rdcu_vdisk_close(void);            /* any context, waits for nothing */
 void rdcu_vdisk_vm_gone(RDCU_U32 vm);   /* VM_Not_Executeable */
 void rdcu_vdisk_fatal(void);            /* System_Exit with no ordered stop before it */
@@ -60,13 +64,18 @@ void rdcu_vsto_cd(RDCU_U8 *packet, void *data, int untold);
 /* The CD link's (src/common/rdcucdl.c): the unit DOS had this drive as, -1 none, or
    RDCU_CD_LATER while the units of other drives are waited for. */
 #define RDCU_CD_LATER (-2)
+void rdcu_vsto_nvme(struct blkdev *d, unsigned i);     /* the NVMe part's disk (rdcuvnvm.h) */
 int rdcu_vsto_cd_unit(int slot, RDCU_U32 generation, RDCU_U32 key, RDCU_U32 key2);
 int rdcu_vsto_flush(void);
 void rdcu_vsto_close(void);
+void rdcu_vsto_dropped(const RDCU_U8 *packet);     /* a DOS request never begun */
+extern RDHO_LOST *rdcu_lost_told;       /* rdcuvxd.c: DOS's tables' marks */
 
 /* src/vxd/rdcuvcls.c: where the disk of a slot is connected (rdcuplac.h), as DOS's
    rows have it. 0: not known, or the slot is past that generation. Work stack. */
 int rdcu_stor_place(int slot, RDCU_U32 generation, RDCU_U32 *port, RDCU_U32 *route);
+/* rdcuvsto.c: record 0046, section 9.8 */
+int rdcu_vsto_hold_bot(RDCU_U32 port, RDCU_U32 route);
 
 /* src/win386/rdcuvmm.asm */
 extern RDCU_U32 __cdecl rdcu_vmm_v86_callback(void *callback);

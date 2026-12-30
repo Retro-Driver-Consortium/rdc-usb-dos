@@ -97,9 +97,12 @@ ALTERATIONS = [
 
 # Record 0049, section 7.1.
 ALTERATIONS += [
+    ('no status read next to the command',
+     '    st = inb(0x64);\r\n    if (st & 0x03) {\r\n        kq_prefix_back(st);\r\n        return;\r\n    }\r\n    e = cb->kq',
+     '    e = cb->kq'),
     ('pointer block ignored',
-     '    publish_winhid(reader, &wheel);',
-     '    if (0) publish_winhid(reader, &wheel);'),
+     '    publish_winhid(reader, &pad_wheel);',
+     '    if (0) publish_winhid(reader, &pad_wheel);'),
     ('retry counts as invalid',
      '!have_report || i != sizeof(report)',
      '1'),
@@ -261,8 +264,8 @@ ALTERATIONS += [
 # Record 0049, sections 3, 5.1 and 6, and record 0003, section 6.4.
 ALTERATIONS += [
     ('NOHID also suppresses external publication',
-     '    publish_winhid(reader, &wheel);',
-     '    if (!(rdcu_opts & OPT_NOHID)) publish_winhid(reader, &wheel);'),
+     '    publish_winhid(reader, &pad_wheel);',
+     '    if (!(rdcu_opts & OPT_NOHID)) publish_winhid(reader, &pad_wheel);'),
     ('old reader held snapshots still latch presses',
      '        publish_buttons(reader && !held_only);',
      '        publish_buttons(reader);'),
@@ -309,10 +312,13 @@ ALTERATIONS += [
     ('packet rebase mixes in fresh motion',
      'int dx = packet_rebase ? 0 : clamp(packet_dx, 255);',
      'int dx = clamp(packet_dx, 255);'),
+    ('a pad scroll types arrow keys',
+     '    publish_winhid(reader, &pad_wheel);',
+     '    publish_winhid(reader, &wheel);'),
     ('external wheel enters physical AUX',
      '        packet_wheel = clamp(packet_wheel + usb_wheel, 32000);',
-     '        packet_wheel = clamp(packet_wheel + usb_wheel + wheel, 32000);\r\n'
-     '        wheel = 0;'),
+     '        packet_wheel = clamp(packet_wheel + usb_wheel + pad_wheel, 32000);\r\n'
+     '        pad_wheel = 0;'),
     ('comparison profile routes wheel only to keys',
      ' + m_dz - b_dz, 127)',
      ', 127)'),

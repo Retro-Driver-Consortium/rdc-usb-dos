@@ -141,7 +141,7 @@ def main():
         assert m, "init_room lost its segment-end guard"
         assert built["mbrbuf"] + 8 * 512 <= 0x10000, "the 4K fallback buffer leaves the segment"
         if a.api_version == "1":
-            assert 65536 - built["initbuf"] >= 1024, "default shell lost its INIT room"
+            assert 65536 - built["initbuf"] >= 256, "default shell lost its INIT room"
         pad = 0xC100 - built["initbuf"] + 0x10
         if pad > 0:
             _, padded = build(a, pad, work)

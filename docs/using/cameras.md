@@ -70,9 +70,9 @@ default. Use `RDCUUNI /K` to keep the installed package files.
 
 - The DOS driver hands the controllers to Windows 95, 98 or ME when
   Windows starts and cannot serve cameras while Windows runs.
-- Some USB 2.0 cameras may give no picture at any size, most often in
-  Windows 3.x 386 enhanced mode, because they need more memory than the
-  driver has there. Others may offer pictures no larger than 320 x 240.
+- Some USB 2.0 cameras may give no picture in DOS and in Windows 3.x
+  standard mode. Use Windows 3.x in 386 enhanced mode for them. Others may
+  offer pictures no larger than 320 x 240.
 
 ## In the text manual
 
@@ -98,9 +98,9 @@ Ctrl+C or Ctrl+Break cancels capture. The tool tries to stop the camera
 even on cancellation. A stop error reports the driver status. The
 camera may still be streaming.
 
-Some USB 2.0 cameras may give no picture at any size, most often in
-Windows 3.x 386 enhanced mode, because they need more memory than the
-driver has there. Others may offer pictures no larger than 320 x 240.
+Some USB 2.0 cameras may give no picture in DOS and in Windows 3.x
+standard mode. Use Windows 3.x in 386 enhanced mode for them. Others may
+offer pictures no larger than 320 x 240.
 
 
 ```

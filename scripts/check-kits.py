@@ -30,7 +30,7 @@ that is set wins, then the folder in tools, then (NASM) nasm on PATH.
 gives the wrong answer nothing is checked and the exit is 1. Exit 0 when every
 script is covered; 1 otherwise.
 
-Copyright (c) 2026 Retro Driver Consortium. Original author: Yeo Kheng Meng.
+Copyright (c) 2026 Retro Driver Consortium.
 """
 
 import importlib.util

@@ -5,7 +5,7 @@
 ; masked, so that what the driver puts back of it can be read.
 ;
 ; Test code, not a driver of this project; written new in rdc-usb-dos.
-; Copyright (c) 2026 Retro Driver Consortium. Original author: Yeo Kheng Meng.
+; Copyright (c) 2026 Retro Driver Consortium.
 ;
 ; A character device named RDCMSK2$ that answers every request done; at INIT
 ; it sets bit 2 of port 21h and stays resident with its few bytes.

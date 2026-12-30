@@ -12,7 +12,7 @@
 ; releases, claims again and leaves reads queued for an unplug. Every step
 ; writes a line "BTT name value" to port E9h.
 ;
-; Copyright (c) 2026 Retro Driver Consortium. Original author: Yeo Kheng Meng.
+; Copyright (c) 2026 Retro Driver Consortium.
         bits 32
 
 %macro VMMCALL 1

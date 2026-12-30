@@ -3,7 +3,7 @@
 ; 0002, section 4.15).
 ;
 ; Test code, not a driver of this project; written new in rdc-usb-dos.
-; Copyright (c) 2026 Retro Driver Consortium. Original author: Yeo Kheng Meng.
+; Copyright (c) 2026 Retro Driver Consortium.
 ;
 ; APMCALL I  the installation check, INT 15h AX=5300h, BX=0000h
 ; APMCALL C  the real-mode interface connected, AX=5301h, BX=0000h

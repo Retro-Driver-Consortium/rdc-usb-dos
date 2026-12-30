@@ -14,10 +14,11 @@ static void stub_tb_boot(void)
 {
 }
 
-static void stub_tb_scan(const unsigned long *locs, unsigned n)
+static void stub_tb_scan(const unsigned long *locs, unsigned n, unsigned long missed)
 {
     (void)locs;
     (void)n;
+    (void)missed;
 }
 
 static int stub_tb_starting(void)
@@ -168,6 +169,22 @@ static void stub_tsv_svc_wake_work(RDCU_HOST *host)
     (void)host;
 }
 
+static unsigned long stub_tb_host_loc(unsigned i)
+{
+    (void)i;
+    return 0xFFFFFFFFUL;
+}
+
+static int stub_tb_up_done(void)
+{
+    return 1;
+}
+
+static void stub_hp_nv(const struct rdcu_nv_side *side)
+{
+    (void)side;
+}
+
 static struct rdcu_tbp tbp = {
     stub_tb_boot,
     stub_tb_scan,
@@ -192,7 +209,10 @@ static struct rdcu_tbp tbp = {
     stub_tsv_svc_sleep,
     stub_tsv_svc_wait_cancelled,
     stub_tsv_svc_wait_cancel,
-    stub_tsv_svc_wake_work
+    stub_tsv_svc_wake_work,
+    stub_tb_host_loc,
+    stub_tb_up_done,
+    stub_hp_nv
 };
 
 /* the part boundary object's word: the address of the part's own table */
@@ -209,9 +229,9 @@ void rdcu_tb_boot(void)
     tbp.tb_boot();
 }
 
-void rdcu_tb_scan(const unsigned long *locs, unsigned n)
+void rdcu_tb_scan(const unsigned long *locs, unsigned n, unsigned long missed)
 {
-    tbp.tb_scan(locs, n);
+    tbp.tb_scan(locs, n, missed);
 }
 
 int rdcu_tb_starting(void)
@@ -322,4 +342,19 @@ void rdcu_tsv_svc_wait_cancel(RDCU_HOST *host, RDCU_U32 reason)
 void rdcu_tsv_svc_wake_work(RDCU_HOST *host)
 {
     tbp.tsv_svc_wake_work(host);
+}
+
+unsigned long rdcu_tb_host_loc(unsigned i)
+{
+    return tbp.tb_host_loc(i);
+}
+
+int rdcu_tb_up_done(void)
+{
+    return tbp.tb_up_done();
+}
+
+void rdcu_hp_nv(const struct rdcu_nv_side *side)
+{
+    tbp.hp_nv(side);
 }

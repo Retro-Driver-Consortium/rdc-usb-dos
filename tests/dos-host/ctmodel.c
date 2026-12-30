@@ -257,6 +257,22 @@ static u32 ivt_model[256];             /* the real-mode vector table, for the wo
 static u8 bios_locks = 0x20;           /* num lock on, the BIOS data area's 40:17h for rdcu_api_input */
 #define RDCU_BIOS_LOCKS bios_locks
 #include "rdcuapid.c"
+#include "rdculost.c"
+
+/* the storage core's slots, as the hand-over asks them which devices are bound over UAS:
+   one slot, of device ho_slot_dev (RDCU_FN_USBTREE's id), over ho_slot_protocol */
+static unsigned ho_slot_dev;
+static UCHAR ho_slot_protocol;
+ULONG UsbScsiSlotCount = 1;
+void UsbScsiGetSlot(int slot, SCSI_SLOT_INFO *info)
+{
+    memset(info, 0, sizeof(*info));
+    info->DevIndex = 0xFF;
+    if (slot != 0 || ho_slot_dev == 0) return;
+    info->Present = 1;
+    info->DevIndex = (UCHAR)(ho_slot_dev - 1);
+    info->Protocol = ho_slot_protocol;
+}
 /* rdcublk.h's names of the block layer's memory helpers, this file's own again */
 #undef memcpy
 #undef memset
@@ -299,7 +315,6 @@ void rdcu_hid_register(void)
    under test in stoplistmodel.c): no row, no slot with a device */
 void rdcu_stop_rows_use(RDHO_STOP *rows) { (void)rows; }
 int rdcu_stopped_dev(u32 dev) { (void)dev; return 0; }
-void UsbScsiGetSlot(int i, SCSI_SLOT_INFO *si) { (void)i; si->DevIndex = 0xFF; }
 /* Only the class registration edge is observed. The serial row itself is
    registered by the image worker through the same glue as in RDCUCORE.BIN. */
 static int cs_ser, cs_bridge;
@@ -717,6 +732,7 @@ u32 rdcu_pit_edges(void) { return 0; }
 static int st_flush, st_hold, st_hold_end, st_hold_started, st_held, st_watch;
 static u32 flush_state, flush_cancel;   /* the first controller's, when the flush ran */
 static void (*flush_wait)(void);        /* the shell's calls while the flush is parked */
+/* rdcublk.c's and rdcustor.c's, for what a disk may lack (record 0002, section 4.55) */
 void rdcu_stor_flush(const char *why)
 {
     (void)why;
@@ -1134,6 +1150,13 @@ RDCU_STATUS RdcuPipeOpen(RDCU_DEV *dev, const RDCU_U8 *endpoint, RDCU_PIPE **pip
 
 RDCU_STATUS RdcuPipeReset(RDCU_PIPE *pipe) { (void)pipe; xfd_test_resets++; return RDCU_OK; }
 RDCU_STATUS RdcuPipeClose(RDCU_PIPE *pipe) { (void)pipe; xfd_test_closes++; return RDCU_OK; }
+/* no device here has bulk streams */
+RDCU_STATUS RdcuPipeStreamsQuery(RDCU_PIPE *p, RDCU_U32 *count, RDCU_U32 *answer)
+{ (void)p; (void)count; (void)answer; return RDCU_E_NOT_SUPPLIED; }
+RDCU_STATUS RdcuPipeStreamsOpen(RDCU_PIPE *p, RDCU_U32 count, RDCU_U32 declaration,
+                                RDCU_PIPE **streams, RDCU_U32 *answer)
+{ (void)p; (void)count; (void)declaration; (void)streams; (void)answer; return RDCU_E_NOT_SUPPLIED; }
+RDCU_STATUS RdcuPipeStreamsClose(RDCU_PIPE *p) { (void)p; return RDCU_E_NOT_SUPPLIED; }
 
 RDCU_STATUS RdcuXferSubmit(RDCU_PIPE *pipe, RDCU_XFER *xfer)
 {
@@ -1188,9 +1211,10 @@ void rdcu_tbo_apply(unsigned opts2)
     tbo_applies++;
     tbo_opts2 = opts2;
 }
-void rdcu_tb_scan(const unsigned long *locs, unsigned n)
+void rdcu_tb_scan(const unsigned long *locs, unsigned n, unsigned long missed)
 {
     unsigned i;
+    (void)missed;
     tb_scan_n = n;
     for (i = 0; i < n && i < 4; i++) tb_scan_locs[i] = locs[i];
     tb_scan_creates = creates;
@@ -1206,12 +1230,65 @@ int rdcu_tb_down_done(void)
     return 0;
 }
 void rdcu_tb_up(void) { tb_ups++; }
-int rdcu_tb_shutdown(void) { return tb_shut_answer; }
+static int shut_seq, nv_shut_at, tb_shut_at;
+int rdcu_tb_shutdown(void) { tb_shut_at = ++shut_seq; return tb_shut_answer; }
+/* rdcutbo.c's switches, which rdcuusbc.c reads for the NVMe side */
+int rdcu_tb_notb, rdcu_tb_notbpcie;
+/* design record 0052: the NVMe side as rdcuusbc.c calls it (rdcunvd.c), recorded */
+static int nv_init_off = -1, nv_runs, nv_serves, nv_downs, nv_down_how, nv_down_wait, nv_ups, nv_fences;
+static int nv_shut_answer;
+void rdcu_nv_init(int off) { nv_init_off = off; }
+static unsigned long nv_closes, nv_run_closed;
+void rdcu_nv_close(void) { nv_closes++; }
+void rdcu_nv_run(void)
+{
+    nv_runs++;
+    nv_run_closed = nv_closes;
+    nv_closes = 0;
+}
+void rdcu_nv_serve(void) { nv_serves++; }
+int rdcu_nv_starting(void) { return 0; }
+void rdcu_nv_down(int how) { nv_downs++; nv_down_how = how; }
+void rdcu_nv_rollback(void) { rdcu_nv_down(RDCU_TB_STOP); }
+int rdcu_nv_down_done(void)
+{
+    if (nv_down_wait == 0) return 1;
+    nv_down_wait--;
+    return 0;
+}
+static int nv_out_answer = 1;
+int rdcu_nv_out(void) { return nv_out_answer; }
+void rdcu_nv_up(void) { nv_ups++; }
+void rdcu_nv_taken_back(void) { }
+void rdcu_nv_fence_now(void) { nv_fences++; }
+int rdcu_nv_shutdown(void) { nv_shut_at = ++shut_seq; return nv_shut_answer; }
+void rdcu_nv_figures(void) {}
+void rdcu_nvp_load(unsigned long own) { (void)own; }
+unsigned long rdcu_nvb_unsafe_gone(void) { return 0; }
+static int nv_offer_on[2];
+int rdcu_nv_offered(unsigned i, struct rdcu_nv_offered *out)
+{
+    if (i >= 2 || !nv_offer_on[i]) return 0;
+    out->bdf = (unsigned short)(0x500 + i);
+    out->vendor = 0x144D;
+    out->device = 0xA808;
+    out->class_rev = 0x01080200UL;
+    out->bar0 = 0xFE800000UL;
+    out->barlen = 0x4000UL;
+    out->pages_pa = 0x200000UL;
+    out->bounce_pa = 0x210000UL;
+    return 1;
+}
 unsigned rdcu_tb_view(void *out, unsigned max) { (void)out; return max == 0 ? 3u : 1u; }
 int rdcu_hp_wanted(void) { return hp_want; }
 int rdcu_hp_settling(void) { return hp_settle; }
 u32 rdcu_tpl_kept;
 int rdcu_stor_eject(u32 dev) { ej_calls++; ej_dev = dev; return 0; }
+/* the button's two steps (rdcuej.c): the answers by device index */
+static int may_answer[4], unl_answer[4];
+static u32 may_calls;
+int rdcu_stor_may_stop(u32 dev) { may_calls++; return dev < 4 ? may_answer[dev] : 0; }
+int rdcu_stor_eject_unlisted(u32 dev) { ej_calls++; ej_dev = dev; return dev < 4 ? unl_answer[dev] : 0; }
 
 /* the class side's binding */
 static int binds, unbinds;
@@ -2712,7 +2789,7 @@ static void phase10(void)
     static char shell_text[512];
     static int dev_x;
     struct rdcu_params p;
-    unsigned long loc = 0, gen = 0;
+    unsigned long loc = 0, gen = 0, why = 0;
     u32 t0, r, i, n0, k;
     int kept_idx;
 
@@ -2739,7 +2816,25 @@ static void phase10(void)
     rdcu_opts2 = OPT2_NOTBUSB | OPT2_PCIHP;
     tbo_applies = 0;
     tbo_opts2 = 0;
+    nv_init_off = -1;
     r = rdcu_usb_init(&p);
+    /* record 0052: no NVMe drive is admitted unless /NVME asks */
+    check(nv_init_off == 1, "without /NVME: the NVMe side's admission off", (u32)nv_init_off);
+    {
+        u32 applies = tbo_applies, seen = tbo_opts2;
+        rdcu_opts2 |= OPT2_NVME;
+        nv_init_off = -1;
+        r = rdcu_usb_init(&p);
+        check(nv_init_off == 0, "with /NVME: admission on", (u32)nv_init_off);
+        rdcu_opts2 |= OPT2_NOTB;
+        nv_init_off = -1;
+        r = rdcu_usb_init(&p);
+        check(nv_init_off == 1, "/NVME with /NOTB: admission off", (u32)nv_init_off);
+        rdcu_opts2 &= ~(OPT2_NVME | OPT2_NOTB);
+        r = rdcu_usb_init(&p);
+        tbo_applies = applies;
+        tbo_opts2 = seen;
+    }
     rdcu_opts2 = 0;
     check(tbo_applies == 1, "the second options word applied once at init", tbo_applies);
     check(tbo_opts2 == (OPT2_NOTBUSB | OPT2_PCIHP), "the second options word passed through at init", tbo_opts2);
@@ -2870,6 +2965,87 @@ static void phase10(void)
         check(node == n0 + 2, "the controllers' list: the replacement, not the kept record", node);
     }
 
+    /* a refused stop (design record 0059): the controller and its disks left
+       as they were where a disk cannot be stopped; one failing after that has
+       the controller started again; every stop answered */
+    memset(rdcu_hcc_devs, 0, sizeof(rdcu_hcc_devs));
+    for (k = 0; k < 2; k++) {
+        rdcu_hcc_devs[k].dev = (RDCU_DEV *)(void *)&dev_x;
+        rdcu_hcc_devs[k].host = &rdcu_hcc[n0];
+    }
+    ct_slots_dev = 0;
+    ej_calls = may_calls = 0;
+    memset(may_answer, 0, sizeof(may_answer));
+    memset(unl_answer, 0, sizeof(unl_answer));
+    /* a press within five seconds of a suspend or a hand-over: the core asks
+       five seconds after it */
+    hp_veto_stops();
+    now_us += 9000000UL;
+    rdcu_hp_stop(0x0101, 5);
+    hp_serve();
+    check(rdcu_hp_answer(&loc, &gen, &why) == 1 && why == RDCU_HPW_OTHER && may_calls == 0,
+          "a stop nine seconds after a suspend: refused, no disk asked", (u32)why);
+    now_us += 1100000UL;
+    may_answer[0] = 1;
+    rdcu_hp_stop(0x0101, 5);
+    hp_serve();
+    check(may_calls == 1 && ej_calls == 0 && rdcu_hcc[n0].state == HCC_STARTED && rdcu_hcc[n0].hp,
+          "a disk's flush fails: nothing stopped, the controller left running", (u32)ej_calls);
+    check(rdcu_hp_answer(&loc, &gen, &why) == 1 && loc == 0x0101 && gen == 5 && why == RDCU_HPW_UNWRITTEN,
+          "answered as refused, data not written", (u32)why);
+    may_answer[0] = 2;
+    rdcu_hp_stop(0x0101, 5);
+    hp_serve();
+    check(rdcu_hp_answer(&loc, &gen, &why) == 1 && why == RDCU_HPW_IN_USE && rdcu_hcc[n0].state == HCC_STARTED,
+          "a disk in use: refused", (u32)why);
+    may_answer[0] = 0;
+    apm.stop_req = 1;
+    may_calls = 0;
+    rdcu_hp_stop(0x0101, 5);
+    hp_serve();
+    check(rdcu_hp_answer(&loc, &gen, &why) == 1 && why == RDCU_HPW_OTHER && may_calls == 0 &&
+          rdcu_hcc[n0].state == HCC_STARTED, "the controllers stopping: refused, no disk asked", (u32)why);
+    apm.stop_req = 0;
+    /* a suspend's stop made before the worker takes the button's up: the disks
+       out of its sight, the controller not running: refused all the same */
+    apm.stopped = 1;
+    rdcu_hcc[n0].state = HCC_STOPPED;
+    rdcu_hp_stop(0x0101, 5);
+    hp_serve();
+    check(rdcu_hp_answer(&loc, &gen, &why) == 1 && why == RDCU_HPW_OTHER && rdcu_hcc[n0].hp,
+          "after a suspend's stop: refused, the controller not taken out", (u32)why);
+    apm.stopped = 0;
+    rdcu_hcc[n0].state = HCC_STARTED;
+    st_held = 1;
+    may_calls = 0;
+    rdcu_hp_stop(0x0101, 5);
+    hp_serve();
+    check(rdcu_hp_answer(&loc, &gen, &why) == 1 && why == RDCU_HPW_OTHER && may_calls == 0 &&
+          rdcu_hcc[n0].state == HCC_STARTED, "a disk held and not found again: refused, no disk asked", (u32)why);
+    st_held = 0;
+    rdcu_hp_stop(0x0101, 5);
+    rdcu_hp_unstop(0x0101, 5);
+    hp_serve();
+    check(rdcu_hp_answer(&loc, &gen, &why) == 0 && rdcu_hcc[n0].state == HCC_STARTED && ej_calls == 0,
+          "a queued stop taken back: not made", (u32)ej_calls);
+    may_answer[0] = 0;
+    unl_answer[0] = 3;
+    trace[0] = 0;
+    rdcu_hp_stop(0x0101, 5);
+    hp_serve();
+    check(rdcu_hp_answer(&loc, &gen, &why) == 1 && why == RDCU_HPW_OTHER, "a unit fails at its stop: refused", (u32)why);
+    check(rdcu_hcc[n0].hp && rdcu_hcc[n0].hp_gen == 5 && rdcu_hcc[n0].bdf == 0x0101 &&
+          rdcu_hcc[n0].state == HCC_STARTED && strstr(trace, "Z1 ") != NULL,
+          "and the controller started again", rdcu_hcc[n0].state);
+    memset(unl_answer, 0, sizeof(unl_answer));
+    rdcu_hp_stop(0x0101, 5);
+    rdcu_hp_regen(0x0101, 5, 41);
+    check(rdcu_hcc[n0].hp_gen == 41 && hpq[hpq_head].gen == 41, "a renewed generation: the controller's and the queued",
+          rdcu_hcc[n0].hp_gen);
+    rdcu_hp_regen(0x0101, 41, 5);
+    rdcu_hp_unstop(0x0101, 5);
+    hp_serve();
+
     /* a stop asked: its storage device stopped for its removal, the controller
        stopped not gone and freed, its decoding and bus mastering cleared, the
        answer given */
@@ -2883,10 +3059,10 @@ static void phase10(void)
     rdcu_hp_stop(0x0101, 5);
     hp_serve();
     check(ej_calls == 1 && ej_dev == 0 && last_stop_gone == RDCU_FALSE && rdcu_hcc[n0].vacant &&
-          rdcu_hcc[n0].state == HCC_FREED && strstr(trace, "Z1 ") != NULL && (cfg[3][4] & 7) == 0,
+          rdcu_hcc[n0].state == HCC_FREED && strchr(trace, 'Z') != NULL && (cfg[3][4] & 7) == 0,
           "a stop: its disk stopped for its removal first, stopped, freed, decoding and bus mastering off",
           (u32)ej_calls);
-    check(rdcu_hp_answer(&loc, &gen) == 1 && loc == 0x0101 && gen == 5 && rdcu_hp_answer(&loc, &gen) == 0,
+    check(rdcu_hp_answer(&loc, &gen, &why) == 1 && loc == 0x0101 && gen == 5 && rdcu_hp_answer(&loc, &gen, &why) == 0,
           "the stop's answer given back once", (u32)loc);
     memset(rdcu_hcc_devs, 0, sizeof(rdcu_hcc_devs));
 
@@ -2913,7 +3089,7 @@ static void phase10(void)
        list names */
     rdcu_hp_stop(0x0100, 7);
     hp_serve();
-    (void)rdcu_hp_answer(&loc, &gen);
+    (void)rdcu_hp_answer(&loc, &gen, &why);
     rdcu_hp_add(0x0100, 8, 0x00038086UL, 0x0C0310UL);
     hp_serve();
     check(rdcu_hcc_n == n0 + 3 && rdcu_hcc[n0 + 2].vacant && !rdcu_hcc[n0].vacant && rdcu_hcc[n0].hp &&
@@ -2959,7 +3135,7 @@ static void phase10(void)
     works_in_stop = 0;
     rdcu_hp_stop(0x0100, 8);
     hp_serve();
-    (void)rdcu_hp_answer(&loc, &gen);
+    (void)rdcu_hp_answer(&loc, &gen, &why);
     check(rdcu_hcc[n0].dma_kept && rdcu_hcc[n0].retired && !rdcu_hcc[n0].vacant && rdcu_hcc[n0].state == HCC_STOPPED &&
           strchr(trace, 'Z') == NULL, "a controller whose halt was not proven kept in its slot, not freed",
           rdcu_hcc[n0].state);
@@ -2974,7 +3150,7 @@ static void phase10(void)
        registers kept with the others', for the start after that stop */
     rdcu_hp_stop(0x0101, 9);
     hp_serve();
-    (void)rdcu_hp_answer(&loc, &gen);
+    (void)rdcu_hp_answer(&loc, &gen, &why);
     apm.stop_req = 1;
     hp_add_one(0x0101, 9, 0x24CD8086UL);
     apm.stop_req = 0;
@@ -3032,6 +3208,13 @@ static void phase10(void)
           (u32)tb_downs);
     apm.stop_req = 0;
     apm.stopped = 1;
+    check(nv_downs != 0 && nv_down_how == RDCU_TB_SUSPEND, "the NVMe stops asked with the stop (record 0052)",
+          (u32)nv_downs);
+    nv_down_wait = 2;
+    r = apm_call(RDCU_TA_STOPAPM);
+    check(r == 0 && tb_downs == 0, "the connection managers not stopped before every NVMe stop's outcome", (u32)tb_downs);
+    r = apm_call(RDCU_TA_STOPAPM);
+    check(r == 0 && tb_downs == 0 && nv_down_wait == 0, "nor in the next call", (u32)tb_downs);
     tb_down_wait = 1;
     r = apm_call(RDCU_TA_STOPAPM);
     check(r == 0 && tb_downs == 1 && tb_down_how == RDCU_TB_SUSPEND, "suspended at a suspend's stop, the answer held",
@@ -3048,12 +3231,20 @@ static void phase10(void)
     apm_call(RDCU_TA_STOPRS);
     check(tb_down_how == RDCU_TB_STOP, "a restart's stop stops them", (u32)tb_down_how);
     apm.start_req = 0;
+    nv_ups = 0;
+    tb_downs = 0;
     r = apm_call(RDCU_TA_START);
+    check(tb_downs == 1 && tb_down_how == RDCU_TB_STARTING,
+          "a start asked: a button's latched press forgotten", (u32)tb_down_how);
     check(tb_ups == 1 && apm.tb_how == 0 && apm.start_req == 1, "resumed at the start", (u32)tb_ups);
+    check(nv_ups == 1, "the NVMe controllers started again beside them", (u32)nv_ups);
     memset(&apm, 0, sizeof(apm));
     booted = 0;
     tb_downs = 0;
     tb_down_wait = 1;
+    nv_down_wait = 1;
+    r = apm_call(RDCU_TA_STOP);
+    check(r == 0 && tb_downs == 0, "a stop before the boot wait's end: an NVMe stop's outcome first", r);
     r = apm_call(RDCU_TA_STOP);
     check(r == 0 && tb_downs == 1 && tb_down_how == RDCU_TB_STOP, "a stop before the boot wait's end: stopped first", r);
     r = apm_call(RDCU_TA_STOP);
@@ -3063,10 +3254,29 @@ static void phase10(void)
     booted = 1;
     w.state = W_DEAD;
     tb_runs = 0;
+    nv_runs = 0;
     rdcu_usb_timer(RDCU_TA_HOOK);
+    check(nv_runs == 1, "the NVMe stacks run once a timer call", (u32)nv_runs);
+    nv_runs = 0;
+    rdcu_usb_timer(RDCU_TA_STOP);
+    check(nv_runs == 1, "once in a stop's call too, before its result", (u32)nv_runs);
+    check(nv_run_closed, "no NVMe start begun in that call", (u32)nv_closes);
+    /* INIT's rollback (record 0052, section 13, point 3): the ordered NVMe stops by
+       back-to-back calls before the shut down entry */
+    nv_downs = nv_runs = 0;
+    nv_down_wait = 1;
+    r = rdcu_usb_timer(RDCU_TA_NVSTOP);
+    check(r == 0 && nv_downs == 1 && nv_runs == 1, "the rollback's NVMe stops asked and run, not yet ended", r);
+    r = rdcu_usb_timer(RDCU_TA_NVSTOP);
+    check(r == RDCU_TR_STOPPED, "answered stopped once every outcome is read", r);
+    uprm.own |= RDCU_SW_WIN;
+    nv_downs = 0;
+    r = rdcu_usb_timer(RDCU_TA_NVSTOP);
+    uprm.own &= ~RDCU_SW_WIN;
+    check(r == RDCU_TR_STOPPED && nv_downs == 0, "/WIN: none started, answered at once", r);
     usb_none = 1;
     rdcu_usb_timer(RDCU_TA_HOOK);
-    check(tb_runs == 1, "the handles run by the timer entry while USB runs", (u32)tb_runs);
+    check(tb_runs == 2, "the handles run by the timer entry while USB runs", (u32)tb_runs);
     usb_none = 0;
 
     /* the unload keeps the XMS block for a handle's kept block or a connection
@@ -3078,6 +3288,11 @@ static void phase10(void)
     tb_shut_answer = 1;
     check(rdcu_usb_shutdown() == USB_ERR_DMAKEPT, "a connection manager not torn down keeps it", 0);
     tb_shut_answer = 0;
+    nv_shut_answer = 1;
+    check(rdcu_usb_shutdown() == USB_ERR_DMAKEPT, "an NVMe controller's pages kept keep it (record 0052)", 0);
+    check(nv_shut_at != 0 && nv_shut_at < tb_shut_at, "the NVMe controllers fenced before the tunnels' teardown",
+          (u32)nv_shut_at);
+    nv_shut_answer = 0;
     check(rdcu_usb_shutdown() == 0, "neither: the block given back", 0);
 
     /* the Thunderbolt view */
@@ -3121,7 +3336,7 @@ static void routing(void)
     struct rdcu_hand_hc hand[1];
     struct RdcuHost *h = &rdcu_hcc[0];
     RDCU_PSW_STATE zero;
-    unsigned long loc, gen;
+    unsigned long loc, gen, why;
     unsigned before;
     RDCU_U32 moved, value;
     u32 n;
@@ -3257,7 +3472,7 @@ static void routing(void)
     rdcu_hcc_destroy_all();
     check(h->retired && h->ctl != NULL && rdcu_hcc_kept() == 1 &&
           rdcu_hcc_hp_find(h->bdf, 7) == h && n == 1 &&
-          hand[0].bdf == h->bdf && hand[0].kept && !rdcu_hp_answer(&loc, &gen),
+          hand[0].bdf == h->bdf && hand[0].kept && !rdcu_hp_answer(&loc, &gen, &why),
           "orderly hot-plug stop retained the pending binding and withheld the acknowledgement", n);
     before = psw_pci;
     check(rdcu_hcc_start_all() == 0 &&
@@ -3268,7 +3483,7 @@ static void routing(void)
     check(rdcu_hcc_kept() == 0 && h->vacant && h->ctl == NULL &&
           rdcu_hcc_hand_list(hand, 1) == 0 &&
           rdcu_pci_found(h->bdf, 0xD0) == 0x24 &&
-          rdcu_hp_answer(&loc, &gen) && loc == h->bdf && gen == 7,
+          rdcu_hp_answer(&loc, &gen, &why) && loc == h->bdf && gen == 7,
           "orderly hot-plug retry restored routes before releasing the slot and acknowledging", rdcu_hcc_kept());
 
     routing_setup(0, RDCU_HW_TAKEN, 0);
@@ -3294,7 +3509,7 @@ static void routing(void)
           "a PCI write for the lost function returned GONE and zero bytes", 0);
     hp_serve();
     check(h->vacant && hcc_psw[0].retired && rdcu_hcc_kept() == 0 &&
-          !rdcu_hp_answer(&loc, &gen) &&
+          !rdcu_hp_answer(&loc, &gen, &why) &&
           psw_hook(h, RDCU_XHCI_PSW_RESTORE) == RDCU_E_GONE && psw_pci == before,
           "loss cancelled the queued restore and left an identical replacement untouched", psw_pci - before);
     psw_trace = 0;
@@ -3417,12 +3632,12 @@ static void handover_units(void)
     static RDHO_BLOCK offer;
     static const RDHO_UNIT mounted = {
         4, UT_FIXED, US_PRESENT | US_WPROT, 3, 0x01234567UL, 0xFEDCBA98UL,
-        { 0xFFFFFFF8UL, 0x81 }, 0x8008, 0x31415926UL, 241, { 0, 0, 0 }, 0xC4C32AA1UL,
+        { 0xFFFFFFF8UL, 0x81 }, 0x8008, 0x31415926UL, 241, 0, { 0, 0 }, 0xC4C32AA1UL,
         0x031209UL, 0x24
     };
     static const RDHO_UNIT reserved = {
         5, UT_SLOT, US_CHANGED, 1, 0x76543210UL, 0x89ABCDEFUL,
-        { 0x56780000UL, 0x23 }, 16, 0x27182818UL, 19, { 0, 0, 0 }, 0, 0, 0
+        { 0x56780000UL, 0x23 }, 16, 0x27182818UL, 19, 0, { 0, 0 }, 0, 0, 0
     };
     static const RDHO_UNIT empty;
     struct wincb *saved = cb;
@@ -3463,6 +3678,18 @@ static void handover_units(void)
           "hand-over preserves mounted unit identity, media state and 512-byte LBAs", 0);
     check(memcmp(&ho_tables.units[1], &reserved, sizeof(reserved)) == 0,
           "hand-over preserves reserved unit order and last identity", 0);
+    check(!ho_tables.units[0].transport, "hand-over says no UAS of a unit where no slot is bound", 0);
+    ho_slot_dev = 4;
+    ho_slot_protocol = 0x50;
+    check(snapshot_units(&offer) && !ho_tables.units[0].transport,
+          "hand-over says no UAS of a unit served over Bulk-Only", ho_tables.units[0].transport);
+    ho_slot_protocol = 0x62;
+    check(snapshot_units(&offer) && ho_tables.units[0].transport == RDHO_UNIT_UAS,
+          "hand-over says UAS of a unit served over it", ho_tables.units[0].transport);
+    ho_slot_dev = 5;
+    check(snapshot_units(&offer) && !ho_tables.units[0].transport,
+          "hand-over takes no other device's UAS", ho_tables.units[0].transport);
+    ho_slot_dev = 0;
     handover_place(0);
     check(memcmp(&ho_tables.units[2], &empty, sizeof(empty)) == 0 &&
           memcmp(&ho_tables.units[15], &empty, sizeof(empty)) == 0,
@@ -3490,14 +3717,14 @@ static void handover_units(void)
 }
 
 /* Physical memory as the image's page tables have it: the pages the shell marked. */
-static u32 proof_base, proof_mark[RDHO_DMA_BYTES / 4096];
+static u32 proof_base, proof_mark[RDHO_DMA_DOCK_BYTES / 4096];
 static unsigned proof_reads, proof_unmapped = ~0U;
 unsigned long rdcu_plt_peek(unsigned long phys, unsigned char *out, unsigned long len)
 {
     u32 page = (phys - proof_base) / 4096;
 
     proof_reads++;
-    if (phys & 4095 || len != 4 || page >= RDHO_DMA_BYTES / 4096) return 0;
+    if (phys & 4095 || len != 4 || page >= RDHO_DMA_DOCK_BYTES / 4096) return 0;
     memcpy(out, &proof_mark[page], 4);
     return page == proof_unmapped ? 0 : len;
 }
@@ -3533,6 +3760,14 @@ static void handover_proof(void)
     offer->dma_phys += 4;
     check(prove_memory(offer) == RDCU_TR_IDLE && !proof_reads, "memory not on a page boundary is not proved", 0);
     offer->dma_phys -= 4;
+    /* a dock's block of 2 MB, proved to its last page */
+    offer->dma_bytes = RDHO_DMA_DOCK_BYTES;
+    for (page = 0; page < RDHO_DMA_DOCK_BYTES / 4096; page++)
+        proof_mark[page] = offer->tables_phys + page * 4096;
+    check(prove_memory(offer) == RDCU_TR_HO_DMA_PROVED, "a block of 2 MB proved", 0);
+    proof_mark[RDHO_DMA_DOCK_BYTES / 4096 - 1] ^= 0x1000;
+    check(prove_memory(offer) == RDCU_TR_IDLE, "its last page elsewhere is no proof", 0);
+    offer->dma_bytes = RDHO_DMA_BYTES;
     proof_unmapped = 200;
     check(prove_memory(offer) == RDCU_TR_IDLE, "memory the image cannot map is not proved", 0);
     proof_unmapped = ~0U;
@@ -3593,7 +3828,7 @@ static void handover_media(void)
 /* The drive of a CD unit goes to Windows with its place, so that it keeps its unit. */
 static void handover_cds(void)
 {
-    static const RDHO_CD drive = { 1, { 0, 0, 0 }, 0x13579BDFUL, 2, 0x031209UL, 0x24 };
+    static const RDHO_CD drive = { 1, 0, { 0, 0 }, 0x13579BDFUL, 2, 0x031209UL, 0x24 };
     static const RDHO_CD empty;
 
     ho_cd.key = drive.key;
@@ -3604,6 +3839,12 @@ static void handover_cds(void)
     snapshot_cds();
     check(memcmp(&ho_tables.cds[1], &drive, sizeof(drive)) == 0,
           "hand-over copies a CD unit's drive, its identity and place", 0);
+    ho_slot_dev = 4;                    /* rdcu_cd_device(1) */
+    ho_slot_protocol = 0x62;
+    snapshot_cds();
+    check(ho_tables.cds[1].transport == RDHO_UNIT_UAS, "hand-over says UAS of a CD drive served over it",
+          ho_tables.cds[1].transport);
+    ho_slot_dev = 0;
     check(memcmp(&ho_tables.cds[0], &empty, sizeof(empty)) == 0 &&
           memcmp(&ho_tables.cds[7], &empty, sizeof(empty)) == 0, "hand-over clears a CD unit with no drive", 0);
     handover_place(0);
@@ -3640,6 +3881,13 @@ static void handover_bios(void)
     check(snapshot_bios(&offer) == RDCU_TR_HO_SNAPSHOT && offer.header.bios_count == 2 &&
           memcmp(&ho_tables.bios[0], &disk, sizeof(disk)) == 0,
           "hand-over copies the served BIOS drive, geometry, identity, place and wide capacity", 0);
+    ho_slot_dev = 4;
+    ho_slot_protocol = 0x62;
+    check(snapshot_bios(&offer) == RDCU_TR_HO_SNAPSHOT &&
+          ho_tables.bios[0].state == (RDHO_BIOS_SERVED | RDHO_BIOS_UAS),
+          "hand-over says UAS of a BIOS drive served over it", ho_tables.bios[0].state);
+    ho_slot_dev = 0;
+    check(snapshot_bios(&offer) == RDCU_TR_HO_SNAPSHOT, "hand-over reads the BIOS drives again", 0);
     handover_place(0);
     check(ho_tables.bios[1].drive == 0x87 && !ho_tables.bios[1].cylinders &&
           memcmp(&ho_tables.bios[2], &empty, sizeof(empty)) == 0 &&
@@ -3771,6 +4019,44 @@ static void handover_pci(void)
     cfg_add(RDHO_PCI_MAX * 8, 0x55558086UL, 0x20, 0, 0, 0);
     check(!snapshot_pci(&offer) && offer.header.pci_count == RDHO_PCI_MAX,
           "hand-over refuses an oversized PCI table", 0);
+    {   /* a dock numbered above the BIOS's last bus (record 0034, section 4.5) */
+        struct RdcuHost kept = rdcu_hcc[0];
+        u32 n = rdcu_hcc_n;
+
+        memset(&rdcu_hcc[0], 0, sizeof(rdcu_hcc[0]));
+        rdcu_hcc[0].bdf = 0x0200;
+        rdcu_hcc[0].hp = 1;
+        rdcu_hcc_n = 1;
+        dock_short = 0;
+        pci_last = 0;
+        pci_last_bus = 2;               /* the hot plug reached it */
+        cfg_n = 0;
+        cfg_add(0, 0x55558086UL, 0x20, 0, 0, 0);
+        cfg_add(0x0200, 0x55558086UL, 0x30, 0, 0, 0);
+        ho_tables.settings.entries[RDCU_SET_MAX_PCI_BUS].value = 0;
+        check(snapshot_pci(&offer) && offer.header.pci_count == 2 && offer.header.last_bus == 2 &&
+              ho_tables.settings.entries[RDCU_SET_MAX_PCI_BUS].value == 2 && !pci_last,
+              "a dock's bus above the BIOS's last: both limits raised, for this scan alone", 0);
+        cfg_n = 0;
+        for (i = 0; i < RDHO_PCI_MAX; i++)
+            cfg_add(i * 8, 0x55558086UL, 0x20, 0, 0, 0);
+        cfg_add(0x0200, 0x55558086UL, 0x30, 0, 0, 0);
+        check(snapshot_pci(&offer) && offer.header.pci_count == RDHO_PCI_MAX,
+              "a dock's controller past a full table does not cost the offer", 0);
+        dock_short = 1;
+        cfg_n = 0;
+        cfg_add(0, 0x55558086UL, 0x20, 0, 0, 0);
+        cfg_add(0x0200, 0x55558086UL, 0x30, 0, 0, 0);
+        ho_tables.settings.entries[RDCU_SET_MAX_PCI_BUS].value = 2;
+        check(snapshot_pci(&offer) && offer.header.pci_count == 1 && offer.header.last_bus == 0 &&
+              !ho_tables.settings.entries[RDCU_SET_MAX_PCI_BUS].value,
+              "a dock left out: both bus limits the BIOS's", 0);
+        dock_short = 0;
+        pci_last_bus = 0;
+        rdcu_hcc[0] = kept;
+        rdcu_hcc_n = n;
+        pci_last = 2;
+    }
 
     /* a bus past the PCI BIOS's last, reached by the hot plug */
     pci_last_bus = 3;
@@ -4106,9 +4392,9 @@ static void handover_settings(void)
           "hand-over carries the host-owned ISO queue duration", 0);
 #endif
 #ifdef RDCU_SET_XHCI_PACKET_ALIGN
-    check(sizeof(RDHO_BLOCK) == 168 && RDHO_SIZE == 168 && sizeof(RDHO_TABLES) == 2336 &&
-          RDHO_SETTING_MAX == 12 && RDHO_VERSION == 14,
-          "the twelve-row offer is layout 14: 168 resident bytes, tables of 2336", (unsigned)sizeof(RDHO_TABLES));
+    check(sizeof(RDHO_BLOCK) == 168 && RDHO_SIZE == 168 && sizeof(RDHO_TABLES) == 2532 &&
+          RDHO_SETTING_MAX == 12 && RDHO_VERSION == 20,
+          "the twelve-row offer is layout 20: 168 resident bytes, tables of 2532", (unsigned)sizeof(RDHO_TABLES));
     for (i = RDCU_SET_XHCI_PACKET_ALIGN; i <= RDCU_SET_XHCI_DOORBELL_READBACK; i++)
         check(ho_tables.settings.entries[i].id == i && ho_tables.settings.entries[i].value == 1 &&
               ho_tables.settings.entries[i].state == RDHO_SETTING_EXCLUDED,
@@ -4143,6 +4429,61 @@ static void handover_settings(void)
     check(!snapshot_settings(&ho_tables.settings, RDHO_SW_WIN, oversized, RDHO_SETTING_MAX + 1),
           "hand-over refuses more than its settings capacity", 0);
     cb = NULL;
+}
+
+/* Record 0034, section 4.5: the hot plug's rows marked and polled, and none
+   beyond what the enhanced mode driver serves. */
+static void handover_plugged(void)
+{
+    static struct RdcuHost kept[10];
+    u32 n = rdcu_hcc_n, i;
+
+    memcpy(kept, rdcu_hcc, sizeof(kept));
+    memset(ho_tables.pci, 0, sizeof(ho_tables.pci));
+    memset(rdcu_hcc, 0, sizeof(kept));
+    for (i = 0; i < 10; i++) {
+        ho_tables.pci[i].bdf = (u16)(0x100 + i * 8);
+        ho_tables.pci[i].disposition = RDHO_RELEASED;
+        ho_tables.pci[i].irq_line = 11;
+        ho_tables.pci[i].irq_owner = RDHO_IRQ_EXCLUSIVE;
+        rdcu_hcc[i].bdf = 0x100 + i * 8;
+        rdcu_hcc[i].hp = i == 1 || i >= 8;
+    }
+    rdcu_hcc_n = 10;
+    plugged_rows(10);
+    check(!ho_tables.pci[0].reserved[1] && ho_tables.pci[0].irq_line == 11, "a controller of the scan as it was", 0);
+    check(ho_tables.pci[1].reserved[1] == RDHO_ROW_PLUGGED && !ho_tables.pci[1].irq_line &&
+          ho_tables.pci[1].irq_owner == RDHO_IRQ_UNOWNED, "a hot plug row marked, polled", 0);
+    check(ho_tables.pci[1].disposition == RDHO_RELEASED && ho_tables.pci[8].disposition == RDHO_EXCLUDED &&
+          ho_tables.pci[9].disposition == RDHO_EXCLUDED && ho_tables.pci[7].disposition == RDHO_RELEASED,
+          "eight offered, the last plugged ones left out", 0);
+    /* a dock pulled while Windows ran: nothing written, not started */
+    memset(rdcu_hcc, 0, sizeof(kept));
+    rdcu_hcc[0].bdf = 0x100;
+    rdcu_hcc[0].hp = 1;
+    rdcu_hcc[0].type = HCC_XHCI;
+    rdcu_hcc[0].state = HCC_STOPPED;
+    rdcu_hcc[0].restart_owed = 1;
+    rdcu_hcc[0].id.Vendor = 0x1234;
+    rdcu_hcc[0].id.Device = 0x5678;
+    /* a stopped controller has its handle: one started by mistake is then a
+       failed check, not a fault of the model */
+    rdcu_hcc[0].ctl = kept[0].ctl;
+    rdcu_hcc_n = 1;
+    logbuf[0] = 0;
+    (void)rdcu_hcc_start_pending();
+    check(rdcu_hcc[0].state == HCC_STOPPED && strstr(logbuf, "no longer there") != NULL,
+          "a plugged controller that is gone is not started", 0);
+    rdcu_hcc[0].hp = 0;
+    rdcu_hcc[0].restart_owed = 1;
+    rdcu_hcc_handover = 1;
+    logbuf[0] = 0;
+    (void)rdcu_hcc_start_pending();
+    check(rdcu_hcc[0].state == HCC_STOPPED && strstr(logbuf, "no longer there") != NULL,
+          "after Windows a controller of the scan that is gone is not started either", 0);
+    rdcu_hcc_handover = 0;
+    memcpy(rdcu_hcc, kept, sizeof(kept));
+    rdcu_hcc_n = n;
 }
 
 static void handover_trace(void)
@@ -4201,6 +4542,72 @@ static const char *said_after(u32 off)
     return line;
 }
 
+/* rdcubm.c's: the storage core's losses into the marks, before they are offered */
+static int losses_taken;
+void rdcu_stor_losses(void) { losses_taken++; }
+
+/* design record 0002, section 4.55: what a disk may lack, across a hand-over */
+static void handover_lost(void)
+{
+    static RDHO_TABLES kept;
+    static RDHO_BLOCK offer;
+    RDHO_LOST *lost = &ho_tables.lost;
+    RDHO_LOST as_offered;
+
+    kept = ho_tables;
+    memset(&ho_tables, 0, sizeof(ho_tables));
+    blk_lost_reset(0);
+    blk_lost_set(5, 0, 1000, 512);
+    blk_lost_set(5, 0, 2000, 512);              /* two cards of one make */
+    blk_lost_set(6, 1, (u64)0xFFFFFFFFUL + 1, 4096);
+    losses_taken = 0;
+    ho_lost();
+    check(!lost->word && !lost->unnamed[0] && losses_taken == 1 && lost->marks[0].key == 5 && lost->marks[0].last == 999 &&
+          lost->marks[1].last == 1999 && lost->marks[1].ssize == 512 && lost->marks[2].key2 == 1 &&
+          lost->marks[2].last == 0xFFFFFFFFUL && !lost->marks[3].ssize,
+          "4.55: the offer carries each mark with its disk's size", lost->marks[0].last);
+    check(blk_lost_sync == ho_told, "4.55: the Windows driver's word is taken when the marks are next asked", 0);
+    as_offered = *lost;
+    ho_told();
+    check(blk_lost_has(5, 0, 1000, 512), "4.55: without the Windows driver's word, the marks as they were", 0);
+
+    /* the Windows driver: all taken, one card's told there, a loss of its own */
+    lost_from_tables(&as_offered);
+    check(blk_lost_has(6, 1, (u64)0xFFFFFFFFUL + 1, 4096) && blk_lost_has(5, 0, 2000, 512),
+          "4.55: the other side has every mark", 0);
+    (void)blk_lost_take(5, 0, 1000, 512);
+    blk_lost_set(9, 0, 3000, 512);
+    lost_to_tables(lost);
+    lost->word = RDHO_LOST_KNOWN;
+    /* DOS, whose own table still holds what was told there */
+    blk_lost_sync = 0;
+    lost_from_tables(&as_offered);
+    blk_lost_sync = ho_told;
+    check(!blk_lost_has(5, 0, 1000, 512), "4.55: told in Windows: it does not come back", 0);
+    check(blk_lost_has(5, 0, 2000, 512), "4.55: the same make's other size keeps its mark", 0);
+    check(blk_lost_has(9, 0, 3000, 512), "4.55: lost in Windows: DOS tells it", 0);
+    check(!lost->word, "4.55: the word is taken once", lost->word);
+    (void)blk_lost_take(9, 0, 3000, 512);
+    ho_told();
+    check(!blk_lost_has(9, 0, 3000, 512), "4.55: and not again", 0);
+
+    /* more losses than places: their bits go over and come back */
+    blk_lost_reset(0x830201);
+    ho_lost();
+    check(lost->unnamed[0] == 1 && lost->unnamed[1] == 2 && lost->unnamed[2] == 0x83, "4.55: the bits of the losses past the table go over", lost->unnamed[0]);
+    lost->word = RDHO_LOST_KNOWN;
+    lost->unnamed[0] = lost->unnamed[1] = 0;    /* told there */
+    ho_told();
+    check(blk_lost_unnamed() == 0x830000, "4.55: told there: forgotten, the rest kept", 0);
+    lost->unnamed[0] = 4;
+    lost->word = RDHO_LOST_KNOWN;
+    (void)snapshot_offer(&offer);
+    check(blk_lost_unnamed() == 0x830004, "4.55: a word not yet taken, before the next offer writes the tables", 0);
+    blk_lost_sync = 0;
+    blk_lost_reset(0);
+    ho_tables = kept;
+}
+
 static void handover_notice(RDHO_BLOCK *offer)
 {
     static const char served[] =
@@ -4210,6 +4617,7 @@ static void handover_notice(RDHO_BLOCK *offer)
 
     offer->header.generation = 9;
     offer->header.switches &= ~RDHO_SW_WIN;
+    handover_lost();
     (void)said_after(0);
     check(!strcmp(said_after(0), ""), "nothing is said without an offer", 0);
     check(!strcmp(said_after(1), "RDCUDOS: USB is off until the PC is restarted.\r\n"),
@@ -4217,7 +4625,12 @@ static void handover_notice(RDHO_BLOCK *offer)
 
     offer->header.target = RDHO_WIN31;
     offer->result.phase = RDHO_DECLINED;                /* the VxD ran */
+    blk_lost_set(5, 0, 1000, 512);
     (void)classify_offer(offer);
+    check(ho_tables.lost.marks[0].key == 5 && ho_tables.lost.marks[0].ssize == 512,
+          "4.55: the offer is finished with the marks in its tables", ho_tables.lost.marks[0].key);
+    blk_lost_reset(0);
+    blk_lost_sync = 0;
     check(ho_tables.pci[0].disposition == RDHO_RELEASED, "the notice's fixture has a released controller", 0);
     rdcu_hcc[0].state = HCC_STARTED;
     check(!strcmp(said_after(0), ""), "nothing is said after Windows 3.1", 0);
@@ -4345,6 +4758,38 @@ static void windows_memory(RDHO_BLOCK *offer)
     check(memory_for_windows(offer) == RDCU_TR_IDLE, "8 MB has not", 0);
     check(rdcu_ho_memory(RDHO_LOW - 1) == RDCU_TR_IDLE && rdcu_ho_memory(RDHO_HIGH - RDHO_SIZE + 1) == RDCU_TR_IDLE,
           "the memory is not weighed for an offer outside conventional memory", 0);
+    /* a dock's xHCI never costs the computer's own the hand-over (record 0034, section 4.5) */
+    rdcu_hcc[0].type = HCC_XHCI;
+    rdcu_hcc[0].off = 0;
+    rdcu_hcc[0].hp = 1;
+    need = RDHO_NEED_WIN31_KB + RDHO_NEED_VXD_KB + RDHO_NEED_BUFFER_KB + RDHO_NEED_HEAP_KB + RDHO_NEED_DMA_KB +
+           RDHO_NEED_MARGIN_KB;
+    offer->tables_phys = (need + RDHO_NEED_XHCI_KB) << 16 | RDHO_NEED_DMA_KB;
+    check(memory_for_windows(offer) == RDCU_TR_HO_MEMORY_OK && !dock_short && ho_keeps(RDCU_TR_HO_SNAPSHOT),
+          "room for the dock's xHCI: kept for Windows", 0);
+    offer->tables_phys = (need + RDHO_NEED_XHCI_KB - 1) << 16 | RDHO_NEED_DMA_KB;
+    check(memory_for_windows(offer) == RDCU_TR_HO_MEMORY_OK && dock_short && !ho_keeps(RDCU_TR_HO_SNAPSHOT),
+          "no room for the dock's xHCI: handed over without the dock", 0);
+    offer->tables_phys = (need - 1) << 16 | RDHO_NEED_DMA_KB;
+    check(memory_for_windows(offer) == RDCU_TR_IDLE && !dock_short, "no room even without the dock", 0);
+    offer->dma_bytes = RDHO_DMA_BYTES;
+    offer->tables_phys = (need + RDHO_NEED_XHCI_KB + 1024) << 16 | (RDHO_NEED_DMA_KB + 1024);
+    check(memory_for_windows(offer) == RDCU_TR_HO_MEMORY_OK && offer->dma_bytes == RDHO_DMA_DOCK_BYTES,
+          "room for it: the dock's block is 2 MB", offer->dma_bytes);
+    offer->dma_bytes = RDHO_DMA_BYTES;
+    offer->tables_phys = (need + RDHO_NEED_XHCI_KB + 1023) << 16 | (RDHO_NEED_DMA_KB + 1024);
+    check(memory_for_windows(offer) == RDCU_TR_HO_MEMORY_OK && offer->dma_bytes == RDHO_DMA_BYTES && !dock_short,
+          "one KB short of it: 1 MB, the dock still offered", 0);
+    offer->tables_phys = (need + RDHO_NEED_XHCI_KB + 1024) << 16 | (RDHO_NEED_DMA_KB + 1023);
+    check(memory_for_windows(offer) == RDCU_TR_HO_MEMORY_OK && offer->dma_bytes == RDHO_DMA_BYTES,
+          "no block large enough for 2 MB: 1 MB", 0);
+    rdcu_hcc[0].hp = 0;
+    offer->tables_phys = 0xFFFFUL << 16 | 0xFFFF;
+    check(memory_for_windows(offer) == RDCU_TR_HO_MEMORY_OK && offer->dma_bytes == RDHO_DMA_BYTES,
+          "without a hot plug controller the block stays 1 MB", 0);
+    offer->tables_phys = 0;                     /* the words below follow a decline for memory */
+    (void)memory_for_windows(offer);
+    rdcu_hcc[0].hp = 0;
 
     cfg_n = 7;
     offer->header.switches = 0;
@@ -4527,6 +4972,19 @@ static void handover_dispositions(void)
     check(offer.tables_phys == (u32)(unsigned long)&ho_tables + 0x5000UL && offer.tables_bytes == sizeof(ho_tables),
           "hand-over gives the tables' physical address and size", 0);
     pool_phys0 = phys;
+    check(ho_tables.nvme[0].bdf == RDHO_NVME_NONE && ho_tables.nvme[1].bdf == RDHO_NVME_NONE,
+          "no NVMe row where no controller was stopped for Windows", 0);
+    nv_offer_on[1] = 1;
+    check(classify_offer(&offer) == RDCU_TR_HO_CLASSIFIED && ho_tables.nvme[0].bdf == RDHO_NVME_NONE &&
+          ho_tables.nvme[1].bdf == 0x501 && ho_tables.nvme[1].vendor == 0x144D && ho_tables.nvme[1].device == 0xA808 &&
+          !ho_tables.nvme[1].flags && ho_tables.nvme[1].class_rev == 0x01080200UL &&
+          ho_tables.nvme[1].bar0 == 0xFE800000UL && ho_tables.nvme[1].barlen == 0x4000UL &&
+          ho_tables.nvme[1].generation == 9 && ho_tables.nvme[1].pages_pa == 0x200000UL &&
+          ho_tables.nvme[1].bounce_pa == 0x210000UL,
+          "hand-over gives a stopped NVMe controller its row", 0);
+    nv_offer_on[1] = 0;
+    check(classify_offer(&offer) == RDCU_TR_HO_CLASSIFIED && ho_tables.nvme[1].bdf == RDHO_NVME_NONE,
+          "a row of an earlier session is not offered again", 0);
 
     rdcu_hcc_fenced = 1;
     check(handover_disposition(&ho_tables.pci[0], 0) == RDHO_LEFT_OFF,
@@ -5047,7 +5505,7 @@ static void boot_group(void)
 /* the worker while the group is offered: no controller's work is come to, so that none can
    sleep inside a controller when the VxD takes the group; INT 13h is served all the same */
 static unsigned bq_yields;
-static int bq_serve;
+static int bq_serve, bq_nv;
 static u32 bq_watch;
 static void boot_quiet_yield(void)
 {
@@ -5062,14 +5520,21 @@ static void boot_quiet_yield(void)
     case 1:
         check(strstr(trace, "W0 ") == NULL && (u32)st_watch == bq_watch, "offered: no controller's work, no watch of the disks", 0);
         check(cs_serve > bq_serve && ct_i13.state == RDCU_RQ_DONE, "offered: an INT 13h request taken and done", ct_i13.state);
-        wb.back_req = 1;                /* never taken: nothing offered in this table, all goes on */
+        check(nv_serves > bq_nv, "quiet, the block not filled: the NVMe disks taken out", (u32)nv_serves);
+        wb.offered = 1;
         break;
     case 2:
+        check(nv_serves == bq_nv, "the block filled: the NVMe side not come to", (u32)nv_serves);
+        wb.offered = 0;
+        wb.back_req = 1;                /* never taken: nothing offered in this table, all goes on */
+        break;
+    case 3:
         check(!wb.quiet && wb.back_done && strstr(trace, "W0 ") != NULL, "taken back: the controllers' work again", 0);
         longjmp(sw_out, 1);
     }
     trace[0] = 0;
     bq_serve = cs_serve;
+    bq_nv = nv_serves;
     bq_watch = (u32)st_watch;
     rdcu_hcc[0].wake = 1;
     w.sweeps = 0;
@@ -5087,6 +5552,43 @@ static void boot_quiesce_first(void)
     last_poll_ms = rdcu_ms();
     r = rdcu_usb_timer(RDCU_TA_WB_QUIESCE | RDCU_TA_NEWSTOP | RDCU_TA_SLOWOK);
     check(!(r & RDCU_TR_STOPPED) && wb.req, "the shell's first call asks the quiesce", r);
+    memset(&wb, 0, sizeof(wb));
+    usb_inited = id;
+    usb_none = none;
+    rdcu_work_wake = wake;
+}
+
+/* the quiesce's calls and the NVMe controllers (record 0052, section 13, point 4) */
+static void boot_quiesce_nv(void)
+{
+    u32 id = usb_inited, none = usb_none, wake = rdcu_work_wake, r;
+    int ups = nv_ups;
+    memset(&wb, 0, sizeof(wb));
+    usb_inited = 1;
+    usb_none = 0;
+    nv_downs = 0;
+    r = wb_qcall(1);
+    check(r == RDCU_TR_STOPPED && nv_downs == 0, "no group planned: no NVMe stop asked", r);
+    wb.planned = 1;
+    /* by the timer entry, with the bits the shell's stop loop sends first (rdcures.inc, apm_stop_body) */
+    last_poll_ms = rdcu_ms();
+    r = rdcu_usb_timer(RDCU_TA_WB_QUIESCE | RDCU_TA_NEWSTOP | RDCU_TA_SLOWOK);
+    check(!(r & RDCU_TR_STOPPED) && wb.req, "the shell's first call asks the quiesce", r);
+    check(nv_downs == 1 && nv_down_how == RDCU_TB_SUSPEND, "the NVMe stops asked as a suspend's", (u32)nv_downs);
+    wb.req = 0;
+    wb.quiet = 1;                       /* the worker's part made */
+    nv_down_wait = 1;
+    nv_out_answer = 0;
+    r = wb_qcall(0);
+    check(r == 0 && nv_down_wait == 0, "the quiesce not answered before every NVMe stop's outcome", r);
+    rdcu_work_wake = 0;
+    r = wb_qcall(0);
+    check(r == 0 && rdcu_work_wake, "nor before the NVMe disks are out, the worker woken for it", r);
+    nv_out_answer = 1;
+    r = wb_qcall(0);
+    check(r == RDCU_TR_STOPPED && wb.quiet && !wb.given_up, "answered once they are", r);
+    wb_bcall(1);
+    check(nv_ups == ups + 1, "the take-back starts the NVMe controllers again", (u32)nv_ups);
     memset(&wb, 0, sizeof(wb));
     usb_inited = id;
     usb_none = none;
@@ -5112,7 +5614,7 @@ static void boot_quiet(void)
     if (setjmp(sw_out) == 0) rdcu_work_body();
     sw_model = NULL;
     ct_i13.state = RDCU_RQ_FREE;
-    check(bq_yields == 3, "the worker's passes round the offer made", bq_yields);
+    check(bq_yields == 4, "the worker's passes round the offer made", bq_yields);
     memset(&wb, 0, sizeof(wb));
     memset(rdcu_hcc, 0, sizeof(rdcu_hcc));
     rdcu_hcc_n = 1;
@@ -6282,6 +6784,7 @@ int main(int argc, char **argv)
     handover_pci();
     handover_dispositions();
     handover_trace();
+    handover_plugged();
     ini_settings();
     handover_settings();
     win_discovery();
@@ -6289,6 +6792,7 @@ int main(int argc, char **argv)
     boot_group();
     boot_quiet();
     boot_quiesce_first();
+    boot_quiesce_nv();
 #if RDCU_API_V09
     xfer_admission();
 #endif

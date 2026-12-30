@@ -42,6 +42,7 @@ typedef char rdho_offer_size_must_match_layout[(sizeof(RDHO_BLOCK) == RDHO_SIZE 
 #include "rdcuirq.h"
 #include "rdcublk.h"
 #include "rdcuhdsg.h"
+#include "rdculho.h"
 #include "rdcumssc.h"
 #include "rdcumssg.h"
 #include "rdcuplac.h"
@@ -152,7 +153,7 @@ static u16 dev_tree_id(const RDCU_HOST *host, const RDCU_DEV *dev)
 #ifdef RDCU_CAM_GLUE
 /* The class binding and the glue's upward calls are rdcucamh.c's; what follows
    is this host's. */
-/* Free runs are apart, so the largest pool's 1,008 pages have at most half as
+/* Free runs are apart, so the largest pool's 989 pages have at most half as
    many. Past the heap's the listing counts less than there is. */
 #define CAM_HEAP_RUNS 128
 #define CAM_PAGE_RUNS ((RDCU_CAM_POOL_MAX / 4 * 3 / 5 + 1) / 2)
@@ -421,8 +422,8 @@ static int stopped(u32 id)
    class, the speed, the configuration's counts, and the serial decoded; the
    driver from what the glues bound (MscBound, HidFunction) or a hub by its
    class, a storage device's units and the drive letters of its disks, the
-   mark of its stop; the address, the configuration's value and a hub's ports
-   are the device layer's, not RdcuDevInfo's, and stay 0 */
+   mark of its stop; the address and a hub's ports are the device layer's,
+   not RdcuDevInfo's, and stay 0 */
 static void dev_node(struct rdcu_usbnode *o, u32 id, const RDCU_DEV_INFO *di, const struct RdcuHost *host)
 {
     RDCU_DEV *d = dev_of(id);
@@ -703,6 +704,29 @@ int rdcu_slot_place(int slot, u32 *port, u32 *route)
     return *port != 0;
 }
 
+/* design record 0002, section 4.55: what the Windows driver told back, taken once: its
+   marks in place of DOS's, so that what it told or made good does not come back */
+static void ho_told(void)
+{
+    if (!(ho_tables.lost.word & RDHO_LOST_KNOWN)) return;
+    ho_tables.lost.word = 0;
+    lost_from_tables(&ho_tables.lost);
+}
+
+/* Record 0046, section 9.8: whether device id (RDCU_FN_USBTREE's) is bound over UAS. */
+static int device_uas(u32 id)
+{
+    SCSI_SLOT_INFO si;
+    ULONG i;
+
+    for (i = 0; id && i < UsbScsiSlotCount; i++) {
+        UsbScsiGetSlot((int)i, &si);
+        if (si.Present && si.DevIndex != 0xFF && si.DevIndex + 1U == id && si.Protocol == 0x62)
+            return 1;
+    }
+    return 0;
+}
+
 /* The timed call excludes DOS changes to the table until the copy is done. */
 static int snapshot_units(RDHO_BLOCK *offer)
 {
@@ -735,6 +759,7 @@ static int snapshot_units(RDHO_BLOCK *offer)
             if (disk != NULL) {
                 dst->crc = disk->crc0;
                 disk_place(disk, &dst->port, &dst->route);
+                if (device_uas(disk->owner)) dst->transport = RDHO_UNIT_UAS;
             }
         }
     }
@@ -769,7 +794,7 @@ static u32 snapshot_bios(RDHO_BLOCK *offer)
 
         row = &ho_tables.bios[count++];
         row->drive = (u8)(RDHO_BIOS_FIRST + i);
-        row->state = RDHO_BIOS_SERVED;
+        row->state = (u8)(RDHO_BIOS_SERVED | (device_uas(disk->owner) ? RDHO_BIOS_UAS : 0));
         row->cylinders = (u16)cylinders;
         row->heads = geom[2];
         row->sectors_per_track = geom[3];
@@ -818,22 +843,32 @@ static int snapshot_pci_row(RDHO_BLOCK *offer, const struct hc_pci *pci)
     return 1;
 }
 
+/* The free memory holds the hand-over only without the hot plug's xHCIs. */
+static int dock_short;
+
 static int snapshot_pci(RDHO_BLOCK *offer)
 {
-    u32 next = 0;
+    u32 next = 0, last;
     struct hc_pci pci;
 
     memset(ho_tables.pci, 0, sizeof(ho_tables.pci));
     offer->header.pci_count = 0;
     offer->header.pci_mechanism = pci_last != 0xFFFFFFFFUL;
-    offer->header.last_bus = offer->header.pci_mechanism ? (u8)hc_last_bus() : 0;
-    while (next_hc_pci(&next, &pci))
+    last = dock_short ? pci_last : hc_last_bus();
+    offer->header.last_bus = offer->header.pci_mechanism ? (u8)last : 0;
+    /* the enhanced mode driver takes the offer only where its two bus limits agree: the
+       setting is the header's, the bus the hot plug reached but for a dock left out */
+    if (offer->header.pci_mechanism) ho_tables.settings.entries[RDCU_SET_MAX_PCI_BUS].value = last;
+    while (next_hc_pci(&next, &pci)) {
+        /* the dock is not offered: nor is the range the hot plug numbered */
+        if (dock_short && (pci.bdf >> 8) > pci_last) break;
         if (!snapshot_pci_row(offer, &pci)) {
             /* a full table: what lies past the PCI BIOS's last bus, reached by the hot
                plug, comes last in bus order and is left out rather than fail the offer */
             if (offer->header.pci_count >= RDHO_PCI_MAX && (pci.bdf >> 8) > pci_last) break;
             return 0;
         }
+    }
     return 1;
 }
 
@@ -853,6 +888,7 @@ static void snapshot_cds(void)
         row->key = drive->key;
         row->key2 = drive->key2;
         device_place(rdcu_cd_device((int)i), &row->port, &row->route);
+        if (device_uas(rdcu_cd_device((int)i))) row->transport = RDHO_UNIT_UAS;
     }
 }
 
@@ -901,6 +937,8 @@ static int snapshot_settings(RDHO_SETTINGS *dst, u32 switches, const RDCU_SETTIN
     if (count > RDCU_SET_HUB_MULTI_TT && table[RDCU_SET_HUB_MULTI_TT].Value)
         dst->ownership |= RDHO_SW_MULTITT;
     dst->bridge = sh != NULL && sh->wcb_st == 1 ? sh->wcb_lin : 0;
+    dst->uas_bot_drive = RdcuClChSetting("RdcUsbDosBotDrive", 0);
+    dst->uas_flags = (u8)(RdcuClChSetting("RdcUsbDosNoUas", 0) ? RDHO_UAS_OFF : 0);
     dst->version = RDCU_SET_TABLE_VERSION;
     dst->count = (u16)count;
     memset(dst->entries, 0, sizeof(dst->entries));
@@ -916,10 +954,14 @@ static u32 snapshot_offer(RDHO_BLOCK *offer)
 {
     RDCU_SETTING table[RDCU_SET_COUNT];
     u32 result;
+    unsigned i;
 
     rdcu_svc_settings(table);
+    ho_told();                          /* before the tables are written anew */
     /* all but the devices stopped, which last past a session of Windows */
     memset(&ho_tables, 0, offsetof(RDHO_TABLES, stops));
+    for (i = 0; i < RDHO_NVME_MAX; i++)
+        ho_tables.nvme[i].bdf = RDHO_NVME_NONE;
     if (!snapshot_settings(&ho_tables.settings, offer->header.switches, table, RDCU_SET_COUNT) ||
         !snapshot_units(offer))
         return RDCU_TR_IDLE;
@@ -931,11 +973,31 @@ static u32 snapshot_offer(RDHO_BLOCK *offer)
     return snapshot_pci(offer) ? RDCU_TR_HO_SNAPSHOT : RDCU_TR_IDLE;
 }
 
+static u8 ho_keep;               /* set by an offer's snapshot, for its stop */
+
+/* Whether this snapshot's stop keeps the hot plug's controllers for Windows. */
+static int ho_keeps(u32 snapshot)
+{
+    return snapshot == RDCU_TR_HO_SNAPSHOT && !dock_short;
+}
+
+int rdcu_ho_keep_take(void)
+{
+    int keep = ho_keep;
+
+    ho_keep = 0;
+    return keep;
+}
+
 u32 rdcu_ho_snapshot(u32 linear)
 {
+    u32 r;
+
     if (linear < RDHO_LOW || linear > RDHO_HIGH - RDHO_SIZE)
         return RDCU_TR_IDLE;
-    return snapshot_offer((RDHO_BLOCK *)linear);
+    r = snapshot_offer((RDHO_BLOCK *)linear);
+    ho_keep = (u8)ho_keeps(r);
+    return r;
 }
 
 static u8 handover_disposition(const RDHO_PCI *row, u32 ownership)
@@ -1031,9 +1093,10 @@ static u32 prove_memory(const RDHO_BLOCK *offer)
 {
     u32 done, mark;
 
-    if ((offer->dma_phys & 4095) || offer->dma_bytes != RDHO_DMA_BYTES || offer->tables_phys - offer->dma_phys > 4095)
+    if ((offer->dma_phys & 4095) || (offer->dma_bytes != RDHO_DMA_BYTES && offer->dma_bytes != RDHO_DMA_DOCK_BYTES) ||
+        offer->tables_phys - offer->dma_phys > 4095)
         return RDCU_TR_IDLE;
-    for (done = 0; done < RDHO_DMA_BYTES; done += 4096)
+    for (done = 0; done < offer->dma_bytes; done += 4096)
         if (rdcu_plt_peek(offer->dma_phys + done, (unsigned char *)&mark, sizeof(mark)) != sizeof(mark) ||
             mark != offer->tables_phys + done)
             return RDCU_TR_IDLE;
@@ -1052,17 +1115,38 @@ u32 rdcu_ho_dma(u32 linear)
    offered. Also asked under /NOVXD, for the line in the log alone. */
 static int memory_short;
 
-static u32 memory_for_windows(const RDHO_BLOCK *offer)
+static u32 memory_for_windows(RDHO_BLOCK *offer)
 {
     u32 largest = offer->tables_phys & 0xFFFF, total = offer->tables_phys >> 16;
     u32 windows = offer->header.target == RDHO_WIN30 ? RDHO_NEED_WIN30_KB : RDHO_NEED_WIN31_KB;
-    u32 driver = RDHO_NEED_VXD_KB + RDHO_NEED_BUFFER_KB + RDHO_NEED_HEAP_KB + RDHO_NEED_DMA_KB, i, need;
+    u32 driver = RDHO_NEED_VXD_KB + RDHO_NEED_BUFFER_KB + RDHO_NEED_HEAP_KB + RDHO_NEED_DMA_KB, i, need, dock = 0;
+    u32 extra = (RDHO_DMA_DOCK_BYTES - RDHO_DMA_BYTES) / 1024;
+    int hot = 0;
 
-    for (i = 0; i < rdcu_hcc_n; i++)
-        if (rdcu_hcc[i].type == HCC_XHCI && !rdcu_hcc[i].vacant && !rdcu_hcc[i].off && !rdcu_hcc[i].retired)
+    for (i = 0; i < rdcu_hcc_n; i++) {
+        if (rdcu_hcc[i].vacant || rdcu_hcc[i].off || rdcu_hcc[i].retired) continue;
+        if (rdcu_hcc[i].hp) hot = 1;
+        if (rdcu_hcc[i].type == HCC_XHCI) {
             driver += RDHO_NEED_XHCI_KB;
+            if (rdcu_hcc[i].hp) dock += RDHO_NEED_XHCI_KB;
+        }
+    }
     need = windows + driver + RDHO_NEED_MARGIN_KB;
+    /* a dock's xHCI never costs the computer's own controllers their hand-over */
+    dock_short = dock && total < need && total >= need - dock && largest >= RDHO_NEED_DMA_KB;
+    if (dock_short) {
+        need -= dock;
+        driver -= dock;
+        rdcu_log("dos: a dock's controllers are not offered to Windows: too little memory for them\n");
+    }
     memory_short = total < need || largest < RDHO_NEED_DMA_KB;
+    /* a dock's controllers get a second MB of the block where the memory holds it
+       (record 0034, section 4.5); else they share the first, bounded */
+    if (hot && !dock_short && total >= need + extra && largest >= RDHO_NEED_DMA_KB + extra) {
+        need += extra;
+        driver += extra;
+        offer->dma_bytes = RDHO_DMA_DOCK_BYTES;
+    }
     rdcu_logf(0, "dos: memory for Windows: free XMS %lu KB, largest block %lu KB; needed %lu KB: Windows %lu, "
                  "its USB driver %lu, margin %lu: ", total, largest, need, windows, driver, RDHO_NEED_MARGIN_KB);
     if (memory_short) rdcu_log("too little, no hand-over\n");
@@ -1074,7 +1158,7 @@ u32 rdcu_ho_memory(u32 linear)
 {
     if (linear < RDHO_LOW || linear > RDHO_HIGH - RDHO_SIZE)
         return RDCU_TR_IDLE;
-    return memory_for_windows((const RDHO_BLOCK *)linear);
+    return memory_for_windows((RDHO_BLOCK *)linear);
 }
 
 /* What DOS says after Windows (section 22.7), kept here and not in the resident part. */
@@ -1132,6 +1216,63 @@ static void notice_begin(const RDHO_BLOCK *offer)
     notice.rows = offer->header.pci_count;
 }
 
+/* The rows of the controllers the hot plug added (record 0034, section 4.5):
+   marked, polled, and none beyond what the enhanced mode driver serves. */
+static void plugged_rows(unsigned rows)
+{
+    unsigned i, k, n = 0;
+
+    for (i = 0; i < rows; i++) {
+        u8 was = ho_tables.pci[i].disposition;
+        n += was == RDHO_RELEASED || was == RDHO_CANDIDATE;
+    }
+    for (i = 0; i < rows; i++) {
+        RDHO_PCI *row = &ho_tables.pci[i];
+        for (k = 0; k < rdcu_hcc_n; k++)
+            if (rdcu_hcc[k].bdf == row->bdf && rdcu_hcc[k].hp && !rdcu_hcc[k].vacant) break;
+        if (k == rdcu_hcc_n) continue;
+        row->reserved[1] = RDHO_ROW_PLUGGED;
+        row->irq_line = 0;
+        row->irq_owner = RDHO_IRQ_UNOWNED;
+    }
+    for (i = 0; i < rows && n > RDHO_START_MAX; i++) {
+        RDHO_PCI *row = &ho_tables.pci[rows - 1 - i];
+        if (row->reserved[1] && row->disposition == RDHO_RELEASED) {
+            row->disposition = RDHO_EXCLUDED;
+            n--;
+        }
+    }
+}
+
+/* A dock's NVMe controllers, stopped clean just now (record 0010, section 25). */
+static void nvme_rows(u32 generation)
+{
+    struct rdcu_nv_offered o;
+    unsigned i;
+
+    for (i = 0; i < RDHO_NVME_MAX; i++) {
+        RDHO_NVME *row = &ho_tables.nvme[i];
+
+        memset(row, 0, sizeof(*row));
+        row->bdf = RDHO_NVME_NONE;
+        if (!rdcu_nv_offered(i, &o)) continue;
+        row->bdf = o.bdf;
+        row->vendor = o.vendor;
+        row->device = o.device;
+        row->class_rev = (u32)o.class_rev;
+        row->bar0 = (u32)o.bar0;
+        row->barlen = (u32)o.barlen;
+        row->generation = generation;
+        row->pages_pa = (u32)o.pages_pa;
+        row->bounce_pa = (u32)o.bounce_pa;
+    }
+}
+
+int rdcu_ho_nv_unsafe(unsigned i)
+{
+    return i < RDHO_NVME_MAX && (ho_tables.nvme[i].flags & RDHO_NVME_UNSAFE) != 0;
+}
+
 /* After the stop: what became of each controller, and the tables finished under the
    generation the shell gave the offer. */
 /* the block offered last, where the Windows driver says which BIOS disks it kept */
@@ -1147,6 +1288,14 @@ void rdcu_ho_forget(void)
     kept_offer = NULL;
 }
 
+/* the marks into the tables, after the stop and its flush */
+static void ho_lost(void)
+{
+    rdcu_stor_losses();
+    lost_to_tables(&ho_tables.lost);
+    blk_lost_sync = ho_told;
+}
+
 static u32 classify_offer(RDHO_BLOCK *offer)
 {
     /* Windows 3.0 uses no line (record 0010, section 22.7). */
@@ -1158,8 +1307,11 @@ static u32 classify_offer(RDHO_BLOCK *offer)
     notice_begin(offer);
     notice.offered = 1;
     offer->eligible = 0;
-    for (i = 0; i < offer->header.pci_count; i++) {
+    for (i = 0; i < offer->header.pci_count; i++)
         classify_row(&ho_tables.pci[i], ho_tables.settings.ownership, offer->resident_segment, irq);
+    plugged_rows(offer->header.pci_count);
+    nvme_rows(offer->header.generation);
+    for (i = 0; i < offer->header.pci_count; i++) {
         if (ho_tables.pci[i].disposition == RDHO_RELEASED || ho_tables.pci[i].disposition == RDHO_CANDIDATE)
             offer->eligible |= (u16)(1U << i);
     }
@@ -1168,6 +1320,7 @@ static u32 classify_offer(RDHO_BLOCK *offer)
         return RDCU_TR_IDLE;
     handover_log(offer);
 #endif
+    ho_lost();
     ho_tables.signature = RDHO_TABLES_SIGNATURE;
     ho_tables.size = RDHO_TABLES_SIZE;
     ho_tables.version = RDHO_VERSION;
@@ -1326,9 +1479,14 @@ void rdcu_api_flush(unsigned long *done, unsigned long *failed)
         struct blkdev *d = blk_get(i);
         if (d == NULL || !d->present || d->ops == NULL || d->ops->flush == NULL) continue;
         r = d->ops->flush(d);
+        if (r == -2) continue;
+        /* what may have been lost of it before is told here once, a failure now with it
+           (record 0002, section 4.55) */
+        if (blk_lost_flush(d->key, d->key2, d->sectors, d->ssize)) r = -1;
         if (r == 0) (*done)++;
-        else if (r != -2) (*failed)++;
+        else (*failed)++;
     }
+    *failed += rdcu_nvb_unsafe_gone();  /* a drive lost with data not safe is not left out of the answer */
     rdcu_log("dos: interface: flush: ");
     rdcu_logu((u32)*done);
     rdcu_log(" disk(s) flushed, ");

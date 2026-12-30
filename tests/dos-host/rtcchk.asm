@@ -3,7 +3,7 @@
 ; faster poll on the RTC's periodic interrupt (design record 0004, stage 2).
 ;
 ; Test code, not a driver of this project; written new in rdc-usb-dos.
-; Copyright (c) 2026 Retro Driver Consortium. Original author: Yeo Kheng Meng.
+; Copyright (c) 2026 Retro Driver Consortium.
 ;
 ; It prints one line:
 ;   RTC=hhmmss C=c W86=tttt C=c W83=tttt F=ff ALM=tttt C=c

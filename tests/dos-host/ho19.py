@@ -110,7 +110,7 @@ def offer_count(shell, contract):
     """The settings rows of the stamped offer. Layout 8 has them in the DOS core's tables,
     so the contract gives their number; layouts 4 and 5 have them in the offer."""
     stamp = contract.to_bytes(4, "little")
-    by_layout = {4: 1796, 5: 1804, 8: 168, 9: 168, 10: 168, 12: 168, 13: 168, 14: 168}
+    by_layout = {4: 1796, 5: 1804, 8: 168, 9: 168, 10: 168, 12: 168, 13: 168, 14: 168, 16: 168}
     offers = ((int.from_bytes(shell[at + 4:at + 6], "little"),
                int.from_bytes(shell[at + 6:at + 8], "little"))
               for at in (hit.start() for hit in re.finditer(b"RDHO", shell))
@@ -118,10 +118,10 @@ def offer_count(shell, contract):
               and shell[at + 16:at + 20] == stamp)
     (size, version), = offers
     extra = size - by_layout[version]
-    # Phase 7's shell offers layout 14, the one WINSIM.COM is built with; an earlier
+    # Phase 7's shell offers layout 16, the one WINSIM.COM is built with; an earlier
     # layout belongs to an earlier contract.
     if contract >= 0x2F:
-        if version != 14:
+        if version != 16:
             raise ValueError("Invalid DOS offer layout")
         if extra:
             raise ValueError("Invalid DOS offer size")

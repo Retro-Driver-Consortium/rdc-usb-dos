@@ -331,7 +331,8 @@ class Guest:
         port = a.port
         if probe_qmp:
             port = H.free_qmp_port(port)
-        cmd = [a.qemu, "-machine", "pc,usb=off", "-cpu", a.cpu, "-m", str(a.ram), "-vga", "std",
+        cmd = [a.qemu, "-machine", "%s,usb=off" % getattr(a, "machine", "pc"), "-cpu", a.cpu,
+               "-m", str(a.ram), "-vga", "std",
                "-display", "none", "-net", "none", "-serial",
                "file:" + os.path.join(self.dir, "com1.dat") if self.serial_reading else "none",
                "-parallel", "none", "-debugcon", "file:%s" % self.e9,
@@ -4403,7 +4404,16 @@ def sc_fdisk_after(g):
             g.ck["host: the new volume: %s holds its bytes" % name] = got == want
 
 
-def until_prompt(g, dev, before, command, label, cap=30, timeout=300):
+SMARTDRV_ASKS = r"Retry \(r\)\?"          # SMARTDRV's own box for a write of its cache that failed
+
+
+def smartdrv_open(rows):
+    """SMARTDRV's box is up: its frame's foot is the last line. Once closed it stays on the screen
+    with other lines after it"""
+    return bool(rows) and rows[-1].lstrip().startswith("\u2514") and any(re.search(SMARTDRV_ASKS, r) for r in rows)
+
+
+def until_prompt(g, dev, before, command, label, cap=30, timeout=300, answer="F"):
     """the screen watched after a command was typed: each critical error counted
     and answered F, up to cap of them; (critical errors, the prompt back, the
     first critical error's rows)"""
@@ -4411,6 +4421,16 @@ def until_prompt(g, dev, before, command, label, cap=30, timeout=300):
     while time.time() - t0 < timeout:
         txt = g.text()
         rows = [r for r in txt if r.strip()]
+        if smartdrv_open(rows):
+            g.ob["SMARTDRV's box answered r"] = g.ob.get("SMARTDRV's box answered r", 0) + 1
+            crit += 1
+            if crit <= 3:
+                g.shot("%s SMARTDRV %d" % (label, crit))
+            if crit >= cap:
+                break
+            g.type(dev, "r")
+            time.sleep(3)
+            continue
         if rows and re.search(CRIT_OPEN, rows[-1], re.I):
             crit += 1
             if crit <= 3:
@@ -4419,7 +4439,7 @@ def until_prompt(g, dev, before, command, label, cap=30, timeout=300):
                 first = [r.rstrip() for r in rows[-3:]]
             if crit >= cap:
                 break
-            g.type(dev, "F")
+            g.type(dev, answer)
             time.sleep(2)
             continue
         if H.command_matches(txt, before, command.lower()):
@@ -4475,6 +4495,11 @@ def sc_unplugw(g):
     L = ls[0]
     ob["the stick's letter"] = L
     g.cmd(P, "DIR %s:" % L, ["FIRST    TXT"], "DIR of the stick before")
+    if a.smartdrv:          # MS-DOS 6.22's cache, writes to the stick's drive cached too
+        g.cmd(P, "C:\\DOS\\SMARTDRV %s+" % L, [], "SMARTDRV with write caching")
+        g.cmd(P, "C:\\DOS\\SMARTDRV", [], "SMARTDRV's report")
+        ck["SMARTDRV caches the writes of the stick's drive"] = any(
+            re.match(r"\s*%s:\s+yes\s+yes" % L, r) for r in g.text())
     # the write, and the unplug during it
     g.type(P, "CLS\n")
     time.sleep(1)
@@ -4484,18 +4509,18 @@ def sc_unplugw(g):
     g.type(P, command + "\n")
     time.sleep(a.unplug_after)
     early = g.text()
-    g0 = g.log().count(": gone, from")
+    g0 = g.log().count(": the disk is gone")
     g.q.cmd("device_del", id="st1")
     ls2 = None
     if a.replug_at_error:
         # a user who plugs the stick back in when DOS reports the error, and then answers
-        t0 = time.time()
-        while time.time() - t0 < 120:
+        t0, asked = time.time(), False
+        while time.time() - t0 < 120 and not asked:
             rows = [r for r in g.text() if r.strip()]
-            if rows and re.search(CRIT_OPEN, rows[-1], re.I):
-                break
+            asked = bool(rows) and bool(re.search(CRIT_OPEN, rows[-1], re.I) or smartdrv_open(rows))
             time.sleep(0.3)
-        g.wait_log(": gone, from", g0 + 1, 20)
+        ck["the write: an error asked before the stick went back"] = asked
+        g.wait_log(": the disk is gone", g0 + 1, 20)
         try:
             g.hmp("drive_add 0 if=none,id=sd1,format=raw,file=%s" % s1)
         except RuntimeError:
@@ -4505,8 +4530,8 @@ def sc_unplugw(g):
             ls2 = plug_stick(g, "st2", "sd2", pa, serial="RDCU0001")
         else:
             ls2 = plug_stick(g, "st1b", "sd1", pa, serial="RDCU0001")
-    crit, back, first = until_prompt(g, P, before, command, "the write")
-    gone = g.wait_log(": gone, from", g0 + 1, 20)
+    crit, back, first = until_prompt(g, P, before, command, "the write", answer=a.answer)
+    gone = g.wait_log(": the disk is gone", g0 + 1, 20)
     time.sleep(1)
     if not a.replug_at_error:
         try:
@@ -4514,11 +4539,21 @@ def sc_unplugw(g):
         except RuntimeError:
             pass
     since = g.log()[n0:]
-    ob["the write: critical errors answered F"] = crit
+    ob["the write: critical errors answered " + a.answer] = crit
     ob["the write: the first critical error"] = first
     ob["the write: the copy had ended before the unplug"] = H.copied(
         H.command_output(early, before, command.lower()))
     ob["the write: the driver's failed commands"] = sorted(set(re.findall(r"slot \d+: (read|write) of \d+ at \d+", since)))
+    said = "Drive %s: was changed. Some data was not written." % L
+    rows = [r.rstrip() for r in g.shot("after the write")]
+    ob["the write: the screen after it"] = [r for r in rows if r][-10:]
+    ob["the write: the message on the screen"] = sum(said in r for r in rows)
+    dropped = "write to a changed unit dropped" in g.log()[n0:]     # of the same moment as the screen
+    if a.answer == "R":
+        ck["the message once where a write was dropped, else never"] = \
+            ob["the write: the message on the screen"] == (1 if dropped else 0)
+        if a.replug_at_error:
+            ck["the stick back and Retry: a write was dropped"] = dropped
     ck["the write: the stick seen gone"] = gone
     ck["the write: the critical errors end, the prompt back"] = back and crit < 30
     # DOS's buffers of the stick, written back at the next commands, the stick gone
@@ -4571,6 +4606,7 @@ def sc_unplugw(g):
         g.cmd(P, "FC /B C:\\RDCU\\F64K.BIN %s:\\N64K.BIN" % L, ["no differences"], "plugged in again: 64 KB written compared")
     e9 = g.log()
     after = e9[n1:]
+    ob["at the end: the message on the screen"] = sum(said in r for r in g.text())
     ob["writes to a changed unit: refused"] = e9.count("write to a changed unit refused")
     ob["writes to a changed unit: dropped"] = e9.count("write to a changed unit dropped")
     ob["after the plug: the driver's failed commands"] = sorted(set(re.findall(r"slot \d+: (read|write) of \d+ at \d+", after)))
@@ -4590,6 +4626,12 @@ def sc_unplugw_after(g):
         diff = [i // 512 for i in range(0, len(other0), 512) if now[i:i + 512] != other0[i:i + 512]]
         ob["host: sectors of the other stick's image that differ"] = diff[:16]
         ck["host: the other stick's image is byte for byte as it went in"] = not diff
+    try:
+        got = H.get_vol(s1, "WBIG.BIN")
+    except Exception as e:
+        got = None
+    ob["host: bytes of the file copied, as directory entry and clusters have it"] = None if got is None else len(got)
+    ob["host: the file copied is whole"] = got == H.gen_data(a.copy_mb * 1024 * 1024, 13)
     if a.variant == "same" and "plugged in again: 64 KB written: on the screen" in ck:
         try:
             got = H.get_vol(s1, "N64K.BIN")
@@ -7094,6 +7136,8 @@ def main():
     ap.add_argument("--gone-commands", type=int, default=4,
                     help="unplugw: commands typed while the stick is out, before a stick is plugged in")
     ap.add_argument("--copy-mb",type=int, default=8, help="unplugw: the size of the file written, MB")
+    ap.add_argument("--answer", default="F", choices=["F", "R"], help="unplugw: the answer to the write's critical errors")
+    ap.add_argument("--smartdrv", action="store_true", help="unplugw: SMARTDRV with write caching on the stick's drive")
     ap.add_argument("--replug-at-error", action="store_true",
                     help="unplugw: the stick (--variant) plugged in at the write's first critical error, "
                          "before it is answered; give --gone-commands 0")

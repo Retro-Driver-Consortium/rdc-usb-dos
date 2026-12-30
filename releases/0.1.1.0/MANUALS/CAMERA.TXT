@@ -1,0 +1,21 @@
+Cameras
+-------
+
+In Windows, run RDCUCAM.EXE (Camera in the RDC USB
+group) for a live picture, photos and video.
+
+With no camera, RDCUTRDO /C says so and returns 0; /C mode file returns 3
+and writes no file.
+
+In DOS:
+  1. Run RDCUTRDO /C. A mode showing zero bytes is unavailable.
+  2. Run RDCUTRDO /C mode file with a mode number from that list.
+     The tool reads the frame in pieces and replaces a file on success.
+
+Ctrl+C or Ctrl+Break cancels capture. The tool tries to stop the camera
+even on cancellation. A stop error reports the driver status. The
+camera may still be streaming.
+
+Some USB 2.0 cameras may give no picture in DOS and in Windows 3.x
+standard mode. Use Windows 3.x in 386 enhanced mode for them. Others may
+offer pictures no larger than 320 x 240.

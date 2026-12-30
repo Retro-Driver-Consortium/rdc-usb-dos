@@ -9,7 +9,7 @@
 
 #define CAM_EST_LEAD_US 4000UL
 #define CAM_EST_SUBMIT_US 1000UL
-#define CAM_EST_NEED_US (RDCU_CAM_LATENESS_US + CAM_EST_LEAD_US + CAM_EST_SUBMIT_US)
+#define CAM_EST_NEED_US (cam_late_us + CAM_EST_LEAD_US + CAM_EST_SUBMIT_US)
 /* The video core's own transfer and packet counts (rdcuvdco.c NXFER,
    NPKT_HS and NPKT_FS) and the isochronous alternates it keeps (MAX_ALTS),
    which its header does not export. */
@@ -25,6 +25,15 @@
    (RDCUVD_XFER_CEIL) and no fewer than the six the core starts from. */
 typedef char rdcu_cam_xfer_max_[RDCU_CAM_XFER_MAX <= RDCUVD_XFER_CEIL &&
                                 RDCU_CAM_XFER_MAX >= CAM_CORE_XFERS ? 1 : -1];
+
+static ULONG cam_ask_ms = RDCU_CAM_QUEUE_MS;
+static ULONG cam_late_us = RDCU_CAM_LATENESS_US;
+
+void rdcu_cam_timing(ULONG queue_ms, ULONG late_us)
+{
+    cam_ask_ms = queue_ms;
+    cam_late_us = late_us;
+}
 
 static void cam_run(void *runs, unsigned i, ULONG base, ULONG bytes)
 {
@@ -164,7 +173,7 @@ static ULONG cam_plan_queue(ULONG speed, ULONG packet, ULONG service, ULONG max_
     if (max_transfer && *packets * packet > max_transfer)
         *packets = max_transfer / packet;
     if (!*packets) return 0;
-    *transfers = rdcu_cam_iso_transfers(RDCU_CAM_QUEUE_MS, RDCU_CAM_XFER_MAX, service,
+    *transfers = rdcu_cam_iso_transfers(cam_ask_ms, RDCU_CAM_XFER_MAX, service,
                                         max_packets, packets);
     intervals = *transfers * *packets;
     if (most_packets && intervals > most_packets) intervals = most_packets;

@@ -76,7 +76,7 @@ By language: C 43,328 lines in 60 files; C headers 4,033 in 19; NASM 9,667 in 11
 | `core/kbc.c` | 148 | C, 32-bit flat | 8042 from the auxiliary side: commands to a PS/2 mouse or touchpad | Left out (D4): used only by the PS/2 paths (`platdos.c` `aux_start`, `vxd/ps2.c`) |
 | `core/msc.c` | 560 | C, 32-bit flat | Mass storage: Bulk-Only and UAS | rdc-usb-class-drivers, storage cores |
 | `core/nhi.c` | 485 | C, 32-bit flat | USB4 and Thunderbolt host interface rings | Not the base of rdc-usb-core `src/usb4` (D28) |
-| `core/nvme.c` | 477 | C, 32-bit flat | NVMe disks | Left out (D4): WINUSB's file is not taken; an NVMe disk behind a tunnel is to be carried from rdc-nvmewin's NVMe command core instead (D4 amended; design record 0044, to be written) |
+| `core/nvme.c` | 477 | C, 32-bit flat | NVMe disks | Left out (D4): WINUSB's file is not taken; an NVMe disk behind a tunnel is to be carried from rdc-nvmewin's NVMe command core instead (D4 amended; design record 0052) |
 | `core/ohci.c` | 735 | C, 32-bit flat | OHCI controller | Not the base of rdc-usb-core `src/ohci`, which starts from WINUSB 1.4's code (D28); its BIOS hand-back (`obios_restore`) carried there separately (D30) |
 | `core/pci.c` | 851 | C, 32-bit flat | PCI mechanism #1, bus scan, BAR helpers, PCI relocation | Split (section 4): configuration and scan here (`src/dos`, `src/vxd`) as the host's service; relocation left out (D4) |
 | `core/pcihp.c` | 626 | C, 32-bit flat | PCI Express hot plug behind tunnels | rdc-usb-core `src/usb4`, carried beside xHCI98's connection manager as PCI Express hot plug done by the driver, with Phase 10 (D28, D30); its NVMe calls left out (D4); the configuration accessors it needs beyond the controller's own function defined first (section 3.3) |

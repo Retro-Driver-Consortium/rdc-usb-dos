@@ -10,9 +10,11 @@
 #include "rdcutsv.h"
 #include "rdcutbo.h"
 
+struct rdcu_nv_side;                    /* rdcuplt.h */
+
 struct rdcu_tbp {
     void (*tb_boot)(void);
-    void (*tb_scan)(const unsigned long *locs, unsigned n);
+    void (*tb_scan)(const unsigned long *locs, unsigned n, unsigned long missed);
     int (*tb_starting)(void);
     void (*tb_run)(void);
     void (*tb_up)(void);
@@ -35,6 +37,10 @@ struct rdcu_tbp {
     RDCU_U32 (*tsv_svc_wait_cancelled)(RDCU_HOST *host);
     void (*tsv_svc_wait_cancel)(RDCU_HOST *host, RDCU_U32 reason);
     void (*tsv_svc_wake_work)(RDCU_HOST *host);
+    /* design record 0052: the NVMe side, which stays in the base */
+    unsigned long (*tb_host_loc)(unsigned i);
+    int (*tb_up_done)(void);
+    void (*hp_nv)(const struct rdcu_nv_side *side);
 };
 
 #include "rdcutbl.h"

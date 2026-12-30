@@ -273,7 +273,7 @@ class UasCli(unittest.TestCase):
         for hc, speed, model, refused, message in (
             ("uhci", "full", "usb-uas", False, "no full-speed descriptors"),
             ("ohci", "full", "usb-uas", False, "no full-speed descriptors"),
-            ("xhci", "super", "usb-uas", False, "requires --uas-refused"),
+            ("xhci", "super", "usb-uas", False, ""),
             ("xhci", "super", "usb-uas-storejet", True, "offers Bulk-Only"),
             ("ehci", "high", "usb-uas", False, ""),
             ("xhci", "super", "usb-uas", True, ""),
@@ -527,7 +527,7 @@ class LunEvidence(unittest.TestCase):
 
     def test_tree_uses_each_attachments_letters_and_expected_storage_driver(self):
         for speed, driver, count, port, before, after in (
-            ("super", 4, 1, 1, b"E", b"F"),
+            ("super", 5, 1, 1, b"E", b"F"),
             ("high", 5, 2, 9, b"EF", b"GH"),
         ):
             with self.subTest(speed=speed):
@@ -626,7 +626,6 @@ class LunEvidence(unittest.TestCase):
         for hc, speed, controller, number, reason in (
             ("uhci", "full", "c0300", 1, ""),
             ("ohci", "full", "c0310", 1, ""),
-            ("xhci", "super", "c0330", 3, " (SuperSpeed UAS streams unavailable)"),
         ):
             probe = ("dos: storage: probe %s/1/0 device 1234:5678 speed %d "
                      "descriptors 2 bound 0/2/50%s\n" % (controller, number, reason))
@@ -641,6 +640,18 @@ class LunEvidence(unittest.TestCase):
                     run.topo = topology(hc, speed)
                     run.uas_probe(0, "plug")
                     self.assertEqual(all(run.result["checks"].values()), want)
+
+    def test_superspeed_expects_uas_bound_on_the_advertised_alternate(self):
+        desc = "dos: storage: descriptor c0330/1/0 if 0 alt %d subclass 06 protocol %s endpoints %d\n"
+        probe = "dos: storage: probe c0330/1/0 device 1234:5678 speed 3 descriptors 2 bound %s\n"
+        rows = desc % (0, "50", 2) + desc % (1, "62", 4)
+        for bound, want in (("0/1/62", True), ("0/0/50", False), ("0/0/62", False)):
+            with self.subTest(bound=bound):
+                run = self.fixture((rows + probe % bound).replace("\n", "\r\n"))
+                run.a = SimpleNamespace(uas_speed="super", hc="xhci")
+                run.topo = topology("xhci", "super")
+                run.uas_probe(0, "plug")
+                self.assertEqual(all(run.result["checks"].values()), want)
 
     def test_superspeed_refusal_requires_uas_only_and_completed_probe(self):
         reason = "dos: storage: SuperSpeed UAS streams unavailable\n"
@@ -853,6 +864,16 @@ class LunEvidence(unittest.TestCase):
         cleanup = "qmp_enter_device_del " + json.dumps(dict(id=target["id"])) + "\n"
         return command, ready, done, detach_args, electrical, detach, cleanup
 
+    def test_streamed_write_is_pending_without_write_ready(self):
+        run = self.fixture("")
+        target = run.topo["by_role"]["plug"]
+        cmd, _, done, _, electric, detach, cleanup = self.write_unplug_trace(target)
+        pulled = electric + detach + cleanup
+        for streams, trace, want in ((True, cmd + pulled, True), (False, cmd + pulled, False),
+                                     (True, cmd + done + pulled, False)):
+            self.assertEqual(hostrun.pending_storage_io(trace, "write", [(256, 300)], target["id"],
+                                                        str(target["port"]), streams=streams), want)
+
     def test_unplug_issues_detach_before_checking_copy_screen(self):
         run = self.fixture("")
         run.dir = "."
@@ -865,8 +886,8 @@ class LunEvidence(unittest.TestCase):
         for speed, direction, sample, unplug, copy in (
                 ("high", "write", cmd + ready, electric + detach + cleanup, WRITE_COPY),
                 ("high", "read", read_cmd, cleanup + detach, READ_COPY),
-                ("super", "read", bot_cmd, cleanup + detach, READ_COPY),
-                ("super", "write", bot_cmd.replace("0x00000080", "0x00000000").replace("data=28", "data=2a"),
+                ("full", "read", bot_cmd, cleanup + detach, READ_COPY),
+                ("full", "write", bot_cmd.replace("0x00000080", "0x00000000").replace("data=28", "data=2a"),
                  cleanup + detach, WRITE_COPY)):
             run.a.uas_speed = speed
             electrical = speed == "high" and direction == "write"
@@ -996,7 +1017,7 @@ class LunEvidence(unittest.TestCase):
 
     def test_bot_trigger_rejects_completion_and_tag_reuse_before_qmp(self):
         run = self.fixture("")
-        run.a.uas_speed = "super"
+        run.a.uas_speed = "full"
         run.dir = "."
         run.q = Mock()
         target = run.topo["by_role"]["plug"]
@@ -1025,13 +1046,12 @@ class LunEvidence(unittest.TestCase):
         section = record.split("## 8. Streamless DOS binding", 1)[1]
         self.assertIn("DRAFT wording: the new UAS storage binding", section)
 
-    def test_readme_uses_the_release_notes_uas_wording(self):
+    def test_readme_and_release_notes_wording(self):
         root = Path(__file__).resolve().parents[2]
         readme = (root / "README.md").read_text(encoding="ascii")
-        release = (root / "docs/using/release-notes.md").read_text(encoding="ascii")
-        wording = next(line for line in release.splitlines() if line.startswith("- **UAS drives"))
-        self.assertIn(wording, readme)
-        tb = next(line for line in release.splitlines() if line.startswith("- **Thunderbolt and USB4:**"))
+        release = (root / "docs/using/release-notes-0.1.0.0.md").read_text(encoding="ascii")
+        self.assertIn("UAS (USB Attached SCSI) drives, at USB 2.0 and USB 3 speed", readme)
+        tb = next(line for line in release.splitlines() if line.startswith("- **Thunderbolt and USB4.**"))
         self.assertNotIn("tested", tb)
         record = (root / "docs/testing/dos-host-contract-step10.md").read_text(encoding="ascii")
         self.assertIn("had build-host readings only", record)

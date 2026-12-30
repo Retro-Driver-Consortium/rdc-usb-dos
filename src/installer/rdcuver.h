@@ -8,10 +8,10 @@
 #ifndef RDCUVER_H
 #define RDCUVER_H
 
-#define RDCU_PKG_VERSION "0.1.0.0"
+#define RDCU_PKG_VERSION "0.1.1.0"
 #define RDCU_PKG_V1 0
 #define RDCU_PKG_V2 1
-#define RDCU_PKG_V3 0
+#define RDCU_PKG_V3 1
 #define RDCU_PKG_V4 0
 
 #endif

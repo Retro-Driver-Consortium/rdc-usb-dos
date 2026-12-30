@@ -777,8 +777,8 @@ static void test_memory(void)
     ck(pkg_pool("", 0, 0, 1536UL) == 1536UL, "the smaller default");
     ck(pkg_pool("", 1, 5000UL, 1536UL) == 5000UL, "the file's pool");
     ck(pkg_pool("/POOL:6000", 1, 5000UL, 1536UL) == 6000UL, "the switch before the file");
-    ck(pkg_pool("/POOL:9999", 0, 0, 3840UL) == 6720UL && pkg_pool("", 1, 100UL, 3840UL) == 1536UL,
-       "the pool held to 1536..6720 KB");
+    ck(pkg_pool("/POOL:9999", 0, 0, 3840UL) == 6592UL && pkg_pool("", 1, 100UL, 3840UL) == 1536UL,
+       "the pool held to 1536..6592 KB");
     ck(pkg_pool("/POOL:0x1000", 1, 4000UL, 1536UL) == 4000UL, "a switch value not decimal is not taken");
     ck(pkg_pool_default(1, 1, 1, 0) == 1536UL && pkg_pool_default(1, 1, 1, 1) == 2560UL &&
        pkg_pool_default(1, 1, 1, 2) == 3840UL, "sound and cameras left out: by the xHCI count");

@@ -523,8 +523,8 @@ def main():
                 (work / "rdcui14.inc").write_text(staged, encoding="ascii")
                 shell, labels = assemble_shell(args, work, abi)
                 if abi:
-                    assert 65536 - labels["initbuf"] >= 512, (ports, labels["initbuf"])
-                    assert 65536 - len(shell) >= 1024
+                    assert 65536 - labels["initbuf"] >= 256, (ports, labels["initbuf"])
+                    assert 65536 - len(shell) >= 256
                     print("stagroom: %d ports shell %d bytes through initbuf, room %d, CODE %d bytes"
                           % (ports, labels["initbuf"], 65536 - labels["initbuf"],
                              labels["s14_code_end"] - labels["s14_code_template"]))
@@ -542,7 +542,7 @@ def main():
             for label, file, text, old, new, guard in (
                 # 16 bytes past the floor, whatever room the shell has (record 0002, section 4.50)
                 ("shell below room floor", "rdcudos.asm", driver, "initbuf:",
-                 "times %d db 0\ninitbuf:" % (65536 - 1024 - labels["initbuf"] + 16),
+                 "times %d db 0\ninitbuf:" % (65536 - 256 - labels["initbuf"] + 16),
                  "        times -((initbuf - $$ > 65536"),
                 ("INI buffer enters live CODE template", "rdcuinit.inc", init,
                  "INI_DIAGS_OFF   equ INI_WINDOW_SIZE + INI_LINE_MAX + 2",

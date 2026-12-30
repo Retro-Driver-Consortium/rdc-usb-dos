@@ -11,11 +11,12 @@
 #endif
 
 #define RDHO_SIGNATURE 0x4F484452UL
-#define RDHO_VERSION 14
+#define RDHO_VERSION 20
 #define RDHO_SIZE 168
 #define RDHO_TABLES_SIGNATURE 0x54484452UL
-#define RDHO_TABLES_SIZE (2288 + 12 * (RDHO_SETTING_MAX - 8))
+#define RDHO_TABLES_SIZE (2484 + 12 * (RDHO_SETTING_MAX - 8))
 #define RDHO_DMA_BYTES (1024UL * 1024)
+#define RDHO_DMA_DOCK_BYTES (2 * RDHO_DMA_BYTES) /* with a hot plug controller offered (record 0034, section 4.5) */
 #define RDHO_HEAP_PAGES 128      /* the VxD's working memory, 4 KB pages */
 #define RDHO_HEAP_XHCI_PAGES 128 /* and for each xHCI controller */
 /* The working memory on a machine with room (record 0010, section 6.3): where Windows has
@@ -33,7 +34,7 @@
    loader's copy is still there (record 0010, section 22.7). */
 #define RDHO_NEED_WIN30_KB 2048UL
 #define RDHO_NEED_WIN31_KB 640UL
-#define RDHO_NEED_VXD_KB 1056UL
+#define RDHO_NEED_VXD_KB 1072UL
 #define RDHO_NEED_BUFFER_KB 64UL /* the disk requests' buffer, taken at Device_Init */
 #define RDHO_NEED_HEAP_KB (RDHO_HEAP_PAGES * 4UL)
 #define RDHO_NEED_XHCI_KB (RDHO_HEAP_XHCI_PAGES * 4UL)
@@ -41,6 +42,11 @@
 #define RDHO_NEED_MARGIN_KB 64UL
 #define RDHO_PACKAGE_SIZE 32
 #define RDHO_PCI_MAX 16
+#define RDHO_START_MAX 8 /* the controllers the enhanced mode driver serves */
+/* reserved[1] of a PCI row: the hot plug added the controller, a dock's or a
+   slot's (record 0034, section 4.5); reserved[0] is why DOS left a controller, and
+   the bytes after are zero. */
+#define RDHO_ROW_PLUGGED 1
 #define RDHO_PCI_TYPE_MAX 3 /* UHCI, OHCI, EHCI, xHCI. */
 #define RDHO_PCI_CLASS(type) (0x0C0300UL | ((RDCU_U32)(type) << 4))
 #define RDHO_UNIT_MAX 16
@@ -49,7 +55,17 @@
 #define RDHO_BIOS_FIRST 0x80
 #define RDHO_CD_MAX 8 /* the units of RDCUCD.SYS */
 #define RDHO_NAMED_MAX 16
+#define RDHO_NVME_MAX 2 /* NVMe controllers in a dock */
+#define RDHO_NVME_NONE 0xFFFF /* the bdf of an empty row */
+#define RDHO_NVME_UNSAFE 1 /* written back: data written to the drive may be lost */
 #define RDHO_BIOS_SERVED 1
+/* DOS served the disk over UAS (record 0046, section 9.8): a unit's or a CD drive's
+   `transport`, a BIOS disk's `state` beside RDHO_BIOS_SERVED. Without it Windows
+   keeps the disk at that place on Bulk-Only. */
+#define RDHO_UNIT_UAS 1
+#define RDHO_BIOS_UAS 2
+/* RDHO_SETTINGS uas_flags */
+#define RDHO_UAS_OFF 1          /* RdcUsbDosNoUas */
 #define RDHO_BIOS_CYL_MAX 1024
 #define RDHO_BIOS_HEAD_MAX 255
 #define RDHO_BIOS_SPT_MAX 63
@@ -83,7 +99,11 @@
     X(2, HIDMOUSEINTERVAL, "RdcUsbHidMouseInterval") \
     X(3, HIDTOUCHHOLDTIME, "RdcUsbHidTouchHoldTime") \
     X(4, STORAGEMAXDISKS, "RdcUsbStorageMaxDisks") \
-    X(5, STORAGEMAXTRANSFERKB, "RdcUsbStorageMaxTransferKB")
+    X(5, STORAGEMAXTRANSFERKB, "RdcUsbStorageMaxTransferKB") \
+    X(6, UASNOATAPASSTHROUGH, "RdcUsbUasNoAtaPassThrough") \
+    X(7, UASFASTRESET, "RdcUsbUasFastReset") \
+    X(8, UASMAXCOMMANDS, "RdcUsbUasMaxCommands") \
+    X(9, UASFIXEDTAG, "RdcUsbUasFixedTag")
 
 enum { RDHO_SETTING_APPLICABLE, RDHO_SETTING_UNKNOWN, RDHO_SETTING_EXCLUDED };
 
@@ -197,7 +217,9 @@ typedef struct {
     RDHO_SETTING entries[RDHO_SETTING_MAX];
     /* the DOS linear address of the sound bridge's block (rdcuwcb.inc); 0: none */
     RDCU_U32 bridge;
-    RDCU_U8 reserved[8];
+    RDCU_U32 uas_bot_drive;     /* RdcUsbDosBotDrive, vendor << 16 | product; 0 none */
+    RDCU_U8 uas_flags;          /* RDHO_UAS_* */
+    RDCU_U8 reserved[3];
 } RDHO_SETTINGS;
 
 typedef struct {
@@ -205,7 +227,7 @@ typedef struct {
     RDCU_U32 key, key2;
     RDHO_U64 start;
     RDCU_U32 sectors, serial;
-    RDCU_U8 media_generation, reserved[3];
+    RDCU_U8 media_generation, transport, reserved[2];
     RDCU_U32 crc;               /* of the disk's first 512 bytes; 0 not known */
     RDCU_U32 port, route;       /* the disk's place (rdcuplac.h); port 0 not known */
 } RDHO_UNIT;
@@ -220,7 +242,7 @@ typedef struct {
 
 /* The drive of a unit of the CD device, by its unit number. */
 typedef struct {
-    RDCU_U8 present, reserved[3];
+    RDCU_U8 present, transport, reserved[2];
     RDCU_U32 key, key2, port, route;    /* as RDHO_UNIT's */
 } RDHO_CD;
 
@@ -241,6 +263,39 @@ typedef struct {
     RDCU_U16 applied;
     RDCU_U8 seen, here;
 } RDHO_STOP;
+
+/* An NVMe controller of a dock, offered only after DOS's stop of it came out clean:
+   CC.EN 0 and bus master off (record 0052). Never the computer's own drive. */
+typedef struct {
+    RDCU_U16 bdf;               /* RDHO_NVME_NONE: the row is empty */
+    RDCU_U16 vendor, device, flags;     /* flags: 0 as offered; RDHO_NVME_UNSAFE set by Windows' driver */
+    RDCU_U32 class_rev;         /* configuration dword 8 */
+    RDCU_U32 bar0, barlen;      /* physical address of BAR0 and its length */
+    RDCU_U32 generation;        /* the header's */
+    /* The controller's memory, DOS's own in its locked block, never Windows': six
+       4 KB pages (admin queues, I/O queues, PRP list, Identify) and the 64 KB
+       bounce buffer. DOS does not touch it until Windows has ended. */
+    RDCU_U32 pages_pa, bounce_pa;
+} RDHO_NVME;
+
+/* What disks may lack across a hand-over (design record 0002, section 4.55). DOS writes its
+   marks after the stop's flush; the Windows driver takes them all, and before its
+   controllers stop writes back what it has then, with word RDHO_LOST_KNOWN, which DOS takes
+   once in place of its own. A mark is a disk's identity, last block and block size; a
+   row with block size 0 is free; RDHO_MARK_FLUSHED with the size: a flush has told it,
+   a removal has not. unnamed: 24 bits for the losses past the table
+   (rdculost.c). */
+#define RDHO_LOST_MAX   8
+#define RDHO_LOST_KNOWN 1
+#define RDHO_MARK_FLUSHED 0x80000000UL
+typedef struct {
+    RDCU_U32 key, key2, last, ssize;
+} RDHO_MARK;
+
+typedef struct {
+    RDCU_U8 word, unnamed[3];
+    RDHO_MARK marks[RDHO_LOST_MAX];
+} RDHO_LOST;
 
 typedef struct {
     RDCU_U32 generation;
@@ -272,6 +327,8 @@ typedef struct {
     RDHO_CD cds[RDHO_CD_MAX];
     RDHO_STOP stops[RDHO_STOP_MAX];
     RDHO_NAMED named[RDHO_NAMED_MAX];
+    RDHO_LOST lost;
+    RDHO_NVME nvme[RDHO_NVME_MAX];
 } RDHO_TABLES;
 #pragma pack(pop)
 

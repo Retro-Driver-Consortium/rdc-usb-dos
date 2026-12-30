@@ -1,7 +1,7 @@
 /*
  * prbmodel.c - the callback probe's two rules, IOPL and RF (src/win386/rdcuvpbc.h), read on client frames.
  *
- * Copyright (c) 2026 Retro Driver Consortium. Original author: Yeo Kheng Meng.
+ * Copyright (c) 2026 Retro Driver Consortium.
  */
 #include <stdio.h>
 #include <string.h>

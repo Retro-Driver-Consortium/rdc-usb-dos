@@ -75,6 +75,24 @@ static void scr_putc(char c)
     outb((u16)(crtc + 1), (u8)pos);
 }
 
+/* Design record 0002, section 4.11: writes dropped as done, said on the screen. In video
+   memory, as the log of /S: no BIOS or DOS call, and nothing in the resident shell. A text
+   screen alone, by the BIOS's mode, so nothing is drawn over Windows' or a program's graphics;
+   a Hercules card's graphics leave that mode at 7 and are not told from text. */
+int plat_lost_say(int letter)
+{
+    static const char a[] = "\r\nDrive ", b[] = ": was changed. Some data was not written.\r\n";
+    u8 mode = *(volatile u8 *)0x449;
+    const char *s;
+    if (mode != 2 && mode != 3 && mode != 7) return 0;
+    /* scr_putc draws nothing with these: still owed */
+    if (*(volatile u16 *)0x44A < 40 || *(volatile u16 *)0x44A > 132 || *(volatile u8 *)0x462 > 7) return 0;
+    for (s = a; *s; s++) scr_putc(*s);
+    scr_putc((char)letter);
+    for (s = b; *s; s++) scr_putc(*s);
+    return 1;
+}
+
 void plat_screen(int on)
 {
     scr_on = on;

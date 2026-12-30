@@ -97,6 +97,8 @@ static void dev_fill(struct rdcu_usbnode *o, u32 id, const RDCU_DEV_INFO *di, u3
     o->proto = dd[6];
     if (di->Config != RDCU_NULL && di->ConfigLength >= 9) {
         o->iface_count = di->Config[4];
+        /* the configuration's value. The device's address stays 0: the core's contract gives none */
+        o->config = di->Config[5];
         o->maxpower = (u16)(di->Config[8] * (di->Speed >= RDCU_SPEED_SUPER ? 8 : 2));
     }
     o->hctype = hctype_of(hctype);

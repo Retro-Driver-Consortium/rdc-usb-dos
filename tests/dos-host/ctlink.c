@@ -148,6 +148,7 @@ int rdcu_hc_runs(u32 bdf) { (void)bdf; return 0; }
 u32 rdcu_dev_bdf(u32 id) { (void)id; return 0; }
 int rdcu_wb_same_place(u32 k, u32 dev) { (void)k; (void)dev; return 0; }      /* rdcuwbc.c's: no take-back here */
 void *plat_rm(u32 segoff) { (void)segoff; return NULL; }
+int plat_lost_say(int letter) { (void)letter; return 1; }
 
 /* The HID core's two calls up and the device summary line. */
 void OsKbdInput(const USB_KEY_EVENT *Events, ULONG Count) { (void)Events; (void)Count; }

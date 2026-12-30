@@ -343,6 +343,19 @@ static void wctl_directed(void)
     }
 }
 
+/* a buffer's "done": the last one queued waits for the device, one with another behind
+   it is returned when the device has taken it */
+static void buf_done(void)
+{
+    ck(!snd_buf_done(399, 4000, 400, 0), "the last buffer taken but not played is not done");
+    ck(snd_buf_done(400, 4000, 400, 0), "the last buffer played is done");
+    ck(!snd_buf_done(0, 399, 400, 1), "a buffer not yet taken is not done");
+    ck(snd_buf_done(0, 400, 400, 1), "a buffer taken with another behind it is done");
+    ck(snd_buf_done(400, 0, 400, 1), "a buffer played is done whatever the mark says");
+    ck(!snd_buf_done(0xFFFFFF00UL, 0xFFFFFF00UL, 16, 0), "a counter before the wrap is behind");
+    ck(snd_buf_done(16, 16, 0xFFFFFF00UL, 0), "a counter after the wrap is past");
+}
+
 /* a stream that stands: ended after the ticks, never while it moves or while
    nothing waits for it */
 static void stalled(void)
@@ -499,6 +512,7 @@ int main(void)
     /* a wave format: PCM or IEEE float; 8, 16, 24 or 32 bits, float only at 32;
        one to eight channels; 2 kHz to 192 kHz; the alignment one frame */
     stalled();
+    buf_done();
     ck(snd_format_ok(1, 16, 2, 44100, 4) == 1, "16-bit stereo PCM at 44.1 kHz");
     ck(snd_format_ok(1, 8, 1, 8000, 1) == 1, "8-bit mono PCM at 8 kHz");
     ck(snd_format_ok(1, 24, 6, 96000, 18) == 1, "24-bit six channels at 96 kHz");

@@ -34,7 +34,7 @@ SEGMENTS = ("_TEXT", "CONST", "CONST2", "_DATA", "_BSS")
 BOUND_NAMES = ("text", "const", "const2", "data", "bss")
 LIST_AT = 128
 # the part numbers of the list (record 0055, section 6), by the parts' order in the link
-NUMBERS = (1, 2, 3, 4)
+NUMBERS = (1, 2, 3, 4, 5)
 
 
 def records(data):

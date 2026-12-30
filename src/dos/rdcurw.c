@@ -50,7 +50,9 @@ static int sd_rw(struct blkdev *d, u64 lba, u32 cnt, void *buf, int wr)
     int tries = 0, first = !s->used, uncertain = 0;
     if (s->lost) return -2;
     if (!UsbScsiSlotPresent(s->slot) || slot_gen(s->slot) != s->gen) return sd_lost(s);
-    if (hi32(lba) != 0 || cnt == 0 || cnt > d->maxxfer) return -1;
+    /* READ(10) and WRITE(10): no transfer past block FFFFFFFFh, where a device's own count may
+       start again at 0 */
+    if (hi32(lba) != 0 || cnt == 0 || cnt > d->maxxfer || lo32(lba) + (cnt - 1) < lo32(lba)) return -1;
 again:
     UsbMemSet(r, 0, sizeof(*r));
     r->Target = (UCHAR)s->slot;

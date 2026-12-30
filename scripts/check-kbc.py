@@ -71,6 +71,28 @@ C_INDIRECT = {
         ("outb", "com_port", "(u8)c"), ("outb", "crtc", "0x0E"), ("outb", "crtc", "0x0F"),
         ("outb", "(u16)(crtc+1)", "(u8)(pos>>8)"), ("outb", "(u16)(crtc+1)", "(u8)pos"),
     ],
+    # The built-in driver's screen log and COM1 line: the text console's cursor, and the
+    # UART the log goes to.
+    "src/builtin/dos/rdculapd.c": [
+        ("outb", "crtc", "0x0E"), ("outb", "crtc", "0x0F"),
+        ("outb", "(u16)(crtc+1)", "(u8)(pos>>8)"), ("outb", "(u16)(crtc+1)", "(u8)pos"),
+        ("outb", "com_port", "(u8)c"),
+    ],
+    # rdc-winhid's kbc.c writes to the controller through this forward, which says so to the
+    # loader first; the ports and values are that file's.
+    "src/builtin/dos/rdculapk.c": [("outb", "port", "v")],
+    # RDCULAP.386 (record 0060): the same file's writes in Windows, all by lap_outb, while one
+    # of its steps holds the controller.
+    "src/builtin/vxd/rdculavh.c": [("outb", "port", "v")],
+    # The serial screen's port, from the BIOS's table and never below 100h (rdculapt.c), and
+    # the interrupt controllers' masks.
+    "src/builtin/dos/rdculapu.c": [
+        ("outb", "(u16)at", "(u8)v"),
+        ("outb", "pic(irq)", "(u8)(inb(pic(irq))&~(1U<<(irq&7)))"),
+        ("outb", "pic(irq)", "(u8)(inb(pic(irq))|(1U<<(irq&7)))"),
+    ],
+    # The timer chip clock's writer: its ports are src/dos/rdcupit.c's, the timer chip's.
+    "src/builtin/dos/pitmodel.h": [("outb", "p", "v")],
     "src/dos/rdcuos.c": [("outb", "(u16)(0xCFC+(off&3))", "(u8)val"),
                          ("outw", "(u16)(0xCFC+(off&2))", "(u16)val")],
     "src/dos/rdcupit.c": [("outb", "p", "v")],
@@ -88,6 +110,9 @@ C_INDIRECT = {
     "src/vxd/rdcuvsvc.c": [("outb", "(u16)port", "value"), ("outw", "(u16)port", "value"),
                           ("outl", "(u16)port", "value")],
 }
+# Queue entries whose command is not the controller's: a mark for the resident part, which
+# takes them out of the queue itself and sends each byte with a literal D2h (record 0061).
+C_QUEUED = {"src/builtin/dos/rdculapd.c": [("KY_OURS", "byte")]}
 # The host_out callback forwards its UART address unchanged. The address
 # source is audited separately (record 0003, section 9).
 UART_FORWARD = re.compile(
@@ -98,6 +123,11 @@ UART_FORWARD = re.compile(
 # PIC and PCI paths with DX live across control flow. Each output is paired
 # with its preceding instruction, with a limit for each pair.
 ASM_INDIRECT = {
+    # The serial screen's interrupt enable register, twice off and once on, and the line's mask.
+    "src/builtin/dos/rdculapu.inc": [
+        ("xor al,al", "out dx,al"), ("xor al,al", "out dx,al"), ("mov al,[srb_ier]", "out dx,al"),
+        ("or al,ah", "out dx,al"),
+    ],
     "src/comm/rdcucomi.asm": [
         ("mov al,pic_read_isr", "out dx,al"), ("mov al,pic_read_irr", "out dx,al"),
         ("or al,ch", "out dx,al"), ("and al,ch", "out dx,al"),
@@ -107,6 +137,44 @@ ASM_INDIRECT = {
         ("or eax,80000004h", "out dx,eax"), ("or ax,0400h", "out dx,ax"),
         ("mov eax,edi", "out dx,eax"),
     ],
+}
+
+
+# RDCULAP.386's own writes to the controller (design record 0060, section 3), each once.
+C_KBC = {
+    # An owed command: pay()'s callers pass A7h (aux port off), A8h (on again, for another
+    # driver of it) or AEh (keyboard on).
+    "src/builtin/vxd/rdculavh.c": [("outb", "0x64", "command")],
+}
+
+
+# The built-in driver's controller module owns the controller's aux port (design record 0058,
+# sections 6 and 9). Each of its writes to port 60h or 64h is named with the two
+# instructions before it, once.
+BUILTIN_KBC = {
+    "src/builtin/dos/rdculap.asm": {
+        # AEh at INT 19h, after ten seconds of a controller that takes nothing.
+        (("jb .owed", "mov al,0aeh"), "out 64h,al"),
+    },
+    "src/builtin/dos/rdculapk.inc": {
+        # An owed command: its two callers pass A7h (aux port off) or AEh (keyboard on).
+        (("je .taken", "mov al,ah"), "out 64h,al"),
+        # A8h: the aux port on again a second after the watch turned it off.
+        (("mov al,0a8h",), "out 64h,al"),
+        # The queue drain's pass: D2h, D3h or D4h from its caller, both buffers just seen
+        # empty, then the data byte once the input buffer is free.
+        (("jnz .busy", "mov al,bh"), "out 64h,al"),
+        (("jc .cut", "mov al,bl"), "out 60h,al"),
+        # ADh: the keyboard held off around 20h; every way out sends AEh.
+        (("jc .fail", "mov al,0adh"), "out 64h,al"),
+        # 20h: the command byte read, its reply taken only for a PC's command byte.
+        (("jnz .again", "mov al,20h"), "out 64h,al"),
+        # 60h and the command byte as just read, the aux interrupt bit alone changed.
+        (("mov ah,al", "mov al,60h"), "out 64h,al"),
+        (("jc .fail", "mov al,ah"), "out 60h,al"),
+        # A8h: a pad that answered its reset and is silent is handed back with its port on.
+        (("jc .busy", "mov al,0a8h"), "out 64h,al"),
+    },
 }
 
 
@@ -355,6 +423,10 @@ SHELL_DATA = (
     "t13_tf  db ' fl=', 0",
     "msg_banner      db banner, 13, 10, '$'",
     "msg_no386       db drvname, ': 386 or later required', 13, 10, '$'",
+    "msg_noroom      db drvname, ': not loaded, too little upper memory: use device= on this line,', 13, 10",
+    "db 'or noems on the line of jemm386', 13, 10, '$'",
+    # The rest of the interrupt's stack, behind INIT's first question.
+    'times 1024 - ($ - irq_stack) db 0',
     "msg_noxms       db drvname, ': xms driver (himem.sys) not loaded', 13, 10, '$'",
     "msg_noemb       db drvname, ': cannot allocate extended memory', 13, 10, '$'",
     "msg_nofile      db drvname, ': cannot read $'",
@@ -388,6 +460,8 @@ SHELL_DATA = (
     # INI flag table entry: option mask and NUL-terminated switch name.
     'dd %1',
     'db %str(%2), 0',
+    # ini_mark's row offset, read by its routine, which returns past it.
+    'dw %1 * ini_row_size',
     # Pad the unshared part of settbuf in each API branch.
     'times sett_max - sett_mbr_share - ($ - settbuf) db 0',
     'times sett_max - sett_mbr_share - ($ - settbuf) db 0',
@@ -408,7 +482,7 @@ SHELL_DATA = (
     # Zeros that fill the settings workspace in tests/dos-host/initroom.py's build only.
     'times rdcu_test_wspad db 0',
     # Guard the INIT room reserved for serial ports and the 64 KB shell limit.
-    'times -((initbuf - $$ > 65536 - 1024) & (ser_n = 2)) db 0',
+    'times -((initbuf - $$ > 65536 - 256) & (ser_n = 2)) db 0',
     'times -((initbuf - $$ >= 10000h) & 1) db 0',
     "db 'rdcu dos identity', 0",
     'dd rdcu_contract',
@@ -545,6 +619,8 @@ def scan_c(path, source):
     source = code
     constants = c_constants(source)
     indirect = Counter(C_INDIRECT.get(path, ()))
+    named = Counter(C_KBC.get(path, ()))
+    queued = Counter(C_QUEUED.get(path, ()))
     calls = list(C_CALL.finditer(source))
     call_starts = {match.start(2) for match in calls if match[2]}
     for writer in C_WRITER.finditer(source):
@@ -593,6 +669,8 @@ def scan_c(path, source):
         if name == "kq_put":
             if match[1]:
                 yield match.start(), "parenthesized kq_put call"
+            elif queued[key := tuple(compact(arg) for arg in args)]:
+                queued[key] -= 1
             elif len(args) != 2 or not re.fullmatch(r"0x[dD][23]", args[0]):
                 yield match.start(), "kq_put needs a literal D2h or D3h command"
             continue
@@ -610,7 +688,10 @@ def scan_c(path, source):
                 yield match.start(), f"{name}: unchecked data write to port 60h"
         elif port & 0xFFFF == 0x64:
             command = number(args[-1], constants)
-            if match.start() != drain and (command is None or command & 0xFF not in SAFE_COMMANDS):
+            key = (name, *(compact(arg) for arg in args))
+            if named[key]:
+                named[key] -= 1
+            elif match.start() != drain and (command is None or command & 0xFF not in SAFE_COMMANDS):
                 yield match.start(), f"{name}: unchecked command write to port 64h"
 
 
@@ -639,6 +720,7 @@ def asm_instruction(code, indented):
 def scan_asm(path, source):
     constants = {}
     indirect = Counter(ASM_INDIRECT.get(path, ()))
+    named = set(BUILTIN_KBC.get(path, ()))
     dx = al = None
     previous = []
     queue_writer_seen = False
@@ -696,12 +778,16 @@ def scan_asm(path, source):
                             and normalized == "out 60h,al" and tuple(recent) == ready
                             and queue_writer_seen):
                         data_writer_seen = True
+                    elif (tuple(previous), normalized) in named:
+                        named.remove((tuple(previous), normalized))
                     else:
                         yield offset, "out: unchecked data write to port 60h"
                 elif port == 0x64:
                     if (path == SHELL and not queue_writer_seen and dest != "dx"
                             and value == "al" and tuple(previous) == ASM_DRAIN):
                         queue_writer_seen = True
+                    elif (tuple(previous), normalized) in named:
+                        named.remove((tuple(previous), normalized))
                     elif value != "al" or al not in SAFE_COMMANDS:
                         yield offset, "out: unchecked command write to port 64h"
             elif re.fullmatch(r"outs[bwd]?", op):
@@ -798,7 +884,7 @@ def self_test():
         + settings_padding
         + "%endif\n"
         "    times -((mbrbuf - settbuf < S14_CODE_BYTES) & 1) db 0\n"
-        "    times -((initbuf - $$ > 65536 - 1024) & (SER_N = 2)) db 0\n"
+        "    times -((initbuf - $$ > 65536 - 256) & (SER_N = 2)) db 0\n"
         "    times -((initbuf - $$ >= 10000h) & 1) db 0 ; INIT must fit\n"
     )
     speaker_path = "src/sound/rdcubeep.c"
@@ -842,6 +928,8 @@ def self_test():
         (speaker_path, speaker.replace("speaker_beep", "other"), (3, "unchecked inline assembly output")),
         (c_path, "outp(100, 0xFE);", None),
         (c_path, "outp((u8)0x164, 0x20);", (1, "outp: " + command)),
+        ("src/builtin/vxd/rdculavh.c", "outb(0x64, command);\noutb(0x64, command);", (2, "outb: " + command)),
+        (c_path, "outb(0x64, command);", (1, "outb: " + command)),
         (c_path, "outp((unsigned char)0x164, 0x20);", (1, "outp: " + command)),
         (c_path, "outp((u16)0x64, 0x20);", (1, "outp: " + command)),
         (c_path, "outp((u16)0x70, 0x20);", None),
@@ -884,6 +972,11 @@ def self_test():
         (c_path, "( kq_put ) (0x60, x);", (1, "parenthesized kq_put")),
         (c_path, "kq_put(command, x);", (1, "literal D2h or D3h")),
         (c_path, "kq_put(0xD2 + offset, x);", (1, "literal D2h or D3h")),
+        ("src/builtin/dos/rdculapd.c", "kq_put(KY_OURS, byte);", None),
+        ("src/builtin/dos/rdculapd.c", "kq_put(KY_OURS, byte);\nkq_put(KY_OURS, byte);",
+         (2, "literal D2h or D3h")),
+        ("src/builtin/dos/rdculapd.c", "kq_put(KY_OURS, 0x60);", (1, "literal D2h or D3h")),
+        (c_path, "kq_put(KY_OURS, byte);", (1, "literal D2h or D3h")),
         ("src/include/kbd.h", "#define READ() outb(0x64, 0x20)", (1, command)),
         (c_path, "bus->out8(100,\n /* command */ (u8)(0xA7));", (1, command)),
         (c_path, "io.outb(io.ctx, (u16)100, 0x20);", (1, command)),

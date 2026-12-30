@@ -3,9 +3,10 @@
    video core and the camera code the DOS image has (rdcucamh.c, rdcucamg.c,
    rdcucamp.c). A frame is copied as the camera sent it; the program decodes it.
 
-   What is this part's alone: the memory of the class core's large blocks (whole
+   What is this part's alone: the memory of the class core's blocks (whole
    pages, taken while a camera call runs and given back at the stream's stop),
-   the free runs the admission weighs, and which machine started a stream. */
+   the free runs the admission weighs, the times queued ahead, and which
+   machine started a stream. */
 #include "rdcuvsvc.h"
 #include "rdcvlib.h"
 /* the core's codes of these two names; the interface's stand here */
@@ -15,18 +16,27 @@
 #include "rdcucamh.h"
 
 
-/* A block of this size or more is whole pages, as on the DOS host. */
-#define VCAM_BIG 65536UL
-#define VCAM_BLOCKS 8u
-/* What the admission counts for the frames, which are pages of Windows' memory
-   taken at a stream's start: three 640 x 480 YUY2 frames and the table of its
-   transfers. A start that Windows cannot serve is refused then. */
-#define VCAM_FRAME_BYTES (2048UL * 1024)
+/* A block of this size or more is whole pages of Windows' memory, not the
+   heap's: a stream's frames, the video core's buffers beside the transfers'
+   DMA blocks, and their table. The heap is 1 MB, shared with every device. */
+#define VCAM_BIG 4096UL
+#define VCAM_HEAP_MOST 65536UL          /* a smaller one may still be the heap's */
+/* Two streams of three frames, 29 buffers and a table each. */
+#define VCAM_BLOCKS 72u
+/* What the admission counts for those pages, taken at a stream's start: three
+   640 x 480 YUY2 frames, 29 buffers of 64 KB and the small blocks. A start
+   that Windows cannot serve is refused then. */
+#define VCAM_CLASS_BYTES (8192UL * 1024)
 /* The DMA range has at most 576 pages, so half as many free runs. */
 #define VCAM_RUNS 288u
 #define VCAM_POOL_KB 2304UL
 /* The DMA memory the admission leaves for a device that arrives later. */
 #define VCAM_DMA_KEEP (128UL * 1024)
+/* The lateness of a pass admission assumes, the time-out's own 10 ms. A pass
+   later than the queue loses pictures and the stream goes on. An xHCI states
+   its own lead, 8 ms in one that schedules 7 frames ahead, which admission
+   adds. */
+#define VCAM_LATE_US 10000UL
 
 static const struct rdcu_vpart_core *core;
 static struct rdcu_cam_glue *glue;
@@ -53,7 +63,7 @@ void *rdcu_big_alloc(u32 size)
     for (i = 0; i < VCAM_BLOCKS; ++i)
         if (!big[i])
             return big[i] = core->alloc(size);
-    return NULL;
+    return size < VCAM_HEAP_MOST ? RdcuSvcMemAlloc(size) : NULL;
 }
 
 void rdcu_big_free(void *p)
@@ -89,7 +99,9 @@ static int cam_fenced(void)
 /* The isochronous queue the cores were started with. */
 static ULONG cam_queue_ms(void)
 {
-    return rdcu_offered.settings.entries[RDCU_SET_ISO_QUEUE_MS].value;
+    ULONG ms = rdcu_offered.settings.entries[RDCU_SET_ISO_QUEUE_MS].value;
+
+    return ms > RDCU_VXD_ISO_QUEUE_MS ? RDCU_VXD_ISO_QUEUE_MS : ms;
 }
 
 /* Windows has no view of the USB tree here: a number of its own for each
@@ -119,19 +131,9 @@ static unsigned cam_runs(int pages, void *runs, unsigned capacity,
 {
     if (!capacity)
         return 0;
-    if (pages) {
-        struct rdcu_cam_run *run = (struct rdcu_cam_run *)runs;
-        unsigned n = rdcu_run_dma_runs(runs, capacity, put), i, most = 0;
-
-        if (!n)
-            return 0;
-        for (i = 1; i < n; ++i)
-            if (run[i].bytes > run[most].bytes)
-                most = i;
-        run[most].bytes -= run[most].bytes < VCAM_DMA_KEEP ? run[most].bytes : VCAM_DMA_KEEP;
-        return n;
-    }
-    put(runs, 0, 0x10000UL, VCAM_FRAME_BYTES);
+    if (pages)
+        return rdcu_run_dma_runs(runs, capacity, put);
+    put(runs, 0, 0x10000UL, VCAM_CLASS_BYTES);
     return 1;
 }
 
@@ -156,9 +158,35 @@ static void cam_log(int reason, ULONG value, ULONG granted_ms)
         core->log("camera: not enough memory for this picture size\n");
 }
 
+static void cam_run_put(void *context, unsigned i, ULONG base, ULONG bytes)
+{
+    struct rdcu_cam_run *run = (struct rdcu_cam_run *)context + i;
+
+    run->base = base;
+    run->bytes = bytes;
+}
+
+/* What a stream's blocks left is still a run for a device that arrives. */
+static int cam_spare(void)
+{
+    unsigned n = rdcu_run_dma_runs(cam_pages, VCAM_RUNS, cam_run_put), i;
+
+    for (i = 0; i < n; ++i)
+        if (cam_pages[i].bytes >= VCAM_DMA_KEEP)
+            return 1;
+    return 0;
+}
+
+/* The block holds less than DOS's pool, so the queue is the longest of these
+   that fits. */
+static const unsigned short cam_times[] = { RDCU_CAM_QUEUE_MS, 96, 64, 48, 32, 24, 20, 16, 0 };
+static const struct rdcu_cam_queues queues = {
+    VCAM_LATE_US, cam_times, cam_spare, VCAM_DMA_KEEP / 4096
+};
+
 static const struct rdcu_camh_ops host_ops = {
     cam_clock, cam_on_work, cam_fenced, cam_queue_ms, cam_usbdev, cam_hc,
-    cam_runs, cam_entries, cam_log
+    cam_runs, cam_entries, cam_log, &queues
 };
 
 static int part_start(void)

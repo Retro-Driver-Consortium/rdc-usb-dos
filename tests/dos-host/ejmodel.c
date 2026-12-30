@@ -98,6 +98,11 @@ int UsbScsiSync(int Slot)
     return USB_OK;
 }
 
+int UsbScsiRemovalSync(int Slot)
+{
+    return UsbScsiSync(Slot);
+}
+
 int UsbScsiRemove(int Slot)
 {
     int st;
@@ -125,6 +130,49 @@ void rdcu_stor_watch(void)
 int rdcu_slot_bios(int slot)
 {
     return bios[slot];
+}
+
+static int lost[SCSI_MAX_SLOTS];  /* the slot's disk may lack data (rdcublk.c's memory, under test in blkmodel) */
+
+static u32 said;                /* told by the last answer (rdculost.c) */
+static int written[SCSI_MAX_SLOTS], spent[SCSI_MAX_SLOTS];
+
+int rdcu_slot_lost(int slot)
+{
+    int was = lost[slot];
+    lost[slot] = 0;
+    if (was) {
+        said |= 1UL << slot;
+        spent[slot] = 1;
+        written[slot] = 0;
+    }
+    return was;
+}
+
+int rdcu_slot_spent(int slot) { return spent[slot] && !written[slot]; }
+
+void blk_lost_heard(void) { said = 0; }
+
+void blk_lost_unheard(void)
+{
+    int i;
+    for (i = 0; i < SCSI_MAX_SLOTS; i++)
+        if (said & (1UL << i)) lost[i] = 1;
+    said = 0;
+}
+
+static u32 told;                /* the slots whose loss the answer told (rdcubm.c) */
+static int failed_slot;
+void rdcu_slot_failed(int slot)
+{
+    failed_slot = slot;
+    lost[slot] = 1;
+}
+void rdcu_slot_told(void)
+{
+    told |= 1UL << failed_slot;
+    if (lost[failed_slot]) said |= 1UL << failed_slot;
+    lost[failed_slot] = 0;
 }
 
 void kprintf(const char *fmt, ...)
@@ -184,6 +232,10 @@ static void reset(void)
     int i;
     memset(sl, 0, sizeof(sl));
     memset(bios, 0, sizeof(bios));
+    memset(lost, 0, sizeof(lost));
+    memset(spent, 0, sizeof(spent));
+    memset(written, 0, sizeof(written));
+    said = 0;
     for (i = 0; i < SCSI_MAX_SLOTS; i++) sl[i].dev = -1;
     fenced = 0;
     fence_in = -1;
@@ -195,6 +247,7 @@ static void reset(void)
     gen_now = 7;
     list_full = 0;
     listed = 0;
+    told = 0;
     pass_gen = -1;
 }
 
@@ -252,6 +305,9 @@ int main(void)
     r = rdcu_stor_eject(4);
     expect("a flush fails in the first pass: nothing stopped", r, USB_ERR_IO, "S1 S3 ");
     state("a flush fails in the first pass: both units as they were", !sl[1].ejected && !sl[3].ejected && watched == 0);
+    state("a flush fails in the first pass: told of that unit alone", told == 0x08);
+    r = rdcu_stor_eject(4);
+    state("a flush fails in the first pass: the next removal made, nothing told", r == USB_OK && told == 0x08);
 
     reset();
     sl[1].dev = 4; sl[3].dev = 4;
@@ -259,6 +315,7 @@ int main(void)
     r = rdcu_stor_eject(4);
     expect("the second unit's eject fails: the first stopped, the block layer told", r, USB_ERR_IO, "S1 S3 R1 S1 A1 R3 S3 W ");
     state("the second unit's eject fails: the first ejected, the second not", sl[1].ejected && !sl[3].ejected);
+    state("the second unit's eject fails: told of that unit alone", told == 0x08);
     r = rdcu_stor_eject(4);
     expect("then again: the rest finished, the stopped unit answers at once", r, USB_OK,
            "S1 S3 R1 S1 A1 R3 S3 W S1 S3 R1 R3 S3 A3 W ");
@@ -268,6 +325,7 @@ int main(void)
     sl[6].sync[0] = USB_ERR_NODEV;
     r = rdcu_stor_eject(2);
     expect("the device gone during the call", r, USB_ERR_NODEV, "S6 ");
+    state("the device gone during the call: nothing told", !told && !lost[6]);
 
     reset();
     sl[4].dev = 3;
@@ -287,6 +345,84 @@ int main(void)
     bios[5] = 1;
     r = rdcu_stor_eject(4);
     expect("another device's slot serving a BIOS disk: this device stopped", r, USB_OK, "S1 R1 S1 A1 W ");
+
+    /* record 0002, section 4.55: data that may have been lost before this removal */
+    reset();
+    sl[2].dev = 5;
+    lost[2] = 1;
+    r = rdcu_stor_eject(5);
+    expect("lost data: nothing sent or stopped, a failed flush's answer", r, USB_ERR_IO, "");
+    state("lost data: the unit as it was", !sl[2].ejected && watched == 0 && !listed);
+    r = rdcu_stor_eject(5);
+    expect("lost data: told once, the next removal made", r, USB_OK, "S2 R2 S2 A2 W ");
+
+    reset();
+    sl[1].dev = 4; sl[3].dev = 4;
+    lost[1] = lost[3] = 1;
+    r = rdcu_stor_eject(4);
+    expect("lost data on both units: told together", r, USB_ERR_IO, "");
+    r = rdcu_stor_eject(4);
+    expect("lost data on both units: the next removal made", r, USB_OK, "S1 S3 R1 S1 A1 R3 S3 A3 W ");
+
+    reset();
+    sl[2].dev = 5;
+    sl[2].sync[0] = USB_ERR_IO;
+    lost[2] = 1;
+    r = rdcu_stor_eject(5);
+    expect("lost data, then a failed flush: the loss told first", r, USB_ERR_IO, "");
+    r = rdcu_stor_eject(5);
+    expect("lost data, then a failed flush: not told again, the removal made", r, USB_OK, "S2 S2 R2 S2 A2 W ");
+
+    reset();
+    sl[2].dev = 5;
+    sl[2].sync[0] = USB_ERR_IO;
+    lost[2] = 1;
+    r = rdcu_stor_eject(5);
+    written[2] = 1;
+    r = rdcu_stor_eject(5);
+    expect("lost data told, then written to, and the flush fails: told of the new data", r, USB_ERR_IO, "S2 ");
+    r = rdcu_stor_eject(5);
+    expect("and then the removal", r, USB_OK, "S2 S2 R2 S2 A2 W ");
+
+    reset();
+    sl[1].dev = 4; sl[5].dev = 4;
+    bios[5] = 1; lost[1] = 1;
+    r = rdcu_stor_eject(4);
+    state("lost data: kept where the removal is refused for a BIOS disk", r == USB_ERR_BUSY && lost[1]);
+
+    reset();
+    sl[2].dev = 5;
+    lost[2] = 1;
+    r = rdcu_stor_remove(5);
+    expect("remove: lost data, answered at once, no pass", r, USB_ERR_IO, "");
+
+    /* the removal that looks once more: its failed flush is told only where it is answered */
+    reset();
+    sl[2].dev = 5;
+    sl[2].sync[0] = USB_ERR_IO;
+    r = rdcu_stor_remove(5);
+    state("remove: a failed flush answered, told", r == USB_ERR_IO && told == 0x04);
+    reset();
+    sl[2].dev = 5;
+    sl[2].sync[0] = USB_ERR_IO;
+    pass_gen = 8;
+    r = rdcu_stor_remove(5);
+    state("remove: the device went meanwhile: not told, still owed", r == USB_ERR_NODEV && !told && lost[2]);
+
+    reset();
+    sl[2].dev = 5; sl[4].dev = 6;
+    sl[2].sync[0] = USB_ERR_IO;
+    r = rdcu_stor_remove(5);
+    rdcu_stor_unsaid();
+    state("a failure nobody got: kept for that device's disk alone", r == USB_ERR_IO && lost[2] && !lost[4]);
+    lost[4] = 1;
+    r = rdcu_stor_remove(6);
+    rdcu_stor_unsaid();
+    state("a kept loss told to nobody: owed again", r == USB_ERR_IO && lost[4]);
+    r = rdcu_stor_remove(5);
+    state("a failure nobody got: told by the next removal, although a flush would succeed", r == USB_ERR_IO && !sl[2].ejected);
+    r = rdcu_stor_remove(5);
+    state("a failure nobody got: and the one after made", r == USB_OK);
 
     /* record 0002, section 4.29 (question 262): the removal by UsbScsiRemove */
     reset();
@@ -419,6 +555,66 @@ int main(void)
     pass_gen = 0;
     r = rdcu_stor_remove(4);
     expect("remove: the second pass's failure, the device gone", r, USB_ERR_NODEV, "S1 S3 R1 S1 A1 R3 S3 W I W ");
+
+    /* the attention button's two steps (design record 0059) */
+    reset();
+    sl[1].dev = 4; sl[3].dev = 4;
+    r = rdcu_stor_may_stop(4);
+    expect("may stop: flushed, nothing stopped", r, 0, "S1 S3 ");
+    state("may stop: both units as they were", !sl[1].ejected && !sl[3].ejected && !listed);
+
+    reset();
+    sl[1].dev = 4; sl[3].dev = 4;
+    lost[3] = 1;
+    r = rdcu_stor_may_stop(4);
+    expect("may stop: data lost before", r, 1, "");
+    r = rdcu_stor_may_stop(4);
+    expect("may stop: told once", r, 0, "S1 S3 ");
+
+    reset();
+    sl[1].dev = 4; sl[3].dev = 4;
+    lost[3] = 1;
+    pass_gen = 0;
+    r = rdcu_stor_may_stop(4);
+    expect("may stop: data lost, another device by the next pass: refused all the same", r, 1, "");
+
+    reset();
+    sl[2].dev = 5;
+    bios[2] = 1;
+    r = rdcu_stor_may_stop(5);
+    expect("may stop: a BIOS disk", r, 2, "");
+
+    reset();
+    sl[2].dev = 5;
+    sl[2].sync[0] = USB_ERR_IO;
+    pass_gen = 0;
+    r = rdcu_stor_may_stop(5);
+    expect("may stop: the device gone", r, 0, "S2 I W ");
+
+    reset();
+    sl[1].dev = 4; sl[3].dev = 4;
+    list_full = 1;
+    r = rdcu_stor_eject_unlisted(4);
+    expect("unlisted: stopped with the list full", r, 0, "S1 S3 R1 S1 A1 R3 S3 A3 W ");
+    state("unlisted: ejected, nothing listed", sl[1].ejected && sl[3].ejected && !listed);
+
+    reset();
+    sl[1].dev = 4; sl[3].dev = 4;
+    sl[3].sync[0] = USB_ERR_IO;
+    r = rdcu_stor_eject_unlisted(4);
+    expect("unlisted: a unit fails: not stopped", r, 1, "S1 S3 I W ");
+
+    reset();
+    sl[1].dev = 4; sl[3].dev = 4;
+    sl[3].sync[1] = USB_ERR_IO;
+    r = rdcu_stor_eject_unlisted(4);
+    expect("unlisted: a unit fails at its stop", r, 3, "S1 S3 R1 S1 A1 R3 S3 W I W ");
+
+    reset();
+    sl[1].dev = 4; sl[3].dev = 4;
+    sl[1].sync[0] = USB_ERR_NODEV;
+    r = rdcu_stor_may_stop(4);
+    expect("may stop: one unit answers gone, the device there: refused", r, 1, "S1 I W ");
 
     reset();
     sl[2].dev = 5;

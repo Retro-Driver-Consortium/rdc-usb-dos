@@ -48,7 +48,7 @@
 #define RDCU_CAM_EHCI_MOST 2048UL
 #define RDCU_CAM_EHCI_PAGE 32UL     /* descriptors in a page */
 #define RDCU_CAM_EHCI_RESERVE 50UL
-#define RDCU_CAM_XHCI_HEAP 75088UL
+#define RDCU_CAM_XHCI_HEAP 75104UL
 #define RDCU_CAM_XHCI_RING 40960UL
 #define RDCU_CAM_XHCI_OWN 16384UL   /* without the setting: 512 TRBs, doubled by the ring pad */
 #define RDCU_CAM_XHCI_LESS 512UL
@@ -107,6 +107,9 @@ RDCUCL_STATUS rdcu_cam_plan_preview(const RDCU_DEV_INFO *di, unsigned vs,
                                     ULONG max_transfer, unsigned hc, ULONG queue_ms,
                                     RDCUVD_PLAN *p);
 ULONG rdcu_cam_image_bytes(ULONG packet);
+/* The time queued ahead the preview plans with and the lateness it and the
+   budget assume, until the next call: DOS's until the first one. */
+void rdcu_cam_timing(ULONG queue_ms, ULONG late_us);
 /* hc: RDCU_CAM_HC_*. queue_ms: RdcUsbIsoQueueMs, the cores' isochronous
    queue setting. */
 RDCUCL_STATUS rdcu_cam_plan_budget(const struct rdcu_cam_plan_ops *ops,

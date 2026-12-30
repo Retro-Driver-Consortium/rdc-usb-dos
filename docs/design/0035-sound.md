@@ -621,6 +621,12 @@ the path `RDCU_FN_AUD_VOLS` gives with such a line and another directory
 current, and RDCUATST's list, log, refusals and exit codes. That part was
 read on both systems ([record](../testing/dos-host-class-memory.md)).
 
+### 13.9 A buffer's "done" (amendment)
+
+The engine's position of a playback stream is what the device has played (rdc-usb-function-drivers' record 0105, section 11); before, it counted the audio taken into USB transfers, up to the queue's length ahead, and a program that was told its last buffer was done and then stopped the device, or ended Windows, lost the end of the sound. The engine writes what it has taken into `rsv[0]` of the program's ring.
+
+`RDCUSND.DRV` returns a playback buffer (`WOM_DONE`, `snd_buf_done`) that has another queued behind it when the device has taken it, as before, so that a program that feeds two or three small buffers is served as before; the last buffer queued is returned only when the device has played it. `waveOutGetPosition` answers what has been played. A program of the programming interface reads the same in `pos`. A program that queues one buffer at a time and waits for each "done" has a longer silence between its buffers, by the queue's length; so has one that queues two buffers and waits for both before it queues the next two, and one whose buffers are each shorter than the driver's service interval. Recording is unchanged.
+
 ## 14. Release 1: the plan from the current state (amendment; questions 1261 to 1263)
 
 Section 13 was written against a base that has moved. This section restates what is true now, what USBWIN 1.3 adds (nothing to arrive), and the order of the rest of Phase 8 for release 1. It changes no call, ring or timing decided above.
@@ -796,7 +802,7 @@ the bridge placement from the INIT return path after the serial copies.
 
 1265. **The switch for the answer** (section 14.7). The block costs 2,304 bytes of resident memory. (a) Answers only with `/AUDIOWIN`; (b) always on, as USBWIN's is; (c) on unless `/NOAUDIOWIN`. **Recommended: (a)**. **Decided by the maintainers: (b), always on.** No switch is read for it; the 2,304 bytes stay resident for every load; the clash rule above still applies.
 
-The answer while Windows runs: `WINSOUND.DRV`, the AUDIOWIN driver for Windows programs, takes the answer to `D400h` for a driver it plays through (USBWIN) and lists USB devices that never come, ahead of `RDCUSND.DRV`. So while WINAUDIO/AUDIOWIN is loaded (it answers `D500h`), the driver and `RDCUWAPI.COM` give no `D400h` answer to the System VM from INT 2Fh `1605h` to `1606h`, nor at all in standard mode, where the caller cannot be told apart; a Windows program written for WINUSB then does not find the driver. A DOS box in 386 enhanced mode is answered as before, and without WINAUDIO/AUDIOWIN loaded everything is. Where `WINSOUND.DRV` stays in `SYSTEM.INI` with its DOS driver not loaded, it lists those devices; opening one is refused.
+The answer while Windows runs: `WINSOUND.DRV`, the AUDIOWIN driver for Windows programs, takes the answer to `D400h` for a driver it plays through (USBWIN) and lists USB devices that never come, ahead of `RDCUSND.DRV`. So while WINAUDIO/AUDIOWIN is loaded (it answers `D500h`), the driver and `RDCUWAPI.COM` give no `D400h` answer to the System VM from INT 2Fh `1605h` to `1606h`, nor at all in standard mode, where the caller cannot be told apart; a Windows program written for WINUSB then does not find the driver. A DOS box in 386 enhanced mode is answered as before, and without WINAUDIO/AUDIOWIN loaded everything is. `PLATDRV.SYS` and `PLAT.386` of `rdc-platform-drivers` tell this answer from `WINUSB.SYS`'s by CX (`RDCUWAPI.COM`) and by the name `RDCUSB` in the device header at the segment the block's word at offset 34 names, so both must stay. Copies of those two older than the commit in `src/dos/platform.commit` take it for `WINUSB.SYS` and leave the I2C bus alone, with `PLAT.386` in DOS after Windows too. Where `WINSOUND.DRV` stays in `SYSTEM.INI` with its DOS driver not loaded, it lists those devices; opening one is refused.
 
 ## 15. Sound and MIDI while Windows runs in 386 enhanced mode (DRAFT)
 

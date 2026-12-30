@@ -678,7 +678,7 @@ def free_qmp_port(port):
 
 QCODE = {" ": ["spc"], "\\": ["backslash"], ":": ["shift", "semicolon"], ".": ["dot"],
          "/": ["slash"], "-": ["minus"], ">": ["shift", "dot"], "\n": ["ret"],
-         "=": ["equal"], "+": ["shift", "equal"]}
+         "=": ["equal"], "+": ["shift", "equal"], ",": ["comma"]}
 
 
 def usbmon_records(path):
@@ -2217,7 +2217,7 @@ class Run(KeyboardCapture):
     def uas_tree_compare(self):
         _, port = self.uas_location()
         hctype = {"uhci": 1, "ohci": 2, "ehci": 3, "xhci": 4}[self.a.hc]  # RDCU_HCT_
-        driver = 5 if self.a.uas_speed == "high" else 4  # RDCU_UD_UAS or RDCU_UD_BOT
+        driver = 5 if self.a.uas_speed in ("high", "super") else 4  # RDCU_UD_UAS or RDCU_UD_BOT
         luns = len(self.topo["by_role"]["plug"]["scsi"])
         captures = self.result.get("uas_tree_letters", {})
         for name in UAS_TREE_FILES:
@@ -2418,7 +2418,7 @@ class Run(KeyboardCapture):
             len(rows) == len({(ifn, alt) for ifn, alt, _, _, _ in rows}))
         uas = [(ifn, alt) for ifn, alt, subclass, protocol, endpoints in rows
                if (subclass, protocol, endpoints) == ("06", "62", "4")]
-        if speed == "super":
+        if refused:
             checks[label + ": target logged SuperSpeed stream refusal"] = match is not None and match["no_streams"] is not None
         if refused:
             checks[label + ": UAS-only descriptors"] = bool(uas) and all(
@@ -2429,7 +2429,7 @@ class Run(KeyboardCapture):
 
         selected = match.group("ifn", "alt", "protocol") if match is not None else (None, None, None)
         ifn, alt, protocol = selected
-        want = "62" if speed == "high" else "50"
+        want = "62" if speed in ("high", "super") else "50"
         checks[label + ": target bound expected transport"] = protocol == want
         if want == "62":
             valid_alt = (ifn, alt) in uas
@@ -2710,7 +2710,8 @@ class Run(KeyboardCapture):
             return ""
 
     def unplug_pending_io(self, target, direction, start, baseline):
-        bot = getattr(self.a, "uas_speed", None) != "high"
+        bot = getattr(self.a, "uas_speed", None) not in ("high", "super")   # streams or not, UAS
+        streams = getattr(self.a, "uas_speed", None) == "super"
         electrical = not bot and direction == "write"
         ranges = target["copy_ranges"][direction]
         min_blocks = UAS_UNPLUG_MIN_WRITE_BLOCKS if electrical and "uas_bps" in target else 1
@@ -2730,7 +2731,7 @@ class Run(KeyboardCapture):
             now = time.monotonic()
             trace = self.unplug_trace()[start:]
             pending = pending_storage_io(trace, direction, ranges, bot=bot, observation=observation,
-                                         min_blocks=min_blocks)
+                                         min_blocks=min_blocks, streams=streams)
             if not bot:
                 # A tag can be used again. The command's trace line identifies
                 # the individual request and keeps retries in copy order.
@@ -2778,7 +2779,7 @@ class Run(KeyboardCapture):
         while True:
             full_trace = self.unplug_trace()
             pending_storage_io(full_trace[start:], direction, ranges, device, str(target["port"]),
-                               bot=bot, observation=observation, min_blocks=min_blocks)
+                               bot=bot, observation=observation, min_blocks=min_blocks, streams=streams)
             if not sampled or qmp_error is not None or observation["detached"] or time.monotonic() >= deadline:
                 break
             time.sleep(0.01)
@@ -3125,7 +3126,7 @@ def unplug_copy_ranges(path):
 
 
 def pending_storage_io(trace, direction, ranges, device=None, port=None, bot=False, observation=None,
-                       min_blocks=1):
+                       min_blocks=1, streams=False):
     """Match the one USB disk's LUN 0 CDB to each transport submission."""
     commands = {}
     pending = set()
@@ -3184,8 +3185,9 @@ def pending_storage_io(trace, direction, ranges, device=None, port=None, bot=Fal
                         request = (*submit, index)
                         commands[submit] = request
                         matched.add(request)
-                        # A read can already be waiting for its backend.
-                        if not electrical:
+                        # A read can already be waiting for its backend; a
+                        # write over streams has no WRITE READY to wait for.
+                        if not electrical or streams:
                             pending.add(request)
             submit = None
         if bot:
@@ -3363,6 +3365,8 @@ def topology5(a):
         # the stick plugged in after loading is at high speed
         model = "nec-usb-xhci" if a.hc == "nec" else "qemu-xhci"
         ctl = ["%s,id=hc0,p2=6,p3=4" % model]
+        if getattr(a, "uas_refused", False):
+            ctl[0] += ",streams=off"        # a controller with no streams
         roots = ["1", "5"]
     at_boot, sticks = [], []
     sc = a.scenario
@@ -3381,7 +3385,10 @@ def topology5(a):
     # the sticks: (drive id, role, at boot, port, MB, FAT32)
     if sc == "main":
         plan = [("sb", "bios", True, roots[0], 32, False),
-                ("sp", "plug", False, (hub + ".1") if hub else roots[1], 32, False)]
+                # not the BIOS stick's size, in whole cylinders: at SuperSpeed that keeps a drive with
+                # both alternates on Bulk-Only (record 0046, section 9.4)
+                ("sp", "plug", False, (hub + ".1") if hub else roots[1],
+                 40 if a.uas_speed == "super" else 32, False)]
     elif sc == "twin":
         plan = [("sa", "twina", True, roots[0], 32, False), ("sc", "twinb", True, roots[1], 32, False)]
     elif sc == "fat32":
@@ -3600,9 +3607,6 @@ def main():
     if a.uas_model == "usb-uas":
         if a.uas_speed == "full":
             ap.error("usb-uas has no full-speed descriptors. Use --uas-model usb-uas-storejet.")
-        if a.uas_speed == "super" and not a.uas_refused:
-            ap.error("usb-uas at SuperSpeed requires --uas-refused. "
-                     "Use --uas-model usb-uas-storejet for Bulk-Only fallback.")
     if a.uas_model == "usb-uas-storejet":
         if a.uas_luns != 1:
             ap.error("usb-uas-storejet creates one LUN and requires --uas-luns 1")

@@ -866,7 +866,8 @@ static void out_done(struct wstream *w)
     }
     while (w->cdone) {
         if (w->loopon && w->lsi == 0) break;
-        if (!w->gone && (long)(rd32(&r->pos) - w->qend[w->qh]) < 0) break;
+        /* rsv[0]: the engine's mark of what the device has taken (rdcuapi.h) */
+        if (!w->gone && !snd_buf_done(rd32(&r->pos), rd32(&r->rsv[0]), w->qend[w->qh], w->qn > 1)) break;
         callback(w, WOM_DONE, (DWORD)qpop(w));
     }
 }

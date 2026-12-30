@@ -145,12 +145,13 @@ A device's `id` is what the USB functions, `RDCU_FN_USBDESC` and `RDCU_FN_USBEJE
 | `vid`, `pid`, `bcd`, `bcdusb`, `cls`, `sub`, `proto` | the descriptor's values; a controller's PCI ids |
 | `driver` | `RDCU_UD_NONE`, `RDCU_UD_HUB`, `RDCU_UD_KBD`, `RDCU_UD_MOUSE`, `RDCU_UD_BOT`, `RDCU_UD_UAS`, `RDCU_UD_HIDOTHER`, `RDCU_UD_AUDIO`, `RDCU_UD_MIDI`, `RDCU_UD_TABLET`, `RDCU_UD_VIDEO` |
 | `hctype` | `RDCU_HCT_UHCI`, `RDCU_HCT_OHCI`, `RDCU_HCT_EHCI`, `RDCU_HCT_XHCI` |
+| `config` | the value of the configuration in use |
 | `maxpower`, `iface_count`, `luns`, `letters` | current in mA, interfaces, storage units, drive letters |
 | `portstatus` | `RDCU_PS_CONNECT`, `RDCU_PS_ENABLE`, `RDCU_PS_POWER`, `RDCU_PS_OVERCURRENT`, `RDCU_PS_COMPANION`, `RDCU_PS_SAFE` (stopped for removal); from bit `RDCU_PS_STATE_SHIFT`: `RDCU_PST_EMPTY`, `RDCU_PST_CONNECTING`, `RDCU_PST_ACTIVE`, `RDCU_PST_COMPANION` |
 | `pciloc`, `mmio`, `irq` | a controller: PCI location, registers, interrupt line (FFh none) |
 | `manuf`, `product`, `serial` | text, zero-ended |
 
-Fields not named here (`addr`, `config`, `nports`, `errors`, `xfers`, `slot`, `rsv`) can be 0. Offsets: `RDCU_NODE_TYPE` to `RDCU_NODE_SERIAL`.
+Fields not named here (`addr`, `nports`, `errors`, `xfers`, `slot`, `rsv`) can be 0. Offsets: `RDCU_NODE_TYPE` to `RDCU_NODE_SERIAL`.
 
 ### RDCU_FN_USBDESC (0011h)
 
@@ -329,7 +330,7 @@ Mixer controls for `arg1` of MIX and places in a volume record: `RDCU_MX_MASTER`
 
 **Ownership.** The ring must be in a memory block of the same DOS program as the request block (the same PSP as its owner), not a block owned by DOS itself, and must not overlap the request block or another open ring; otherwise `RDCU_E_BADARG`.
 
-**The ring** (`struct rdcu_ring`, header of `RDCU_RING_BYTES` bytes, then the data): `magic` = `RDCU_RING_MAGIC`, `size` the data's bytes (a multiple of the sample frame), `wr` bytes written by the producer, `rd` bytes taken by the consumer, `pos` bytes heard or recorded, `flags` (`RDCU_RF_UNDERRUN`, `RDCU_RF_OVERRUN`, `RDCU_RF_GONE` the device removed, or the driver ended the stream; your own `RDCU_AC_CLOSE` does not set it), `rsv`. Offsets: `RDCU_RING_SIZE`, `RDCU_RING_WR`, `RDCU_RING_RD`, `RDCU_RING_POS`, `RDCU_RING_FLAGS`, `RDCU_RING_RSV`. The counters are 32-bit and are taken modulo `size`. With a sample frame whose size is not a power of two (3 or 6 bytes, for example), the driver refuses a counter close to wrapping and ends the stream before it wraps: close and open again. The ring lies in conventional memory allocated through DOS, header and data within one segment. Publish your counter with one 32-bit store; read the driver's until two reads agree. Keep the memory until the stream is closed.
+**The ring** (`struct rdcu_ring`, header of `RDCU_RING_BYTES` bytes, then the data): `magic` = `RDCU_RING_MAGIC`, `size` the data's bytes (a multiple of the sample frame), `wr` bytes written by the producer, `rd` bytes taken by the consumer, `pos` bytes heard or recorded, `flags` (`RDCU_RF_UNDERRUN`, `RDCU_RF_OVERRUN`, `RDCU_RF_GONE` the device removed, or the driver ended the stream; your own `RDCU_AC_CLOSE` does not set it), `rsv` (write 0; the driver writes in it). In a playback ring `pos` counts what the device has played; `rd` leads it by what is mixed or still on its way to the device. Offsets: `RDCU_RING_SIZE`, `RDCU_RING_WR`, `RDCU_RING_RD`, `RDCU_RING_POS`, `RDCU_RING_FLAGS`, `RDCU_RING_RSV`. The counters are 32-bit and are taken modulo `size`. With a sample frame whose size is not a power of two (3 or 6 bytes, for example), the driver refuses a counter close to wrapping and ends the stream before it wraps: close and open again. The ring lies in conventional memory allocated through DOS, header and data within one segment. Publish your counter with one 32-bit store; read the driver's until two reads agree. Keep the memory until the stream is closed.
 
 ## Cameras
 

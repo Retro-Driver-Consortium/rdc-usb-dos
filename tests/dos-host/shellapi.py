@@ -42,6 +42,7 @@ emb_phys dd 70000h
 emb_kb dw 16
 c2_head db 0
 c2_tail db 0
+c2_on db 1
 C2QLEN equ 8
 c2q times C2QLEN * 4 db 0
 ps2_state db 0
@@ -548,7 +549,7 @@ def pool_switch(code, symbols, line):
     near(cpu, symbols["rdcu_switches"])
     offsets = [base + symbols[name] for name in ("rdcu_pool", "rdcu_xferpool")]
     early = tuple(struct.unpack_from("<I", cpu.mem, at)[0] for at in offsets)
-    late = b"/POOL:6720 /XFERPOOL:256\0"
+    late = b"/POOL:6592 /XFERPOOL:256\0"
     cpu.mem[0x30000:0x30000 + len(late)] = late
     cpu.mem[base + symbols["ini_pass"]] = 2
     cpu.put(SI, 16, 0)
@@ -3069,6 +3070,7 @@ def relay_cases(code, symbols):
     cpu.mem[addr("core_ok")] = 1
     struct.pack_into("<I", cpu.mem, addr("drv_lin"), PTR_BASE)
     near(cpu, symbols["api_bounds"])
+    cpu.mem[addr("c2_on")] = 1          # INIT's, without /NOKBC and /NOHID
     cpu.mem[ptr + 108] = cpu.mem[ptr + PTR_AUX] = 1
     cpu.mem[ptr + 105] = 5
 

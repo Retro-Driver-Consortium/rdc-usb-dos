@@ -303,27 +303,15 @@ room after the image, BSS, stack and paging tables.
 | Release | 1305648 | 1487296 | 6720 | none |
 | Test | 1307600 | 1489712 | 6720 | none |
 
-The build sets `RDCU_POOL_MAX` to 6720 KB. At that setting the pool
-split gives the heap 2688 KB and DMA 1008 pages. The split check found
-room for the modeled startup allocations at every pool placement.
-
-**The test image has its own most.** `RDCU_POOL_MAX` stays 6720 KB for the
-release image. The test image, which nobody receives, no longer fits with
-that at its size (its diagnostics make it larger), so its build holds
-`/POOL:n` to 6656 KB (`RDCU_TEST_POOL_MOST` for `out/dos/test`'s two
-drivers) and checks that image at 6656 KB; the size lines print each image
-with its own number. Readings at `/POOL:6720` are made with the release
-image. The test image's camera refusal line still names 6720, its core
-being built with the release's figure.
-
-At that reading, when both images were held to 6720 KB, the images were
-counted in whole pages of 4 KB. The release image can grow
-by 3,648 bytes and the test image by 1,232 before the pool ceiling falls
-to 6716 KB and the build stops at its window check. The image must then
-get smaller, or `RDCU_POOL_MAX` lower. An earlier test image of this
-branch, 2,112 bytes larger, was stopped there. The camera listing's
-tables of free runs were then cut by that much, to 128 heap runs and 504
-page runs, half of the largest pool's 1,008 pages.
+The build sets `RDCU_POOL_MAX` to 6592 KB. At that setting the pool
+split gives the heap 2636 KB and DMA 989 pages. The figure has gone from
+6784 KB to 6720 KB (the table above, at its pins) and to 6592 KB, once, to
+leave room in the window for what 0.1.1.0 adds to the image. The test
+image, which nobody receives, is held to the same figure
+(`RDCU_TEST_POOL_MOST`), which its diagnostics leave room for. A
+`/POOL:6720` kept in a `CONFIG.SYS` or a settings file is taken as 6592.
+The camera listing's tables of free runs hold 128 heap runs and 504 page
+runs.
 
 The camera planner previews a queue of 120 ms in at most 29 transfers and
 the glue passes the same figures to the video core (`QueueMs`, `XferMax`).

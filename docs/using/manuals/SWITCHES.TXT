@@ -73,6 +73,22 @@ know is passed over without a message.
   controller it is on (see "What the switches that leave devices alone do
   not do").
 
+/NOUAS
+  Do not use UAS. Every USB disk works the older way (Bulk-Only). A drive
+  that can only do UAS does not work then.
+
+/BOTID:vvvv:pppp
+  Do not use UAS for this drive model. Give its vendor and product number,
+  four digits each. The driver's log shows them when a drive fails with
+  UAS. A drive that supports only UAS then does not work.
+  The digits are hexadecimal. In RDCUSBD.INI the two numbers are written
+  as one: 0x and eight hexadecimal digits, the vendor's four first
+  (RdcUsbDosBotDrive).
+
+/UASBIOS
+  Allow UAS at USB 3 speed also for a disk the BIOS already uses. Without
+  this switch, such a disk works the older way.
+
 /NOUHCI
   The driver leaves every UHCI controller (USB 1.1) to the computer's BIOS:
   it does not take it over, reset it or start it, and does not serve the
@@ -154,16 +170,16 @@ know is passed over without a message.
   Reserve n KB for generic USB transfer buffers (128 to 256 KB, default
   128 KB). Decimal values are clamped to that range and rounded down to a
   multiple of 4 KB. The last valid value wins.
-  At /POOL:6720 the transfer reservation falls back to 0 KB.
+  At /POOL:6592 the transfer reservation falls back to 0 KB.
 
 /POOL:n
   The size of the memory the driver keeps for its USB controllers and
-  devices, in KB, 1536 to 6720. Without the switch it is 3840; with sound
+  devices, in KB, 1536 to 6592. Without the switch it is 3840; with sound
   and cameras both left out it is 1536 on a computer with no USB 3 (xHCI)
   controller and 2560 with one, and stays 3840 with two or more or with
   /PCIHP (Thunderbolt and USB4, unless left out, count as one more
   controller). The driver takes it from extended memory (XMS) while it
-  loads, with its own code. A value outside 1536 to 6720 is taken as the
+  loads, with its own code. A value outside 1536 to 6592 is taken as the
   nearest of the two, and one that is not a multiple of 4 is rounded down
   to one. A larger pool is for more USB devices than the default serves,
   a smaller one for fewer (see LIMITS.TXT, "How many controllers and

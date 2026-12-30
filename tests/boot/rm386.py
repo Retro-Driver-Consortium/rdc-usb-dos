@@ -4,7 +4,7 @@ steps 1 and 2).
 
 Written new in rdc-usb-dos; test code, not a driver of this project. It runs code in the
 first megabyte of a memory of its own, real mode only: segment times 16 plus a 16-bit offset,
-wrapped at 1 MB as with the A20 gate off, the operand-size prefix (66h) for the 32-bit
+wrapped at 1 MB as with the A20 gate off (a20 set: not, the memory given longer by the caller), the operand-size prefix (66h) for the 32-bit
 registers, the segment prefixes, REP and REPE/REPNE. The 32-bit address-size prefix (67h),
 the protected-mode instructions, the x87 and the instructions not written below stop the run
 with Unsupported, so that code changed to use one is not run on a guess. A software interrupt
@@ -78,13 +78,14 @@ class CPU:
         self.calls = {}         # (cs, ip) -> a handler run as a near procedure's body
         self.cpuid = None       # {leaf: (eax, ebx, ecx, edx)}: a processor with CPUID
         self.idf = 0            # EFLAGS' ID bit, kept only with cpuid
+        self.a20 = False        # the A20 gate on: addresses to 10FFEFh
         self.msw = 0            # SMSW's answer: 0 real mode, 1 V86 mode (PE set)
         self.steps = 0
         self.limit = 50000000
 
     # ---- memory
     def lin(self, seg, off):
-        return ((self.s[seg] << 4) + (off & 0xFFFF)) & 0xFFFFF
+        return ((self.s[seg] << 4) + (off & 0xFFFF)) & (0x1FFFFF if self.a20 else 0xFFFFF)
 
     def rd(self, seg, off, bits):
         v = 0

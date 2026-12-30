@@ -1,6 +1,7 @@
 """Build and check the two Windows 3.x VxDs (record 0010)."""
 
 import argparse
+from collections import Counter
 import hashlib
 import os
 import re
@@ -23,13 +24,15 @@ read_pin = PACKAGE["read_pin"]
 verify_inputs = PACKAGE["verify_inputs"]
 
 PYTHON = [sys.executable, "-I", "-B"]
-CLASS_PATHS = ("src/include", "src/common", "src/basic/hid", "src/basic/storage", "src/basic/cdrom")
+CLASS_PATHS = ("src/include", "src/common", "src/basic/hid", "src/basic/storage", "src/basic/uas",
+               "src/basic/cdrom")
 CLASS_UNITS = (
     "src/common/rdcuclut.c", "src/common/rdcuclsx.c", "src/common/rdcuscmd.c",
     "src/basic/hid/rdcuhdco.c", "src/basic/hid/rdcuhdrp.c", "src/basic/hid/rdcuhdtp.c",
-    "src/basic/storage/rdcumsco.c", "src/basic/storage/rdcumscw.c",
+    "src/basic/storage/rdcumscw.c",
     "src/basic/storage/rdcumssl.c", "src/basic/storage/rdcumssv.c",
-    "src/basic/cdrom/rdcucdco.c", "src/basic/cdrom/rdcucdmc.c",
+    "src/basic/uas/rdcuasiu.c", "src/basic/uas/rdcuasdc.c", "src/basic/uas/rdcuasmu.c", "src/basic/uas/rdcuasrp.c",
+    "src/basic/cdrom/rdcucdco.c", "src/basic/cdrom/rdcucdmc.c", "src/basic/cdrom/rdcuomc.c",
 )
 TARGETS = (("RDCUW30.386", "0x0300"), ("RDCUENH.386", "0x030A"))
 # The largest image, in KB in Windows, that a target may have, where it is less than what
@@ -93,8 +96,10 @@ LIVE_SOURCES = tuple(
         ("src/vxd", ("rdcuvxfr.c", "rdcuvsvc.c", "rdcuvsyn.c", "rdcuvcls.c", "rdcuvstp.c", "rdcuvirq.c",
                      "rdcuvrun.c", "rdcuvpol.c", "rdcuvdsk.c", "rdcuvfwd.c", "rdcuvpart.c",
                      "rdcuvapi.c", "rdcuvsft.c", "rdcuvapd.c",
-                     "rdcuvpsw.c")),
-        ("src/adapt", ("rdcuclad.c", "rdcuclch.c", "rdcuclcb.c", "rdcuhdsg.c")),
+                     "rdcuvpsw.c", "rdcuvmsc.c", "rdcuvnvm.c")),
+        ("src/nvme", ("rdcunvc.c", "rdcunvs.c", "rdcunvb.c")),
+        ("src/adapt", ("rdcuclad.c", "rdcuclch.c", "rdcuclcb.c", "rdcuhdsg.c", "rdcumsux.c", "rdcumssg.c",
+                       "rdcuuasx.c")),
         ("src/common", ("rdcublk.c", "rdcucdl.c", "rdcucdx.c")), ("src/dos", ("rdcustor.c",)), ("src/common", ("rdcukey.c", "rdcuspd.c")),
         ("src/win386", ("rdcuvinp.c", "rdcuvinb.c")),
     ) for name in names)
@@ -111,6 +116,10 @@ NORMAL_UNITS = {
 }
 # The controller's test hooks: compiled empty, so the map of a normal link names none.
 EMPTY_UNITS = {"xhci_cntrace", "xhci_dbg", "xhci_inj", "xhci_suspedge", "xhci_testctl"}
+# Units in which nothing is called in these images, so that the linker (option eliminate)
+# keeps no symbol of them and its map names none. Each is still compiled and linked.
+UNCALLED_UNITS = {"rdcuclock", "rdcuhcwin", "{stem}-rdcuauim", "{stem}-rdcuauvq", "xhci_pirq",
+                  "xhci_psw", "xhci_retryentry", "xhci_snap", "xhci_xport"}
 # Symbols only the trace and poison builds define.
 DIAGNOSTIC_SYMBOLS = ("_rdcu_vxd_trace", "_rdcu_vxd_control_c", "_rdcu_poison_count",
                       "_rdcu_poison_probe", "_rdcu_poison_fill", "_rdcu_poison_skip")
@@ -278,12 +287,12 @@ def compile_inventory(compiler, obj, env, core, classes, target, core_units, cla
     linked_objects = []
     for units, includes, flags in (
         (core_units, core_includes, ["-dRDCU_ON_CONTRACT", "-wcd=202"]),
-        (class_units, class_includes, []),
+        (class_units, class_includes, ["-dRDCUMS_TAKE_LOST"]),
     ):
         objects = []
         for source in units:
             unit = destination / (source.stem + ".obj")
-            run([compiler, "-q", "-bt=windows", "-mf", "-s", "-zl", *optimised(target), "-wx", "-we",
+            run([compiler, "-q", "-bt=windows", "-mf", "-s", "-zl", "-zm", *optimised(target), "-wx", "-we",
                  "-nt=_LTEXT", "-nc=CODE", "-dRDCV_WIN3", "-dRDCU_VMM_TARGET=" + target,
                  *flags, *("-i=" + str(folder) for folder in includes),
                  "-fo=" + str(unit), source], obj, env)
@@ -372,8 +381,10 @@ def check_memory(image, most=None, parts=()):
     sound = (ROOT / "src/win386/rdcuvsnc.h").read_text(encoding="ascii")
     paged = int(re.search(r"^#define RDCU_VSND_PAGED_KB (\d+)UL", sound, re.M)[1]) if "sound" in parts else 0
     # the count is for the images with their parts; a build without them, or a diagnostic
-    # kit's without the parts' compile, is smaller
-    if not (room - 64 if parts and not IMAGES_ONLY else 0) <= kb + paged <= room:
+    # kit's without the parts' compile, is smaller. The 256 KB leaves the count as it was while
+    # the parts being added for release 0.1.1.0 take up what leaving out uncalled code freed; once
+    # they are merged, the count is set from the images and the margin narrowed again
+    if not (room - 256 if parts and not IMAGES_ONLY else 0) <= kb + paged <= room:
         raise SystemExit(f"{image.name}: {kb} KB in Windows and {paged} KB of pages, "
                          f"RDHO_NEED_VXD_KB in rdcuho.h counts {room} KB")
     most = MOST_KB.get(image.name, room) if most is None else most
@@ -422,12 +433,20 @@ def map_units(map_text):
             for name in re.findall(r"^Module: ([^(\r\n]+)\(", map_text, re.M)}
 
 
-def check_normal_link(image, map_text, target):
+def check_normal_link(image, map_text, target, linked):
     """No diagnostic hook in a normal link: its units exactly, no diagnostic symbol and no
-    diagnostic marker emission in its code (record 0010, section 20.9)."""
+    diagnostic marker emission in its code (record 0010, section 20.9). The units are held
+    in the link's inputs, LINKED, each once and the empty hooks among them, and in its map,
+    which names no empty unit and none of which nothing is kept (UNCALLED_UNITS)."""
     stem = image.stem.lower()
     expected = {unit.format(stem=stem) for unit in NORMAL_UNITS[target]}
+    inputs = Counter(Path(unit).stem.lower() for unit in linked)
+    wanted = Counter(expected | EMPTY_UNITS)
+    if inputs != wanted:
+        raise SystemExit(f"{image.name}: normal link inputs differ: "
+                         f"{sorted(((inputs - wanted) + (wanted - inputs)).elements())}")
     actual = map_units(map_text)
+    expected -= {unit.format(stem=stem) for unit in UNCALLED_UNITS} - actual
     if actual != expected:
         raise SystemExit(f"{image.name}: normal link units differ: {sorted(actual ^ expected)}")
     found = [name for name in DIAGNOSTIC_SYMBOLS
@@ -440,7 +459,7 @@ def check_normal_link(image, map_text, target):
     print(f"{image.name}: normal link of {len(actual)} units, no diagnostic hook", flush=True)
 
 
-def check_alterations(image, map_text, target, work):
+def check_alterations(image, map_text, target, linked, work):
     """Altered copies of a normal image the two checks above must reject."""
     work.mkdir(parents=True, exist_ok=True)
     data = image.read_bytes()
@@ -479,7 +498,7 @@ def check_alterations(image, map_text, target, work):
         copy.parent.mkdir(exist_ok=True)
         copy.write_bytes(content)
         try:
-            check(copy, text) if check is check_file_backed else check(copy, text, target)
+            check(copy, text) if check is check_file_backed else check(copy, text, target, linked)
         except SystemExit as error:
             if reason not in str(error):
                 raise
@@ -487,6 +506,20 @@ def check_alterations(image, map_text, target, work):
         else:
             raise SystemExit(f"{image.name}: altered copy {name} was accepted")
         copy.unlink()
+    # Link inputs that the map cannot tell apart: an uncalled unit or an empty hook left out,
+    # and a unit given twice.
+    for name, inputs in (
+            ("uncalled-left-out", [unit for unit in linked if Path(unit).stem != "rdcuclock"]),
+            ("empty-left-out", [unit for unit in linked if Path(unit).stem != "xhci_dbg"]),
+            ("given-twice", [*linked, linked[-1]])):
+        try:
+            check_normal_link(image, map_text, target, inputs)
+        except SystemExit as error:
+            if "normal link inputs differ" not in str(error):
+                raise
+            print(f"{image.name}: altered link {name} rejected: normal link inputs differ", flush=True)
+        else:
+            raise SystemExit(f"{image.name}: altered link {name} was accepted")
 
 
 def check_one_hook(image, data):
@@ -796,7 +829,7 @@ def link_image(image, objects, linker, work, env, mark=True, high=False):
     lnk.write_text("\n".join((
         "format windows vxd",
         f"name '{image}'",
-        f"option nodefaultlibs, quiet, offset=0, map='{link_map}'",
+        f"option nodefaultlibs, eliminate, quiet, offset=0, map='{link_map}'",
         "option description 'RDCU USB enhanced mode (RDC)'",
         "segment _LTEXT preload nondiscardable",
         *((f"segment {HIGH_SEGMENT} preload nondiscardable shared",) if high else ()),
@@ -1134,8 +1167,8 @@ def main():
             listed = name.lower() + "-x86.allow"
             (held / listed).write_text((lists / listed).read_text(encoding="ascii") + HOLD_SERVICES[target], encoding="ascii")
         lists = held
-    if (contract, settings_count) != (48, 12):
-        raise SystemExit(f"{core}: expected contract 0.48 with twelve settings, got {contract:#x} with {settings_count} settings")
+    if (contract, settings_count) != (50, 12):
+        raise SystemExit(f"{core}: expected contract 0.50 with twelve settings, got {contract:#x} with {settings_count} settings")
     helpers = obj / "core"
     helpers.mkdir(exist_ok=True)
     for name in ("rdcvlib.h", "rdcvcpu.h", "rdcvtime.h", "rdcvheap.h",
@@ -1204,9 +1237,40 @@ def main():
          "-fe=" + camera_exe.name, ROOT / "tests/win386/vcammod.c"], camera_model, env)
     if not IMAGES_ONLY:                 # its compile is one of the runs left out
         run([camera_exe], camera_model, env)
+    # and its streams, over the pinned video core and the part's page allocator
+    stream_exe = camera_model / ("vcamrun" + suffix)
+    run([bin_dir / ("wcl386" + suffix), "-q", "-bt=" + ("nt" if windows else "linux"),
+         "-l=" + ("nt" if windows else "linux"), "-wx", "-we", "-k1000000", "-dRDCU_ON_CONTRACT", "-dRDCU_CAM_GLUE",
+         *("-i=" + str(folder) for folder in (ROOT / "src/include", ROOT / "src/common", ROOT / "src/adapt",
+                                              ROOT / "src/vxd", ROOT / "src/dos", classes / "src/include",
+                                              classes / "src/common", classes / "src/class/video",
+                                              core / "src/include", helpers)),
+         "-fe=" + stream_exe.name, ROOT / "tests/win386/vcamrun.c",
+         *(ROOT / name for name in ("src/common/rdcucamg.c", "src/common/rdcucamp.c",
+                                    "src/common/rdcucamh.c", "src/vxd/rdcuvpol.c",
+                                    "src/vxd/rdcuvpart.c")),
+         classes / "src/class/video/rdcuvdco.c", classes / "src/common/rdcuclut.c"], camera_model, env)
+    if not IMAGES_ONLY:
+        run([stream_exe], camera_model, env)
     run([*PYTHON, ROOT / "tests/win386/poisonalt.py", "--wcl", bin_dir / ("wcl386" + suffix),
          "--host", "nt" if windows else "linux", "--work", obj / "poisonmodel"], obj, env,
         timeout=altpar.scaled_timeout(altpar.PROGRAM_TIMEOUT))
+    # the NVMe part (record 0010, section 25): its host on the controller model, and its altered copies
+    nvm_work = obj / "nvmemodel"
+    nvm_work.mkdir(parents=True, exist_ok=True)
+    nvm_cc = [bin_dir / ("wcl386" + suffix), "-q", "-bt=" + ("nt" if windows else "linux"),
+              "-l=" + ("nt" if windows else "linux"), *(() if windows else ("-s",))]
+    nvm_inc = ["-i=" + str(core / "src/include"), "-i=" + str(helpers),
+               *("-i=" + str(ROOT / folder) for folder in ("src/include", "src/dos", "src/common", "src/nvme",
+                                                             "src/vxd", "tests/nvme"))]
+    nvm_sources = [ROOT / "tests/win386/vnvmmod.c", ROOT / "tests/nvme/nvmodel.c",
+                   *(ROOT / "src/nvme" / name for name in ("rdcunvb.c", "rdcunvc.c", "rdcunvs.c"))]
+    nvm_exe = nvm_work / ("vnvmmod" + suffix)
+    run([*nvm_cc, *nvm_inc, "-wx", "-we", "-fo=" + str(nvm_work) + os.sep, "-fe=" + str(nvm_exe), *nvm_sources], obj, env)
+    run([nvm_exe], obj, env)
+    run([*PYTHON, ROOT / "tests/win386/vnvmalt.py", "--jobs", jobs, "--src", ROOT, "--work", nvm_work / "altered",
+         "--", *nvm_cc, "-i={dir}", *nvm_inc, "-w0", "-fo={dir}" + os.sep, "-fe={exe}", *nvm_sources], obj, env,
+        timeout=altpar.scaled_timeout(600))
     run([*PYTHON, ROOT / "tests/win386/stopalt.py",
          "--wcl", bin_dir / ("wcl386" + suffix), "--host", "nt" if windows else "linux",
          "--core", core, "--class-tree", classes, "--switch", obj / "helpers/hostswitch.obj",
@@ -1251,7 +1315,7 @@ def main():
             control_rename = []
             if args.trace and source.stem == "rdcuvxd":
                 control_rename = ["-drdcu_vxd_control=rdcu_vxd_control_c"]
-            class_flags = ["-dRDCU_POLL_CLASSES", "-dRDCU_API_VXD", "-i=" + str(ROOT / "src/adapt"),
+            class_flags = ["-dRDCU_POLL_CLASSES", "-dRDCU_API_VXD", "-dRDCUMS_TAKE_LOST", "-i=" + str(ROOT / "src/adapt"),
                            "-i=" + str(ROOT / "src/vxd"),
                            *("-i=" + str(classes / folder) for folder in CLASS_PATHS),
                            *("-i=" + str(classes / folder) for part in args.part
@@ -1265,12 +1329,12 @@ def main():
                                              *PART_PLACED_FOLDERS.get(added[source], ())))]
             if source.stem == "rdcuvpsw":      # the core's switchover, its own header
                 class_flags.append("-i=" + str(core / "src/common"))
-            run([bin_dir / ("wcc386" + suffix), "-q", "-bt=windows", "-mf", "-s", "-zl",
+            run([bin_dir / ("wcc386" + suffix), "-q", "-bt=windows", "-mf", "-s", "-zl", "-zm",
                  *optimised(target), "-wx", "-we", "-nt=" + (HIGH_SEGMENT if high else "_LTEXT"),
                  "-nc=CODE", "-i=" + str(core_headers),
                  "-i=" + str(helpers), "-i=" + str(package),
                  "-i=" + str(ROOT / "src/include"), "-i=" + str(ROOT / "src/dos"),
-                 "-i=" + str(ROOT / "src/win386"), "-i=" + str(ROOT / "src/common"),
+                 "-i=" + str(ROOT / "src/win386"), "-i=" + str(ROOT / "src/common"), "-i=" + str(ROOT / "src/nvme"),
                  "-dRDCU_WIN386_INPUT", "-dRDCU_TRANSFER_POOL",
                  *("-dRDCU_PART_" + part.upper() for part in args.part),
                  "-fi=" + str(package_header),
@@ -1301,8 +1365,8 @@ def main():
         check_mouse_pm_alterations(image, map_text)
         check_file_backed(image, map_text)
         if normal:
-            check_normal_link(image, map_text, target)
-            check_alterations(image, map_text, target, obj / "release-alter")
+            check_normal_link(image, map_text, target, objects)
+            check_alterations(image, map_text, target, objects, obj / "release-alter")
         elif not PACKAGE["diagnostic_writes"](image.read_bytes()):
             # The release check finds a diagnostic image among the normal ones by this marker.
             raise SystemExit(f"{image.name}: diagnostic image without the marker the release check reads")

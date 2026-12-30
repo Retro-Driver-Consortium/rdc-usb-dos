@@ -1,9 +1,10 @@
 # The import list of RDCUGRP.EXE, the installer's program group helper for Windows 3.x (design
 # record 0009, section 4.11), an NE program (roadmap task 0.13, question 17), read by
 # scripts/check-imports.py. Drafted with `check-imports.py --report` from the image the build
-# makes of src/installer/rdcugrp.c: it uses exactly these 43 rows: those of the candidate's
+# makes of src/installer/rdcugrp.c: it uses exactly these 46 rows: those of the candidate's
 # WINGRP.EXE but GetWindowsDirectory, which only its Windows 95 shortcuts used, and those of
-# the retries, the question to Program Manager and the line in RDCUINS.LOG, each of Windows 3.0. A DRAFT for
+# the retries, the question to Program Manager and the line in RDCUINS.LOG, each of Windows 3.0, and those that
+# look for a group of the name that Setup did not make. A DRAFT for
 # the maintainers: which of these each system provides is not read here.
 # Each row an import, MODULE!#ordinal; the name is the one Open Watcom 2's import
 # library (lib286/win) gives that ordinal, or the link's own import line.
@@ -22,6 +23,8 @@ KERNEL!#57      all   GETPROFILEINT (windows.lib)
 KERNEL!#58      all   GETPROFILESTRING (windows.lib)
 KERNEL!#59      all   WRITEPROFILESTRING (windows.lib)
 KERNEL!#81      all   _LCLOSE (windows.lib)
+KERNEL!#82      all   _LREAD (windows.lib): a group file read for Setup's own items
+KERNEL!#128     all   GETPRIVATEPROFILESTRING (windows.lib): PROGMAN.INI's group files
 KERNEL!#84      all   _LLSEEK (windows.lib)
 KERNEL!#85      all   _LOPEN (windows.lib)
 KERNEL!#86      all   _LWRITE (windows.lib)
@@ -51,3 +54,7 @@ USER!#50        all   FINDWINDOW (windows.lib)
 USER!#53        all   DESTROYWINDOW (windows.lib)
 USER!#57        all   REGISTERCLASS (windows.lib)
 USER!#7         all   EXITWINDOWS (windows.lib)
+USER!#471       all   LSTRCMPI (windows.lib): a group file by its name, Windows 3.0
+USER!#262       all   GETWINDOW (windows.lib)
+USER!#286       all   GETDESKTOPWINDOW (windows.lib)
+USER!#47        all   ISWINDOW (windows.lib)

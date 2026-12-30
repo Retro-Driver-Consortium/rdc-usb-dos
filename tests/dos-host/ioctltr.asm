@@ -4,7 +4,7 @@
 ; track (61h, 41h) are left out, being many.
 ;
 ; Test code, not a driver of this project; written new in rdc-usb-dos.
-; Copyright (c) 2026 Retro Driver Consortium. Original author: Yeo Kheng Meng.
+; Copyright (c) 2026 Retro Driver Consortium.
 ;
 ;   Each: "iot: AX CX BX -> flags AX", in hex.
 ;

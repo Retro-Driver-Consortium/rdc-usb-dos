@@ -4,7 +4,7 @@
 ; record 0012, section 11, readings 4 and 6).
 ;
 ; Test code, not a driver of this project; written new in rdc-usb-dos.
-; Copyright (c) 2026 Retro Driver Consortium. Original author: Yeo Kheng Meng.
+; Copyright (c) 2026 Retro Driver Consortium.
 ;
 ; TOOLHOOK n
 ;   0   every call passed on

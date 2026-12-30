@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parents[1]
 # the registering units, by object name, and the calls in each
 ROWS = {
     "rdcuhid": 1, "rdcustor": 1, "rdcustot": 1, "rdcuclb": 2, "rdcusrg": 2, "rdcucamh": 1, "rdcuapid": 1,   # DOS
-    "rdcuvcls": 2, "rdcuvbtg": 2, "rdcuvsnc": 2,                                             # Windows
+    "rdcuvcls": 1, "rdcuvmsc": 1, "rdcuvbtg": 2, "rdcuvsnc": 2,                          # Windows
 }
 CALL = re.compile(r"\b(?:call|jmp)\s+(?:near ptr\s+)?RdcuClCbRegister_?\b", re.IGNORECASE)
 
@@ -34,7 +34,7 @@ def table_size(text):
 def expected(name):
     """What ROWS says of an object, by its file name; 0 where it names no such unit."""
     stem = Path(name).stem.split("-")[-1]
-    # the Windows images' storage unit leaves its row to rdcuvcls (RDCU_POLL_CLASSES)
+    # the Windows images' storage unit leaves its row to rdcuvmsc (RDCU_POLL_CLASSES)
     if stem == "rdcustor" and "-" in Path(name).stem:
         return 0
     if stem in ROWS:

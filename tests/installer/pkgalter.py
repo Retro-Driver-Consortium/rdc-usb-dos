@@ -258,7 +258,7 @@ ALTERATIONS = [
     ("the pool not held to its range",
      "    return v < PKG_POOL_MIN ? PKG_POOL_MIN : v > PKG_POOL_MAX ? PKG_POOL_MAX : v;",
      "    return v;",
-     "the pool held to 1536..6720 KB"),
+     "the pool held to 1536..6592 KB"),
     ("the pool switch not read",
      "            v = strtoul(w + 6, NULL, 10);",
      "            v = v;",

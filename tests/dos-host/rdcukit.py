@@ -6,7 +6,7 @@ they look in this repository's tools folder, as scripts/build.ps1 does:
 tools/nasm/nasm.exe (or nasm) and tools/watcom. A variable that is set wins, an empty one as it is.
 scripts/check-kits.py holds every script to this.
 
-Copyright (c) 2026 Retro Driver Consortium. Original author: Yeo Kheng Meng.
+Copyright (c) 2026 Retro Driver Consortium.
 """
 
 import os

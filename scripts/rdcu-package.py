@@ -22,7 +22,7 @@ def package_files(transfer_test=False):
     paths = {path for path in (ROOT / "src").rglob("*")
              if path.is_file() and path.suffix in (".asm", ".inc", ".c", ".h", ".commit", ".rc")}
     paths.update(ROOT / name for name in (
-        "scripts/build.ps1", "scripts/build.sh", "scripts/build-win386.py",
+        "scripts/build.ps1", "scripts/build.sh", "scripts/build-win386.py", "scripts/build-builtin.py",
         "scripts/rdcu-package.py", "candidate/winusb/buildtools/fixvxd.py",
         # what else makes a shipped file's bytes
         "src/installer/OEMSETUP.INF", "scripts/gen-memfig.py", "scripts/mkcur.py", "scripts/bin2h.py",

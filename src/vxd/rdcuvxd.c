@@ -193,6 +193,8 @@ int rdcu_vm_valid_startup(const volatile RDCU_U8 *memory,
 /* The offer's rows, copied from the DOS core's memory at Device_Init. */
 RDHO_TABLES rdcu_offered;
 RDHO_STOP *rdcu_stop_tables;          /* the devices stopped, in DOS's tables (record 0010, section 24.4) */
+RDHO_NVME *rdcu_nvme_rows;            /* the NVMe rows there, where a drive not safe is marked */
+RDHO_LOST *rdcu_lost_told;            /* DOS's marks, where what disks may lack is told back (record 0002, 4.55) */
 
 static int pci_eligible(unsigned int disposition)
 {
@@ -217,7 +219,9 @@ static int valid_pci(const volatile RDHO_BLOCK *block)
         if ((bdf >> 8) > last_bus || type > RDHO_PCI_TYPE_MAX ||
             class_code != RDHO_PCI_CLASS(type) ||
             row->disposition > RDHO_CANDIDATE ||
-            !all_zero(row->reserved + 1, sizeof(row->reserved) - 1) ||    /* [0]: why DOS left it */
+            /* [0]: why DOS left it; [1]: the hot plug's mark */
+            row->reserved[1] > RDHO_ROW_PLUGGED ||
+            !all_zero(row->reserved + 2, sizeof(row->reserved) - 2) ||
             /* a line stage 4 can admit, and only under /IRQ (record 0010, section 22.4) */
             row->irq_owner > RDHO_IRQ_EXCLUSIVE ||
             (row->irq_owner ? !rdho_irq_line_valid(row->irq_line) ||
@@ -249,6 +253,7 @@ static int valid_settings(const volatile RDHO_BLOCK *block)
         count != RDCU_SET_COUNT || count > RDHO_SETTING_MAX ||
         (settings->ownership & ~((RDCU_U32)RDHO_SW_OFFER)) ||
         (settings->bridge && (settings->bridge < 0x500UL || settings->bridge > 0x10FFF0UL - 2304UL)) ||
+        (settings->uas_flags & ~RDHO_UAS_OFF) ||
         !all_zero(settings->reserved, sizeof(settings->reserved)))
         return 0;
 
@@ -288,6 +293,7 @@ static int valid_units(const volatile RDHO_BLOCK *block)
         const RDHO_UNIT *unit = &rdcu_offered.units[i];
 
         if (unit->letter != first + i || unit->type > RDHO_UNIT_TYPE_MAX ||
+            (unit->transport & ~RDHO_UNIT_UAS) ||
             !all_zero(unit->reserved, sizeof(unit->reserved)))
             return 0;
         /* Starts and counts use the same sector units. The last LBA must fit. */
@@ -310,7 +316,7 @@ static int valid_bios(const volatile RDHO_BLOCK *block)
         unsigned int drive = disk->drive;
 
         if (drive <= previous || drive >= RDHO_BIOS_FIRST + RDHO_BIOS_MAX ||
-            disk->state != RDHO_BIOS_SERVED ||
+            (disk->state & ~RDHO_BIOS_UAS) != RDHO_BIOS_SERVED ||
             disk->cylinders > RDHO_BIOS_CYL_MAX || disk->heads > RDHO_BIOS_HEAD_MAX ||
             disk->sectors_per_track > RDHO_BIOS_SPT_MAX ||
             (!disk->heads && (disk->cylinders || disk->sectors_per_track)) ||
@@ -321,6 +327,20 @@ static int valid_bios(const volatile RDHO_BLOCK *block)
     return all_zero(rdcu_offered.bios + count, (RDHO_BIOS_MAX - count) * sizeof(RDHO_BIOS));
 }
 
+/* what DOS's disks may lack: not yet told back, and every free row all zero */
+static int valid_lost(void)
+{
+    const RDHO_LOST *lost = &rdcu_offered.lost;
+    unsigned int i;
+
+    if (lost->word)
+        return 0;
+    for (i = 0; i < RDHO_LOST_MAX; i++)
+        if (!lost->marks[i].ssize && !all_zero(&lost->marks[i], sizeof(lost->marks[i])))
+            return 0;
+    return 1;
+}
+
 static int valid_cds(void)
 {
     unsigned int i;
@@ -328,7 +348,8 @@ static int valid_cds(void)
     for (i = 0; i < RDHO_CD_MAX; i++) {
         const RDHO_CD *drive = &rdcu_offered.cds[i];
 
-        if (drive->present > 1 || !all_zero(drive->reserved, sizeof(drive->reserved)) ||
+        if (drive->present > 1 || (drive->transport & ~RDHO_UNIT_UAS) ||
+            !all_zero(drive->reserved, sizeof(drive->reserved)) ||
             (!drive->present && !all_zero(drive, sizeof(*drive))))
             return 0;
     }
@@ -351,6 +372,8 @@ static int take_tables(const volatile RDHO_BLOCK *block)
     from = (const RDHO_TABLES *)linear;
     rdcu_offered = *from;
     rdcu_stop_tables = (RDHO_STOP *)(linear + offsetof(RDHO_TABLES, stops));
+    rdcu_nvme_rows = (RDHO_NVME *)(linear + offsetof(RDHO_TABLES, nvme));
+    rdcu_lost_told = (RDHO_LOST *)(linear + offsetof(RDHO_TABLES, lost));
 #ifdef RDCU_TEST_HOLD
     /* Where the copy is, so that the reading can compare it with DOS's. */
     rdcu_hold_figure("RDTAB AT", (u32)&rdcu_offered);
@@ -358,7 +381,7 @@ static int take_tables(const volatile RDHO_BLOCK *block)
     return rdcu_offered.signature == RDHO_TABLES_SIGNATURE &&
            rdcu_offered.size == sizeof(rdcu_offered) && rdcu_offered.version == RDHO_VERSION &&
            rdcu_offered.generation == block->header.generation && !rdcu_offered.reserved &&
-           valid_pci(block) && valid_units(block) && valid_bios(block) && valid_cds() && valid_settings(block);
+           valid_pci(block) && valid_units(block) && valid_bios(block) && valid_cds() && valid_lost() && valid_settings(block);
 }
 #endif
 

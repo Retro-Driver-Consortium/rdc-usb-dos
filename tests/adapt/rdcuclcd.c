@@ -34,7 +34,7 @@
  *
  * Built with RDCU_ON_CONTRACT (scripts/test-ctadapt.ps1).
  *
- * Copyright (c) 2026 Retro Driver Consortium. Original author: Yeo Kheng Meng.
+ * Copyright (c) 2026 Retro Driver Consortium.
  */
 
 #include <stdio.h>

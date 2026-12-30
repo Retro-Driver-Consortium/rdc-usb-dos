@@ -17,7 +17,7 @@
  * The contract only for the host's own work: no header of the interim
  * seam.
  *
- * Copyright (c) 2026 Retro Driver Consortium. Original author: Yeo Kheng Meng.
+ * Copyright (c) 2026 Retro Driver Consortium.
  */
 
 #include "rdcuclch.h"

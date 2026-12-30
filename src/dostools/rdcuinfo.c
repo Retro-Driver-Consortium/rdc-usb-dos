@@ -525,6 +525,11 @@ static int eject(const char *arg)
             printf("%c: is not a drive of this driver.\n", arg[0]);
             return EX_NODEV;
         }
+        if (dk[i].kind == 2) {
+            printf("%c: is on an NVMe disk, which /E does not stop: turn the computer off before\n"
+                   "the disk is removed.\n", arg[0]);
+            return EX_REFUSED;
+        }
         dev = dk[i].usbdev;
     } else {
         if (!device_id(arg, &dev)) { usage(); return EX_USAGE; }
@@ -546,7 +551,7 @@ static int eject(const char *arg)
     case RDCU_E_OK: printf("Device %u can be removed safely.\n", dev); return EX_OK;
     case RDCU_E_NODEV:
         for (i = 0; i < ndk; i++)
-            if (dk[i].usbdev == dev) {
+            if (dk[i].usbdev == dev && dk[i].kind != 2) {
                 printf("Device %u went before it was stopped; data not yet on it may be lost.\n", dev);
                 return EX_NODEV;
             }
@@ -558,7 +563,7 @@ static int eject(const char *arg)
         return EX_REFUSED;
     case RDCU_E_IO:
         printf("Flush failed; the device may still have unwritten data.\n"
-               "Do not remove it: part of it may be stopped. /E again stops the rest.\n");
+               "Do not remove it. Try /E again.\n");
         return EX_NODEV;
     }
     return failed(r);

@@ -2,7 +2,7 @@
 ; (tests/dos-host/readrun.py, scenario above4g).
 ;
 ; Test code, not a driver of this project; written new in rdc-usb-dos.
-; Copyright (c) 2026 Retro Driver Consortium. Original author: Yeo Kheng Meng.
+; Copyright (c) 2026 Retro Driver Consortium.
 ;
 ; Loaded from CONFIG.SYS before RDCUDOS.SYS, it gives every xHCI on PCI bus 0
 ; whose register BAR is 64 bits wide (PCI Local Bus Specification 3.0, section

@@ -1472,7 +1472,8 @@ static void name_rule_cases(void)
         "C:\\WINDOWS\\SYSTEM\\RDCUSND.DRV", "C:\\WINDOWS\\SYSTEM\\RDCUBEEP.DRV", "C:\\RDCUSB\\RDCUMIX.EXE",
         "C:\\RDCUSB\\RDCUATST.EXE", "C:\\RDCUSB\\RDCUCAM.EXE", "C:\\RDCUSB\\RDCUSND.VOL",
         /* every file of Setup's package list (rdcusetu.c, pkgfiles) and the enhanced mode images */
-        "C:\\RDCUSB\\RDCUTR16.EXE", "C:\\RDCUSB\\RDCUTR12.EXE", "C:\\RDCUSB\\RDCUTRFS.EXE", "C:\\RDCUSB\\OEMSETUP.INF", "C:\\RDCUSB\\RDCUWAPI.COM", "C:\\RDCUSB\\RDCUWHL.EXE", "C:\\RDCUSB\\RDCUGRP.EXE", "C:\\RDCUSB\\RDCUSB.TXT", "C:\\RDCUSB\\RDCUINS.EXE", "C:\\RDCUSB\\RDCUUNI.EXE", "C:\\RDCUSB\\RDCUSBD.INI", "C:\\RDCUSB\\RDCUCORE.BIN", "C:\\RDCUSB\\RDCUENH.386", "C:\\RDCUSB\\RDCUW30.386", NULL };
+        "C:\\RDCUSB\\RDCUTR16.EXE", "C:\\RDCUSB\\RDCUTR12.EXE", "C:\\RDCUSB\\RDCUTRFS.EXE", "C:\\RDCUSB\\OEMSETUP.INF", "C:\\RDCUSB\\RDCUWAPI.COM", "C:\\RDCUSB\\RDCUWHL.EXE", "C:\\RDCUSB\\RDCUGRP.EXE", "C:\\RDCUSB\\RDCUSB.TXT", "C:\\RDCUSB\\RDCUINS.EXE", "C:\\RDCUSB\\RDCUUNI.EXE", "C:\\RDCUSB\\RDCUSBD.INI", "C:\\RDCUSB\\RDCUCORE.BIN", "C:\\RDCUSB\\RDCUENH.386", "C:\\RDCUSB\\RDCUW30.386",
+        "C:\\RDCUSB\\PLAT.386", "C:\\RDCUSB\\RDCULAP.386", NULL };
     static const char *const bad[] = { "C:\\DOS\\CONFIG.SYS", "c:\\config.sys", "C:\\X\\USER.TXT",
         "C:\\LONGNAME12\\WIN.INI", "C:\\RDCUSB\\RDCUDOS.SYS\\X", "CONFIG.SYS", "C:\\A..B\\WIN.INI",
         "C:\\RDCUSB\\RDCUDOS.RD$", "C:\\X\\AUTOEXEC.RDU", "C:\\RDCUSB\\RDCUTRDO.$$$", "C:\\RDCUSB\\RDCUTRDO.EXE\\X",
@@ -2202,6 +2203,343 @@ static void test_sound_enh(void)
 }
 
 /* record 0055: the optional parts, as Setup takes and writes the choice */
+/* design record 0058, section 8: the built-in part's lines */
+static void test_lap(void)
+{
+    const char *cfg[] = { "DEVICE=C:\\DOS\\HIMEM.SYS", "[a]", "DEVICE=C:\\RDCUSB\\RDCUDOS.SYS /NOCAM",
+                          "[b]", "DEVICE=C:\\RDCUSB\\RDCUDOS.SYS", NULL };
+    const char *fd[] = { "12?DEVICE=C:\\RDCUSB\\RDCUDOS.SYS", NULL };
+    const char *other[] = { "DEVICE=C:\\X\\PLATDRV.SYS /M:THEIRS", "DEVICE=C:\\RDCHWIN\\RDCHDRV.SYS",
+                            NULL };
+    char opts[256];
+    TEXT *t = text_of(cfg);
+
+    check(cfg_lap_look(t) == 0, "no built-in line at first", "lap");
+    check(!cfg_lap_put(t, "C:\\RDCUSB", "/NOTP", 0, NULL) && t->n == 7 &&
+          !strcmp(t->l[2], "DEVICE=C:\\RDCUSB\\RDCULAP.SYS /NOTP") &&
+          !strcmp(t->l[5], "DEVICE=C:\\RDCUSB\\RDCULAP.SYS /NOTP"),
+          "our line stands before each line of the driver", "lap");
+    check(cfg_lap_look(t) == LAP_LINE, "and is found", "lap");
+    check(cfg_lap_take(t, opts, 0) == 2 && t->n == 5 && !strcmp(opts, "/NOTP"),
+          "taken out, with its switches", "lap");
+    check(!cfg_lap_put(t, "C:\\RDCUSB", "", 1, NULL) && t->n == 9 &&
+          !strcmp(t->l[2], "DEVICE=C:\\RDCUSB\\PLATDRV.SYS /NOPS2 /NOTP /NOKBC /NOSMB /NORELOC /M:RDCULAPI") &&
+          !strcmp(t->l[3], "DEVICE=C:\\RDCUSB\\RDCULAP.SYS"),
+          "the platform's line before ours", "lap");
+    check(cfg_lap_look(t) == (LAP_LINE | LAP_I2C) && cfg_lap_take(t, NULL, 0) == 4 && t->n == 5,
+          "both taken out", "lap");
+    t_free(t);
+    t = text_of(fd);
+    check(!cfg_lap_put(t, "C:\\RDCUSB", "", 0, NULL) &&
+          !strcmp(t->l[0], "12?DEVICE=C:\\RDCUSB\\RDCULAP.SYS"),
+          "FreeDOS's menu numbers go in front of ours", "lap");
+    t_free(t);
+    t = text_of(other);
+    check(cfg_lap_look(t) == (LAP_PLAT_OTHER | LAP_WINHID) && !cfg_lap_take(t, NULL, 0) && t->n == 2,
+          "another's lines are named and left", "lap");
+    t_free(t);
+}
+
+/* cfg_add and the part's lines together, as Setup's run makes them on an update */
+static int lap_update(TEXT *t, const char *serial, int i2c)
+{
+    cfg_add(t, "C:\\RDCUSB", NULL);
+    return cfg_lap_put(t, "C:\\RDCUSB", "", i2c, serial);
+}
+
+/* the line of t that holds s, -1 where none does */
+static int lap_at(const TEXT *t, const char *s)
+{
+    int i;
+
+    for (i = 0; i < t->n; i++)
+        if (strstr(t->l[i], s))
+            return i;
+    return -1;
+}
+
+/* lines that are there stay, each with its own switches */
+static void test_lap_more(void)
+{
+    const char *cfg[] = {
+        "DEVICE=C:\\DOS\\HIMEM.SYS",
+        "[menu]", "menuitem=a", "menuitem=b", "menuitem=c",
+        "[a]", "DEVICE=C:\\OLD\\PLATDRV.SYS /M:RDCULAPI /NOVXD",
+        "DEVICE=C:\\OLD\\RDCULAP.SYS", "DEVICE=C:\\RDCUSB\\RDCUDOS.SYS",
+        "[b]", "DEVICE=C:\\RDCUSB\\RDCULAP.SYS /SERIAL:COM2,elo", "DEVICE=C:\\RDCUSB\\RDCUDOS.SYS",
+        "[c]", "DEVICE=C:\\RDCUSB\\RDCUDOS.SYS", NULL };
+    /* one driver line would serve both: ours cannot stand before it for one of them alone */
+    const char *shared[] = {
+        "[menu]", "menuitem=a", "menuitem=b",
+        "[common]", "DEVICE=C:\\DOS\\HIMEM.SYS",
+        "[a]", "DEVICE=C:\\RDCUSB\\RDCULAP.SYS", "DEVICE=C:\\RDCUSB\\RDCUDOS.SYS",
+        "[b]", "DEVICE=C:\\RDCUSB\\RDCUDOS.SYS", NULL };
+    const char *after[] = { "DEVICE=C:\\DOS\\HIMEM.SYS", "DEVICE=C:\\RDCUSB\\RDCUDOS.SYS",
+                            "DEVICE=C:\\RDCUSB\\RDCULAP.SYS", NULL };
+    const char *menu[] = { "1?DEVICE=C:\\RDCUSB\\PLATDRV.SYS /M:RDCULAPI",
+                           "1?DEVICE=C:\\RDCUSB\\RDCULAP.SYS -SERIAL:COM2,elo",
+                           "1?DEVICE=C:\\RDCUSB\\RDCUDOS.SYS", NULL };
+    char opts[256];
+    TEXT *t = text_of(cfg), *x;
+    int n, r;
+
+    n = t->n;
+    r = lap_update(t, NULL, 0);
+    check(!r && lap_at(t, "OLD") < 0 && lap_at(t, "/NOVXD") >= 0 &&
+          lap_at(t, "/M:RDCULAPI") >= 0 && lap_at(t, "/NORELOC") >= 0 &&
+          lap_at(t, "RDCULAP.SYS /SERIAL:COM2,elo") >= 0,
+          "the lines stay, in the new folder, with their switches", "lap");
+    {
+        int i, ours = 0;
+        for (i = 0; i < t->n; i++)
+            ours += strstr(t->l[i], "RDCULAP.SYS") != NULL;
+        check(ours == 2, "none is added to a configuration without one", "lap");
+    }
+    x = copy(t);
+    check(!lap_update(x, "COM3,mtouch", 0) && lap_at(x, "/SERIAL:COM3,mtouch") >= 0 &&
+          lap_at(x, "COM2") < 0, "a screen named takes the place of the line's", "lap");
+    check(!lap_update(x, "", -1) && lap_at(x, "SERIAL") < 0 && lap_at(x, "PLATDRV") < 0,
+          "one dropped leaves none, and the platform's line goes where it may not be", "lap");
+    t_free(x);
+    t_free(t);
+    t = text_of(shared);
+    x = copy(t);
+    r = cfg_lap_put(x, "C:\\RDCUSB", "", 0, NULL);
+    check(!r, "as it is, the order holds", "lap");
+    cfg_add(t, "C:\\RDCUSB", NULL);
+    n = lap_at(t, "RDCUDOS");
+    r = cfg_lap_put(t, "C:\\RDCUSB", "", 0, NULL);
+    check(r == CFG_NOPLACE || (!r && lap_at(t, "RDCULAP.SYS") < lap_at(t, "RDCUDOS")),
+          "a driver line moved in front of ours is told, or ours goes first", "lap");
+    t_free(x);
+    t_free(t);
+    t = text_of(after);
+    check(!cfg_lap_put(t, "C:\\RDCUSB", "", 0, NULL) &&
+          lap_at(t, "RDCULAP.SYS") < lap_at(t, "RDCUDOS"),
+          "a line after the driver's in one block goes before it", "lap");
+    t_free(t);
+    {
+        const char *forms[] = { "DEVICEHIGH=/L:1,100 C:\\OLD\\RDCULAP.SYS /SERIAL:COM2,elo",
+                                "DEVICE=C:\\OLD\\PLATDRV.SYS /M:RDCULAPI",
+                                "DEVICE=C:\\RDCUSB\\RDCUDOS.SYS", NULL };
+        const char *left[] = { "DEVICE=C:\\OLD\\PLATDRV.SYS /M:RDCULAPI",
+                               "DEVICE=C:\\RDCUSB\\RDCUDOS.SYS", NULL };
+        t = text_of(forms);
+        check(!cfg_lap_put(t, "C:\\RDCUSB", "", 0, NULL) &&
+              !strncmp(t->l[0], "DEVICEHIGH=/L:1,100 C:\\RDCUSB\\RDCULAP.SYS /SERIAL:COM2,elo", 58) &&
+              !cfg_lap_missing(t), "a line's command and switches stay, the folder changes", "lap");
+        t_free(t);
+        t = text_of(left);
+        check(cfg_lap_missing(t) != NULL, "a configuration without our line is found", "lap");
+        check(!cfg_lap_put(t, "C:\\RDCUSB", "", 1, NULL) && t->n == 3 && lap_at(t, "OLD") < 0,
+              "a platform line left alone is not doubled", "lap");
+        t_free(t);
+    }
+    t = text_of(menu);
+    check(cfg_lap_look(t) == (LAP_LINE | LAP_I2C | LAP_SERIAL), "menu lines of ours are ours", "lap");
+    check(!cfg_lap_put(t, "C:\\RDCUSB", "", 0, NULL) && t->n == 3 &&
+          !strncmp(t->l[1], "1?DEVICE=", 9) && strstr(t->l[1], "-SERIAL:COM2,elo"),
+          "a menu line stays one", "lap");
+    check(cfg_lap_take(t, opts, 0) == 2 && t->n == 1 && !strcmp(opts, "-SERIAL:COM2,elo"),
+          "and their switches are read", "lap");
+    t_free(t);
+}
+
+/* Setup's record of the answer */
+static void test_lap_record(void)
+{
+    struct lapans a, b;
+    char dir[PMAX];
+
+    strcpy(dir, outdir);
+    memset(&a, 0, sizeof(a));
+    a.part = 1;
+    strcpy(a.screen, "none");
+    strcpy(a.opts, "/SERIAL:COM2,elo /NOTP");
+    check(!lap_ans_write(dir, &a) && lap_ans_read(dir, &b) && b.part && !b.done &&
+          !strcmp(b.opts, a.opts) && !strcmp(b.screen, "none"), "written and read back", "lap");
+    a.part = 0;
+    a.done = 1;
+    a.opts[0] = 0;
+    check(!lap_ans_write(dir, &a) && lap_ans_read(dir, &b) && !b.part && b.done && !b.opts[0],
+          "a cleared answer", "lap");
+    check(!lap_recorded(NULL, 0) && !lap_recorded(&b, 1) && lap_recorded(&b, 0),
+          "a finished answer decides only where no line loads the driver", "lap");
+    b.done = 0;
+    check(lap_recorded(&b, 1), "an unfinished one decides over the lines", "lap");
+    check(!b.keys, "no answer about the keyboard is none", "lap");
+    a.keys = LAP_KEYS_OFF;
+    a.mark = 0xBEEF;
+    check(!lap_ans_write(dir, &a) && lap_ans_read(dir, &b) && b.keys == LAP_KEYS_OFF &&
+          b.mark == 0xBEEF, "the keyboard's answer is kept, with the BIOS's mark", "lap");
+    a.keys = LAP_KEYS_ON;
+    check(!lap_ans_write(dir, &a) && lap_ans_read(dir, &b) && b.keys == LAP_KEYS_ON,
+          "either way", "lap");
+}
+
+/* /I2CKBD on the lines (record 0061) */
+static void test_lap_keys_lines(void)
+{
+    static const char *const in[] = { "/I2CKBD:1A2B /NOTP", "/NOTP -i2ckbd", "/I2CKBD/NOTP",
+                                      "/NOTP /I2CKBD:ffff" };
+    static const char *const digits[] = { "1A2B", "", "", "ffff" };
+    const char *cfg[] = { "DEVICE=C:\\RDCUSB\\RDCUDOS.SYS", NULL };
+    char o[64], was[5];
+    TEXT *t;
+    int i;
+
+    for (i = 0; i < 4; i++) {
+        strcpy(o, in[i]);
+        check(lap_keys_take(o, was) && !strcmp(was, digits[i]) && strstr(o, "/NOTP") &&
+              !strstr(o, "KBD") && !strstr(o, "kbd"), in[i], "lap");
+    }
+    strcpy(o, "/I2CKBDX /NOTP");
+    check(!lap_keys_take(o, was), "another switch is left", "lap");
+    check(lap_keys_word("on") == KEYS_ON && lap_keys_word("OFF") == KEYS_OFF &&
+          lap_keys_word("Ask") == KEYS_ASK && !lap_keys_word("") && !lap_keys_word("once"),
+          "the values of Setup's /I2CKBD:", "lap");
+    t = text_of(cfg);
+    cfg_lap_keys = "/I2CKBD:1A2B";
+    check(!lap_update(t, NULL, 1) && lap_at(t, "RDCULAP.SYS /I2CKBD:1A2B") >= 0 &&
+          lap_at(t, "PLATDRV.SYS /I2CKBD") < 0 && (cfg_lap_look(t) & LAP_KEYS),
+          "a new line has the switch, the platform's none", "lap");
+    cfg_lap_keys = NULL;
+    check(!lap_update(t, NULL, 1) && lap_at(t, "RDCULAP.SYS /I2CKBD:1A2B") >= 0,
+          "an update keeps it", "lap");
+    cfg_lap_keys = "/I2CKBD:00FF";
+    check(!lap_update(t, NULL, 1) && lap_at(t, "RDCULAP.SYS /I2CKBD:00FF") >= 0 &&
+          lap_at(t, "1A2B") < 0, "a new mark takes its place", "lap");
+    cfg_lap_keys = "";
+    check(!lap_update(t, NULL, 1) && lap_at(t, "I2CKBD") < 0 && !(cfg_lap_look(t) & LAP_KEYS),
+          "and OFF takes it out", "lap");
+    cfg_lap_keys = NULL;
+    t_free(t);
+}
+
+/* the ticks, and the forms of line DOS takes */
+static void test_lap_forms(void)
+{
+    static const char *const forms[] = {
+        "DEVICE=C:/OLD/RDCULAP.SYS /SERIAL:COM2,elo",
+        "DEVICE=C:\\OLD\\RDCULAP.SYS/SERIAL:COM2,elo",
+        "DEVICE=\"C:\\OLD\\RDCULAP.SYS\" /SERIAL:COM2,elo",
+        "DEVICE=C:\\OLD\\RDCULAP.SYS;pad",
+        "1?DEVICE=\"C:\\MY DIR\\RDCULAP.SYS\" /SERIAL:COM2,elo"
+    };
+    const char *two[] = { "[a]", "DEVICE=C:\\RDCUSB\\RDCULAP.SYS /NOTP",
+                          "DEVICE=C:\\RDCUSB\\RDCUDOS.SYS", "[b]",
+                          "DEVICE=C:\\RDCUSB\\RDCULAP.SYS /SERIAL:COM2,elo",
+                          "DEVICE=C:\\RDCUSB\\RDCUDOS.SYS", NULL };
+    const char *plat[] = { "DEVICE=C:\\DOS\\HIMEM.SYS",
+                           "DEVICE=C:\\RDCUSB\\PLATDRV.SYS /M:RDCULAPI /NOVXD",
+                           "DEVICE=C:\\RDCUSB\\RDCUDOS.SYS", NULL };
+    char opts[256], path[PMAX];
+    struct lapans a;
+    TEXT *t;
+    int i;
+
+    for (i = 0; i < 5; i++) {
+        const char *one[3];
+
+        one[0] = forms[i];
+        one[1] = "DEVICE=C:\\RDCUSB\\RDCUDOS.SYS";
+        one[2] = NULL;
+        t = text_of(one);
+        check(cfg_lap_look(t) & LAP_LINE, "the line is ours", forms[i]);
+        check(!cfg_lap_put(t, "C:\\RDCUSB", "", 0, NULL) && t->n == 2 && lap_at(t, "OLD") < 0 &&
+              lap_at(t, "MY DIR") < 0 && lap_at(t, "RDCUSB\\RDCULAP.SYS") >= 0,
+              "it is edited, not doubled", forms[i]);
+        t_free(t);
+    }
+    check(driver_line("DEVICE=C:/OLD/RDCUDOS.SYS/NOCAM", "RDCUDOS.SYS", path) &&
+          !strcmp(path, "C:\\OLD\\RDCUDOS.SYS"), "the driver's own line too", "lap");
+    t = text_of(two);
+    check(cfg_lap_take(t, opts, 0) == 2 && cfg_lap_differ && !strcmp(opts, "/SERIAL:COM2,elo"),
+          "of lines that differ the serial screen's stands", "lap");
+    t_free(t);
+    t = text_of(plat);
+    check(!cfg_lap_put(t, "C:\\RDCUSB", "", 0, NULL) && t->n == 4 && lap_at(t, "/NOVXD") >= 0 &&
+          lap_at(t, "PLATDRV") < lap_at(t, "RDCULAP.SYS"),
+          "a platform line that was there is written again, with its switches", "lap");
+    t_free(t);
+    /* ticked by hand where nothing was found, a mouse driver loaded: it stays */
+    memset(&a, 0, sizeof(a));
+    a.part = a.done = 1;
+    check(lap_box(NULL, 1, 1, 0) && lap_unasked(NULL, 1, 1, 0, 0) && lap_box(&a, 1, 1, 0) &&
+          lap_unasked(&a, 1, 1, 0, 0) && lap_box(&a, 0, 0, 0) && lap_unasked(&a, 0, 0, 0, 0),
+          "a part ticked by hand stays ticked and installed", "lap");
+    check(!lap_box(&a, 0, 1, 1) && !lap_unasked(NULL, 0, 1, 1, 0) && lap_box(NULL, 0, 1, 1) &&
+          lap_unasked(NULL, 0, 0, 1, 1),
+          "a line taken out stays out; an update with no question adds none", "lap");
+}
+
+/* another maker's mouse driver is named; what /SERIAL: takes, as rdculapu.c parses it */
+static void test_lap_other(void)
+{
+    const char *no[] = { "REM C:\\CTMOUSE.EXE", "C:\\MOUSEKEYS.COM", "DEVICE=C:\\DOS\\HIMEM.SYS",
+                         "SET MOUSE=C:\\MOUSE", "C:\\MOUSE\\EDIT.EXE", "MOUSE.TXT", NULL };
+    /* loaded before ours it takes the device; after ours it serves the pad */
+    const char *yes[][4] = {
+        { "DEVICE=C:\\DOS\\HIMEM.SYS", "DEVICE=C:\\DOS\\MOUSE.SYS /Y",
+          "DEVICE=C:\\RDCUSB\\RDCUDOS.SYS", NULL },
+        { "DEVICE=C:\\DOS\\HIMEM.SYS", "DEVICEHIGH=C:\\CTMOUSE.EXE", NULL }
+    };
+    /* the last: cfg_add places the driver above that line */
+    const char *after[][4] = {
+        { "DEVICE=C:\\DOS\\HIMEM.SYS", "INSTALL=C:\\GMOUSE.EXE", NULL },
+        { "LH /L:1 C:\\DOS\\CTMOUSE /3", "@loadhigh c:\\mouse.com", "MOUSE/S", NULL },
+        { "DEVICE=C:\\DOS\\HIMEM.SYS", "12?DEVICEHIGH=C:\\CTMOUSE.EXE",
+          "DEVICE=C:\\RDCUSB\\RDCUDOS.SYS", NULL }
+    };
+    static const char *const good[] = {
+        "COM2,elo", "com1,PenMount6000", "COM2,penmount6000,19200,IRQ10", "COM2,elo,IRQ5",
+        "COM2,IRQ10,19200,elo", "COM2,9600,elo", "COM4,egalax,38400", "COM1,elo,300"
+    };
+    static const char *const bad[] = {
+        "", "COM2", "COM5,elo", "COM2,elox", "COM2,elo,", "COM2,elo,57600", "COM2,elo,10000",
+        "COM2,elo,200", "COM2,elo,IRQ6", "COM2,elo,IRQ2", "COM2,elo,elo", "COM2,elo,9600,4800",
+        "COM2,elo /NOTP"
+    };
+    TEXT *t = text_of(no);
+    int i;
+
+    check(!lap_mouse(t), "no line loads a mouse driver", "lap");
+    t_free(t);
+    for (i = 0; i < 2; i++) {
+        t = text_of(yes[i]);
+        check(lap_mouse(t) != NULL, "a mouse driver's DEVICE line above ours", yes[i][1]);
+        t_free(t);
+    }
+    {
+        /* the driver's line in one block is not before a mouse line of another's */
+        const char *menu[] = { "[menu]", "menuitem=a", "menuitem=b", "[common]",
+                               "DEVICE=C:\\DOS\\HIMEM.SYS", "[a]", "DEVICE=C:\\RDCUSB\\RDCUDOS.SYS",
+                               "[b]", "DEVICE=C:\\MOUSE.SYS", NULL };
+        const char *stuck[] = { "DEVICE=C:\\DOS\\HIMEM.SYS", "DEVICE=C:\\MOUSE.SYS/Y", NULL };
+
+        t = text_of(menu);
+        check(lap_mouse(t) != NULL, "a mouse driver in another configuration's block", "lap");
+        t_free(t);
+        t = text_of(stuck);
+        check(lap_mouse(t) != NULL, "one with its switch attached", "lap");
+        t_free(t);
+    }
+    for (i = 0; i < 3; i++) {
+        t = text_of(after[i]);
+        check(!lap_mouse(t), "one that loads after ours is left be", after[i][0]);
+        t_free(t);
+    }
+    for (i = 0; i < (int)(sizeof(good) / sizeof(good[0])); i++)
+        check(lap_serial_ok(good[i]), good[i], "lap");
+    for (i = 0; i < (int)(sizeof(bad) / sizeof(bad[0])); i++)
+        check(!lap_serial_ok(bad[i]), "a serial screen the driver refuses", bad[i]);
+    {
+        char o[64] = "/NOTP /serial:COM2,elo /NOVXD", v[LAP_SERMAX];
+        check(lap_serial_take(o, v) && !strcmp(v, "COM2,elo") && !strcmp(o, "/NOTP /NOVXD") &&
+              !lap_serial_take(o, v), "the serial switch taken out of a line's", "lap");
+    }
+}
+
 static void test_parts(void)
 {
     unsigned m;
@@ -2219,18 +2557,22 @@ static void test_parts(void)
     check(!parts_answer("\n", PART_SND, &m) && m == PART_SND, "Enter keeps the choice", "parts");
     check(!parts_answer("0\n", PART_ALL, &m) && m == 0, "0 is none", "parts");
     check(!parts_answer("1, 3\n", PART_ALL, &m) && m == (PART_SER | PART_CAM), "numbers set the choice", "parts");
-    check(!parts_answer("a\n", 0, &m) && m == PART_ALL, "A is all", "parts");
-    check(parts_answer("7\n", 0, &m) && parts_answer("1x\n", 0, &m) && parts_answer("0,1\n", 0, &m),
+    check(!parts_answer("a\n", 0, &m) && m == (PART_ALL | PART_LAP), "A is all", "parts");
+    check(!parts_answer("7\n", 0, &m) && m == PART_LAP, "7 is the built-in part", "parts");
+    check(!parts_list("ALL,LAP", &m) && m == (PART_ALL | PART_LAP) && !parts_list("lap", &m) &&
+          m == PART_LAP && !parts_list("LAP,SER", &m) && m == (PART_LAP | PART_SER) &&
+          !parts_list("NONE,LAP", &m) && m == PART_LAP, "the built-in part in a list", "parts");
+    check(parts_answer("8\n", 0, &m) && parts_answer("1x\n", 0, &m) && parts_answer("0,1\n", 0, &m),
           "a bad answer is asked again", "parts");
     {
-        char w[24];
+        char w[28];
         unsigned i;
-        for (i = 0; i <= PART_ALL; i++) {
+        for (i = 0; i <= (PART_ALL | PART_LAP); i++) {
             parts_text(i, w);
             if (strlen(w) >= sizeof(w) || parts_list(w, &m) || m != i)
                 break;
         }
-        check(i == PART_ALL + 1, "every choice is written as /PARTS: takes it", "parts");
+        check(i == (PART_ALL | PART_LAP) + 1, "every choice is written as /PARTS: takes it", "parts");
         parts_text(PART_SER | PART_CAM, w);
         check(!strcmp(w, "SER,CAM"), "the names in Setup's order", "parts");
     }
@@ -2252,6 +2594,21 @@ static void test_parts(void)
           "a switch on the driver's line leaves its part out", "parts");
     check(parts_current(t, "/nosnd ; /NOCAM") == (PART_ALL & ~PART_SND),
           "a switch in the comment does not count", "parts");
+    /* a new installation (record 0055, section 9) */
+    check(parts_new_install(3072, 0) == (PART_SER | PART_BT),
+          "a small computer: serial ports and the Bluetooth bridge", "parts");
+    check(parts_new_install(PARTS_BIG_KB - 1, 0) == (PART_SER | PART_BT) &&
+          parts_new_install(PARTS_BIG_KB, 0) == (PART_SER | PART_SND | PART_CAM | PART_BT),
+          "sound and cameras from the memory line on", "parts");
+    check(parts_new_install(65535U, 1) == (PART_ALL & ~PART_XFER),
+          "every part the computer can use, the programs' own transfers clear", "parts");
+    check(parts_new_install(3072, 1) == (PART_SER | PART_TB | PART_BT),
+          "Thunderbolt and USB4 where there is one", "parts");
+    check(parts_small_pc(3072) && parts_small_pc(5119) && !parts_small_pc(5120),
+          "a PC below 6 MB is a small one", "parts");
+    check(parts_no_load(5120, PART_SND) && parts_no_load(7167, PART_CAM) &&
+          !parts_no_load(7168, PART_SND | PART_CAM) && !parts_no_load(3072, PART_SER | PART_BT),
+          "sound or cameras below 8 MB and the driver does not load", "parts");
     t_free(t);
     t_free(sample);
     test_bt_line();
@@ -6058,6 +6415,17 @@ static void freedos_cases(void)
     wremove("CONFIG.SYS");
     wremove("FDCONFIG.SYS");
 
+    t = fd_text("FD.SYS", "DEVICE=C:\\DOS\\HIMEM.SYS\r\n;EVICE=C:\\RDCUSB\\RDCUDOX.SYS\r\n ;evicehigh = c:\\rdcusb\\rdcucd.sys /D:RDCUCD01\r\n"
+                ";EVICE=C:\\OTHER\\RDCUDOX.SYS\r\n;DEVICE=C:\\RDCUSB\\RDCUDOX.SYS\r\n;ASTDRIVE=Z\r\n;ASTDRIVE=Y\r\n");
+    check(cfg_add(t, "C:\\RDCUSB", NULL) == 0, "a file whose lines were turned off takes the line", scenario);
+    old = fd_text("WANT.SYS", "DEVICE=C:\\DOS\\HIMEM.SYS\r\nDEVICE=C:\\RDCUSB\\RDCUDOS.SYS\r\n;EVICE=C:\\OTHER\\RDCUDOX.SYS\r\n"
+                  ";DEVICE=C:\\RDCUSB\\RDCUDOX.SYS\r\n;ASTDRIVE=Y\r\n");
+    for (r = 0, i = 0; i < t->n; i++)
+        r += dev_line(t->l[i], SYSFILE, NULL, NULL);
+    check(t->n == old->n && r == 1, "and the lines turned off are gone, no other", scenario);
+    t_free(old);
+    t_free(t);
+
     cfg_name = "FDCONFIG.SYS";
     cfg_fdos = 1;
     t = fd_text("FD.SYS", FD_HEAD FD_TAIL);
@@ -6485,6 +6853,23 @@ static void setup_dos_cases(void)
           "upgrade MSCDEX uses nine next-boot slots with three loaded", "Setup DOS");
     t_free(aut);
     setup_ini_snapshot("upgrade");
+
+    /* SETUP.EXE in Windows: the loaded driver's nine units are block devices of DOS's already */
+    reserve_drives = 0;
+    check(setup_cd_from(0, 0, 0, 2, &last) == 'E' && last == 'D',
+          "in the window, a new installation: the letters after DOS's block devices", "Setup DOS");
+    check(setup_cd_from(1, 2, 3, 5, &last) == 'F' && last == 'E',
+          "in the window, an update: the loaded driver's own units are counted once", "Setup DOS");
+    check(!setup_cd_from(0, 0, 0, -1, &last), "in the window, block devices not known: no letter", "Setup DOS");
+    {
+        static const char *const other[] = { "C:\\DOS\\MSCDEX.EXE /D:MSCD001 /L:F", NULL };
+        aut = text_of(other);
+    }
+    setup_cd_from(1, 2, 3, 5, &last);
+    check(!aut_add(aut, "C:\\DOS\\MSCDEX.EXE", 'F', &i) && i == 'F' && i > last,
+          "in the window, an update with another CD drive's line: its /L:F is no reserved letter", "Setup DOS");
+    t_free(aut);
+    reserve_drives = 9;
 
     setup_ini_input(SETUP_BASE, HIMEM_LINE
                     "DEVICE=C:\\SETDST\\RDCUDOS.SYS /WIN /NOVXD /R:7\r\n");
@@ -7095,9 +7480,11 @@ static void st_version_cases(void)
     check(st_vcmp(b, b) == 0, "a version is the same as itself", what);
     st_vtext(t, a);
     check(!strcmp(t, "0.10.0.0"), "a version written as it is read", what);
-    check(!strcmp(RDCU_PKG_VERSION, "0.1.0.0") && !st_vparse(RDCU_PKG_VERSION, a) &&
+    check(!strcmp(RDCU_PKG_VERSION, "0.1.1.0") && !st_vparse(RDCU_PKG_VERSION, a) &&
           a[0] == RDCU_PKG_V1 && a[1] == RDCU_PKG_V2 && a[2] == RDCU_PKG_V3 && a[3] == RDCU_PKG_V4,
           "the package version's text and its four numbers agree", what);
+    st_vparse("0.1.0.0", b);
+    check(st_vcmp(a, b) > 0 && st_vcmp(b, a) < 0, "this version is newer than 0.1.0.0", what);
 }
 
 #define ST_GOOD "[RdcUsbSetup]\r\nRdcUsbSetupVersion=0.0.9.0\r\n" \
@@ -7245,16 +7632,21 @@ static void st_win_fresh(const char *win)
     remove(p);
 }
 
-static void st_group(const char *win, const char *name)
+/* a group file of name with one item of this command, and PROGMAN.INI's line for it */
+static void st_group_of(const char *win, const char *name, const char *command)
 {
-    unsigned char b[64];
+    unsigned char b[160];
     char p[260];
     FILE *f;
 
     memset(b, 0, sizeof(b));
     memcpy(b, "PMCC", 4);
-    b[22] = 34;
-    strcpy((char *)b + 34, name);
+    b[22] = 40;                     /* the name */
+    strcpy((char *)b + 40, name);
+    b[32] = 1;                      /* one item, at 56: its command at 80 */
+    b[34] = 56;
+    b[56 + 20] = 80;
+    strcpy((char *)b + 80, command);
     sprintf(p, "%s/RDCUSB.GRP", win);
     f = fopen(p, "wb");
     if (f) {
@@ -7263,6 +7655,12 @@ static void st_group(const char *win, const char *name)
     }
     sprintf(p, "%s/PROGMAN.INI", win);
     wfile_path(p, "[Groups]\r\nGroup1=RDCUSB.GRP\r\n");
+}
+
+/* Setup's own group: the uninstall item */
+static void st_group(const char *win, const char *name)
+{
+    st_group_of(win, name, "C:\\RDCUSB\\RDCUGRP.EXE /U C:\\RDCUSB\\RDCUUNI.EXE");
 }
 
 static void st_append2(const char *win, const char *name, const char *text)
@@ -7439,6 +7837,8 @@ static void st_probe_cases(void)
     check(win_pending(win) == WIN_LEFT, "the package's group is left", what);
     st_group(win, "Main");
     check(win_pending(win) == WIN_CLEAN, "another group is not the package's", what);
+    st_group_of(win, GRPNAME, "C:\\GAMES\\DOOM.EXE");
+    check(win_pending(win) == WIN_CLEAN, "a group of the name with the user's item is not pending", what);
     st_win_fresh(win);
     sprintf(p, "%s/WIN.INI", win);
     remove(p);
@@ -7464,13 +7864,17 @@ static void st_check_cases(void)
     rc = st_captured(st_check_run, out, sizeof(out));
     check(rc == 0 && !st_legacy && strstr(out, "Upgrading version 0.0.9.0") != NULL,
           "an older version goes ahead", what);
+    st_put(STFILE, "[RdcUsbSetup]\r\nRdcUsbSetupVersion=0.1.0.0\r\n");
+    rc = st_captured(st_check_run, out, sizeof(out));
+    check(rc == 0 && !st_legacy && strstr(out, "Upgrading version 0.1.0.0") != NULL,
+          "0.1.0.0 is upgraded", what);
     st_put(STFILE, "[RdcUsbSetup]\r\nRdcUsbSetupVersion=" RDCU_PKG_VERSION "\r\n");
     rc = st_captured(st_check_run, out, sizeof(out));
     check(rc == 0, "the same version goes ahead: a rerun completes an upgrade cut short", what);
-    st_put(STFILE, "[RdcUsbSetup]\r\nRdcUsbSetupVersion=0.1.0.1\r\n");
+    st_put(STFILE, "[RdcUsbSetup]\r\nRdcUsbSetupVersion=0.1.1.1\r\n");
     rc = st_captured(st_check_run, out, sizeof(out));
     check(rc == SETUP_DOWNGRADE && ST_REFUSE_NEWER == SETUP_DOWNGRADE &&
-          strstr(out, "Version 0.1.0.1 is installed") != NULL && strstr(out, "nothing changed") != NULL,
+          strstr(out, "Version 0.1.1.1 is installed") != NULL && strstr(out, "nothing changed") != NULL,
           "a newer version refuses with 6", what);
     st_put(STFILE, "[RdcUsbSetup]\r\nRdcUsbSetupVersion=0.1\r\n");
     rc = st_captured(st_check_run, out, sizeof(out));
@@ -7794,7 +8198,7 @@ static void st_misc_cases(void)
     lg("edited C:\\CONFIG.SYS");
     lg_open(NULL);
     lg("never");
-    check(!strcmp(st_get(STLOG), "RDCUINS 0.1.0.0: installing\r\ncopied C:\\RDCUSB\\RDCUDOS.SYS\r\n"
+    check(!strcmp(st_get(STLOG), "RDCUINS " RDCU_PKG_VERSION ": installing\r\ncopied C:\\RDCUSB\\RDCUDOS.SYS\r\n"
                                  "edited C:\\CONFIG.SYS\r\n"),
           "log: one line per call, ended by CR LF, added after the earlier lines", what);
     st_gone(STLOG);
@@ -8216,7 +8620,7 @@ static void st_comm_original_cases(void)
         check(st_wrote(jn, sys) == 0, "/COMM's edit recorded", what);
         if (pass) {
             /* a section the removal takes out whole: the text is the original's again */
-            sprintf(text, "%s[RdcUsb]\r\nx=1\r\n", set);
+            sprintf(text, "%s[RdcUsb]\r\nRdcUsbAddedAux=\r\n", set);
             wfile_path(sys, text);
         }
         st_unfn = sys_remove;
@@ -8376,13 +8780,14 @@ static void st_restore_cases(void)
           !strcmp(st_file(bak), ST_ORIG),
           "another package's edit after this one's: key by key, the original kept", what);
     st_free(s);
-    /* a change inside this package's own section, which the reversal takes out whole: the
-       written test alone refuses the whole original */
+    /* a key of the user's inside this package's own section, which the reversal leaves: the
+       written test refuses the whole original */
     s = st_restore_setup(win, sys, ST_ORIG);
     st_append(sys, "RdcUsbExtra=1\r\n");
     st_uwin = win;
     st_usys = sys;
-    check(st_captured(st_unsave_run, was, sizeof(was)) == 0 && !strcmp(st_file(sys), ST_ORIG) && f_there(bak) &&
+    check(st_captured(st_unsave_run, was, sizeof(was)) == 0 && strstr(st_file(sys), "RdcUsbExtra=1") != NULL &&
+          strstr(st_file(sys), "RdcUsbOld") == NULL && f_there(bak) &&
           strstr(was, "changed since this package wrote it") != NULL,
           "a change since this package's edit: the written test refuses the whole original", what);
     st_free(s);
@@ -9747,6 +10152,8 @@ static void run_signal(int sig)
 
 static void run_segread(struct run_sregs *s) { s->ds = s->es = 0; }
 
+static int run_no_windows;      /* INT 2Fh 4680h answers that nothing switches tasks */
+
 static int run_int86(int n, union run_regs *in, union run_regs *out)
 {
     unsigned char ah = in->h.ah, al = in->h.al;
@@ -9754,6 +10161,8 @@ static int run_int86(int n, union run_regs *in, union run_regs *out)
 
     (void)n;
     memset(out, 0, sizeof(*out));
+    if (ah == 0x46 && al == 0x80 && run_no_windows)
+        out->x.ax = 0x4680;
     if (ah == 0x30)
         out->h.al = 7;                  /* MS-DOS 7 */
     if (ah == 0x33 && al == 5)
@@ -9985,6 +10394,609 @@ static int run_setup_console(void);
 #undef _dos_getvect
 #undef _dos_setvect
 #undef _harderr
+
+static void test_lap_named(void)
+{
+    lap_say_serial("COM2,elo");
+    lap_serial_switch = 1;
+    check(lap_screen_ticks(1) && !lap_screen_ticks(0), "a screen named on the line ticks the part",
+          "lap");
+    lap_say_serial("NONE");
+    check(!lap_screen_ticks(1), "a dropped one does not", "lap");
+    lap_serial_switch = 0;
+    lap_drop_serial = 0;
+}
+
+/* Setup's question for the built-in I2C keyboard (record 0061) */
+static void keys_reset(void)
+{
+    lap_want = 1;
+    lap_no_i2c = 0;
+    lap_found = SCAN_I2C;
+    lap_has_keys = lap_have_a = lap_keys_switch = lap_keys_answer = 0;
+    lap_keys_end = NULL;
+    cfg_lap_keys = NULL;
+    lap_old_opts[0] = 0;
+    memset(&lap_a, 0, sizeof(lap_a));
+    chosen = NULL;
+    setup_yes = 0;
+    scan_model_mark = 0x1A2B;
+    run_no_windows = 1;
+    run_handle[0] = 0x81;
+    run_handle[1] = 0x82;
+    lap_line = lap_i2c = 0;
+    lap_keys_mark = 0;
+    lap_no_line = 0;
+    scan_model_typed = 0;
+    scan_model_letter = scan_model_asked = scan_model_nokbc = 0;
+}
+
+/* /K where configurations have different lines: the switch one of them has is kept */
+static void test_lap_keys_kept(void)
+{
+    char dir[PMAX], cfg[PMAX];
+    struct lapans a, b;
+    char o[256], digits[5];
+    FILE *f;
+    int i;
+
+    sprintf(dir, "%s\\kk", outdir);
+    MKDIR(dir);
+    sprintf(cfg, "%s\\config.sys", dir);
+    for (i = 0; i < 2; i++) {
+        if ((f = fopen(cfg, "wb")) == NULL) {
+            check(0, "a startup file for the case", "lapkeys");
+            return;
+        }
+        fprintf(f, "DEVICE=C:\\RDCUSB\\RDCULAP.SYS /NOTP\r\n"
+                   "DEVICE=C:\\RDCUSB\\RDCULAP.SYS%s\r\n"
+                   "DEVICE=C:\\RDCUSB\\" SYSFILE "\r\n", i ? "" : " /I2CKBD:1A2B");
+        fclose(f);
+        memset(&a, 0, sizeof(a));
+        a.part = a.done = 1;
+        a.keys = LAP_KEYS_ON;
+        lap_ans_write(dir, &a);
+        lap_record_kept(cfg, dir);
+        check(lap_ans_read(dir, &b), "a record is there", "lapkeys");
+        strcpy(o, b.opts);
+        if (!i)
+            check(b.keys == LAP_KEYS_ON && lap_keys_take(o, digits) && !strcmp(digits, "1A2B"),
+                  "/K keeps the switch of a later line", "lapkeys");
+        else
+            check(b.keys == LAP_KEYS_OFF && !lap_keys_take(o, digits),
+                  "with the switch on no line it was taken out by hand", "lapkeys");
+    }
+}
+
+/* a change asked for in the window (Done=2): made once a program sees its lines, kept while
+   they do not show it */
+static void test_lap_asked(void)
+{
+    char dir[PMAX];
+    struct lapans b;
+    int line;
+
+    sprintf(dir, "%s\\kk", outdir);
+    MKDIR(dir);
+    for (line = 0; line < 2; line++) {
+        memset(&lap_a, 0, sizeof(lap_a));
+        lap_a.part = 1;
+        lap_a.done = 2;
+        lap_ans_write(dir, &lap_a);
+        lap_have_a = 1;
+        lap_line = line;
+        lap_want = -1;
+        lap_keep_answer(dir);
+        check(lap_ans_read(dir, &b) && b.done == (line ? 1 : 2),
+              line ? "asked, then seen in the lines: done" : "asked, not shown: as it was", "lapasked");
+    }
+    b.done = 2;
+    check(lap_box(&b, 0, 1, 0) && lap_unasked(&b, 0, 1, 0, 0),
+          "asked and then taken back: the tick stays", "lapasked");
+    b.done = 1;
+    check(!lap_box(&b, 0, 1, 0) && !lap_unasked(&b, 0, 1, 1, 0),
+          "a line taken out by hand after it was done is not put back", "lapasked");
+    b.done = 2;
+    b.part = 0;
+    check(lap_box(&b, 1, 1, 0), "where a line shows the part, the line says", "lapasked");
+    lap_have_a = lap_line = 0;
+    lap_want = -1;
+}
+
+/* a switch far along a line stands in front of what is kept, where a record does not cut it */
+static void test_lap_keys_far(void)
+{
+    char line[300], o[256];
+    const char *cfg[2];
+    TEXT *t;
+
+    sprintf(line, "DEVICE=C:\\RDCUSB\\RDCULAP.SYS /NOTP%130s/I2CKBD:1A2B", " ");
+    cfg[0] = line;
+    cfg[1] = NULL;
+    t = text_of(cfg);
+    cfg_lap_take(t, o, 0);
+    check(!strncmp(o, "/I2CKBD:1A2B", 12) && strstr(o, "/NOTP"), "the switch is first", "lapkeys");
+    t_free(t);
+}
+
+/* a run's answer put into the record on a stack that holds rubbish */
+static void lap_fill_stack(void)
+{
+    volatile char b[6000];
+    int i;
+
+    for (i = 0; i < 6000; i++)
+        b[i] = 'Z';
+}
+
+static void test_lap_record_switches(void)
+{
+    static const char *const had[] = { "", "/NOTP", "/I2CKBD:1111" };
+    static const char *const want[] = { "/I2CKBD:1A2B", "/I2CKBD:1A2B /NOTP", "/I2CKBD:1A2B" };
+    char dir[PMAX], line[300], o[256];
+    const char *cfg[2];
+    struct lapans b;
+    unsigned kept[2];
+    TEXT *t;
+    int i;
+
+    memcpy(kept, run_handle, sizeof(kept));
+    sprintf(dir, "%s\\kk", outdir);
+    MKDIR(dir);
+    for (i = 0; i < 3; i++) {
+        keys_reset();
+        lap_have_a = lap_recording = 0;
+        parts_set = 1;
+        strcpy(lap_old_opts, had[i]);
+        lap_say_keys(1);
+        lap_fill_stack();
+        lap_keep_answer(dir);
+        check(lap_ans_read(dir, &b) && !strcmp(b.opts, want[i]), "the record holds the switch and no more",
+              "lapkeys");
+    }
+    parts_set = 0;
+    keys_reset();
+    cfg_lap_keys = NULL;
+    lap_want = -1;
+    run_no_windows = 0;
+    memcpy(run_handle, kept, sizeof(kept));
+
+    sprintf(line, "DEVICE=C:\\RDCUSB\\RDCULAP.SYS /NOTP%88s/SERIAL:COM2,elo6b,9600,IRQ5 /I2CKBD:1A2B", " ");
+    cfg[0] = line;
+    cfg[1] = NULL;
+    t = text_of(cfg);
+    cfg_lap_take(t, o, 0);
+    t_free(t);
+    lap_opts_keep(b.opts, sizeof(b.opts), o);
+    check(!strcmp(b.opts, "/I2CKBD:1A2B /SERIAL:COM2,elo6b,9600,IRQ5 /NOTP"),
+          "switches far along are all kept", "lapkeys");
+    lap_opts_keep(o, 30, "/AAAAAAAAAA /BBBBBBBBBBBBBBBBBBBB/I2CKBD /CC");
+    check(!strcmp(o, "/I2CKBD /AAAAAAAAAA /CC"), "no switch is cut in two", "lapkeys");
+}
+
+/* what a change for the next start may leave in place: the part's lines as they are */
+static void test_lap_lines(void)
+{
+    static const char *const forms[] = {
+        "DEVICE=C:\\RDCUSB\\RDCULAP.SYS", "DEVICEHIGH /L:1,2000 =C:\\RDCUSB\\RDCULAP.SYS",
+        "DEVICE=\"C:\\RDCUSB\\RDCULAP.SYS\" /NOTP", "1?DEVICE=C:\\RDCUSB\\RDCULAP.SYS",
+        "1?DEVICE C:\\RDCUSB\\RDCULAP.SYS", "DEVICE=C:\\RDCUSB\\PLATDRV.SYS /M:RDCULAPI"
+    };
+    const char *with[3], *none[] = { "DEVICE=C:\\RDCUSB\\RDCUDOS.SYS", NULL };
+    TEXT *a, *b = text_of(none);
+    int i;
+
+    for (i = 0; i < (int)(sizeof(forms) / sizeof(forms[0])); i++) {
+        with[0] = forms[i];
+        with[1] = none[0];
+        with[2] = NULL;
+        a = text_of(with);
+        check(!lap_lines_same(a, b) && !lap_lines_same(b, a), forms[i], "laplines");
+        check(lap_lines_same(a, a), "a line that stays", "laplines");
+        t_free(a);
+    }
+    with[0] = "DEVICE=C:\\RDCUSB\\RDCULAP.SYS /SERIAL:COM1,elo";
+    a = text_of(with);
+    with[0] = "DEVICE=C:\\RDCUSB\\RDCULAP.SYS /SERIAL:COM2,elo";
+    t_free(b);
+    b = text_of(with);
+    check(!lap_lines_same(a, b), "a switch changed", "laplines");
+    t_free(a);
+    t_free(b);
+}
+
+/* the lines of t's that a start reads: none that begins with a ';' */
+static void active_of(const TEXT *t, char *out)
+{
+    int i;
+
+    out[0] = 0;
+    for (i = 0; i < t->n; i++)
+        if (t->l[i][strspn(t->l[i], " \t")] != ';') {
+            strcat(out, t->l[i]);
+            strcat(out, "\n");
+        }
+}
+
+/* One change of the built-in part's lines, as a change for the next start makes it: the start
+   finds was's lines until the flips are made, the offs first, and want's once they are. */
+static void pending(const char *what, const char *const *was, const char *const *want, int flips)
+{
+    TEXT *w = text_of(was), *is = text_of(want), *goal = text_of(want);
+    struct lapflip f[8];
+    static char a[4096], b[4096];
+    int n = lap_pending(is, w, f, 8, "C:\\RDCUSB"), pass, i, j, on;
+
+    check(n == flips, what, "pending, how many");
+    if (n > 0) {
+        for (j = 0; j < n; j++) {
+            on = 0;
+            for (i = 0; i < is->n; i++) {
+                int h = (int)strspn(is->l[i], " \t");
+
+                on += (is->l[i][h] == ';' || is->l[i][h] == f[j].first) && !strcmp(is->l[i] + h + 1, f[j].rest);
+            }
+            check(on == f[j].lines, what, "pending, how many lines have the text");
+        }
+        active_of(is, a);
+        active_of(w, b);
+        check(!strcmp(a, b), what, "pending, the old until the switch");
+        for (pass = 0; pass < 2; pass++)
+            for (j = 0; j < n; j++) {
+                if (f[j].on != pass)
+                    continue;
+                on = 0;
+                for (i = 0; i < is->n; i++) {
+                    int h = (int)strspn(is->l[i], " \t");
+
+                    if (is->l[i][h] == (pass ? ';' : f[j].first) && !strcmp(is->l[i] + h + 1, f[j].rest)) {
+                        is->l[i][h] = pass ? f[j].first : ';';  /* one byte, as the start does */
+                        on++;
+                        break;
+                    }
+                }
+                check(on == 1, what, "pending, the line to switch");
+                active_of(is, a);
+                if (!pass) {
+                    static const char *both = "RDCULAP.SYS";
+
+                    check(!strstr(a, both) || !strstr(strstr(a, both) + 1, both), what, "pending, never two");
+                }
+            }
+        active_of(is, a);
+        active_of(goal, b);
+        check(!strcmp(a, b), what, "pending, the new once switched");
+    }
+    t_free(w);
+    t_free(is);
+    t_free(goal);
+}
+
+static void test_lap_pending(void)
+{
+#define LAP "DEVICE=C:\\RDCUSB\\RDCULAP.SYS"
+#define DOSD "DEVICE=C:\\RDCUSB\\RDCUDOS.SYS"
+    static const char *const none[] = { "FILES=30", DOSD, NULL };
+    static const char *const one[] = { "FILES=30", LAP, DOSD, NULL };
+    static const char *const two[] = { "FILES=30", LAP " /SERIAL:COM2,elo", DOSD, NULL };
+    static const char *const plat[] = { "FILES=30", "DEVICE=C:\\RDCUSB\\PLATDRV.SYS /M:RDCULAPI", LAP,
+                                        DOSD, NULL };
+    static const char *const high[] = { "FILES=30", " DEVICEHIGH /L:1,2000 =C:\\RDCUSB\\RDCULAP.SYS /NOTP",
+                                        DOSD, NULL };
+    static const char *const menu[] = { "[menu]", "[a]", LAP, DOSD, "[b]", LAP, DOSD, NULL };
+    static const char *const menu2[] = { "[menu]", "[a]", LAP " /NOTP", DOSD, "[b]", LAP " /NOTP", DOSD, NULL };
+    static const char *const fdos[] = { "MENU 1) a", "1?" LAP, "23?" LAP, "12?" DOSD, NULL };
+    static const char *const fdos2[] = { "MENU 1) a", "1?" LAP " /NOTP", "23?" LAP " /NOTP", "12?" DOSD, NULL };
+    static const char *const twin[] = { "MENU 1) a", "1?" LAP, "2?" LAP, "12?" DOSD, NULL };
+    static const char *const untwin[] = { "MENU 1) a", "12?" DOSD, NULL };
+    static const char *const bang[] = { "MENU 1) a", "!" LAP, "12?" DOSD, NULL };
+    static const char *const bang2[] = { "MENU 1) a", "!" LAP " /NOTP", "12?" DOSD, NULL };
+    static const char *const ask[] = { "?" LAP, DOSD, NULL };
+    static const char *const blank[] = { "[a]", "  " LAP, DOSD, "[b]", "  " LAP, DOSD, NULL };
+    static const char *const blank2[] = { "[a]", "  " LAP " /NOTP", DOSD, "[b]", "  " LAP " /NOTP", DOSD, NULL };
+    static const char *const own[] = { ";DEVICE=C:\\RDCUSB\\RDCULAP.SYS /SERIAL:COM1,elo",
+                                       ";DEVICE=C:\\MYPLAT\\PLATDRV.SYS /M:RDCULAPI /MINE",
+                                       ";EVICE=C:\\MYPLAT\\PLATDRV.SYS /M:RDCULAPI", LAP, DOSD, NULL };
+    static const char *const own2[] = { ";DEVICE=C:\\RDCUSB\\RDCULAP.SYS /SERIAL:COM1,elo",
+                                        ";DEVICE=C:\\MYPLAT\\PLATDRV.SYS /M:RDCULAPI /MINE",
+                                        ";EVICE=C:\\MYPLAT\\PLATDRV.SYS /M:RDCULAPI", LAP " /NOTP", DOSD, NULL };
+    static const char *const fstale[] = { ";?DEVICE=C:\\RDCUSB\\RDCULAP.SYS", ";2?DEVICE=C:\\RDCUSB\\RDCULAP.SYS",
+                                          "FILES=30", LAP, DOSD, NULL };
+    static const char *const last[] = { "FILES=30", LAP, NULL };
+    static const char *const lastn[] = { "FILES=30", NULL };
+    static const char *const stale[] = { ";EVICE=C:\\RDCUSB\\RDCULAP.SYS", "FILES=30",
+                                         LAP " /SERIAL:COM2,elo", DOSD, NULL };
+    static const char *const stale2[] = { ";EVICE=C:\\RDCUSB\\RDCULAP.SYS", "FILES=30", LAP, DOSD, NULL };
+    static const char *const users[] = { "; the user's own", ";DEVICE=C:\\OTHER.SYS", LAP, DOSD, NULL };
+    static const char *const users2[] = { "; the user's own", ";DEVICE=C:\\OTHER.SYS", LAP " /NOTP", DOSD,
+                                          NULL };
+    static const char *const lower[] = { "FILES=30", "dEVICE=C:\\RDCUSB\\RDCULAP.SYS", DOSD, NULL };
+    static char big[2040 + 1], bigger[2040 + 1];
+    const char *wl[] = { big, NULL }, *nl[] = { bigger, NULL };
+    int i;
+
+    pending("nothing changed", one, one, 0);
+    pending("a line that comes", none, one, 1);
+    pending("a line that goes", one, none, 1);
+    pending("a line changed", one, two, 2);
+    pending("changed back", two, one, 2);
+    pending("the platform's beside", one, plat, 1);
+    pending("the platform's away", plat, one, 1);
+    pending("loaded high", one, high, 2);
+    pending("two menu blocks", menu, menu2, 4);
+    pending("FreeDOS menu numbers", fdos, fdos2, 4);
+    pending("the last line", last, lastn, 1);
+    pending("onto the last line", lastn, last, 1);
+    pending("an earlier change's line", stale, stale2, 2);
+    pending("the user's comments", users, users2, 2);
+    pending("two menu numbers with one text", lastn, twin, -1);
+    pending("the same going", twin, untwin, 2);
+    pending("a line with '!' changed", bang, bang2, -1);
+    pending("a line with '!' that comes", lastn, bang, -1);
+    pending("a line with '?' that goes", ask, lastn, -1);
+    pending("leading blanks, two blocks", blank, blank2, 4);
+    pending("the user's lines that look like ours", own, own2, 2);
+    pending("FreeDOS lines of an earlier change", fstale, one, 0);
+    {
+        static const char *const *const sets[] = { own, fstale, stale };
+        int k, mine, theirs;
+
+        for (k = 0; k < 3; k++) {
+            TEXT *t = text_of(sets[k]);
+            char d[PMAX] = "";
+
+            cfg_del(t, d, 'C');
+            for (i = mine = theirs = 0; i < t->n; i++) {
+                theirs += strstr(t->l[i], "MYPLAT") != NULL || !strncmp(t->l[i], ";DEVICE", 7);
+                mine += strstr(t->l[i], ";EVICE=C:\\RDCUSB") != NULL || strstr(t->l[i], "?DEVICE=C:\\RDCUSB") != NULL;
+            }
+            if (mine)
+                for (i = 0; i < t->n; i++)
+                    printf("set %d: %s\n", k, t->l[i]);
+            check(!mine, "a removal takes the switched-off lines of ours out", "lappending");
+            check(theirs == (k ? 0 : 3), "and leaves the user's", "lappending");
+            t_free(t);
+        }
+    }
+    /* one that differs in its first character alone could not be told apart */
+    pending("only the first character", one, lower, -1);
+    memset(big, ' ', sizeof(big) - 1);
+    memcpy(big, LAP " /A", strlen(LAP " /A"));
+    strcpy(bigger, big);
+    bigger[strlen(LAP " /")] = 'B';
+    pending("a long line", wl, nl, 2);
+    {
+        static const char *many[20];
+
+        for (i = 0; i < 9; i++)
+            many[i] = LAP;
+        many[9] = NULL;
+        pending("more lines than the plan holds", many, none, -1);
+    }
+#undef LAP
+#undef DOSD
+}
+
+static void sh_file(const char *dir, const char *name, const char *text)
+{
+    char p[PMAX];
+    FILE *f;
+
+    sprintf(p, "%s\\%s", dir, name);
+    if (!text) {
+        remove(p);
+        return;
+    }
+    f = fopen(p, "wb");
+    if (f) {
+        fputs(text, f);
+        fclose(f);
+    }
+}
+
+/* a start without the startup file must run the command processor SHELL= named */
+static void test_shell_same(void)
+{
+    static const struct { const char *line; int same; } rows[] = {
+        { "FILES=30", 1 },
+        { "SHELL=C:\\DOS\\COMMAND.COM C:\\DOS\\ /p", 1 },
+        { "shell = c:\\dos\\command.com /P /E:1024", 1 },
+        { "SHELL=\\COMMAND.COM/P", 1 },
+        { "1?SHELLHIGH=C:\\DOS\\COMMAND.COM /P", 1 },
+        { "!SHELL C:\\DOS\\COMMAND.COM", 1 },
+        { "REM SHELL=C:\\4DOS\\4DOS.COM", 1 },
+        { ";SHELL=C:\\4DOS\\4DOS.COM", 1 },
+        { "SHELL=C:\\4DOS\\4DOS.COM", 0 },
+        { "SHELL=C:\\DOS\\OTHER.COM /P", 0 },     /* of the same size */
+        { "SHELL=C:\\DOS\\LONGER.COM /P", 0 },
+        { "SHELL=C:\\DOS\\NOTTHERE.COM", 0 },
+        { "SHELL=D:\\DOS\\COMMAND.COM /P", 0 },
+        { "SHELL=DOS\\COMMAND.COM", 0 },
+        { "SHELL=C:COMMAND.COM", 0 },
+        { "SHELL=C:\\DOS\\COMMAND /P", 0 },
+        { "SHELL=\"C:\\DOS\\COMMAND.COM\"", 0 },
+        { "SHELL=C:\\DOS\\COMMAND.COM,x", 0 },
+        { "SHELLX=C:\\COMMAND.COM", 0 },
+        { "SHELL=", 0 }
+    };
+    char root[PMAX], sub[PMAX];
+    const char *cfg[3];
+    int i;
+
+    sprintf(root, "%s\\sh", outdir);
+    MKDIR(root);
+    sprintf(sub, "%s\\DOS", root);
+    MKDIR(sub);
+    sh_file(root, "COMMAND.COM", "the command processor");
+    sh_file(sub, "COMMAND.COM", "the command processor");
+    sh_file(sub, "OTHER.COM", "the command processoR");
+    sh_file(sub, "LONGER.COM", "the command processor.");
+    for (i = 0; i < (int)(sizeof(rows) / sizeof(rows[0])); i++) {
+        TEXT *t;
+
+        cfg[0] = rows[i].line;
+        cfg[1] = NULL;
+        t = text_of(cfg);
+        check(shell_same(t, 'C', root) == rows[i].same, rows[i].line, "shell");
+        t_free(t);
+    }
+    {
+        TEXT *t;
+
+        cfg[0] = "SHELL=C:\\DOS\\COMMAND.COM";
+        cfg[1] = "SHELL=C:\\DOS\\OTHER.COM";
+        cfg[2] = NULL;
+        t = text_of(cfg);
+        check(!shell_same(t, 'C', root), "every SHELL= line, not the first alone", "shell");
+        t_free(t);
+        cfg[1] = NULL;
+        t = text_of(cfg);
+        sh_file(root, "COMMAND.COM", NULL);
+        check(!shell_same(t, 'C', root), "none in the root", "shell");
+        t_free(t);
+        cfg[0] = "FILES=30";
+        t = text_of(cfg);
+        check(!shell_same(t, 'C', root), "none in the root, and no SHELL= line", "shell");
+        t_free(t);
+    }
+}
+
+/* a removal takes only what Setup wrote */
+static void test_removal_own(void)
+{
+    static const char *const cfg[] = { "lastdrive=z", "[a]", "LASTDRIVE=Z", NULL };
+    static const char *const off[] = { ";astdrive=z", ";EVICE=C:\\RDCUSB\\RDCULAP.SYS",
+                                       ";EVICE=C:\\RDCUSB\\PLATDRV.SYS /M:OTHER",
+                                       "DEVICE=C:\\RDCUSB\\RDCUDOS.SYS", "[a]", ";ASTDRIVE=Z", NULL };
+    static const char *const bare[] = { ";EVICE=\\RDCUSB\\RDCULAP.SYS", "DEVICE=C:\\RDCUSB\\RDCUDOS.SYS", NULL };
+    static const char *const none[] = { "FILES=30", NULL };
+    TEXT *t = text_of(cfg), *o = text_of(none);
+    char d[PMAX];
+
+    check(cfg_lastdrive_del(t, o) == 1 && t->n == 2 && !strcmp(t->l[1], "LASTDRIVE=Z"),
+          "one LASTDRIVE=Z, before any block", "own");
+    t_free(t);
+    t_free(o);
+    t = text_of(off);
+    d[0] = 0;
+    cfg_del(t, d, 'C');
+    check(t->n == 3 && strstr(t->l[0], "/M:OTHER") != NULL && !strcmp(t->l[2], ";ASTDRIVE=Z"),
+          "the user's platform line and comment in a block stay", "own");
+    t_free(t);
+    t = text_of(bare);
+    d[0] = 0;
+    cfg_del(t, d, 'C');
+    check(t->n == 0, "a switched-off line without its drive letter", "own");
+    t_free(t);
+    check(lap_screen_is("/NOTP /SERIAL:COM2,elo", "com2,elo") && !lap_screen_is("/SERIAL:COM1,elo", "COM2,elo") &&
+          !lap_screen_is("/NOTP", "COM2,elo") && lap_screen_is("/NOTP", "none") &&
+          !lap_screen_is("/SERIAL:COM2,elo", "none"), "whether the lines show the screen asked for", "own");
+}
+
+static void test_lap_keys_asked(void)
+{
+    unsigned kept[2];
+    static const struct { const char *what; int *flag, value; } none[] = {
+        { "no question with /Y", &setup_yes, 1 },
+        { "nor in Windows or a task switcher", &run_no_windows, 0 },
+        { "nor without an I2C device in the tables", (int *)&lap_found, 0 },
+        { "nor without the module", &lap_no_i2c, 1 },
+        { "nor without a keyboard controller", &scan_model_nokbc, 1 },
+        { "nor where the part is not chosen", &lap_want, 0 },
+        { "nor where the line has the switch", &lap_has_keys, 1 },
+        { "nor where the driver in memory types", &scan_model_typed, 1 },
+        { "nor where the line has no platform's", &lap_line, 1 },
+        { "nor in Windows 95 without /DOS, where no line is written", &lap_no_line, 1 },
+        { "nor to a printer", (int *)&run_handle[1], 0x80 }
+    };
+    int i;
+
+    memcpy(kept, run_handle, sizeof(kept));
+    for (i = 0; i < (int)(sizeof(none) / sizeof(none[0])); i++) {
+        keys_reset();
+        *none[i].flag = none[i].value;
+        lap_ask_keys();
+        check(!scan_model_asked && !lap_keys_answer && !cfg_lap_keys, none[i].what, "lapkeys");
+    }
+    keys_reset();
+    lap_ask_keys();
+    check(scan_model_asked == 1 && lap_keys_answer == LAP_KEYS_ON &&
+          !strcmp(cfg_lap_keys, "/I2CKBD:1A2B") && lap_keys_end,
+          "no key: the switch with the BIOS's mark", "lapkeys");
+    keys_reset();
+    scan_model_letter = 1;
+    lap_ask_keys();
+    check(scan_model_asked == 1 && lap_keys_answer == LAP_KEYS_OFF && !*cfg_lap_keys,
+          "the key arrives: no switch", "lapkeys");
+    keys_reset();
+    lap_have_a = 1;
+    lap_a.keys = LAP_KEYS_OFF;
+    lap_ask_keys();
+    check(!scan_model_asked && !cfg_lap_keys, "an answer on record stands", "lapkeys");
+    lap_keys_switch = KEYS_ASK;
+    lap_ask_keys();
+    check(scan_model_asked == 1, "/I2CKBD:ASK asks again", "lapkeys");
+    keys_reset();
+    lap_has_keys = 1;
+    lap_keys_switch = KEYS_ASK;
+    scan_model_typed = 1;
+    strcpy(lap_old_opts, "/I2CKBD:1A2B");
+    lap_ask_keys();
+    check(!scan_model_asked && !cfg_lap_keys, "/I2CKBD:ASK tests nothing while the driver types",
+          "lapkeys");
+    scan_model_typed = 0;
+    scan_model_letter = 1;
+    lap_ask_keys();
+    check(scan_model_asked == 1 && !*cfg_lap_keys,
+          "a switch the driver in memory does not have yet is tested", "lapkeys");
+    keys_reset();
+    lap_have_a = 1;
+    lap_a.keys = LAP_KEYS_OFF;
+    lap_a.mark = 0x1111;
+    lap_ask_keys();
+    check(scan_model_asked == 1, "no switch answered under another BIOS is asked again",
+          "lapkeys");
+    keys_reset();
+    lap_have_a = 1;
+    lap_a.keys = LAP_KEYS_OFF;
+    lap_keys_switch = KEYS_ASK;
+    setup_yes = 1;
+    lap_ask_keys();
+    check(!lap_keys_answer && lap_a.keys == LAP_KEYS_OFF,
+          "an ASK that cannot ask keeps the record's answer", "lapkeys");
+    keys_reset();
+    lap_a.keys = LAP_KEYS_OFF;
+    strcpy(lap_a.opts, "/NOTP /I2CKBD");
+    lap_keys_agree(&lap_a);
+    check(lap_a.keys == LAP_KEYS_ON, "a record with the switch says so", "lapkeys");
+    keys_reset();
+    strcpy(lap_old_opts, "/NOKBC");
+    lap_ask_keys();
+    check(!scan_model_asked, "nor with the line's /NOKBC", "lapkeys");
+    keys_reset();
+    lap_keys_switch = KEYS_ON;
+    lap_has_keys = 1;
+    lap_ask_keys();
+    check(!scan_model_asked && !strcmp(cfg_lap_keys, "/I2CKBD:1A2B"),
+          "/I2CKBD:ON writes today's mark", "lapkeys");
+    keys_reset();
+    lap_keys_switch = KEYS_ON;
+    lap_no_line = 1;
+    lap_ask_keys();
+    check(lap_keys_answer == LAP_KEYS_ON, "a switch named where no line is written is an answer",
+          "lapkeys");
+    keys_reset();
+    lap_keys_switch = KEYS_OFF;
+    lap_has_keys = 1;
+    lap_ask_keys();
+    check(!scan_model_asked && !*cfg_lap_keys && lap_keys_answer == LAP_KEYS_OFF,
+          "/I2CKBD:OFF takes it off", "lapkeys");
+    keys_reset();
+    cfg_lap_keys = NULL;
+    lap_want = -1;
+    run_no_windows = 0;
+    memcpy(run_handle, kept, sizeof(kept));
+}
 
 #define scan_full_here run_scan_full
 static char run_tmp[PMAX];
@@ -10971,6 +11983,22 @@ static const struct {
     {"cfg", cfg_cases},
     {"winaudio", winaudio_cases},
     {"ini", ini_cases},
+    {"lap", test_lap},
+    {"lapmore", test_lap_more},
+    {"laprecord", test_lap_record},
+    {"lapforms", test_lap_forms},
+    {"lapkeylines", test_lap_keys_lines},
+    {"lapnamed", test_lap_named},
+    {"lapkeys", test_lap_keys_asked},
+    {"lapkept", test_lap_keys_kept},
+    {"lapasked", test_lap_asked},
+    {"lapswitches", test_lap_record_switches},
+    {"laplines", test_lap_lines},
+    {"lappending", test_lap_pending},
+    {"shell", test_shell_same},
+    {"own", test_removal_own},
+    {"lapfar", test_lap_keys_far},
+    {"lapother", test_lap_other},
     {"parts", test_parts},
     {"sound_enh", test_sound_enh},
     {"dos_ini", dos_ini_cases},

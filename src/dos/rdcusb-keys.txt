@@ -23,10 +23,13 @@ RdcUsbDosNoTb|flag|0|1|0|/NOTB|/NOTB|-|Controllers|-|1|Leaves Thunderbolt and US
 RdcUsbDosNoTbPcie|flag|0|1|0|/NOTBPCIE|/NOTBPCIE|-|Controllers|-|2|Prevents the driver's connection manager from creating PCI Express tunnels.
 RdcUsbDosNoTbUsb|flag|0|1|0|/NOTBUSB|/NOTBUSB|-|Controllers|-|2|Prevents the driver's connection manager from creating USB3 tunnels.
 RdcUsbDosPciHotplug|flag|0|1|0|/PCIHP|/PCIHP|-|Controllers|-|1|Watches eligible PCI Express hot-plug ports even without a Thunderbolt or USB4 host.
-RdcUsbDosPoolKB|number|1536|6720|3840|/POOL:n|/POOL:{n}|-|Memory|clamp|1|Reserves extended memory for USB controllers and devices, in KB rounded down to a multiple of 4.
+RdcUsbDosPoolKB|number|1536|6592|3840|/POOL:n|/POOL:{n}|-|Memory|clamp|1|Reserves extended memory for USB controllers and devices, in KB rounded down to a multiple of 4.
 RdcUsbDosXferPoolKB|number|128|256|128|/XFERPOOL:n|/XFERPOOL:{n}|-|Memory|clamp|1|Reserves generic USB transfer buffers, in KB rounded down to a multiple of 4.
 RdcUsbDosReserveDrives|number|1|16|2|/R:n|/R:{n}|-|Storage|clamp,explicit|1|Reserves DOS drive letters for USB disks. By default, the driver may reserve more for partitions present at startup.
 RdcUsbDosNoMsc|flag|0|1|0|/NOMSC|/NOMSC|-|Storage|-|2|Leaves USB mass storage devices alone.
+RdcUsbDosNoUas|flag|0|1|0|/NOUAS|/NOUAS|-|Storage|-|2|Do not use UAS. Every USB disk works the older way (Bulk-Only). A drive that can only do UAS does not work then.
+RdcUsbDosBotDrive|number|0|4294967295|0|/BOTID:n|-|-|Storage|-|2|Do not use UAS for this drive model. Give its vendor and product number, four digits each. The driver's log shows them when a drive fails with UAS. A drive that supports only UAS then does not work. In this file: 0x and eight hexadecimal digits, vendor first.
+RdcUsbDosUasBiosDisks|flag|0|1|0|/UASBIOS|/UASBIOS|-|Storage|-|2|Allow UAS at USB 3 speed also for a disk the BIOS already uses. Without this switch, such a disk works the older way.
 RdcUsbStorageMaxDisks|number|1|8|4|-|-|-|Storage|clamp|2|Sets the number of USB storage unit slots.
 RdcUsbStorageMaxTransferKB|number|0|4294967295|0|-|-|-|Storage|-|2|Limits the size of a storage transfer in KB. Zero uses the transport's normal limit.
 RdcUsbUasNoAtaPassThrough|number|0|1|0|-|-|-|Storage|-|2|Disables ATA PASS-THROUGH on USB Attached SCSI at 1.
@@ -63,3 +66,4 @@ RdcUsbTestSyncFail|number|0|65535|0|-|-|-|Tests|test|2|Selects a removal step in
 RdcUsbMaxPciBus|-|-|-|-|-|-|RDCU_SET_MAX_PCI_BUS|Controllers|answered|host|The driver answers with the last PCI bus the BIOS reports, or a later one a hot-plugged device was found on.
 RdcUsbAmdSmbusRev|-|-|-|-|-|-|RDCU_SET_AMD_SMBUS_REV|Controllers|answered|host|The host contract supplies the AMD SMBus revision or leaves discovery to the core.
 RdcUsbXhciExtendedTbc|-|-|-|-|-|-|RDCU_SET_XHCI_EXTENDED_TBC|Controllers|answered|host|The driver leaves xHCI Extended TBC off.
+RdcUsbDosNvme|flag|0|1|0|/NVME|/NVME|-|Storage|-|1|Serve NVMe drives in Thunderbolt and USB4 docks.

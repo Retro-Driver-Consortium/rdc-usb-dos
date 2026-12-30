@@ -63,4 +63,8 @@
 # give its pages back (core record 0122), at the same contract version.
 # rdc-usb-core 0.2.5.0 (core record 0122, a failed allocation refuses one
 # thing), contract 0.48: the core's main, the tree of e5e9a04c.
-b33af5ffa1576ed507727e0777f7ad803eec5ad1
+# Contract 0.49, bulk streams as entries of the contract (core record 0123),
+# for UAS at SuperSpeed (design record 0046, section 9).
+# Contract 0.50, a host refuses the hot-plug button's stop (core record 0124,
+# design record 0059), on contract 0.49's final head.
+8695a4d6c54cc54c3123ed33fa9cf67ad5d99dfb

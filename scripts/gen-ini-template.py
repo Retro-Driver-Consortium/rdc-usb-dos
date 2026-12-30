@@ -12,6 +12,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import textwrap
 
 ROOT = Path(__file__).resolve().parent.parent
 KEYS = "src/dos/rdcusb-keys.txt"
@@ -198,7 +199,11 @@ def template(rows, test=False):
     lines = ["[RdcUsb]", ""]
     included = [row for row in accepted(rows) if test or "test" not in row.flags]
     for row in included:
-        lines.append("; " + row.explanation)
+        # An approved text is kept word for word: one too long for a line goes on.
+        comment = "; " + row.explanation
+        lines.extend([comment] if len(comment) <= 255 else textwrap.wrap(
+            row.explanation, 250, initial_indent="; ", subsequent_indent="; ",
+            break_long_words=False, break_on_hyphens=False))
         lines.append("; Range: %s. Default: %s." % (limits(row), default_text(row)))
         if row.switches != "-":
             switches = [s for s in row.switches.split(",") if s != "/WINVXD:n"]
@@ -363,8 +368,8 @@ def marked_section(doc, body):
 
 # the sentence that follows a group's table in the settings page
 GROUP_NOTES = {
-    "Storage": "In Windows 3.x 386 enhanced mode a UAS drive is used as an ordinary USB disk "
-               "(Bulk-Only), and the `RdcUsbUas` settings have no effect there.",
+    "Storage": "In Windows 3.x 386 enhanced mode a UAS drive is used with UAS as in DOS, with the same "
+               "`RdcUsbUas` settings; a disk DOS served over Bulk-Only stays on it there.",
 }
 
 

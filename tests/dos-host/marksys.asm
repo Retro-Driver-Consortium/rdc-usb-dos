@@ -1,5 +1,5 @@
 ; marksys.asm - CONFIG.SYS load-order markers for record 0002, section 4.49.
-; Test code. Copyright (c) 2026 Retro Driver Consortium. Original author: Yeo Kheng Meng.
+; Test code. Copyright (c) 2026 Retro Driver Consortium.
 ;
 ; Build with -DMARK_NAME=MARK1 or -DMARK_NAME=MARK2.
 

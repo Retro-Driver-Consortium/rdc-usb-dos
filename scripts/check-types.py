@@ -3,7 +3,7 @@
 Comments and whitespace do not affect this comparison. Both builds call it
 beside their pin checks. --self-test runs the comparison's fixtures only.
 
-Copyright (c) 2026 Retro Driver Consortium. Original author: Yeo Kheng Meng.
+Copyright (c) 2026 Retro Driver Consortium.
 """
 import argparse
 from pathlib import Path

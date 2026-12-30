@@ -69,6 +69,8 @@ int scr_menu(const char *heading, const char *above, const struct scr_row *rows,
 /* A line of what is being done, or with line NULL the output from a mark,
    and a bar; no key. */
 void scr_progress(const char *heading, const char *line, unsigned long from, int done, int total);
+/* A question that a timed key answers, drawn with the seconds left; no key is read. */
+void scr_wait(const char *heading, const char *text, int left, int total);
 /* A line typed by the user: 1, or 0 for Esc. */
 int scr_input(const char *heading, const char *prompt, const char *below, char *buf, int max);
 

@@ -18,6 +18,19 @@ sys.path.insert(0, os.path.normpath(os.path.join(os.path.dirname(os.path.abspath
 import altpar  # noqa: E402
 
 ALTERATIONS = [
+    ("a failed write not kept", "    if ((r != -3 || !d->wprot) && cnt512) blk_lost_note(", "    if (0) blk_lost_note("),
+    ("a write to a protected disk kept", "    if ((r != -3 || !d->wprot) && cnt512) blk_lost_note(", "    if (cnt512) blk_lost_note("),
+    ("a protection refusal of an unprotected disk not kept", "    if ((r != -3 || !d->wprot) && cnt512) blk_lost_note(", "    if (r != -3 && cnt512) blk_lost_note("),
+    ("a write made forgets nothing", "        } else if (t && !failed) {", "        } else if (0) {", "rdculost.c"),
+    ("any write touching it forgets a failed one", "            if (from <= f && to > f) f = to;", "            if (from < t && to > f) f = t;", "rdculost.c"),
+    ("lost data told again and again", "        if (take) m->said = 1;", "        ;", "rdculost.c"),
+    ("a failure past the places dropped", "    if (at < 0) {\r\n        at = BLK_LOST - 1;", "    if (at < 0) return;\r\n    if (0) {\r\n        at = BLK_LOST - 1;", "rdculost.c"),
+    ("a dropped write not kept", "    blk_lost_note(d, unit_lba(u) + start, unit_lba(u) + start + cnt, 1);\r\n    return 1;", "    return 1;"),
+    ("a dropped write past the volume kept", " || cnt > u->sectors - start) return 0;", ") return 0;"),
+    ("a dropped write to a protected unit kept", "(US_CHANGED | US_WPROT | US_FOREIGN)", "(US_CHANGED | US_FOREIGN)"),
+    ("a dropped write to a disk now protected kept", "US_FOREIGN)) || d->wprot) return 0;", "US_FOREIGN))) return 0;"),
+    ("an NVMe disk's failed or dropped write marked here", "    if (d->kind == DK_NVME) return;     /* its own", "    if (0) return;     /* its own", "rdculost.c"),
+    ("a dropped write to a placeholder kept", "(US_CHANGED | US_WPROT | US_FOREIGN)", "(US_CHANGED | US_WPROT)"),
     ("no BIOS match with no unit", "    match_bios(d);                   /* a BIOS disk is served by its number with no letter of ours too */\r\n    if (!cb->nunits) return 0;",
      "    if (!cb->nunits) return 0;\r\n    match_bios(d);"),
     ("the first sector's CRC not kept", "        if (r == 0) d->crc0 = crc32(0, buf, 512);\r\n        else if (wr)", "        if (wr && r)"),
@@ -26,6 +39,7 @@ ALTERATIONS = [
     ("a DOS request leaves the slots kept", "    kept_units = 0;\r\n    if ((cmd", "    if ((cmd"),
     ("a kept slot taken as any other", "if (i >= 32 || !(kept_units >> i & 1)) { pick = i; break; }", "{ pick = i; break; }"),
     ("a failed write's sector taken as known", "        else if (wr) d->crc0 = 0;\r\n", ""),
+    ("an NVMe disk offered to the BIOS match", "    if (d->kind == DK_NVME) return;\r\n", ""),
     ("the volume's end not heeded", "    if (size && n >= size) return -1;", "    ;"),
     ("the volume's end taken one sector late", "    if (size && n >= size) return -1;", "    if (size && n > size) return -1;"),
     ("the disk's end not heeded", "    if (end && start + n >= end) return -1;", "    ;"),
@@ -112,6 +126,11 @@ ALTERATIONS = [
     ("the query for every category", "    if (cat != 0x08 && (cat != 0x48 || !fat32_dos())) return 0;", "    ;"),
     ("the query without 47h", "0x46, 0x47, 0x60,", "0x46, 0x60,"),
     ("the query with 48h's minor code 68h", "0x66, 0x67 };", "0x66, 0x67, 0x68 };"),
+    ("a write protection cleared after the mount not followed", "(u->state & US_WPROT) && (d->kind != DK_NVME || d->wprot))", "(u->state & US_WPROT))"),
+    ("a USB disk's write protection followed as an NVMe disk's", "(d->kind != DK_NVME || d->wprot)", "d->wprot"),
+    ("a track's address wrapping past 32 bits", "track > (0xFFFFFFFFUL - sec) / spt || ", ""),
+    ("a track written before the volume made at the volume's own", " || abs < hidden)) {", ")) {"),
+    ("a USB disk's track held to an NVMe disk's rule", "if (d->kind == DK_NVME && (track > (0xFFFFFFFFUL - sec) / spt ||", "if ((track > (0xFFFFFFFFUL - sec) / spt ||"),
     ("writes to a placeholder let through", "        if (wr || start >= SYN_SECTORS", "        if (start >= SYN_SECTORS"),
 ]
 
@@ -127,17 +146,22 @@ def main():
     cmd = a.cmd[1:] if a.cmd and a.cmd[0] == "--" else a.cmd
     if not cmd:
         sys.exit("fsalter: no compile command")
-    with open(a.src, "rb") as f:
-        text = f.read().decode("ascii")
+    def read(name):
+        with open(os.path.join(os.path.dirname(os.path.abspath(a.src)), name), "rb") as f:
+            return f.read().decode("ascii")
     def one(item):
-        n, (what, old, new) = item
+        n, (what, old, new, *other) = item
+        # an alteration of the file rdcublk.c includes names it
+        name = other[0] if other else os.path.basename(a.src)
+        text = read(name)
         if text.count(old) != 1:
-            print("fsalter: %d (%s): its text occurs %d times in %s" % (n, what, text.count(old), a.src))
+            print("fsalter: %d (%s): its text occurs %d times in %s" % (n, what, text.count(old), name))
             return 1
         d = os.path.join(a.work, "a%02d" % n)
         os.makedirs(d, exist_ok=True)
-        with open(os.path.join(d, "rdcublk.c"), "wb") as f:
-            f.write(text.replace(old, new).encode("ascii"))
+        for part, body in (("rdcublk.c", read("rdcublk.c")), (name, text.replace(old, new))):
+            with open(os.path.join(d, part), "wb") as f:
+                f.write(body.encode("ascii"))
         exe = os.path.join(d, "blkmodel.exe" if os.name == "nt" else "blkmodel")
         c = [x.replace("{inc}", d).replace("{exe}", exe) for x in cmd]
         r = altpar.run(c, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, cwd=d)

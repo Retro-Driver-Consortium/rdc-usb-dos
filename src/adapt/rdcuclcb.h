@@ -18,7 +18,7 @@
  * at its tick. The port reset's three upcalls and RdcuSvcXferKept go to
  * the adapter as rdcuclch.h says.
  *
- * Copyright (c) 2026 Retro Driver Consortium. Original author: Yeo Kheng Meng.
+ * Copyright (c) 2026 Retro Driver Consortium.
  */
 
 #ifndef RDCUCLCB_H

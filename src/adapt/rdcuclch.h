@@ -29,7 +29,7 @@
  *     after RdcuCtlCreate and takes it back before RdcuCtlDestroy, so that
  *     RdcuClBusFrame answers from RdcuCtlFrame.
  *
- * Copyright (c) 2026 Retro Driver Consortium. Original author: Yeo Kheng Meng.
+ * Copyright (c) 2026 Retro Driver Consortium.
  */
 
 #ifndef RDCUCLCH_H

@@ -153,6 +153,11 @@ for c in tests/dist/disttest.py tests/using/usingtest.py "scripts/rdcu-manual.py
     echo "$DOC_OUT" | sed 's/^/  /'
     if [ "$DOC_RC" -ne 0 ]; then echo "the check $c failed ($DOC_RC); nothing was built" >&2; exit 1; fi
 done
+# the timer entry's request and result numbers: the header's own, and every copy of them
+TIMER_RC=0
+TIMER_OUT=$("$PY" -I -B "$REPO/scripts/check-timer-requests.py" 2>&1) || TIMER_RC=$?
+echo "$TIMER_OUT" | sed 's/^/  /'
+if [ "$TIMER_RC" -ne 0 ]; then echo "the timer request check failed ($TIMER_RC); nothing was built" >&2; exit 1; fi
 text_log() {
     echo "> $PY -I -B $REPO/scripts/check-text.py" >> "$LOG"; echo "$TEXT_OUT" >> "$LOG"
     echo "> $PY -I -B $REPO/scripts/check-settings.py" >> "$LOG"; echo "$SET_OUT" >> "$LOG"
@@ -167,6 +172,7 @@ text_log() {
     echo "> $PY -I -B $REPO/scripts/check-keylog.py" >> "$LOG"; echo "$KEYLOG_OUT" >> "$LOG"
     echo "> $PY -I -B $REPO/scripts/check-kbc.py" >> "$LOG"; echo "$KBC_OUT" >> "$LOG"
     echo "> $PY -I -B $REPO/scripts/check-handover.py" >> "$LOG"; echo "$HO_OUT" >> "$LOG"
+    echo "> $PY -I -B $REPO/scripts/check-timer-requests.py" >> "$LOG"; echo "$TIMER_OUT" >> "$LOG"
 }
 
 # run a tool with its output in the log and on the screen; a failure stops the build
@@ -222,7 +228,7 @@ if [ "$TARGET" != candidate ]; then
     POOL_MAX_KB=$(sed -n 's/^RDCU_INI_DOSPOOLKB_MAX[[:space:]]*equ[[:space:]]*\([0-9][0-9]*\).*/\1/p' "$DS/rdcuikey.inc")
     [ -n "$POOL_MAX_KB" ] || { echo "No DOS pool bound in src/dos/rdcuikey.inc." >&2; exit 1; }
     POOL_DEF="-DRDCU_POOL_MAX_KB=$POOL_MAX_KB"
-    TEST_POOL_MOST=6656         # the test image's own most (docs/testing/build-checks.md)
+    TEST_POOL_MOST=6592         # the test image's own most (docs/testing/build-checks.md)
     DO=$REPO/obj/dos
     DOUT=$REPO/out/dos
     rm -rf "$DO" "$DOUT"; mkdir -p "$DO" "$DOUT/test"
@@ -349,6 +355,19 @@ if [ "$TARGET" != candidate ]; then
     run "$DO/hpmodel/hpmodel"
     for u in hpmodel rdcutsv rdcuctx; do HPO="$HPO $DO/hpmodel/$u.o"; done
     INCLUDE=$W/lh run "$PY" -B "$TD/hpalter.py" "${AJ[@]}" --src "$DS" --work "$DO/hpalter" -- wcl386 -q -bt=linux -l=linux -s -w0 "-I$CORE_DIR/src/include" "-I$CORE_DIR/src/usb4" "-fo={dir}/" "-fe={exe}" "{hp}" $HPO "$DO/swthost.obj"
+    # the NVMe disks (design record 0052, section 15), as build.ps1: the command core on the controller model and
+    # nvalter.py's altered copies of the core; the DOS host and the block glue (nvdtest.c over rdcunvd.c, rdcunvb.c, the
+    # core, rdcuctx.c and the model) and nvdalter.py's altered copies of rdcunvd.c and rdcunvb.c
+    NVT=$REPO/tests/nvme
+    mkdir -p "$DO/nvtest" "$DO/nvdtest"
+    INCLUDE=$W/lh run wcl386 -q -bt=linux -l=linux -wx -we "-I$DS" "-I$REPO/src/nvme" "-I$NVT" "-fo=$DO/nvtest/" "-fe=$DO/nvtest/nvtest" "$NVT/nvtest.c" "$NVT/nvmodel.c" "$REPO/src/nvme/rdcunvc.c" "$REPO/src/nvme/rdcunvs.c"
+    run "$DO/nvtest/nvtest"
+    INCLUDE=$W/lh run "$PY" -B "$NVT/nvalter.py" "${AJ[@]}" --src "$REPO/src/nvme" --work "$DO/nvalter" -- wcl386 -q -bt=linux -l=linux -w0 "-I$DS" "-I$REPO/src/nvme" "-I$NVT" "-fo={dir}/" "-fe={exe}" "$NVT/nvtest.c" "$NVT/nvmodel.c" "{s}" "{c}"
+    INCLUDE=$W/lh run wcl386 -q -bt=linux -l=linux -s -wx -we "-I$DS" "-I$REPO/src/nvme" "-I$REPO/src/common" "-I$NVT" "-fo=$DO/nvdtest/" "-fe=$DO/nvdtest/nvdtest" "$NVT/nvdtest.c" "$NVT/nvmodel.c" "$DS/rdcunvd.c" "$REPO/src/nvme/rdcunvb.c" "$REPO/src/nvme/rdcunvc.c" "$REPO/src/nvme/rdcunvs.c" "$DS/rdcuctx.c" "$DO/swthost.obj"
+    run "$DO/nvdtest/nvdtest"
+    NVDO=""
+    for u in nvdtest nvmodel rdcunvc rdcunvs rdcuctx; do NVDO="$NVDO $DO/nvdtest/$u.o"; done
+    INCLUDE=$W/lh run "$PY" -B "$NVT/nvdalter.py" "${AJ[@]}" --src "$REPO" --work "$DO/nvdalter" -- wcl386 -q -bt=linux -l=linux -s -w0 "-I$DS" "-I$REPO/src/nvme" "-I$REPO/src/common" "-I$NVT" "-fo={dir}/" "-fe={exe}" "{d}" "{b}" $NVDO "$DO/swthost.obj"
     # the ASM4242's platform handover on DOS (design record 0034, section 11.5, lane D7): oscmodel.c with rdcuosc.c
     # over the core's ACPI half and, where the core holds it, its SMBIOS half, in the core's qemu flavour, with the
     # emulator's three SSDTs written by oscemu.py from the core's own host test; oscalter.py's altered copies of rdcuosc.c
@@ -453,7 +472,7 @@ EOF
     # the host on rdc-usb-core's contract (record 0002, section 4.47), as build.ps1
     # (the class side's headers too, which rdcuapid.c's contract form includes: section 4.47.3)
     CL_BIGMEM=-DRDCU_CL_BIGMEM
-    CTCL="-I$CLASS_DIR/src/basic/storage -I$CLASS_DIR/src/basic/uas -I$CLASS_DIR/src/basic/hid -I$CLASS_DIR/src/basic/cdrom -I$CLASS_DIR/src/include -I$CLASS_DIR/src/common -I$REPO/src/adapt"
+    CTCL="-DRDCUMS_TAKE_LOST -I$CLASS_DIR/src/basic/storage -I$CLASS_DIR/src/basic/uas -I$CLASS_DIR/src/basic/hid -I$CLASS_DIR/src/basic/cdrom -I$CLASS_DIR/src/include -I$CLASS_DIR/src/common -I$REPO/src/adapt"
     CT_SER_DIR="$CLASS_DIR/src/class/serial"
     CT_AUDIO_INC=("-I$CLASS_DIR/src/class/audio" "-I$CLASS_DIR/src/class/midi")
     CT_AUDIO_UNITS=()
@@ -581,12 +600,12 @@ EOF
     INCLUDE=$W/lh run wcl386 -q -bt=linux -l=linux -wx -we "-fo=$DO/" "-fe=$DO/loadmodel" "$TD/loadmodel.c" "$DO/loadmdl.obj"
     run "$DO/loadmodel"
     # the take-over's match of a disk to a BIOS disk (record 0002, sections 4.5 and 4.34), and its altered copies
-    INCLUDE=$W/lh run wcl386 -q -bt=linux -l=linux -wx -we "-I$REPO/src/common" "-I$DS" "-fo=$DO/" "-fe=$DO/bmmodel" "$TD/bmmodel.c"
+    INCLUDE=$W/lh run wcl386 -q -bt=linux -l=linux -wx -we "-I$REPO/src/common" "-I$DS" "-I$REPO/src/include" "-fo=$DO/" "-fe=$DO/bmmodel" "$TD/bmmodel.c"
     run "$DO/bmmodel"
     INCLUDE=$W/lh run wcl386 -q -bt=linux -l=linux -wx -we "-I$DS" "-fo=$DO/" "-fe=$DO/bsmodel" "$TD/bsmodel.c"
     run "$DO/bsmodel"
     INCLUDE=$W/lh run "$PY" -B "$TD/bsalter.py" "${AJ[@]}" --src "$DS/rdcubscr.c" --work "$DO/bsalter" -- wcl386 -q -bt=linux -l=linux -w0 "-I{dir}" "-I$DS" "-fo={dir}/" "-fe={exe}" "$TD/bsmodel.c"
-    INCLUDE=$W/lh run "$PY" -B "$TD/bmalter.py" "${AJ[@]}" --src "$DS/rdcubm.c" --work "$DO/bmalter" -- wcl386 -q -bt=linux -l=linux -w0 "-I$REPO/src/common" "-I{inc}" "-I$DS" "-fo={inc}/" "-fe={exe}" "$TD/bmmodel.c"
+    INCLUDE=$W/lh run "$PY" -B "$TD/bmalter.py" "${AJ[@]}" --src "$DS/rdcubm.c" --work "$DO/bmalter" -- wcl386 -q -bt=linux -l=linux -w0 "-I$REPO/src/common" "-I{inc}" "-I$DS" "-I$REPO/src/include" "-fo={inc}/" "-fe={exe}" "$TD/bmmodel.c"
     # INIT's proof lines worded by the image (record 0002, section 4.50), and its altered copies
     INCLUDE=$W/lh run wcl386 -q -bt=linux -l=linux -wx -we "-I$REPO/src/common" "-I$DS" "-fo=$DO/" "-fe=$DO/rptmodel" "$TD/rptmodel.c"
     run "$DO/rptmodel"
@@ -655,12 +674,16 @@ EOF
     # its A20, INT 13h return and processor test, the driver's own lines run on an interpreter
     # (design record 0013, sections 3.1 to 3.3)
     run "$PY" -B "$REPO/tests/dos-host/shellvec.py" "${AJ[@]}" --nasm "$NASM" --work "$DO/shellvec"
+    # the handlers' pointers put back at INT 19h (design record 0019)
+    run "$PY" -B "$TD/rstunhook.py" --nasm "$NASM" --work "$DO/rstunhook"
     run "$PY" -B "$TD/shellapi.py" --nasm "$NASM" --work "$DO/shellapi" --obj "$DO" --contract "0x$CONTRACT" --api-version "$API_VERSION" --built "$DOUT/RDCUDOS.SYS" --settings-count "$SETTINGS_COUNT"
     # the CD device's requests, to the image and to the VxD (design record 0010, section 21.1)
     run "$PY" -B "$TD/cdstub.py" "${AJ[@]}" --nasm "$NASM" --work "$DO/cdstub" --obj "$DO" --contract "0x$CONTRACT" --settings-count "$SETTINGS_COUNT"
     run "$PY" -B "$TD/mousrdr.py" --nasm "$NASM" --work "$DO/mousrdr"
     run "$PY" -B "$TD/kbcmodel.py" --nasm "$NASM" --work "$DO/kbcmodel"
     run "$PY" -B "$REPO/tests/dos-host/initroom.py" --nasm "$NASM" --src "$DS" --include "$REPO/src/include" --obj "$DO" --contract "0x$CONTRACT" --api-version "$API_VERSION" --settings-count "$SETTINGS_COUNT"
+    # the driver in an upper memory block smaller than its file (record 0002, section 4.56)
+    run "$PY" -B "$TD/initfits.py" --nasm "$NASM" --src "$DS" --include "$REPO/src/include" --obj "$DO" --contract "0x$CONTRACT" --api-version "$API_VERSION" --settings-count "$SETTINGS_COUNT"
     run "$PY" -B "$TD/stagroom.py" --nasm "$NASM" --work "$DO/stagroom" --obj "$DO" --contract "0x$CONTRACT" --settings-count "$SETTINGS_COUNT"
     run "$PY" -B "$TD/earlyroom.py" --nasm "$NASM" --src "$DS" --include "$REPO/src/include" --obj "$DO" --contract "0x$CONTRACT" --api-version "$API_VERSION" --settings-count "$SETTINGS_COUNT"
     run "$PY" -B "$TD/pinread.py"
@@ -725,7 +748,7 @@ EOF
     # builds and holds it: this host's units, the core's contract build, rdc-usb-function-drivers'
     # contract forms with the cores they bind, and the units of design record 0034, each with
     # RDCU_ON_CONTRACT; no unit of the core's interim seam; its test build into out/dos/test
-    CT="-DRDCU_ON_CONTRACT -DRDCU_DOS_AUDIO $CL_BIGMEM $API_DEF"
+    CT="-DRDCU_ON_CONTRACT -DRDCU_DOS_AUDIO -DRDCUMS_TAKE_LOST $CL_BIGMEM $API_DEF"
     AUDIO_INC="-I$CLASS_DIR/src/class/audio -I$CLASS_DIR/src/class/midi"
     # the base's side of the sound and camera parts, with each part left out and loaded (design
     # record 0055, section 6), and its altered copies
@@ -842,6 +865,10 @@ EOF
         run wcc386 $CF $CT $CI "${extra[@]}" "-fo=$DO/$n.obj" "$unit"; OBJS="$OBJS $n"
     done
     run wcc386 $CF $CT $CI $MI $AI "-fo=$DO/rdcuxfd.obj" "$DS/rdcuxfd.c"; OBJS="$OBJS rdcuxfd"
+    # the NVMe disks behind a tunnel (design record 0052, section 7): the command core, the block glue and
+    # the DOS host, inside RDCUDOS.SYS's image
+    for f in rdcunvc rdcunvs rdcunvb; do run wcc386 $CF $CT "-I$REPO/src/nvme" $MI "-fo=$DO/$f.obj" "$REPO/src/nvme/$f.c"; OBJS="$OBJS $f"; done
+    run wcc386 $CF $CT "-I$REPO/src/nvme" $MI "-fo=$DO/rdcunvd.obj" "$DS/rdcunvd.c"; OBJS="$OBJS rdcunvd"
     mkdir -p "$DOUT/test"
     for v in ":rdcuos:rdcusvc:rdcustor:core" "/test:rdcuost:rdcusvct:rdcustot:coret"; do
         sub=${v%%:*}; rest=${v#*:}; os=${rest%%:*}; rest=${rest#*:}; sv=${rest%%:*}; rest=${rest#*:}; st=${rest%%:*}; nm=${rest#*:}
@@ -935,6 +962,15 @@ EOF
     WO=$REPO/obj/win
     WOUT=$REPO/out/win
     rm -rf "$WO" "$WOUT"; mkdir -p "$WO" "$WOUT"
+    # the DOS driver for built-in devices (design record 0058): its device code from rdc-winhid at
+    # src/dos/winhid.commit (RDCU_WINHID) and the platform that commit names (RDCU_PLATFORM)
+    run "$PY" -I -B "$REPO/scripts/build-builtin.py" --watcom "$W" --nasm "$NASM" --obj "$WO/builtin" --out "$DOUT"
+    run "$PY" -I -B "$REPO/scripts/build-builtin-386.py" --watcom "$W" --nasm "$NASM" --obj "$WO/builtin386" --out "$DOUT"
+    # that driver and RDCUDOS.SYS together, on the interpreter, and altered copies of either
+    run "$PY" -I -B "$REPO/tests/builtin-dos/together.py" --nasm "$NASM" --core "$CORE_DIR" --gen "$DO" --work "$WO/together"
+    run "$PY" -I -B "$REPO/tests/builtin-dos/together.py" --nasm "$NASM" --core "$CORE_DIR" --gen "$DO" --work "$WO/together" --alter
+    run "$PY" -I -B "$REPO/tests/builtin-dos/keys.py" --nasm "$NASM" --core "$CORE_DIR" --gen "$DO" --work "$WO/keys"
+    run "$PY" -I -B "$REPO/tests/builtin-dos/keys.py" --nasm "$NASM" --core "$CORE_DIR" --gen "$DO" --work "$WO/keys" --alter
     run "$PY" -I -B "$REPO/scripts/rdcu-package.py" --dos "$DOUT" --contract "0x$CONTRACT" --package "$DO" --settings-count "$SETTINGS_COUNT"
     run "$PY" -I -B "$REPO/tests/win386/locator.py" --contract "0x$CONTRACT" --nasm "$NASM" --work "$WO/locator" --settings-count "$SETTINGS_COUNT"
     run "$PY" -I -B "$REPO/tests/win386/rdcupkg.py" --work "$WO/package-check" --core "$CORE_DIR" --classes "$CLASS_DIR"
@@ -1003,14 +1039,22 @@ EOF
     run "$PY" -B "$REPO/tests/installer/stubtest.py" "$WO/rdcustub.exe"
     # the enhanced mode admission gate as the installer's programs are compiled with it
     GATE_D=$("$PY" -I -B "$REPO/scripts/rdcu-package.py" --gate-defines) || exit 1
-    for f in rdcuwset rdcuchs rdcuscan rdcuwins rdcupkg rdcuedit; do
-        run wcc -q -ml -zw -bt=windows -zt=1024 -zm -ox -s -wx -we "-I$W/h/win" "-I$REPO/src/installer" $(echo $GATE_D) "-fo=$WO/s_$f.obj" "$REPO/src/installer/$f.c"
+    # -zt=256, and 128 for the engine: its data would not fit DGROUP beside its stack with more
+    for f in rdcuwset rdcuchs rdcuwins; do
+        run wcc -q -ml -zw -bt=windows -zt=256 -zm -ox -s -wx -we "-I$W/h/win" "-I$REPO/src/installer" $(echo $GATE_D) "-fo=$WO/s_$f.obj" "$REPO/src/installer/$f.c"
     done
+    # the DOS Setup's engine, run by the window for a new installation (design record 0053,
+    # section 11), and what it needs under Windows
+    for f in rdcusetu rdcuwrun rdcuscan rdcupkg rdcuedit rdcuheld rdcuhdos rdcudox rdcudoxp; do
+        run wcc -q -ml -zw -bt=windows -zt=128 -zm -ox -s -wx -we "-I$W/h/win" "-I$REPO/src/installer" $(echo $GATE_D) -DRDCU_WINSETUP "-fo=$WO/s_$f.obj" "$REPO/src/installer/$f.c"
+    done
+    # the engine once more as RDCUUNI, for the removal in the window
+    run wcc -q -ml -zw -bt=windows -zt=32 -zm -ox -s -wx -we "-I$W/h/win" "-I$REPO/src/installer" $(echo $GATE_D) -DRDCU_WINSETUP -DUNINST "-fo=$WO/s_rdcuunin.obj" "$REPO/src/installer/rdcusetu.c"
     run wrc -q -r -bt=windows "-I$W/h/win" "-I$REPO/src/installer" "-I$WO/icons" "-fo=$WO/rdcuwset.res" "$REPO/src/installer/rdcuwset.rc"
     cat > "$WO/setup.lnk" << EOF
 system windows
 name $WOUT/SETUP.EXE
-option quiet, eliminate, heapsize=4096, stack=12288, map=$WO/setup.map, modname=RDCUSETW
+option quiet, eliminate, nofarcalls, heapsize=4096, stack=16384, map=$WO/setup.map, modname=RDCUSETW
 option description 'RDC USB for DOS Setup (RDC)'
 option stub=$WO/rdcustub.exe
 option resource=$WO/rdcuwset.res
@@ -1020,9 +1064,17 @@ file $WO/s_rdcuscan.obj
 file $WO/s_rdcuwins.obj
 file $WO/s_rdcupkg.obj
 file $WO/s_rdcuedit.obj
+file $WO/s_rdcusetu.obj
+file $WO/s_rdcuwrun.obj
+file $WO/s_rdcuheld.obj
+file $WO/s_rdcuhdos.obj
+file $WO/s_rdcudox.obj
+file $WO/s_rdcudoxp.obj
+file $WO/s_rdcuunin.obj
 file $WO/rdcurmh.obj
 EOF
     run wlink "@$WO/setup.lnk"
+    run "$PY" -I -B "$REPO/scripts/check-dgroup.py" "$WO/setup.map"
     # the Windows 3.0 sound driver of real and standard mode (design record 0035, section 6,
     # step S6), as build.ps1 builds it: its pure parts' host test and their altered copies,
     # then the driver with the library entry and this repository's arithmetic helpers
@@ -1156,6 +1208,9 @@ EOF
     SI=$REPO/src/installer
     TI=$REPO/tests/installer
     rm -rf "$IO"; mkdir -p "$IO" "$IO/run"
+    INCLUDE=$W/lh run wcl386 -q -bt=linux -l=linux -wx -we "-I$SI" "-fo=$IO/" "-fe=$IO/guardtest" "$TI/guardtest.c" "$SI/rdcuedit.c" "$SI/rdcupkg.c" "$SI/rdcuwins.c" "$SI/rdcuchs.c"
+    mkdir -p "$IO/guard"
+    (cd "$IO/guard" && run "$IO/guardtest") || exit 1
     INCLUDE=$W/lh run wcl386 -q -bt=linux -l=linux -wx -we "-I$SI" "-fo=$IO/" "-fe=$IO/insttest" "$TI/insttest.c" "$SI/rdcuedit.c" "$SI/rdcupkg.c" "$SI/rdcuwins.c" "$SI/rdcuchs.c"
     INST_MAP=()
     if [ "${DOSJ_ALTER_FULL:-}" != 1 ]; then INST_MAP=(--map "$IO/checks.map"); fi
@@ -1176,18 +1231,44 @@ EOF
     INCLUDE=$W/lh run wcl386 -q -bt=linux -l=linux -wx -we "-I$SI" "-fo=$IO/" "-fe=$IO/chstest" "$TI/chstest.c" "$SI/rdcuchs.c" "$SI/rdcupkg.c"
     run "$IO/chstest"
     INCLUDE=$W/lh run "$PY" -B "$TI/chsalter.py" "${AJ[@]}" --src "$SI/rdcuchs.c" --work "$IO/chsalter" -- wcl386 -q -bt=linux -l=linux -w0 "-I$SI" "-fe={exe}" "$TI/chstest.c" "{src}" "$SI/rdcupkg.c"
+    # RDCUDOX.SYS (design record 0053, section 12), as build.ps1 builds it
+    INCLUDE=$W/lh run wcl386 -q -bt=linux -l=linux -wx -we "-I$SI" "-fo=$IO/" "-fe=$IO/doxtest" "$TI/doxtest.c" "$SI/rdcudox.c" "$SI/rdcuheld.c" "$SI/rdcudoxp.c" "$SI/rdcuedit.c" "$SI/rdcupkg.c" "$SI/rdcuwins.c"
+    run "$IO/doxtest"
+    INCLUDE=$W/lh run "$PY" -B "$TI/doxalter.py" "${AJ[@]}" --src "$SI/rdcudox.c" --held "$SI/rdcuheld.c" --work "$IO/doxalter" -- wcl386 -q -bt=linux -l=linux -w0 "-I$SI" "-fe={exe}" "$TI/doxtest.c" "{src}" "{held}" "$SI/rdcudoxp.c" "$SI/rdcuedit.c" "$SI/rdcupkg.c" "$SI/rdcuwins.c"
+    for f in rdcudox rdcudoxd; do
+        INCLUDE=$W/h run wcc -q -bt=dos -ms -3 -zl -zls -s -os -wx -we "-I$SI" "-fo=$IO/x_$f.obj" "$SI/$f.c"
+    done
+    run "$NASM" -w+all -w-reloc-abs-word -w-reloc-rel-word -f obj -o "$IO/rdcudoxa.obj" "$SI/rdcudoxa.asm"
+    cat > "$IO/rdcudox.lnk" <<EOF
+format raw bin
+name $IO/RDCUDOX.SYS
+option quiet, map=$IO/rdcudox.map, nodefaultlibs
+disable 1014, 1023
+file $IO/rdcudoxa.obj
+file $IO/x_rdcudox.obj
+file $IO/x_rdcudoxd.obj
+EOF
+    run wlink "@$IO/rdcudox.lnk"
+    run "$PY" -B "$TI/doximg.py" "$IO/RDCUDOX.SYS" "$IO/rdcudox.map" "$SI/rdcudox.h"
+    cp "$IO/RDCUDOX.SYS" "$DOUT/RDCUDOX.SYS"
+    INCLUDE=$W/lh run wcl386 -q -bt=linux -l=linux -wx -we "-I$SI" "-fo=$IO/" "-fe=$IO/lapftest" "$TI/lapftest.c"
+    run "$IO/lapftest"
+    INCLUDE=$W/lh run "$PY" -B "$TI/lapfalter.py" --src "$SI/rdculapf.h" --work "$IO/lapfalter" -- wcl386 -q -bt=linux -l=linux -w0 "-I{inc}" "-I$SI" "-fe={exe}" "$TI/lapftest.c"
     # the full screens' restart question and exit text (design record 0056)
     INCLUDE=$W/lh run wcl386 -q -bt=linux -l=linux -wx -we "-I$SI" "-fo=$IO/" "-fe=$IO/scrtest" "$TI/scrtest.c" "$SI/rdcscr.c"
     run "$IO/scrtest"
-    # -zt=1024: arrays of 1 KB or more go to far segments, which keeps DGROUP under 64 KB
+    # -zt=256: arrays of 256 bytes or more go to far segments, which keeps DGROUP under 64 KB
     GATE_D=$("$PY" -I -B "$REPO/scripts/rdcu-package.py" --gate-defines) || exit 1
-    IC=(-q -ml -bt=dos -zt=1024 -ox -s -wx -we "-I$SI" $(echo $GATE_D) -DRDC_SCREENS)
+    IC=(-q -ml -bt=dos -zt=256 -ox -s -wx -we "-I$SI" $(echo $GATE_D) -DRDC_SCREENS)
     # -zm: a segment a function; the module is past what one 64 KB code segment holds
     INCLUDE=$W/h run wcc "${IC[@]}" -zm "-fo=$IO/rdcuedit.obj" "$SI/rdcuedit.c"
     INCLUDE=$W/h run wcc "${IC[@]}" "-fo=$IO/rdcuwins.obj" "$SI/rdcuwins.c"
     INCLUDE=$W/h run wcc "${IC[@]}" "-fo=$IO/rdcupkg.obj" "$SI/rdcupkg.c"
     INCLUDE=$W/h run wcc "${IC[@]}" "-fo=$IO/rdcuchs.obj" "$SI/rdcuchs.c"
     INCLUDE=$W/h run wcc "${IC[@]}" "-fo=$IO/rdcuscan.obj" "$SI/rdcuscan.c"
+    for f in rdcuheld rdcuhdos rdcudox rdcudoxp; do
+        INCLUDE=$W/h run wcc "${IC[@]}" "-fo=$IO/$f.obj" "$SI/$f.c"
+    done
     # the resident sizes Setup prints (design record 0048, section 10.6), from the release
     # shell's symbol map into the installer's obj folder
     run "$PY" -B "$REPO/scripts/gen-memfig.py" --self-test
@@ -1209,6 +1290,10 @@ file $IO/rdcupkg.obj
 file $IO/rdcuscan.obj
 file $IO/rdcuchs.obj
 file $IO/rdcscr.obj
+file $IO/rdcuheld.obj
+file $IO/rdcuhdos.obj
+file $IO/rdcudox.obj
+file $IO/rdcudoxp.obj
 EOF
         # the screens' DOS side: the installer alone
         [ "${p%%:*}" != rdcuins ] || echo "file $IO/rdcscrd.obj" >> "$IO/rdcuins.lnk"
@@ -1561,7 +1646,7 @@ EOF
         run "$PY" -I -B "$REPO/scripts/rdcu-package.py" --release "$REPO/out" --maps "$WO/win386" --shipped
     fi
     say 'target               bytes  SHA-256'
-    for t in RDCUDOS.SYS RDCUCORE.BIN test/RDCUCORE.BIN RDCUCD.SYS RDCUWAPI.COM ../win/RDCUENH.386 ../win/RDCUW30.386 ../win/RDCUENHB.386 ../win/RDCUW30B.386 ../win/RDCUBTB.386 ../win/RDCUMOUS.DRV ../win/RDCUWHL.EXE ../win/RDCUGRP.EXE ../win/SETUP.EXE ../win/RDCUBEEP.DRV ../win/RDCUSND.DRV RDCUINS.EXE RDCUUNI.EXE RDCUSBD.INI RDCUTRDO.EXE test/TOOLTEST.EXE RDCUBNCH.EXE RDCUXFER.EXE RDCUSERP.EXE RDCUATST.EXE test/BNCHTEST.EXE ../win/RDCUTR16.EXE ../win/RDCUTR12.EXE RDCUTRFS.EXE test/TREETEST.EXE ../win/RDCUMIX.EXE test/MIXTEST.EXE ../win/RDCUCAM.EXE test/RDCUBS.BIN test/RDCUBOOT.BIN RDCUBOOT.BIN RDCUMKB.EXE test/MKBTEST.EXE test/RDCUDOSF.SYS ../win/RDCUCOMM.DRV ../win/RDCUCSV.EXE ../win/RDCUCMT.EXE ../win/RDCUTIM.EXE RDCUPT17.EXE ../win/OEMSETUP.INF test/AUDTEST.EXE; do
+    for t in RDCUDOS.SYS RDCUCORE.BIN test/RDCUCORE.BIN RDCUCD.SYS RDCUWAPI.COM ../win/RDCUENH.386 ../win/RDCUW30.386 ../win/RDCUENHB.386 ../win/RDCUW30B.386 ../win/RDCUBTB.386 ../win/RDCUMOUS.DRV ../win/RDCUWHL.EXE ../win/RDCUGRP.EXE ../win/SETUP.EXE ../win/RDCUBEEP.DRV ../win/RDCUSND.DRV RDCUINS.EXE RDCUUNI.EXE RDCUDOX.SYS RDCUSBD.INI RDCUTRDO.EXE test/TOOLTEST.EXE RDCUBNCH.EXE RDCUXFER.EXE RDCUSERP.EXE RDCUATST.EXE test/BNCHTEST.EXE ../win/RDCUTR16.EXE ../win/RDCUTR12.EXE RDCUTRFS.EXE test/TREETEST.EXE ../win/RDCUMIX.EXE test/MIXTEST.EXE ../win/RDCUCAM.EXE test/RDCUBS.BIN test/RDCUBOOT.BIN RDCUBOOT.BIN RDCUMKB.EXE test/MKBTEST.EXE test/RDCUDOSF.SYS ../win/RDCUCOMM.DRV ../win/RDCUCSV.EXE ../win/RDCUCMT.EXE ../win/RDCUTIM.EXE RDCUPT17.EXE ../win/OEMSETUP.INF test/AUDTEST.EXE; do
         say "$(printf '%-19s %6d  %s' "$t" "$(stat -c %s "$DOUT/$t")" "$(sha "$DOUT/$t")")"
     done
     say "rdc-usb-core built at $HEAD; rdc-usb-function-drivers at $CHEAD"

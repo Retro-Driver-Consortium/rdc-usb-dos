@@ -26,14 +26,20 @@ CLASS = ("src/common/rdcuclut.c", "src/common/rdcuscmd.c", "src/basic/storage/rd
 DRIVE = "tests/host/rdcucdtf.c"         # the fake MMC drive of the CD scenarios (diskcd.h)
 SCENARIOS = ("reads-and-writes", "refusals", "missed", "restless", "restless-missed", "other-first",
              "likeness-first", "twins", "late-twin", "moved", "no-place", "equal-rows", "unread", "likeness", "changed",
-             "pulled", "hung", "vm-ends", "nested", "bios", "bios-twin", "bios-moved", "bios-other", "flush-fails", "gone-at-the-stop", "stop-after-hung", "one-limit", "late-flush", "core-dies",
+             "pulled", "hung", "vm-ends", "nested", "write-lost", "write-dropped", "handed", "handed-twin", "bios", "bios-twin", "bios-moved", "bios-other", "flush-fails", "gone-at-the-stop", "stop-after-hung", "one-limit", "late-flush", "core-dies",
              "cd-reads", "cd-audio", "cd-refusals", "cd-change", "cd-lost-answer", "cd-hung", "cd-units", "cd-stranger",
              "cd-missed", "cd-beside-a-disk", "no-buffer",
-             "api-none", "api-refused", "api-left-out", "api-part", "api-ring", "api-machines", "api-tree")
+             "api-none", "api-refused", "api-left-out", "api-part", "api-ring", "api-machines", "api-tree", "uas-hold",
+             "nvme", "nvme-other")
 
 # name: (file, text, replacement, the check that must fail, scenario). A fragment
 # of rdcustor.c is altered beside it.
 ALTERATIONS = {
+    "an-nvme-disk-not-given-its-unit": ("rdcuvsto.c", "    give(d, units);\n    back.nv_attached |= 1UL << i;", "    (void)i;",
+                                        "unit(0)[U_STATE] == 1", "nvme"),
+    "no-wait-for-an-nvme-start": ("rdcuvsto.c", " || (rdcu_vnvm && rdcu_vnvm->busy()))", ")", "unit(0)[U_STATE] == 1", "nvme"),
+    "an-nvme-disk-left-without-a-letter": ("rdcuvsto.c", "        if (d && !(back.nv_attached & (1UL << i))) blk_attach(d);",
+                                           "        (void)d;", "unit(1)[U_STATE] & 1", "nvme-other"),
     "serve-without-the-buffer": ("rdcuvdsk.c", "    return data != NULL;", "    return 1;", "!rdcu_vdisk_prepare", "no-buffer"),
     "a-page-short": ("rdcuvdsk.c", "(RDCU_FWD_PAYLOAD_MAX / 4096)", "(RDCU_FWD_PAYLOAD_MAX / 4096 - 1)", "pages * 4096", "reads-and-writes"),
     "one-sector-off": ("rdcurw.c", "    r->Cdb[5] = (UCHAR)l;", "    r->Cdb[5] = (UCHAR)(l + 1);",
@@ -61,6 +67,9 @@ ALTERATIONS = {
                              "== 0x810F", "changed"),
     "carry-left-clear": ("rdcuvdsk.c", "    low = (u8)((low & ~1u) | carry);", "    low = (u8)(low & ~1u);",
                          "(flags[0] & 1U)", "bios"),
+    "a-head-past-the-geometry": ("rdcuvdsk.c", " || (client[CLIENT_EDX] >> 8 & 0xFF) >= heads", "",
+                                 "bios(0x03, 1, 1, 16, BUFFER) == 1", "bios"),
+    "a-sector-past-the-track": ("rdcuvdsk.c", "(cx & 0x3F) > sectors ||", "", "bios(0x03, 1, 18, 0, BUFFER) == 1", "bios"),
     "second-piece-at-the-first": ("rdcuvdsk.c", "        lba += piece;", "", "", "bios"),
     "flush-with-the-entry-open": ("rdcuvdsk.c", "    offer->result.v86_entry.offset = 0;\n    offer->result.v86_entry.segment = 0;\n    if",
                                   "    if", "!block.result.v86_entry.segment", "flush-fails"),
@@ -121,11 +130,27 @@ ALTERATIONS = {
                                 "== 0x80", "bios-moved"),
     "late-call-into-the-driver": ("rdcuvdsk.c", "        c.limits.resident_bytes = resident_bytes;", "        c.limits.resident_bytes = offer ? resident_bytes : 0;",
                                   "0x3003", "reads-and-writes"),
-    "forget-a-failed-flush": ("rdcuvsto.c", "    return fl.failed + fl.passed + fl.absent == missed;", "    return 1;",
+    "a-failed-flush-not-kept": ("rdcustor.c", '    if (r == -1 && fl.failed != failed) blk_lost_set(d->key, d->key2, d->sectors, d->ssize);\n', '',
+        'slot_lost()', 'flush-fails'),
+    "a-failure-nobody-got-forgotten": ("rdcuvdsk.c", "        rdcu_vapi_unheard();", "        ;",
+                                       "ft.unheard == 1", "api-tree"),
+    "a-dropped-write-not-kept": ("rdcuvdsk.c", "        rdcu_vsto_dropped(packet);", "        ;", "slot_lost()",
+                                 "write-dropped"),
+    "the-offer's-lost-data-not-taken": ("rdcuvsto.c", "    lost_from_tables(&rdcu_offered.lost);   /* section 4.55: DOS's losses */\n", '',
+        'told_lost()', 'handed'),
+    "a-lost-letter's-loss-not-told-back": ("rdcuvsto.c", '        lost_to_tables(rdcu_lost_told);\n', '',
+        'told_lost()', 'write-lost'),
+    "a-pull-at-the-end-not-told-back": ("rdcuvsto.c", "    rdcu_stor_losses();\n", "", "told_lost()", "gone-at-the-stop"),
+    "lost-data-not-told-back": ("rdcuvsto.c", '        rdcu_lost_told->word = RDHO_LOST_KNOWN;\n', '',
+        'told_lost()', 'flush-fails'),
+    "another-drive-takes-the-loss": ("rdcubm.c", '    *key = si.Identity;\n', '    *key = sd[slot].b.key;\n',
+        '!slot_lost()', 'write-lost'),
+    "lost-data-never-asked": ("rdcubm.c", '    if (!blk_lost_take(key, key2, sectors, ssize)) return 0;', '    return 0;',
+        'slot_lost()', 'write-lost'),
+    "lost-data-forgotten-with-the-letter": ("rdcubm.c", '    sectors = slot_disk(slot, &key, &key2, &ssize);\n    if (!sectors)', '    if (!sd[slot].reg) return 0;\n    sectors = slot_disk(slot, &key, &key2, &ssize);\n    if (!sectors)',
+        'slot_lost()', 'write-lost'),
+    "forget-a-failed-flush": ("rdcuvsto.c", "    if (fl.failed + fl.passed != failed) return 0;\n", "    (void)failed;\n",
                               "RDHO_EXIT_SAFE : RDHO_EXIT_RETAIN", "flush-fails"),
-    "forget-an-absent-slot": ("rdcufl.c", "        fl.absent++;\n", "", "RDHO_EXIT_SAFE : RDHO_EXIT_RETAIN", "gone-at-the-stop"),
-    "watch-before-the-flush": ("rdcuvdsk.c", "    if (request.state != REQUEST_POSTED || request.kind != KIND_FLUSH)\n", "",
-                               "RDHO_EXIT_SAFE : RDHO_EXIT_RETAIN", "gone-at-the-stop"),
     "leave-the-units": ("rdcuvstp.c", "    rdcu_vdisk_close();", "", "", "reads-and-writes"),
     # the CD drives (diskcd.h)
     "cd-read-of-another-disc": ("rdcuvsto.c", "    if (cd == NULL || packet[2] != 128 || !cd->c.changed ||", "    if (1 ||",
@@ -221,6 +246,23 @@ ALTERATIONS = {
     "open-under-a-reused-handle": ("rdcuvdsk.c", "request.caller_gone || !runs", "!runs", "!fp.reuse", "api-ring"),
     "part-started-though-left-out": ("rdcuvpart.c", "    if (rdcu_offered.settings.ownership & left_out[id])", "    if (0)", "!rdcu_vpart_add", "api-left-out"),
     "part-kept-though-refused": ("rdcuvpart.c", "    if (refused) {", "    if (0) {", "!rdcu_vpart_add", "api-refused"),
+    "uas-disk-held": ("rdcuvsto.c", "US_PRESENT) && row->transport != RDHO_UNIT_UAS &&", "US_PRESENT) &&",
+                      "!rdcu_vsto_hold_bot", "uas-hold"),
+    "bot-disk-not-held": ("rdcuvsto.c", "at_place(row->port, row->route, port, route)) return 1;\n    }\n    for (i = 0; i < back.offer",
+                          "at_place(row->port, row->route, port, route)) return 0;\n    }\n    for (i = 0; i < back.offer",
+                          "rdcu_vsto_hold_bot", "uas-hold"),
+    "hold-at-any-port": ("rdcuvsto.c", "return !port || (port == p && route == r);", "return (void)port, (void)p, route == r;",
+                         "!rdcu_vsto_hold_bot", "uas-hold"),
+    "hold-at-any-hub-port": ("rdcuvsto.c", "return !port || (port == p && route == r);", "return (void)route, (void)r, port == p;",
+                             "!rdcu_vsto_hold_bot", "uas-hold"),
+    "no-place-not-held": ("rdcuvsto.c", "return !port || (port == p && route == r);", "return port == p && route == r;",
+                          "rdcu_vsto_hold_bot", "uas-hold"),
+    "fixed-disk-not-held": ("rdcuvsto.c", "if ((row->state & US_PRESENT) && row->transport", "if (row->type == UT_SLOT && (row->state & US_PRESENT) && row->transport",
+                            "rdcu_vsto_hold_bot", "uas-hold"),
+    "bios-disk-not-held": ("rdcuvsto.c", "if (!(row->state & RDHO_BIOS_UAS) &&", "if (0 &&",
+                           "rdcu_vsto_hold_bot", "uas-hold"),
+    "cd-drive-not-held": ("rdcuvsto.c", "if (row->present && row->transport != RDHO_UNIT_UAS &&", "if (0 &&",
+                          "rdcu_vsto_hold_bot", "uas-hold"),
     "part-untracked-machine-taken": ("rdcuvpart.c", "    if (at == USERS_MAX)                /* nothing is opened that could not be closed */\n        return 0;",
                                      "    if (at == USERS_MAX)\n        return 1;", "mn.told == taken", "api-machines"),
     "part-handle-taken-before-told": ("rdcuvpart.c", "        return !users[i].ended;", "        return 1;",
@@ -265,7 +307,7 @@ def main():
                args.core / "tests/host", *(ROOT / "src" / name for name in ("adapt", "common", "dos", "win386")),
                *(args.class_tree / name for name in
                  ("src/include", "src/common", "src/basic/hid", "src/basic/storage", "src/basic/cdrom", "tests/host"))]
-    options = ["-q", "-bt=" + args.host, "-dRDCU_POLL_CLASSES",
+    options = ["-q", "-bt=" + args.host, "-dRDCU_POLL_CLASSES", "-dRDCUMS_TAKE_LOST",
                "-dRDCU_WIN386_INPUT", "-dRDCU_VMM_TARGET=0x030A"]
     includes = ["-i=" + str(folder) for folder in folders]
     base.mkdir(parents=True, exist_ok=True)
@@ -306,7 +348,7 @@ def main():
 
     where = {source.name: source for source in sources}
     where.update({name: ROOT / place / name for name, place in
-                  (("rdcurw.c", "src/dos"), ("rdcufl.c", "src/dos"), ("rdcuvsto.c", "src/vxd"))})
+                  (("rdcurw.c", "src/dos"), ("rdcubm.c", "src/dos"), ("rdcufl.c", "src/dos"), ("rdcuvsto.c", "src/vxd"))})
 
     def rejected(name):
         unit, old, new, expected, scenario = ALTERATIONS[name]

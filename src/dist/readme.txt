@@ -1,5 +1,5 @@
 ==============================================================================
-               RDC USB for DOS and Windows 1 to 3  0.1.0.0
+               RDC USB for DOS and Windows 1 to 3  0.1.1.0
    USB drivers for MS-DOS, FreeDOS, Windows 1.0x, 2.x, 3.0, 3.1 and 3.11
 ==============================================================================
 
@@ -55,8 +55,9 @@ WINDOWS 3.X IN 386 ENHANCED MODE
 
   - USB keyboards, mice, disks, sticks and CD and DVD drives work. Sound,
     MIDI and cameras work there where you choose those parts, and serial
-    ports, where chosen, for DOS programs. Devices behind a Thunderbolt or
-    USB4 dock do not.
+    ports, where chosen, for DOS programs. In Windows 3.1
+    and 3.11, devices on a Thunderbolt or USB4 dock connected before
+    Windows started work too.
   - With /COMM, a Windows started in this mode has no serial port of the
     PC, no USB serial port and no printer port for Windows programs. DOS
     programs there can use the USB serial ports.
@@ -65,7 +66,8 @@ WINDOWS 3.X IN 386 ENHANCED MODE
   - Where a serial or bus mouse may be there, or another maker's mouse
     driver is named, Setup keeps your driver, and a USB mouse does not work
     in this mode.
-  - A disk that can only do UAS answers "not ready" until you leave Windows.
+  - Disks work over Bulk-Only or USB Attached SCSI (UAS), as in DOS. A disk
+    that DOS served over Bulk-Only stays on it in Windows.
   - The swap file cannot be on a USB drive.
   - Do not use FORMAT, DISKCOPY or similar programs on USB drives. Use them
     in DOS, before you start Windows.
@@ -82,7 +84,8 @@ WINDOWS 3.X IN 386 ENHANCED MODE
 
 DOS
 
-  - The driver does not serve NVMe drives, or card readers on the PCI bus.
+  - The driver does not serve an NVMe drive inside the computer, or card
+    readers on the PCI bus. An NVMe drive in a dock needs /NVME.
   - Restart with Ctrl+Alt+Del. The driver does not see the reset button and
     some other ways of restarting, and cannot empty the disks' caches then.
 
@@ -121,18 +124,26 @@ WINDOWS 3.0
 
   1. In Program Manager choose File, then Run, and start SETUP.EXE from the
      top folder of the download.
-  2. Choose what to install.
-  3. Write down the command Setup shows, exit Windows and run the command at
-     the DOS prompt. At the end, choose Restart now or Restart later. USB
-     works after the restart.
+  2. Choose what to install. Setup installs it in its window. Then exit
+     Windows and restart the computer. USB works after the restart. In
+     real mode, or where it finds files of an earlier or interrupted
+     installation, Setup shows a command to run at the DOS prompt
+     instead.
+  3. An update is finished at the restart: the computer then restarts once
+     more by itself. Do not switch it off until then. If Setup shows a
+     command instead, write it down, exit Windows and run it at the DOS
+     prompt.
 
 WINDOWS 3.1 AND 3.11
 
   1. In Program Manager choose File, then Run, and start SETUP.EXE from the
      top folder of the download.
-  2. Choose what to install. Windows closes and Setup goes on in DOS.
+  2. Choose what to install. Setup installs it in its window. Where it
+     finds files of an earlier or interrupted installation, or cannot make
+     an update in Windows, Windows closes and Setup goes on in DOS.
   3. At the end, choose Restart now or Restart later. USB works after the
-     restart.
+     restart. After an update the computer restarts once more by itself.
+     Do not switch it off until then.
 
 WINDOWS 95 AND 98, FOR THEIR MS-DOS MODE
 
@@ -185,8 +196,9 @@ DOS
 
 WINDOWS 3.X, 95 AND 98
 
-  Start SETUP.EXE and choose Remove. On Windows 3.0, 95 and 98, run the
-  command it shows in DOS.
+  Start SETUP.EXE and choose Remove. On Windows 3.x the removal is finished
+  at the restart: the computer then restarts once more by itself. If Setup
+  shows a command, as on Windows 95 and 98, run it in DOS.
 
 WINDOWS ME
 
@@ -235,6 +247,7 @@ write down the messages Setup showed.
   SHA256.TXT        The SHA-256 of every other file of the download.
   LICENSE           The licence of the drivers and programs.
   LICENSE-docs.md   The licence of the documentation.
+  LICENSE-nvme.txt  The licence of the NVMe command code the drivers carry.
   LICENSE-core.txt  The licence of rdc-usb-core, whose code the drivers
                     carry, unmodified apart from CRLF line ends.
   NOTICE.TXT        The repositories and commits the drivers are built from.

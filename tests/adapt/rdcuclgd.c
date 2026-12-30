@@ -28,7 +28,7 @@
  *
  * Built with RDCU_ON_CONTRACT (scripts/test-ctglue.ps1).
  *
- * Copyright (c) 2026 Retro Driver Consortium. Original author: Yeo Kheng Meng.
+ * Copyright (c) 2026 Retro Driver Consortium.
  */
 
 #include <stdio.h>
@@ -228,7 +228,9 @@ const RDCUCL_CLASS RdcuMsClass = {
 
 /* This fixture substitutes the unit class. The DOS contract link model
    exercises the real RdcuMsAttachUsbOver and slot layer together. */
-int rdcu_uas_pool_room(void) { return 1; }
+int rdcu_uas_pool_room(int streams) { (void)streams; return 1; }
+int rdcu_uas_hold_bot(RDCU_DEV *dev, int bot) { (void)dev; (void)bot; return 0; }
+int rdcu_uas_bios_may_be(ULONG lo, ULONG hi) { (void)lo; (void)hi; return 1; }
 
 /* Presentations in this glue model run inline. The contract-link model
    exercises DOS work-stack parks and departure while parked. */
@@ -291,6 +293,26 @@ RDCUCL_STATUS RdcuMsFlush(RDCUMS_UNIT *Unit)
 {
     (void)Unit;
     return RDCUCL_OK;
+}
+
+RDCUCL_STATUS RdcuMsRemovalFlush(RDCUMS_UNIT *Unit)
+{
+    (void)Unit;
+    return RDCUCL_OK;
+}
+
+void RdcuMsIdleFlush(RDCUMS_UNIT *Unit, ULONG Ms)
+{
+    (void)Unit;
+    (void)Ms;
+}
+
+/* a loss the unit core knows of: none in this model */
+UCHAR RdcuMsTakeLost(RDCUMS_UNIT *Unit, BOOLEAN Leaving)
+{
+    (void)Unit;
+    (void)Leaving;
+    return 0;
 }
 
 RDCUCL_STATUS RdcuMsPrepare(RDCUMS_UNIT *Unit)

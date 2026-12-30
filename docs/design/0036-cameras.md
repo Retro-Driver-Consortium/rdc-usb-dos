@@ -758,6 +758,13 @@ requests take 17,632 bytes. The 32 KB are counted after the block's
 header, padding and unsplit tail, 48 bytes at most. `poolmodel.c`, the admission and
 `poolsplit.py` follow the same rule.
 
+In enhanced mode the 128 ms most of `RDCU_VXD_ISO_QUEUE_MS` is given to
+every core but xHCI's, which keeps the queue DOS had. A full-speed pipe
+holds a packet a frame: a ring of 128 ms is 136 packets, 8 transfers of the
+sound's 16, and the sound, which queues 10 (160 ms), was refused at every
+start on xHCI. Kept for a later version: the sound asking for fewer transfers
+when a pipe's grant holds fewer than it queues, instead of being refused.
+
 The pinned core grants an xHCI pipe at most 1,024 packets, 128 ms at an
 interval of 125 us (`RDCU_CAM_XHCI_MOST`), and 510 to a camera's pipe
 at a longer one, more than any plan holds there. The rule asks more than 94 ms and the pipe's
@@ -818,23 +825,96 @@ sent it; the program decodes it, as in standard mode.
 (`rdcucamh.c`, `rdcucamg.c`, `rdcucamp.c` in `src/common`, the video core). The
 part's own:
 
-- A block of 64 KB or more that the video core takes while a camera call runs is
-  whole pages of Windows' memory, given back at the stream's stop. The admission
-  counts 2,048 KB for them; a start Windows cannot serve is refused.
+- Every block of 4 KB or more that the video core takes while a camera call
+  runs is whole pages of Windows' memory, given back at the stream's stop: the
+  frames, the video core's buffer beside each transfer's DMA block, and their
+  table. The heap (1 MB, and 512 KB for each xHCI) is left to the devices; a
+  smaller block is the heap's, and so is one below 64 KB where the part's table
+  of 72 blocks is full. A stream the video core
+  restores inside a reset of its device (its `VdResetRestore`) is started
+  outside the part's entries and takes these blocks from the heap, as before
+  this section: a picture too large for the heap fails there, and the video
+  core then keeps the camera busy until it is unplugged; a small one starts
+  again out of the heap. Not changed: stopping it instead needs the reset's
+  restore held back in the class table the camera's binding gives the video
+  core. A restart the video core makes at a worker pass is the part's own and
+  takes pages. Read from code.
 - The admission weighs the free runs of the hand-over's DMA block for the
-  stream's buffers, and leaves 128 KB of the largest run for a device that
-  arrives later. DOS lends the camera no memory of its own: the block is the
-  1,024 KB every start of Windows has, shared with the controllers and the
-  other devices. The queue must hold more than 98 ms, so a high-speed camera
-  needs about 800 bytes of the block for each byte of its alternate's payload
-  in a microframe: 200 KB at 256 bytes, 400 KB at 512, 800 KB at 1,024.
-  Arithmetic, not read: on USB 2.0, 320 by 240 in YUY2 or Motion-JPEG at 15
-  pictures a second takes a 512-byte alternate and fits; at 30 in YUY2 it
-  takes a 1,024-byte alternate, which does not. On USB 1.1 a full-speed
-  stream takes at most 123 KB and fits wherever the bus carries it (160 by 120
-  in YUY2 at 15, 320 by 240 in Motion-JPEG). The camera leg reads these with a
-  keyboard, a stick and sound in use. DOS and standard mode have the larger
-  pool, so they serve sizes and rates that enhanced mode refuses.
+  stream's buffers, and 128 KB of a run stays free for a device that arrives
+  later: after the probe, a start whose blocks left less is refused as short of
+  memory. DOS lends the camera no memory of its own: the block is the 1,024 KB
+  every start of Windows has, shared with the controllers and the other
+  devices. A high-speed stream takes about 8 bytes of it for each byte of its
+  alternate's payload in a microframe and each millisecond queued ahead: at
+  120 ms, 480 KB at 512 bytes (15 transfers of 32 KB). At 3,060 bytes 120 ms
+  would be 2.8 MB; the core asks its most, 29 transfers of 64 KB (1.8 MB,
+  76 ms), which does not fit either. A camera that asks the large payload at
+  every size was refused at every size.
+- So a start tries the times ahead 120, 96, 64, 48, 32, 24, 20 and 16 ms,
+  in turn, and takes the first whose blocks fit; each try is a probe and an
+  allocation, given back when the try fails. The estimate before a try refuses
+  it only where the mode has no frame size; the camera's own answer may ask
+  less. A try whose pipe cannot be closed yet (a reset's gate) keeps its
+  blocks: the stop is owed, as after a stop refused, its refusal is what the
+  start answers, and no other time or rate is tried.
+  A time whose transfers hold more packets than the controller grants is
+  passed over, and where EHCI has no deep ring for want of pages that is a
+  refusal for memory, in the listing too. The estimate refuses in the same way
+  a time whose transfers hold more packets than EHCI's ring, the usual one of
+  128 among them, and in enhanced mode it counts that ring's four pages, which
+  the core's pool may have to take beside the 128 KB kept. The listing takes a
+  mode that any of them takes. It assumes a
+  lead of 4 ms: on an xHCI that states more, a mode that only the shortest
+  times hold may be listed and then refused at its start. A rate refused at all of them
+  is refused as short of memory where any was; of several rates, the last
+  one's answer stands, as before. At 3,060 or 3,072 bytes a
+  stream gets about 21 ms (8 transfers of 21 packets, 512 KB) on EHCI and on
+  xHCI where the block has that room, less where it has not; a payload of
+  512 bytes keeps 120 ms where the block has room for its buffers (480 KB),
+  the ring and the 128 KB kept free. UHCI and OHCI streams are
+  small enough for the long queue. DOS and standard mode ask 120 ms alone, as
+  before.
+- The admission assumes a pass at most 10 ms late, the time-out's own period,
+  where DOS assumes 93 ms, beside the controller's lead and 1 ms to submit. An
+  xHCI's lead follows its isochronous scheduling threshold (rdc-usb-core's
+  `xhci_adapt.c`, the threshold in frames and one): 8 ms with a threshold of
+  7 frames, as QEMU's states, so there a queue must be longer than 19 ms: at
+  3,060 or 3,072 bytes nothing below 8 transfers passes, and where the block
+  has not their 512 KB and the 128 KB kept free the stream is refused.
+- A pass later than the queue loses the intervals in between: the video core
+  marks the loss, drops the picture it was in, and submits again from where the
+  bus is (its record 0106; question 833, as soon as the layer below can, no
+  frame number asked). Nothing waits on the lost data, and the stream goes on.
+- EHCI's core sizes each isochronous pipe's ring by `RdcUsbIsoQueueMs`, out of
+  the same block: at 320 ms, 256 KB. In Windows the cores but xHCI's are given
+  128 ms at most (132 KB), which holds the camera's queue. The xHCI core's ring
+  for a pipe lies in one 64 KB window, at most 10 pages for 1,024 packets,
+  whatever the queue asked, and it is given DOS's queue.
+- A smaller alternate than the one the camera's payload needs is not forced:
+  the video core chooses it, and a host has no setting for it. A lower rate or
+  size asks a smaller payload of a camera that states one for each.
+- Read by host models: `tests/win386/vcammod.c` for the part's own decisions
+  and `tests/win386/vcamrun.c` for its streams over the pinned video core and
+  the part's page allocator, at UHCI, OHCI, EHCI and xHCI, with payloads of
+  3,060 and 3,072 bytes and by size, a block nearly full, passes 55 and 77 ms
+  late and a queue run dry.
+- Read in QEMU on Windows for Workgroups 3.11 (single emulator readings), with
+  a `usb-uvc` camera made to ask 3,060 bytes at every size. 0.1.0.0 on EHCI:
+  "Not enough driver memory for this picture size" at every size tried. With
+  this section on EHCI, and on xHCI: a picture at each. A camera asking 2,048
+  bytes on EHCI showed whole pictures at 640 x 480 in YUY2. On EHCI at 3,060
+  bytes some uncompressed pictures of 320 x 240 and 640 x 480 showed bands out
+  of place: a transfer of 21 packets ends inside a frame of the bus, where two
+  transfer descriptors meet, and QEMU's EHCI runs each descriptor's eight
+  microframes at once. xHCI, with the same transfers, showed whole pictures.
+  That the bands are the emulator's order and not the driver's is supposed,
+  not proven; a real EHCI controller is to be read.
+- Passes with a camera streaming, the same readings: under 11 ms for nearly
+  all, the longest 54 to 90 ms, a few over 30 ms in each 40 s, on the code
+  before this section as with it. A period of 5 ms asked of VTD
+  (`VTD_Begin_Min_Int_Period`) while the camera streamed changed none of
+  this, so it is not asked. What makes the long gaps is not found. A pass
+  later than the queue loses the pictures it falls in.
 - A size refused for memory or bus room at the camera's own rate (the first it
   lists, the shortest interval) is tried at each of the next it lists, in DOS,
   standard mode and enhanced mode alike (`rdcucamg.c`): the mode is listed with
@@ -844,13 +924,9 @@ part's own:
   of rates is tried at its least, default and most only, the list the video core
   gives. A mode's format is not changed: the camera program already takes
   Motion-JPEG before an uncompressed format of the same size.
-- The queue ahead is the DOS host's (120 ms) and so is the lateness the
-  admission assumes (93 ms). How late the VxD's 10 ms pass comes has not been
-  measured; section 22.7 of record 0010 puts Windows 3.0's worst at one timer
-  period, about 55 ms.
 - The stream of a virtual machine that ends is stopped. A stream no program
   reads for 10 s is stopped, as in DOS.
 - With cameras not chosen (the hand-over's switch) the part registers nothing.
 
-Not read in a guest. No camera control call exists in the interface, here or in
+No camera control call exists in the interface, here or in
 DOS.

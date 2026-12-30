@@ -18,6 +18,17 @@ const RDCU_CORE *const RdcuCoreList[] = {
     &RdcuCoreUhci, &RdcuCoreOhci, &RdcuCoreEhci, &RdcuCoreXhci, RDCU_NULL
 };
 
+int rdcu_host_gone(const RDCU_HOST *host)
+{
+    return rdcu_row_gone(&rdcu_offered.pci[host->row]);
+}
+
+int rdcu_host_droppable(const RDCU_HOST *host)
+{
+    return (rdcu_offered.pci[host->row].reserved[1] & RDHO_ROW_PLUGGED) ||
+        rdcu_row_absent(&rdcu_offered.pci[host->row]);
+}
+
 int rdcu_poll_current(const RDCU_HOST *host)
 {
     const volatile RDHO_BLOCK *offer = host->offer;
@@ -87,6 +98,7 @@ RDCU_STATUS rdcu_poll_start(RDCU_HOST *host, RDCU_CTL *ctl,
     RDCU_STARTED started;
     RDCU_STATUS status;
     u32 flags;
+    int running = 0;
 
     if (!host || !rdcv_on_work_stack() ||
         !ctl || !start || start->Size < sizeof(*start) ||
@@ -119,6 +131,7 @@ RDCU_STATUS rdcu_poll_start(RDCU_HOST *host, RDCU_CTL *ctl,
         host->irq_mode = mode.IrqMode = rdcu_irq_start_mode(host, ctl);
         status = RdcuCtlStart(ctl, &mode, &started);
         rdcu_irq_started(host, status);
+        running = status == RDCU_OK;
         if (status != RDCU_OK) {
             /* The failed-start handshake already unwinds the halt and
                delivery. No poll job was attached. Close and release once. */
@@ -146,6 +159,18 @@ RDCU_STATUS rdcu_poll_start(RDCU_HOST *host, RDCU_CTL *ctl,
         }
     }
     rdcu_stop_started(host);
+    if (rdcu_host_droppable(host)) {
+        if (running) {
+            host->lost = 1;     /* the worker takes it out */
+            return status;
+        }
+        /* A failed start may have left memory the core could not take back: its
+           access ends first, or USB stops as a whole. */
+        if (RdcuSvcBusMasterOff(host) == RDCU_OK) {
+            rdcu_stop_dropped(host);
+            return status;
+        }
+    }
     rdcu_stop_request(status);
     return status;
 }
@@ -165,7 +190,8 @@ void *RdcuSvcDmaAlloc(RDCU_HOST *host, RDCU_SIZE size, RDCU_SIZE align,
         return NULL;
     p = host->dma_kept ? NULL :
         rdcu_run_dma((u32)size, align < 4096 ? 4096 : (u32)align,
-                     boundary < 4096 ? 0 : (u32)boundary, &phys);
+                     boundary < 4096 ? 0 : (u32)boundary, &phys,
+                     rdcu_offered.pci[host->row].reserved[1] & RDHO_ROW_PLUGGED);
     *address = p ? phys : 0;
     return p;
 }
@@ -183,6 +209,19 @@ void RdcuSvcDmaKeep(RDCU_HOST *host)
 
 RDCU_STATUS RdcuSvcBusMasterOff(RDCU_HOST *host)
 {
+    const RDHO_PCI *row = &rdcu_offered.pci[host->row];
+
+    /* What is not there starts no DMA, and another function at the address
+       is not written (record 0034, section 4.5). That it is not there is not
+       taken from one read of all ones: looked at again a while later, and the
+       slot above it must show no card. */
+    if (!rdcu_row_present(row)) {
+        if (!rdcu_row_absent(row))
+            return RDCU_OK;
+        rdcv_udelay(2000);
+        if (!rdcu_row_present(row))
+            return rdcu_row_absent(row) && rdcu_row_slot_full(row) ? RDCU_E_FAILED : RDCU_OK;
+    }
     return rdcv_pci_bm_off(host->bdf >> 8, (host->bdf >> 3) & 31, host->bdf & 7)
         ? RDCU_OK : RDCU_E_FAILED;
 }
@@ -442,6 +481,11 @@ void RdcuSvcReportFailed(RDCU_HOST *host, RDCU_U32 reason, const RDCU_FAIL_PLACE
 {
     (void)place;
     host->fail_reason = reason;
+    if (rdcu_host_droppable(host)) {
+        host->lost = 1;
+        rdcu_exec_wake(host->slot);
+        return;
+    }
     rdcu_stop_request(RDCU_E_FAILED);
 }
 

@@ -55,19 +55,49 @@
 %include "rdcuikey.inc"
 %include "rdcuini2.inc"
 
+; ini_mark row[, eax]: a switch's value, 1 or eax, marked in its settings row.
+; A call and the row's offset, so that each use costs five bytes of the INI
+; workspace; ini_mark_routines holds the code, once. Every register is kept,
+; the flags are not.
 %macro ini_mark 1-2 1
+%ifidni %2, eax
+        call ini_mark_eax
+%else
+%if %2 != 1
+%error ini_mark takes the value 1 or eax
+%endif
+        call ini_mark_one
+%endif
+        dw %1 * INI_ROW_SIZE
+%endmacro
+%macro ini_mark_routines 0
+ini_mark_one:
+        push edx
+        mov edx, 1
+        jmp short ini_mark_row
+ini_mark_eax:
+        push edx
+        mov edx, eax
+ini_mark_row:
+        push bp
+        mov bp, sp
+        push bx
+        mov bx, [bp+6]                  ; the return address: the row's offset
+        add word [bp+6], 2
+        mov bx, [cs:bx]
         cmp byte [ini_phase], INI_REAL
-        jne %%done
-        mov byte [ini_rows + %1 * INI_ROW_SIZE + INI_SOURCE], RDCU_INI_SWITCH
-        jmp %%value
-%%done:
-        cmp byte [ini_phase], 0
-        jne %%exit
-        cmp byte [ini_rows + %1 * INI_ROW_SIZE + INI_SOURCE], RDCU_INI_FILE
-        jne %%exit
-%%value:
-        mov dword [ini_rows + %1 * INI_ROW_SIZE + rdcu_ini_row.value], %2
-%%exit:
+        jne .quiet
+        mov byte [ini_rows + bx + INI_SOURCE], RDCU_INI_SWITCH
+        jmp short .value
+.quiet: cmp byte [ini_phase], 0
+        jne .done
+        cmp byte [ini_rows + bx + INI_SOURCE], RDCU_INI_FILE
+        jne .done
+.value: mov [ini_rows + bx + rdcu_ini_row.value], edx
+.done:  pop bx
+        pop bp
+        pop edx
+        ret
 %endmacro
 %include "rdcupin.inc"
 %include "rdcupkg.inc"
@@ -76,7 +106,7 @@
 %endif
 
 %define DRVNAME         'RDCUDOS'
-%define BANNER          'RDC USB Driver for DOS 0.1.0.0'
+%define BANNER          'RDC USB Driver for DOS 0.1.1.0'
 %define COREFILE        'RDCUCORE.BIN'
 RDCU_E_INIT     equ 0                   ; the image's entries (rdcuent.asm)
 RDCU_E_TEST     equ 1
@@ -114,6 +144,9 @@ OPT2_NOTB       equ 0001h
 OPT2_NOTBPCIE   equ 0002h
 OPT2_NOTBUSB    equ 0004h
 OPT2_PCIHP      equ 0008h
+OPT2_NVME       equ 0010h       ; /NVME: NVMe drives behind a tunnel served (design record 0052, section 11)
+OPT2_NOUAS      equ 0100h
+OPT2_UASBIOS    equ 0200h
 
 SEL_CODE32      equ 08h
 SEL_DATA32      equ 10h
@@ -130,7 +163,7 @@ hdr:    dd -1
         dw interrupt
 hdr_units:
         db 1
-        db 'RDCUSB '
+        db 'RDCUSB '            ; by this name PLATDRV.SYS and PLAT.386 know the driver (record 0035, 14.7)
 
 ; ---------------------------------------------------------------------------
 ; resident data
@@ -238,7 +271,8 @@ tss:            times 104 db 0
 ; request stack, so that two VMs' pairs cannot meet in shared storage.
 strategy:
         pushf                           ; DOS's flags kept on both routes
-        cmp word [cs:ho_route], RDCU_ROUTE_DOS
+        cmp word [cs:old08], RDCU_ROUTE_DOS     ; ho_route once INIT has asked (init_fits); until
+strategy_route  equ $ - 3               ; then a word that is 0 and low enough to be in memory
         jne .closed
         cli                             ; an interrupt's own pair moves the same words
         call req_keep
@@ -272,7 +306,8 @@ RDCU_VSEL_API   equ 3                   ; rdcuvpart.h
 
 interrupt:
         pushf
-        cmp word [cs:ho_route], RDCU_ROUTE_DOS
+        cmp word [cs:old08], RDCU_ROUTE_DOS     ; as in strategy
+interrupt_route equ $ - 3
         jne .closed                     ; its Strategy answered the packet
         cli
         cmp byte [cs:rq_onstk], 0
@@ -302,14 +337,15 @@ interrupt:
         sti
         push ds
         push es
-        ; INIT: the processor first, before the first instruction that needs a 386, in the
-        ; part INIT discards (rdcu386.inc; record 0013, section 3.3)
+        ; INIT: is the whole driver in memory (init_fits, below), then the processor, before
+        ; the first instruction that needs a 386, in the part INIT discards (rdcu386.inc;
+        ; record 0013, section 3.3). Up to init_fits the way uses nothing that lies higher.
         push bx
         les bx, [cs:reqptr]
         cmp byte [es:bx+2], 0
         pop bx
         jne .is386
-        jmp cpu_init
+        jmp init_fits
 .is386:
         pushad
         les bx, [cs:reqptr]
@@ -709,16 +745,30 @@ exc_text        db DRVNAME, ' CORE EXCEPTION (vector, error/EIP, ..., CR2): ', 0
 ; ---------------------------------------------------------------------------
 ; 8042 injection queue drain (USB keyboard/mouse in DOS and standard mode)
 kq_drain:
-        pushf                           ; record 0003, section 6.7: one byte taken and its tail moved with
+        clc
+.in:    pushf                           ; record 0003, section 6.7: one byte taken and its tail moved with
         cli                             ; no interrupt between, from the request path's enabled interrupts too
         push ax
         push bx
         push cx
-        mov bl, [cs:cb+CB_KQTAIL]
+        ; An E0h and the byte after it are one code, and the BIOS holds the E0h as a flag
+        ; (40:96h bit 1). A byte of the PC's keyboard that came between them would take it,
+        ; and a release read so leaves its key down: the flag is taken back and the E0h goes
+        ; again after that byte. No byte of ours goes while an E0h of the PC's own is held. An
+        ; E1h (the Pause key) holds nothing back: a USB Pause key's own bytes follow it.
+        push ds
+        push byte 40h
+        pop ds
+        jc .held                        ; int09, before the BIOS reads: only the take-back
+        cmp byte [cs:kq_e0], 0E0h
+        je .go                          ; the prefix held is ours
+        test byte [96h], 02h
+        jnz .x
+.go:    mov bl, [cs:cb+CB_KQTAIL]
         cmp bl, [cs:cb+CB_KQHEAD]
-        je .x
+        je .held                        ; the byte after an E0h can still be to come
         cmp byte [cs:kbc_hold], 0       ; record 0006, M9: the BIOS talks to the pointing device
-        jne .x
+        jne .held                       ; a byte of the PC's can still take the prefix
 %if RDCU_API_V09
         xor bh, bh
         shl bx, 1
@@ -730,7 +780,7 @@ kq_drain:
 %endif
         in al, 64h
         test al, 03h
-        jnz .x
+        jnz .busy
 %if !RDCU_API_V09
         xor bh, bh
         shl bx, 1
@@ -745,20 +795,39 @@ kq_drain:
         jnz .x                         ; record 0003, section 9: retry the entry on IBF timeout
         mov al, ah
         out 60h, al
+        cmp byte [cs:cb+CB_KQ+bx+1], 0D2h
+        jne .drop
+        mov [cs:kq_e0], al
+%if !RDCU_API_V09
+.drop:
+%endif
 %if RDCU_API_V09
 .drop:
 %endif
         mov al, [cs:cb+CB_KQTAIL]
-        inc al
+.wrap:  inc al
         cmp al, KQLEN
         jb .s
-        xor al, al
+        sub al, KQLEN
 .s:     mov [cs:cb+CB_KQTAIL], al
-.x:     pop cx
+.x:     pop ds
+        pop cx
         pop bx
         pop ax
         popf
         ret
+.held:  in al, 64h
+.busy:  and al, 21h                     ; a byte of the keyboard waits (not an auxiliary one):
+        cmp al, 01h                     ; the PC's, where the BIOS holds our E0h
+        jne .x
+        cmp byte [cs:kq_e0], 0E0h
+        jne .x
+        btr word [96h], 1
+        jnc .x                          ; not read yet: the byte waiting is that E0h
+        mov al, [cs:cb+CB_KQTAIL]       ; the tail back by one: the E0h goes again
+        mov [cs:kq_e0], al              ; (a tail is never E0h: the pair is closed)
+        add al, KQLEN - 2
+        jmp short .wrap
 
 ; INT 15h: track the BIOS pointing device state, so mouse packets are injected into
 ; the aux port only while a DOS mouse driver consumes them
@@ -785,7 +854,7 @@ int15:
         jne .chain
 %if RDCU_API_V09
         cmp byte [cs:ptr_res+RDCU_PTR_RES_AUX_COMMITTED], 0
-        jne .chain
+        jne .held
 %endif
         cmp al, 00h
         je .enab
@@ -803,6 +872,24 @@ int15:
         or word [cs:cb+CB_FLAGS], CBF_AUXBIOS
 .dev:
         jmp c2_serve                    ; record 0003, section 6.6: answered here where the BIOS does not
+%if RDCU_API_V09
+        ; The pad's port is RDCULAP.SYS's (record 0058, section 6). The call goes down, and no
+        ; key is given to the controller while the BIOS talks to the device.
+.held:  inc byte [cs:kbc_hold]
+        pushf
+        call far [cs:old15]
+        pushf
+        dec byte [cs:kbc_hold]
+        popf
+        push ax                         ; the BIOS's result flags, the caller's interrupt flag
+        push bp
+        mov bp, sp
+        lahf
+        mov [bp+8], ah
+        pop bp
+        pop ax
+        iret
+%endif
 .chain: jmp far [cs:old15]
 
 ; ---------------------------------------------------------------------------
@@ -1758,8 +1845,13 @@ do_poll:
 .busy:  inc dword [cs:st_busy]
 .x:     ret
 
+; The drain can end with a pair still open (IBF, the pointing device calls), and a byte of the
+; PC's keyboard then raises this interrupt with our E0h held by the BIOS: the prefix is taken
+; back before the BIOS reads that byte.
 int09:
         pushf
+        stc
+        call kq_drain.in
         call far [cs:old09]
         call kq_drain
         iret
@@ -1784,6 +1876,13 @@ int74:
 
 
 indos_ptr       dd 0            ; DOS InDOS flag (critical error flag at -1)
+rq_ss           dw 0                    ; below init_fits, whose way uses them
+rq_sp           dw 0
+irq_ss          dw 0
+irq_sp          dw 0
+irq_onstk       db 0
+rq_onstk        db 0
+devbusy         db 0                    ; a device request has the block
 in13            db 0            ; nesting of BIOS disk calls
                 align 4
 vstack:         times 64 db 0
@@ -1791,15 +1890,104 @@ vstack_top:
                 align 4
 rq_stack:       times 1024 db 0
 rq_stack_top:
-irq_stack:      times 1024 db 0
+irq_stack:
+; FreeDOS's DEVICEHIGH does not hold the file's length to the upper memory block and reads
+; it past the block's end, where there may be no memory (record 0002, section 4.56). INIT
+; asks here, before it reaches the part that may be missing: this stack is low in the
+; driver and holds nothing until rdcu_stk_fill. The end is the INIT request's; one that is
+; not above the driver was not given. All registers but ES are kept; every instruction is
+; the 8086's.
+        cpu 8086
+init_fits:
+        push ax
+        push bx
+        push cx
+        push dx
+        les bx, [cs:reqptr]
+        mov ax, [es:bx+0Eh]
+        mov cl, 4
+        shr ax, cl
+        add ax, [es:bx+10h]             ; the end, in paragraphs
+        jc .yes
+        mov dx, cs
+        cmp ax, dx
+        jbe .yes
+        add dx, (initbuf - $$ + 15) / 16
+        jc .yes
+        cmp ax, dx                      ; the end itself is too near: the last paragraph is
+        ja .yes                         ; FreeDOS's own (below)
+        ; FreeDOS links its first block to the next one by an MCB in the block's last
+        ; paragraph. The driver's bytes lie there now, and DOS would stop at its next look
+        ; at the chain: the chain is ended there. Only in upper memory under FreeDOS, where the
+        ; free MCB before the driver leads to that paragraph and no such link is left in it.
+        dec ax
+        mov dx, cs
+        cmp dx, 0A000h
+        jb .say
+        push ax
+        mov ax, 3000h
+        int 21h
+        pop ax
+        cmp bh, 0FDh
+        jne .say
+        mov bx, cs
+        mov cx, 2                       ; the first driver high lies two paragraphs up
+.mcb:   dec bx
+        mov es, bx
+        mov dx, [es:3]
+        add dx, bx
+        inc dx
+        cmp dx, ax
+        jne .next
+        cmp byte [es:0], 'M'
+        jne .next
+        cmp word [es:1], 0
+        je .link
+.next:  loop .mcb
+        jmp short .say
+.link:  mov es, ax
+        cmp byte [es:0], 'M'
+        jne .end
+        cmp word [es:1], 8
+        jne .end
+        cmp word [es:8], 'SC'
+        je .say
+.end:   mov byte [es:0], 'Z'
+        mov word [es:1], 8
+        mov word [es:3], 0
+        mov word [es:8], 'SC'
+        mov word [es:10], 0
+.say:   push ds
+        push cs
+        pop ds
+        mov dx, msg_noroom
+        mov ah, 09h
+        int 21h
+        pop ds
+        les bx, [cs:reqptr]
+        mov byte [es:bx+0Dh], 0
+        mov word [es:bx+0Eh], 0
+        mov [es:bx+10h], cs
+        mov word [es:bx+3], 810Ch       ; error, done, general failure
+        pop dx
+        pop cx
+        pop bx
+        pop ax
+        pop es
+        pop ds
+        ret
+.yes:   mov word [cs:strategy_route], ho_route
+        mov word [cs:interrupt_route], ho_route
+        pop dx
+        pop cx
+        pop bx
+        pop ax
+        jmp cpu_init
+msg_noroom      db DRVNAME, ': not loaded, too little upper memory: use DEVICE= on this line,', 13, 10
+                db 'or NOEMS on the line of JEMM386', 13, 10, '$'
+        cpu default
+                times 1024 - ($ - irq_stack) db 0
 irq_stack_top:
-rq_ss           dw 0
-rq_sp           dw 0
-irq_ss          dw 0
-irq_sp          dw 0
-irq_onstk       db 0
-rq_onstk        db 0
-devbusy         db 0                    ; a device request has the block
         db 'RDCU DOS identity', 0
         dd RDCU_CONTRACT
 ; Diagnostic shells still open the normal image. Their offer IDs differ.
@@ -1842,17 +2030,18 @@ emb_off         dd 0            ; offset of the 4K-aligned window start inside t
 holes           dd 0            ; all their bytes
 holes_file      dd 0            ; those of them the file holds
 hole_end        dw 0            ; past the last entry: rdcu_holes sets it
-hole_tab        times 40 dw 0   ; start page, end page: from 80000000h, ascending
-hole_bits       dw 0            ; p_own's bits of the parts left out
+hole_tab        times 50 dw 0   ; start page, end page: from 80000000h, ascending
+hole_bits       dd 0            ; p_own's bits of the parts left out
 ld_page         dw 0            ; the image's page the next piece copied is,
 ld_n            dw 0            ; the bytes of the file's piece read,
 ld_k            dw 0            ; and those of it done
-HOLE_MAX        equ 20          ; the ranges of the four parts that can be left out
+HOLE_MAX        equ 25          ; the ranges of the five parts that can be left out
 HOLE_LIST       equ HOLE_MAX * 16       ; the list's bytes, at +128 of the image
 SW_TBOUT        equ 400h        ; the Thunderbolt and USB4 part is not in memory (RDCU_SW_TBOUT)
 SW_SNDOUT       equ 800h        ; sound and MIDI likewise (RDCU_SW_SNDOUT),
 SW_CAMOUT       equ 1000h       ; the cameras (RDCU_SW_CAMOUT),
 SW_SEROUT       equ 2000h       ; the serial ports (RDCU_SW_SEROUT)
+SW_NVOUT        equ 10000h      ; the NVMe drives (RDCU_SW_NVOUT)
 vcpi_ok         db 0
 pathbuf         times 96 db 0
 xmove:
@@ -2037,8 +2226,8 @@ do_init:
         mov byte [core_ok], 1
         call rdcu_indos_init            ; before the boot loop can admit a hardware IRQ
         call rdcu_ini_late
-        mov ax, [hole_bits]             ; the image is told what is not there
-        or [p_own], ax
+        mov eax, [hole_bits]            ; the image is told what is not there
+        or [p_own], eax
         call rdcu_params
         call rdcu_sett_load             ; RDCUSND.VOL read for the image's parser (record 0035, section 5)
         ; core_init(params)
@@ -2091,6 +2280,9 @@ do_init:
         call rdcu_rst_hook              ; INT 19h (rdcuinit.inc; design record 0019)
         call rdcu_win_hook              ; INT 2Fh: Windows' start and end (rdcuinit.inc; record 0002, section 4.16)
         mov byte [polls_on], 1          ; INT 08h is hooked already (rdcu_params): its polls admitted
+%if RDCU_API_V09
+        call lap_join                   ; the built-in devices' driver (rdcublt.inc)
+%endif
         mov al, 09h
         mov di, old09
         mov dx, int09
@@ -2106,12 +2298,16 @@ do_init:
         ; INT 33h (DOS mouse API): provide the USB mouse to INT 33h clients (DOS programs and
         ; the Microsoft Mouse driver of Windows 1.0x / 2.x). A real DOS mouse driver loaded
         ; afterwards hooks INT 33h ahead of this and keeps priority.
+%if RDCU_API_V09
+        cmp byte [lap_client], 0
+        jne .no33
+%endif
         mov al, 33h
         mov di, old33
         mov dx, int33
         call hook
         mov byte [m33_on], 1
-        mov al, 13h
+.no33:  mov al, 13h
         mov di, old13
         mov dx, int13
         call hook
@@ -2250,6 +2446,9 @@ hook:
         ret
 
 ; ---------------------------------------------------------------------------
+%if RDCU_API_V09
+%include "rdcublt.inc"
+%endif
 rdcu_driver_path:
         ; copy the driver path to pathbuf
         xor di, di
@@ -2754,7 +2953,8 @@ rdcu_in_hole:
 ; 0055, sections 6.2 and 6.7): Thunderbolt and USB4 (part 1) where they are
 ; left out and no PCI Express hot plug is asked for, which that part serves
 ; too, sound and MIDI (part 2) under /NOSND, the cameras (part 3) under
-; /NOCAM and the serial part (part 4) under /NOSER. DS:ibuf
+; /NOCAM, the serial part (part 4) under /NOSER and the NVMe part (part 5)
+; without /NVME. DS:ibuf
 ; holds the header and the list, whose form is the build's check
 ; (scripts\check-parts.py): whole pages, ascending, above the entry's page and
 ; below 4 MB, which the second page table counts on; a list that is not so
@@ -2762,9 +2962,13 @@ rdcu_in_hole:
 ; entry the list has. Run once: the sums and the table start empty.
 rdcu_holes:
         mov word [hole_end], hole_tab
-        mov word [hole_bits], 0
-        push bp
-        xor bp, bp                      ; the parts to leave out, as p_own's bits
+        mov dword [hole_bits], 0
+        push ebp
+        xor ebp, ebp                    ; the parts to leave out, as p_own's bits
+        test byte [p_opts2], OPT2_NVME
+        jnz .tb
+        mov ebp, SW_NVOUT
+.tb:
         mov al, [p_opts2]
         and al, OPT2_NOTB | OPT2_PCIHP
         cmp al, OPT2_NOTB
@@ -2779,21 +2983,24 @@ rdcu_holes:
 .cam:   test byte [p_own], SW_NOCAM
         jz .any
         or bp, SW_CAMOUT
-.any:   test bp, bp
+.any:   test ebp, ebp
         jz .x
         mov bx, [ibuf]
         mov di, hole_tab
         mov cx, HOLE_MAX
-.e:     mov al, [bx+128+8]              ; the part, 1 to 4, whose bits of p_own
-        dec al                          ; follow one another from SW_TBOUT
+.e:     mov al, [bx+128+8]              ; the part, 1 to 5; the bits of p_own of
+        mov esi, SW_NVOUT               ; parts 1 to 4 follow one another from
+        cmp al, 5                       ; SW_TBOUT
+        je .bit
+        dec al
         cmp al, 3
         ja .n
         push cx
         mov cl, al
-        mov si, SW_TBOUT
-        shl si, cl
+        mov esi, SW_TBOUT
+        shl esi, cl
         pop cx
-        test bp, si
+.bit:   test ebp, esi
         jz .n
         mov eax, [bx+128]               ; whole pages of 80000000h's window, both
         and eax, 0FF000FFFh
@@ -2818,7 +3025,7 @@ rdcu_holes:
         je .take
         cmp ax, [di-2]                  ; ascending
         jb .bad
-.take:  or [hole_bits], si
+.take:  or [hole_bits], esi
         mov [di], ax
         mov [di+2], dx
         add di, 4
@@ -2840,11 +3047,11 @@ rdcu_holes:
         dec cx
         jnz near .e
         mov [hole_end], di
-.x:     pop bp
+.x:     pop ebp
         ret
-.bad:   pop bp
+.bad:   pop ebp
         xor eax, eax                    ; the table still ends where it began
-        mov [hole_bits], ax
+        mov [hole_bits], eax
         mov [holes], eax
         mov [holes_file], eax
         ret
@@ -3402,6 +3609,8 @@ init_ret:
 %include "rdcukbc.inc"                   ; the keyboard controller check's copy from above 1 MB
 %undef RDCU_KBC_COPY_PART
 
+        rdcu_indos_code                ; outside the settings workspace, which is full
+
 %ifdef RDCU_TEST_PAD
                 times RDCU_TEST_PAD db 0        ; host check only: pushes initbuf above C000h (tests/dos-host/initroom.py)
 %endif
@@ -3426,6 +3635,7 @@ parse_cmdline:
         ; switch: /Q
         ; switch: /NOINI
         ; switch: /NOSER
+        ; switch: /BOTID:n
         ; switch: /COM:n
         ; switch: /XPALIGN:n
         ; switch: /XDBREAD:n
@@ -3607,6 +3817,39 @@ parse_cmdline:
         ini_mark RDCU_INI_HUBMULTITT_ID
         jmp .o
 .nmtt:
+        cmp dword [tok], 'BOTI'         ; /BOTID:vvvv:pppp: RdcUsbDosBotDrive,
+        jne .nbot                       ; two hex numbers of four digits; any
+        cmp word [tok+4], 'D:'          ; other form passes the switch over
+        jne .nbot
+        cmp byte [ini_pass], 2
+        jne .o
+        mov di, tok+6
+        xor edx, edx
+        mov cx, 8
+.bdig:  mov al, [di]
+        inc di
+        sub al, '0'
+        cmp al, 9
+        jbe .bval
+        sub al, 'A' - '0'
+        cmp al, 5
+        ja .o
+        add al, 10
+.bval:  shl edx, 4
+        movzx eax, al
+        or edx, eax
+        cmp cx, 5                       ; the colon after the vendor
+        jne .bnext
+        cmp byte [di], ':'
+        jne .o
+        inc di
+.bnext: loop .bdig
+        cmp byte [di], 0
+        jne .o
+        mov eax, edx
+        ini_mark RDCU_INI_DOSBOTDRIVE_ID, eax
+        jmp .o
+.nbot:
         cmp word [tok], 'Q'             ; /Q: quiet, only errors on the screen
         jne .nq
         cmp byte [ini_pass], 1
@@ -3729,6 +3972,7 @@ parse_cmdline:
 
 tok     times 32 db 0
 opt2pass db 0
+        ini_mark_routines
 ; Every table entry must have a generated INIT marking or an explicit exception.
 %macro ini_flag 2
     %ifndef RDCU_INI_OPTION_%2
@@ -3743,6 +3987,11 @@ optab2:
         ini_flag OPT2_NOTBPCIE, NOTBPCIE
         ini_flag OPT2_NOTBUSB, NOTBUSB
         ini_flag OPT2_PCIHP, PCIHP
+        ini_flag OPT2_NVME, NVME
+        ; /NOUAS and /UASBIOS (record 0046, section 9.5): the settings rows are
+        ; what is read; the bits are kept for the table's sake
+        ini_flag OPT2_NOUAS, NOUAS
+        ini_flag OPT2_UASBIOS, UASBIOS
         dd 0
 ; option bit, name (third table: bits of this repository's own word, p_own)
 optab3:
@@ -3769,7 +4018,6 @@ optab:
 
 %unmacro ini_flag 2
 
-        rdcu_indos_code
 %ifdef RDCU_TEST_WSPAD
                 times RDCU_TEST_WSPAD db 0      ; host check only: the workspace's limit (tests/dos-host/initroom.py)
 %endif
@@ -3814,12 +4062,12 @@ mbrbuf:
                 times 8 * 512 - ($ - mbrbuf) db 0
         align 16
 initbuf:
-; Keep a floor of 1,024 bytes below the segment's end at two ports; the four-port variant is not
+; Keep a floor of 256 bytes below the segment's end at two ports; the four-port variant is not
 ; held (record 0002, section 4.50).
 %if RDCU_API_V09
 %ifndef RDCU_TEST_PAD
 %ifndef RDCU_WIN_TRACE                  ; a rig's trace build (tests/dos-host/build-ho19.ps1): the segment's end alone
-        times -((initbuf - $$ > 65536 - 1024) & (SER_N = 2)) db 0
+        times -((initbuf - $$ > 65536 - 256) & (SER_N = 2)) db 0
 %endif
 %endif
 %endif

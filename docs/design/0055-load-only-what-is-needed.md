@@ -111,7 +111,7 @@ Not measured, and needed before this is built: serial ports' own use, sound with
 
 The automatic size of this section is built. Accepted as it is:
 
-- `/POOL:` followed by something that does not begin with a digit (`/POOL:-1`) is ignored; only a number outside 1536 to 6720 is brought into the range.
+- `/POOL:` followed by something that does not begin with a digit (`/POOL:-1`) is ignored; only a number outside 1536 to 6592 is brought into the range.
 - Where the BIOS scan cannot tell how many xHCI controllers there are, the size stays 3840 KB. The count takes every xHCI controller the BIOS reports, also one the driver then leaves alone, and one more unless `/NOTB`, whether or not there is a Thunderbolt or USB4 interface. Known low: the `/POOL:n` entry of the switch documents does not say that the size stays 3840 KB when the scan fails; a scan that fails on a computer with USB has not been tried.
 - The log line for an allocation that does not fit differs with the part that asked.
 
@@ -188,6 +188,10 @@ Sound and MIDI is part 2: the class units of `src/class/audio` and `src/class/mi
 
 By the link, 152 KB of extended memory are left out with sound and MIDI and 44 KB with cameras. With both out the pool is also the smaller one of section 5.
 
+### 6.11 As built, NVMe
+
+NVMe is part 5: `rdcunvd.c`, the block glue, the command core and the part's table (`rdcunvbp.c`, `rdcunvbrn.h`), between boundaries 5 and 6; `rdcunvbb.c` is the base's side, each stub answering as a driver with no NVMe drive does. It is left out without `/NVME` (`RdcUsbDosNvme`, a first-pass row by finding 4 of 6.7), so that such a computer has no survey of the hot plug's ports and serves its slots as one with no NVMe code. The list of 6.8 holds 25 entries, and the shell's word of parts left out is 32 bits. Its pages are given back; the image's span, which the 8 MB window holds beside the pool, is not made smaller by any part, so the most `/POOL:n` takes is 6,400 KB for everyone.
+
 ### 6.6 How each step is read
 
 The host check of 6.4; the shell's page arithmetic in `tests/dos-host/initmodel.py`; then in a guest, with the part and without it, a start on MS-DOS 6.22 and FreeDOS, a start and exit of Windows 3.x, and the part's device plugged while it is absent.
@@ -210,3 +214,52 @@ Section 3 also saves 4.8 KB (serial) and 2.6 KB (sound) of conventional or upper
 ## 8. Tests
 
 `tests/dos-host/initmodel.py` holds the switches' bits, and `tests/installer/insttest.c` (section `parts`) Setup's choice. Owed: a guest reading of each switch with its device, on MS-DOS and FreeDOS, and of an image with every part left out.
+
+## 9. What a new installation starts with
+
+The maintainers' decision that replaces "a new installation with no optional part chosen" (the head of this record, sections 2 and 4): a new installation starts with every part the computer can use ticked; the page stays; an update keeps what the user chose. The rule is `parts_new_install` (`rdcuedit.c`), one for `RDCUINS` and `SETUP.EXE`:
+
+| Part | Ticked on a new installation |
+|---|---|
+| Serial ports | always |
+| Sound and MIDI, Cameras | with at least 15,360 KB of memory above 1 MB (16 MB; a guess until section 10 is measured) |
+| Thunderbolt and USB4 | where the PCI BIOS has a USB4 host interface (class 0C0340h) or a Thunderbolt 3 one by its identity |
+| Let DOS programs use other USB devices | no |
+| Bridge to Bluetooth App | always |
+
+The memory is read from CMOS 30h and 31h, which no memory manager hides; it is at most 64 MB there, which is above the line. In `SETUP.EXE` no port is touched: the BIOS is asked through DPMI (record 0053, section 11.1). A built-in input part (roadmap Phase 17) gets its rule in the same function.
+
+A run that asks nothing (`/Y`, redirected input, `SETUP.EXE`'s choices with no `Parts=` line) takes the same, so that it matches Enter on the page (a proposal for the maintainers). `/PARTS:` gives any other set. Where the memory is too small Sound and Cameras are shown unticked and can still be ticked; Setup shows no extra text (a proposal).
+
+## 10. The memory each choice needs
+
+Read in QEMU with the 0.1.0.0 driver (one UHCI controller, a mouse, no xHCI), `HIMEM.SYS` and `SMARTDRV`'s own 2,048 KB, on MS-DOS with Windows 3.1 and Windows for Workgroups 3.11, which gave the same figures (emulator readings, single). "Base" is serial ports and the Bluetooth bridge; "all" adds sound and cameras. The figures are the XMS left after the driver has loaded, in KB, and whether Windows then started in 386 enhanced mode.
+
+| Memory | No driver | Base | All |
+|---|---:|---:|---:|
+| 4 MB | 1,848, yes | 0, no on 3.1, yes on 3.11 | the driver does not load |
+| 6 MB | 2,872, yes | 1,320, yes | the driver does not load |
+| 8 MB | 4,920, yes | 2,344, yes | 868, yes |
+| 10 MB | 6,968, yes | 4,392, yes | 2,916, yes |
+| 12 MB | 9,016, yes | 6,440, yes | 3,940, yes |
+| 16 MB | 13,112, yes | 10,536, yes | 8,036, yes |
+
+So sound and cameras cost about 1.5 MB at 8 and 10 MB and 2.5 MB from 12 MB, and on 4 and 6 MB they keep the whole driver from loading. The line stays at 16 MB until the maintainers decide: these figures suggest 12 MB would do, but they do not include the enhanced mode driver that a Setup installation also loads into Windows, an xHCI controller (a larger pool), or Windows 3.0, none of which was measured.
+
+## 11. Where Windows no longer starts
+
+Read on a second machine in QEMU with `RDCUINS`'s own installation, the enhanced mode image included (emulator readings, single), Windows 3.1 and Windows for Workgroups 3.11:
+
+| Memory | Parts | 3.1 enhanced | 3.1 standard | 3.11 (enhanced only) |
+|---|---|---|---|---|
+| 4 MB | no driver | starts | not read | starts |
+| 4 MB | all cleared, or serial ports and Bluetooth, with or without `SMARTDRV` | does not start | starts, 409 to 509 KB free | does not start |
+| 4 MB | the enhanced mode image left out | does not start | not read | does not start |
+| 6 MB | cleared, or serial ports and Bluetooth | starts | not read | starts |
+| 6 MB | with sound and cameras | starts; the driver does not load | not read | starts; the driver does not load |
+| 8 MB | cleared, serial ports and Bluetooth, or all with sound and cameras | starts | not read | starts |
+| 12 MB | with sound and cameras, UHCI | starts, 10,440 KB free | not read | starts |
+
+So clearing parts never brings 386 enhanced mode back on a 4 MB PC, and leaving the enhanced mode image out does not either. Setup says so on the Summary page of a new installation below 6 MB (`parts_small_pc`), with the maintainers' text for Windows 3.1 and for Windows for Workgroups 3.11, both where both are chosen, and nothing for 3.0.
+
+Below 8 MB with sound or cameras ticked the driver does not load at all (read at 4 and 6 MB; 7 MB not read), so that there is no USB. The Summary page says so (`parts_no_load`; the text is a draft). Owed rows: Windows 3.0 (the base image did not reach Program Manager with no driver), and xHCI (with QEMU's, Windows 3.1 did not reach Program Manager with no driver).

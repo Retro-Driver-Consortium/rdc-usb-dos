@@ -96,7 +96,7 @@ void rdcu_plt_budget_start(void);
 
 /* INIT, in the scan of PCI: the n functions found, each its location
    (RDCU_PLT_LOC's form). The host interfaces among them logged and kept. */
-void rdcu_tb_scan(const unsigned long *locs, unsigned n);
+void rdcu_tb_scan(const unsigned long *locs, unsigned n, unsigned long missed);
 /* The starts asked, from the seam worker after the controllers' start: the
    handles are made and their starts asked by the next rdcu_tb_run. */
 void rdcu_tb_boot(void);
@@ -107,17 +107,27 @@ int rdcu_tb_starting(void);
 void rdcu_tb_run(void);
 
 /* A stop of the controllers (record 0034, section 4.4): RDCU_TB_SUSPEND for
-   an APM suspend or standby and a resume event's stop, RDCU_TB_STOP for
-   Windows' start, a restart and the loader's hand-over. Asked again, it
+   an APM suspend or standby and a resume event's stop, RDCU_TB_STOP for a
+   restart, the loader's hand-over and Windows' start without an offer,
+   RDCU_TB_HANDOVER for Windows' start with one: the connection managers
+   stopped, the hot plug only suspended (section 4.5). Asked again, it
    changes nothing that is asked already; a stop after a suspend is made. */
 #define RDCU_TB_SUSPEND     1
 #define RDCU_TB_STOP        2
+#define RDCU_TB_STARTING    3   /* rdcu_tb_down: not a stop, a start asked (APM's, and Windows' end): a hot plug
+                                   button's press latched while nothing ran is forgotten (design record 0059) */
+#define RDCU_TB_HANDOVER    4
+/* 1 once after an offer's snapshot: the stop now asked is the hand-over's. */
+int rdcu_ho_keep_take(void);
 void rdcu_tb_down(int how);
 /* Every handle's suspend or stop ended (its teardown made for a stop). */
 int rdcu_tb_down_done(void);
 /* The start after it: a suspended handle resumed, a stopped one made anew
    with what it handed on. */
 void rdcu_tb_up(void);
+/* 1 once no handle's resume or start after a stop is owed or under way: no
+   tunnel still being restored (design record 0052, section 11). */
+int rdcu_tb_up_done(void);
 /* The unload: 1 where a handle is not torn down, its function's bus
    mastering then cleared and the XMS block to be kept. */
 int rdcu_tb_shutdown(void);
@@ -181,8 +191,11 @@ void rdcu_hp_act(unsigned host, unsigned long kind, unsigned long flags, unsigne
 void rdcu_hp_down(int how);
 int rdcu_hp_down_done(void);
 void rdcu_hp_up(void);
+void rdcu_hp_forget(void);                   /* a press latched in the ports' Slot Status cleared */
 /* The boot wait goes on: a kick or an event lately, or a call parked. */
 int rdcu_hp_settling(void);
+/* The looks at the ports after a resume, or after a kick, not all made. */
+int rdcu_hp_rescanning(void);
 /* A port is granted: the worker is kept with no controller started at INIT. */
 int rdcu_hp_wanted(void);
 /* The unload: 1 where the handle is not destroyed (logged). */
@@ -209,14 +222,100 @@ int rdcu_hp_figures(struct rdcu_hp_fig *f);
 int rdcu_hp_add(unsigned long loc, unsigned long gen, unsigned long id, unsigned long cls);
 int rdcu_hp_stop(unsigned long loc, unsigned long gen);
 int rdcu_hp_gone(unsigned long loc, unsigned long gen);
-/* The next stop the worker has made, its disks flushed first: 1 with its
-   location and generation, for RdcuPciHpStopped. */
-int rdcu_hp_answer(unsigned long *loc, unsigned long *gen);
+/* The function's generation renewed (a KEPT event): the controller there and
+   what is queued for it known by the new one. */
+void rdcu_hp_regen(unsigned long loc, unsigned long gen, unsigned long now);
+/* A stop still queued is not made (the hot plug refused it itself): 1, no
+   answer to come. One the worker has begun is answered as ever: 0. */
+int rdcu_hp_unstop(unsigned long loc, unsigned long gen);
+/* The next stop the worker has answered: 1 with its location, generation and
+   *why, 0 where the controller was stopped, its disks flushed first (for
+   RdcuPciHpStopped), else why it was not (RDCU_HPW_*, the numbers of
+   RDCU_PCIHP_STOP_*, for RdcuPciHpStopRefused). A refused function is left
+   in service. Every stop taken gets one answer. */
+#define RDCU_HPW_UNWRITTEN  1UL
+#define RDCU_HPW_IN_USE     2UL
+#define RDCU_HPW_OTHER      3UL
+int rdcu_hp_answer(unsigned long *loc, unsigned long *gen, unsigned long *why);
 /* Every controller the hot plug gave the seam stopped and removed, its
    function left not decoding, the queue emptied (a stop of the handle);
    rdcu_hp_dropped answers 1 once the worker has made it. */
 void rdcu_hp_drop(void);
 int rdcu_hp_dropped(void);
+
+/* ---- the NVMe side (rdcunvd.c; design record 0052, sections 4 and 11;
+   questions 1318, 1319 and 1325), called by rdcutb.c and rdcuhp.c ----
+
+   Set by rdcu_nv_init whatever the switches, so that the survey runs
+   whenever the hot plug does; admission is on only with /NVME, and off under
+   /NOTB, /NOTBPCIE and mode 2. Unset (the host tests of record 0034), an NVMe function
+   placed is logged and left, as before. */
+struct rdcu_nv_side {
+    /* In the scan, before the grant and before the connection managers
+       start: the np ports to be granted surveyed, reading only; those kept
+       out removed from ports, the count left returned. whole 0: functions
+       or hot plug ports past what the scan holds are not in the two lists,
+       so nothing can be told and no port is left. */
+    unsigned (*survey)(const unsigned long *locs, unsigned n, unsigned long *ports, unsigned np, int whole);
+    /* After it: 1 where the host interface at loc gets no connection
+       manager handle for the run (a tunnel kept as found). */
+    int (*cm_off)(unsigned long loc);
+    /* A PLACED event of class 01-08-02, a STOP and a GONE for the
+       generation told; 0 where it is to be given again. A placement: 1
+       taken, 2 left (nothing of it to stop). */
+    int (*placed)(unsigned long loc, unsigned long gen, unsigned long port, unsigned long id);
+    int (*stop)(unsigned long loc, unsigned long gen);
+    int (*gone)(unsigned long loc, unsigned long gen);
+    /* The next stop's outcome: 1 with its location and generation, *clean 1
+       only where the stop was clean (only that is answered RdcuPciHpStopped), -1 where
+       nothing was stopped: refused once for data lost before (record 0052, section 10.1). */
+    int (*answer)(unsigned long *loc, unsigned long *gen, int *clean);
+    /* The hot plug's stop: every controller it gave stopped and taken
+       away; dropped answers 1 once none is left. */
+    void (*drop)(void);
+    int (*dropped)(void);
+    /* An action of the connection manager of host interface host naming the
+       port at loc as its tunnel's path (rdcu_hp_act, MapRid): an NVMe
+       function behind it is a tunnel's. */
+    void (*named)(unsigned host, unsigned long loc);
+    /* A tunnel-down action naming loc, or (0xFFFFFFFF) lost actions or the
+       manager's teardown: that port, or every one that host's manager named,
+       no longer a tunnel's; host 0xFFFFFFFF: every one, the hot plug's grant
+       given up. */
+    void (*unnamed)(unsigned host, unsigned long loc);
+};
+extern const struct rdcu_nv_side *rdcu_nv_side;     /* defined in rdcuhp.c */
+void rdcu_hp_nv(const struct rdcu_nv_side *side);   /* rdcuhp.c: sets it */
+
+/* the NVMe side's calls of rdcuusbc.c (rdcunvd.c) */
+void rdcu_nv_init(int off);             /* the init entry: admission off without /NVME, or for /NOTB, /NOTBPCIE or mode 2 */
+void rdcu_nv_run(void);                 /* the timer entry, after rdcu_tb_run: each controller's stack */
+void rdcu_nv_serve(void);               /* the worker, between requests: the disks in and out of the block layer */
+int rdcu_nv_starting(void);             /* the boot wait goes on for a start or a disk not yet registered */
+void rdcu_nv_down(int how);             /* a stop: each controller's ordered stop asked (RDCU_TB_*) */
+void rdcu_nv_rollback(void);            /* INIT's rollback: one still starting fenced directly, the rest as rdcu_nv_down */
+int rdcu_nv_down_done(void);            /* every stop asked has its outcome: before rdcu_tb_down */
+int rdcu_nv_out(void);                  /* after it: the worker has taken the stopped disks out of the block layer */
+void rdcu_nv_close(void);               /* a stop asked: no controller begun from here to rdcu_nv_up */
+void rdcu_nv_up(void);                  /* the start after a suspend's stop */
+void rdcu_nv_taken_back(void);          /* before it at a take-back: the stopped ones were Windows' since */
+void rdcu_nv_fence_now(void);           /* the restart's fence: register writes, no wait */
+int rdcu_nv_shutdown(void);             /* the unload: 1 where a controller's pages are kept */
+void rdcu_nv_figures(void);             /* the log's figures */
+
+/* the hand-over to Windows' enhanced mode (rdcuapid.c) */
+struct rdcu_nv_offered {
+    unsigned short bdf, vendor, device;
+    unsigned long class_rev, bar0, barlen, pages_pa, bounce_pa;
+};
+/* 1 and *out where slot i's controller was stopped clean for Windows' start:
+   CC.EN 0 read and Bus Master off, read now */
+int rdcu_nv_offered(unsigned i, struct rdcu_nv_offered *out);
+/* 1 where Windows' driver marked the drive of offer row i as one whose data are
+   not safe (rdcuapid.c) */
+int rdcu_ho_nv_unsafe(unsigned i);
+/* drives so marked that have no disk now: a flush of all counts them as failed */
+unsigned long rdcu_nvb_unsafe_gone(void);
 
 /* ---- the ASM4242's handover (rdcuosc.c; record 0034, sections 4.3 and
    11.5; questions 827 and 959 to 966), called by rdcutb.c ----

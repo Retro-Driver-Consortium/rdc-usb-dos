@@ -20,7 +20,7 @@ Disks managed by the driver
          read 0 / written 0 sectors, 0 errors, drives D:
   disk1  ?     QEMU QEMU HARDDISK 1              62 MB   512-byte sectors  (also BIOS disk)
          read 100 / written 0 sectors, 0 errors, drives E:
-  disk2  ?     QEMU QEMU HARDDISK 2              94 MB   512-byte sectors  (no medium)
+  disk2  NVMe  QEMU QEMU HARDDISK 2              94 MB   512-byte sectors  (no medium)
          read 200 / written 0 sectors, 0 errors, drives F:
   disk3  USB   QEMU QEMU HARDDISK 3            1000 MB  4096-byte sectors
          read 300 / written 0 sectors, 0 errors

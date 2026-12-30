@@ -44,6 +44,7 @@ static const volatile RDHO_BLOCK *offered_block;
 /* src/vxd/rdcuvcls.c and the storage files (src/dos/rdcustor.c) */
 int rdcu_stor_same_dev(u32 a, u32 b);
 int rdcu_stor_remove(u32 dev);
+void rdcu_stor_unsaid(void);
 u32 rdcu_stor_slots(u32 dev, u32 *uas);
 int rdcu_stopped_dev(u32 dev);
 int rdcu_disk_slot(const struct blkdev *d);
@@ -59,9 +60,8 @@ void rdcu_vapi_hc(RDCU_HOST *host)
 static u32 storage_index(const RDCU_DEV *d)
 {
     u32 k;
-    RDCU_DEV *at;
-    for (k = 0; k < 0xFF && (at = rdcu_storage_dev(k)) != RDCU_NULL; k++)
-        if (at == d) return k;
+    for (k = 0; k < 0xFF; k++)          /* the numbers have gaps where a device left */
+        if (d != RDCU_NULL && rdcu_storage_dev(k) == d) return k;
     return 0xFF;
 }
 
@@ -234,6 +234,9 @@ unsigned short rdcu_api_eject(unsigned long id)
     return (unsigned short)(r == USB_OK ? RDCU_E_OK : r == USB_ERR_PARAM ? RDCU_E_BADFN :
                             r == USB_ERR_BUSY ? RDCU_E_DENIED : r == USB_ERR_NODEV ? RDCU_E_NODEV : RDCU_E_IO);
 }
+
+/* the last removal's failure reached nobody (record 0002, section 4.55) */
+void rdcu_vapi_unheard(void) { rdcu_stor_unsaid(); }
 
 /* rdcuej.c's two questions of its host */
 u32 rdcu_dev_gen(u32 dev)

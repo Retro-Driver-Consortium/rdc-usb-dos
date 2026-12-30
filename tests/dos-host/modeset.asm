@@ -3,7 +3,7 @@
 ; times, as Windows 2 asks once when it starts.
 ;
 ; Test code, not a driver of this project; written new in rdc-usb-dos.
-; Copyright (c) 2026 Retro Driver Consortium. Original author: Yeo Kheng Meng.
+; Copyright (c) 2026 Retro Driver Consortium.
 ;
 ; MSET      sets mode 10h (640 by 350, 16 colours: the BIOS clears the video
 ;           memory at A0000h) and then mode 03h, 100 times, writing the

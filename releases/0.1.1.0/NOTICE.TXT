@@ -1,0 +1,77 @@
+rdc-usb-dos 0.1.1.0
+
+Copyright (c) 2026 Retro Driver Consortium.
+
+SETUP.EXE and the drivers and programs in dos\ and win1-3\ are
+rdc-usb-dos's, under the GNU General Public License version 2 or (at your
+option) any later version, in LICENSE; the files of the part for built-in
+devices are named below. Its documentation is under the Creative Commons
+Attribution 4.0 International License, in LICENSE-docs.md.
+The programming interface's headers, rdcuapi.h and rdcuapi.inc, and the example
+programs in DEV\, are under the Mozilla Public License 2.0, in LICENSE-MPL.
+
+They are built from rdc-usb-dos, at
+  https://github.com/Retro-Driver-Consortium/rdc-usb-dos
+  commit abf1048e52933763ac838f348996c4f0849203a4
+and with the code of more repositories, at the commits named here:
+
+rdc-usb-core
+  https://github.com/Retro-Driver-Consortium/rdc-usb-core
+  commit 8695a4d6c54cc54c3123ed33fa9cf67ad5d99dfb
+  Under the Mozilla Public License 2.0. LICENSE-core.txt is its LICENSE,
+  unmodified apart from CRLF line ends.
+
+rdc-usb-function-drivers
+  https://github.com/Retro-Driver-Consortium/rdc-usb-function-drivers
+  commit 333708fca78d50da5364fedfbd5c6ad781c2ff07
+  Its code is under the GNU General Public License version 2 or (at your
+  option) any later version; its LICENSE is the text of version 2.
+
+rdc-winhid
+  https://github.com/Retro-Driver-Consortium/rdc-winhid
+  commit 36ba94ac0a02c603e06aa076f9fb385ac9e96f2c
+  The device code of the part for built-in devices, the RDCULAP files in
+  dos\. It is under the GNU General Public License version 2 or (at your
+  option) any later version, and some of its files are under version 2
+  only, as their own headers say.
+  RDCULAP.BIN, RDCULAPI.MOD and RDCULAP.386
+  are built from such files too, and are under version 2, whose text is in
+  LICENSE.
+
+rdc-platform-drivers
+  https://github.com/Retro-Driver-Consortium/rdc-platform-drivers
+  commit 67ac733816334798cc39b5dff0cc504ed482b98e
+  PLATDRV.SYS, PLATCORE.BIN and PLAT.386 in dos\ are built from it, and
+  RDCULAP.SYS, RDCULAP.BIN and RDCULAPI.MOD with some of its headers and
+  shared files.
+  It is under the GNU General Public License version 2, whose text is in
+  LICENSE.
+
+tools\
+  RDCUQUAL.EXE, its guide RDCUQUAL.TXT and QUALREP.BAT are rdc-usb-core's
+  RDCUQUAL, which came from xHCI98's XHCIQUAL. rdc-usb-core's record of
+  their origin gives them as under the GNU General Public License
+  version 2 or (at your option) any later version. RDCUQUAL.EXE was
+  built by rdc-usb-core's scripts/build-rdcuqual.ps1 from the commit of
+  rdc-usb-core named above; its SHA-256:
+  4dc71554087fb4c9b005f64bb31fd03e0cf8952f29d63f915b50480cfcdfdb10
+  It carries the date and time of that build, so a build of the same
+  commit differs from it in those bytes.
+  It carries the DOS/32A extender of Open Watcom as its first part,
+  under the DOS/32 Advanced DOS Extender Software License, whose text
+  is in tools\DOS32A.TXT.
+  This product uses DOS/32 Advanced DOS Extender technology.
+
+The source of each is in its repository at the commit named.
+
+These programs contain parts of the Open Watcom C run-time library:
+  SETUP.EXE
+  dos\    RDCUATST.EXE RDCUBNCH.EXE RDCUCAM.EXE RDCUCSV.EXE
+          RDCUGRP.EXE RDCUINS.EXE RDCULAPC.EXE RDCUMIX.EXE
+          RDCUMKB.EXE RDCUSERP.EXE RDCUTR12.EXE RDCUTR16.EXE
+          RDCUTRDO.EXE RDCUTRFS.EXE RDCUUNI.EXE RDCUWHL.EXE
+          RDCUXFER.EXE
+  tools\  RDCUQUAL.EXE
+The source code of the library is available under the Sybase Open
+Watcom Public License at
+  https://github.com/open-watcom/open-watcom-v2

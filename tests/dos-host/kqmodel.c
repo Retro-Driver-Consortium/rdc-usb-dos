@@ -39,6 +39,7 @@ static unsigned commands, status_reads, busy_writes, commands_at_data;
 static unsigned tail_at_data, ibf_clear_after;
 static int hold_ibf;
 static u8 last_cmd, last_data;
+static unsigned arrive_after;       /* a byte of the PC's comes after this many status reads */
 
 static u8 inb(u16 p)
 {
@@ -47,6 +48,12 @@ static u8 inb(u16 p)
         status_reads++;
         if (ibf_clear_after && (st64 & 0x02) && --ibf_clear_after == 0)
             st64 &= (u8)~0x02;
+        if (arrive_after && --arrive_after == 0) {
+            u8 was = st64;
+
+            st64 |= 0x01;
+            return was;
+        }
         return st64;
     case 0x60: taken++; st64 &= (u8)~0x21; return 0x55;
     case 0x21: return imr1;
@@ -61,6 +68,8 @@ static void outb(u16 p, u8 v);
 
 static u8 kbflags;                      /* the BIOS's keyboard flags, 0040:0017 */
 #define RDCU_BIOS_KBFLAGS kbflags
+static u8 kbflags3;                     /* 0040:0096, bit 1: an E0h held */
+#define RDCU_BIOS_KBFLAGS3 kbflags3
 #define RDCU_API_V09 1
 #include "../../src/include/rdcuapi.h"
 #include "rdcuptr.h"
@@ -140,7 +149,7 @@ static void command_timeout(u8 cmd, u8 data)
     st64 = 0;
     hold_ibf = 1;
     kq_drain();
-    check(status_reads == 10001 && commands == 1 && last_cmd == cmd, "bounded IBF wait");
+    check(status_reads == 10002 && commands == 1 && last_cmd == cmd, "bounded IBF wait");
     check(sent == 0 && busy_writes == 0 && blk.kq_tail == WIN_KQLEN - 1,
           "busy controller: data and tail held");
     kq_drain();
@@ -161,7 +170,7 @@ static void command_timeout(u8 cmd, u8 data)
     ibf_clear_after = 10000;
     hold_ibf = 1;
     kq_drain();
-    check(status_reads == 10001 && commands == 1 && last_cmd == cmd &&
+    check(status_reads == 10002 && commands == 1 && last_cmd == cmd &&
           sent == 1 && last_data == data && busy_writes == 0 && blk.kq_tail == 0,
           "IBF clear on last poll sends the entry once");
     check(tail_at_data == WIN_KQLEN - 1, "last poll holds tail through data write");
@@ -313,11 +322,15 @@ static void pointer_cases(void)
     blk.wheel_ctl = 0;
     report(2, 0, 0, 1, 0, 0);
     rdcu_kq_poll();
+    check(blk.kq_head == 0 && kq2_head == 0 && blk.mb_dz == 5, "0058 a pad's scroll types no keys");
+    plat_mouse(0, 0, 1, 0, 0);
+    rdcu_kq_poll();
     check(blk.kq_head == 12 && blk.kq[0] == 0xD2E0 && blk.kq[1] == 0xD248 &&
           blk.kq[2] == 0xD2E0 && blk.kq[3] == 0xD2C8 && blk.mb_dz == 5,
           "0049 whole wheel key groups retain unread wheel");
     rdcu_opts = OPT_NOKBC;
     report(3, 0, 0, 1, 4, 0);
+    plat_mouse(0, 0, 1, 0, 0);
     rdcu_kq_poll();
     check(blk.kq_head == 12 && blk.mb_dz == 5 && blk.mb_btn == 4,
           "0049 NOKBC discards keys and keeps software buttons");
@@ -436,7 +449,7 @@ static void pointer_cases(void)
     kq2_head = KQ2LEN - KQ_RESERVE;
     blk.kq_head = WIN_KQLEN - 1;
     rdcu_kq_poll();
-    report(1, 0, 0, 1, 0, 0);
+    plat_mouse(0, 0, 1, 0, 0);
     rdcu_kq_poll();
     check(kq2_head == KQ2LEN - KQ_RESERVE, "0049 wheel groups leave key-release reserve");
 
@@ -586,8 +599,8 @@ static void external_wheel_cases(void)
     pointer_fresh(CBF_AUXWIN | CBF_WHEEL4);
     report(1, 0, 0, 2, 0, 0);
     rdcu_kq_poll();
-    check(blk.kq_head + kq2_head == 24 && blk.kq[0] == 0xD2E0 && blk.kq[1] == 0xD248,
-          "0049 external-only wheel makes keys and no D3h packet");
+    check(blk.kq_head == 0 && kq2_head == 0,
+          "0058 external-only wheel makes no keys and no D3h packet");
 
     pointer_fresh(CBF_AUXWIN | CBF_WHEEL4);
     blk.wheel_ctl = 1;
@@ -775,7 +788,7 @@ static void side_held_cases(void)
             side_start(old);
             blk.flags = CBF_MBOX;               /* no packets beside the keys */
             st64 = 0x02;                        /* nothing leaves */
-            blk.kq_head = WIN_KQLEN - 1;
+            blk.kq_head = WIN_KQLEN - 2;       /* the block full: two entries stay free */
             kq2_head = (u16)(KQ2LEN - 1 - KQ_RESERVE - 5 - i);
             n = kq_space();
             plat_mouse(0, 0, 0, 0, 8);
@@ -1105,6 +1118,107 @@ static void relay_cases(void)
 
 
 
+/* an E0h and the byte after it: a long run of pairs leaves two entries of the block free, and
+   no byte of ours goes while the BIOS holds a prefix of the PC's own */
+static void prefix_cases(void)
+{
+    static const u8 brk[6] = { 0xE1, 0x1D, 0x45, 0xE1, 0x9D, 0xC5 };
+    static const u8 up[4] = { 0xE0, 0x48, 0xE0, 0xC8 };
+    int i, used;
+
+    fresh();
+    blk.kbc_hold = 1;
+    for (i = 0; i < 12; i++) plat_key(up, 4);
+    used = (blk.kq_head - blk.kq_tail + WIN_KQLEN) % WIN_KQLEN;
+    check(used <= WIN_KQLEN - 2, "two entries of the block left free");
+    /* the entry kept free takes no room from a release: the two rings hold what they held */
+    fresh();
+    blk.kq_tail = blk.kq_head;
+    check(kq_space() == 255 + WIN_KQLEN - 1, "one byte less room than before the free entry");
+    blk.kbc_hold = 0;
+    /* the Pause key goes as its own six bytes, the BIOS holding its E1h between them */
+    fresh();
+    blk.kq_tail = blk.kq_head;
+    st64 = 0;
+    kbflags3 = 1;
+    sent = 0;
+    plat_key(brk, 6);
+    polls(8, 1);
+    for (i = 0; i < 6; i++)             /* the six, in their order, to the keyboard's output */
+        check(blk.kq[(blk.kq_tail + WIN_KQLEN - 6 + i) % WIN_KQLEN] == (0xD200 | brk[i]),
+              "a USB Pause's bytes changed");
+    check(sent == 6 && blk.kq_head == blk.kq_tail && last_data == 0xC5, "a USB Pause held back");
+    kbflags3 = 0;
+    fresh();
+    kbflags3 = 2;
+    plat_key(up + 1, 1);
+    check(blk.kq_head != blk.kq_tail, "a byte sent into the PC's prefix");
+    st64 = 0;
+    polls(8, 300);
+    check(!(kbflags3 & 2) && blk.kq_head == blk.kq_tail, "a stale prefix holds the queue for good");
+    /* the take-back: for a byte of the keyboard, not for an auxiliary one */
+    fresh();
+    blk.kq_tail = blk.kq_head = 1;
+    blk.kq_e0 = 0xE0;
+    kbflags3 = 2;
+    st64 = 0x21;
+    polls(1, 1);
+    check((kbflags3 & 2) && blk.kq_tail == 1, "an auxiliary byte takes the prefix back");
+    st64 = 0x01;
+    polls(1, 1);
+    check(!(kbflags3 & 2) && blk.kq_tail == 0, "a keyboard byte waits and the prefix stays");
+    blk.kq_head = 1;                    /* the entry the tail went back to is the E0h */
+    blk.kq[0] = 0xD2E0;
+    st64 = 0;
+    polls(1, 1);
+    check(last_data == 0xE0 && blk.kq_tail == 1, "the E0h taken back is not sent again");
+    /* a byte that comes after the first look at the status: no command is written over it,
+       and where an E0h of ours is open it is taken back */
+    fresh();
+    blk.kq_tail = blk.kq_head;
+    st64 = 0;
+    kbflags3 = 0;
+    plat_key(up + 1, 0);
+    blk.kq[blk.kq_head] = 0xD21E;
+    blk.kq_head = (u8)((blk.kq_head + 1) % WIN_KQLEN);
+    commands = 0;
+    arrive_after = 1;
+    polls(1, 1);
+    check(commands == 0 && blk.kq_head != blk.kq_tail, "a command written over a byte just come");
+    fresh();
+    blk.kq_tail = 1;
+    blk.kq_head = 2;
+    blk.kq[1] = 0xD248;
+    blk.kq_e0 = 0xE0;
+    kbflags3 = 2;
+    st64 = 0;
+    commands = 0;
+    arrive_after = 1;
+    polls(1, 1);
+    check(commands == 0 && !(kbflags3 & 2) && blk.kq_tail == 0,
+          "a byte just come takes the prefix of ours");
+    arrive_after = 0;
+    /* a prefix that went, the queue emptied elsewhere (the shell's drain): the next
+       prefix has its own half second */
+    fresh();
+    st64 = 0;
+    kbflags3 = 2;
+    plat_key(up + 1, 1);
+    blk.kq_tail = blk.kq_head;
+    kbflags3 = 0;
+    polls(1, 300);
+    now += 600;
+    kbflags3 = 2;
+    plat_key(up + 1, 1);
+    check((kbflags3 & 2) && blk.kq_head != blk.kq_tail, "a new prefix dropped by an older one's time");
+    /* nor where the drain did not look for long, and saw neither go nor come */
+    now += 600;
+    plat_key(up + 1, 1);
+    check((kbflags3 & 2) != 0, "a prefix dropped after a gap with no look at it");
+    kbflags3 = 0;
+}
+
+
 int main(void)
 {
     static const u8 k = 0x1E;
@@ -1213,6 +1327,7 @@ int main(void)
     side_button_cases();
     side_held_cases();
     relay_cases();
+    prefix_cases();
     nokbc_cases();
     check(badport == 0, "no other port");
     printf("kqmodel: %u checks, %u failures\n", checks, failures);

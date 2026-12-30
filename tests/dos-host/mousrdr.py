@@ -16,10 +16,13 @@ from rm386 import CPU, Stop, AX, BX, CX, DX, DI, SP, CS, DS, ES, SS  # noqa: E40
 REGS = (0, 1, 2, 3, 5, 6, 7)   # AX CX DX BX BP SI DI
 
 CODE, BOX, STACK = 0x1000, 0x2000, 0x3000
+LAP = 0x200             # RDCULAP.SYS's control block in BOX (design record 0058, section 7)
+# src/include/rdcuapi.inc: the public block's fields this test fills, and the major version
+PB_VERSION, PB_MOUSE, PB_MLAYOUT, API_MAJOR = 4, 10, 12, 0
 ENTRY = ("Enable Disable Timer08 wheel_probe event predecessor later stop "
          "hwnd_wheel postmsg wheel_post rmregs as_on as_x as_y swallow latch mid_ww "
          "MouseCallback Irq12 BiosCallback vxd_stub vmd_stub bios74 ps2bios ps2_btn usb_btn "
-         "MouseGetIntVect busy Disable q_len pend_wheel absmode enabled").split()
+         "MouseGetIntVect busy Disable q_len pend_wheel absmode enabled LapCallback lap_stub lap_btn").split()
 
 # Flatten the DLL segments and redirect only the imported Windows entry points.
 # DPMI selectors are represented by real-mode segments in the host fixture.
@@ -55,6 +58,9 @@ vxd_stub:
     retf
 vmd_stub:
     int 0F5h
+    retf
+lap_stub:
+    int 0F7h
     retf
 bios74:
     int 0F6h            ; the BIOS's IRQ 12 handler: the installed callback called
@@ -131,17 +137,23 @@ class Reader:
         cpu.ints.update({0x21: self.dos, 0x2F: self.multiplex, 0x31: self.dpmi,
                          0xF0: self.event, 0xF1: self.chain, 0xF2: self.winflags,
                          0xF3: self.wheel_post, 0x11: self.equipment, 0x15: self.pointing,
-                         0xF4: self.vxd, 0xF5: self.vmd, 0xF6: self.bios_irq12,
+                         0xF4: self.vxd, 0xF5: self.vmd, 0xF6: self.bios_irq12, 0xF7: self.lap,
                          0x33: self.dos_driver})
         self.dos_there, self.int33, self.nest_mouse, self.seen74 = False, [], None, None
         self.event_if, self.post_if, self.vector_at_disable, self.masks_at, self.vmd_refuse = [], [], None, {}, False
         cpu.ports = {}
         self.enhanced, self.vxd_there, self.vxd_takes = False, False, True
+        self.lap_answer, self.lap_calls = None, []
         self.equip, self.i15_fail, self.i15 = 0x0004, None, []
         self.vector74 = (CODE, self.labels["bios74"])
         self.callback15, self.callback_usb, self.vmd_calls, self.vxd_calls = None, None, [], []
         self.packet = (0, 0, 0)
         self.protected, self.present = protected, present
+        # the multiplex ids that answer: RDCUDOS.SYS ("usb") or RDCULAP.SYS ("lap")
+        self.drivers, self.lap_dx, self.mode_ids, self.asked = {0xC0: "usb"}, 0x0100, [], []
+        self.usb_dx, self.usb_block = 1, 0
+        self.lap_free = 0               # 1: RDCULAP.SYS leaves the PS/2 device; None: it does not say
+        self.map_fails = False
         self.refuse, self.dpmi_carry, self.fail_hook = refuse, dpmi_carry, fail_hook
         self.vector = (CODE, self.labels["predecessor"])
         self.trace, self.events, self.posts = [], [], []
@@ -287,6 +299,24 @@ class Reader:
             self.callback_usb = (cpu.get(CX, 16), cpu.get(DX, 16))
             cpu.put(AX, 16, 0 if self.vxd_takes else 1)
 
+    def lap(self, cpu):
+        ax = cpu.get(AX, 16)
+        self.lap_calls.append((ax, cpu.get(BX, 16) if ax == 1 else 0, len(self.i15)))
+        if ax == 1:
+            assert (cpu.get(CX, 16), cpu.get(DX, 16)) == (CODE, self.labels["LapCallback"])
+        cpu.put(AX, 16, self.lap_answer if ax == 1 else 0)
+        for reg in (BX, CX, DX):
+            cpu.put(reg, 16, 0x5A5A)
+
+    def pad(self, buttons, dx=0, dy=0, wheel=0, di=8, own=None):
+        """one call of RDCULAP.386's: every button in CL, the pad's in CH"""
+        cpu = self.cpu
+        own = buttons if own is None else own
+        for reg, value in ((AX, dx & 0xFFFF), (BX, dy & 0xFFFF), (CX, buttons | own << 8), (DX, wheel), (DI, di)):
+            cpu.put(reg, 16, value)
+        cpu.put(6, 16, 0)
+        self.run("LapCallback")
+
     def vmd(self, cpu):
         self.vmd_calls.append((cpu.get(AX, 16), cpu.get(BX, 16)))
         cpu.cf = int(self.vmd_refuse)
@@ -386,15 +416,28 @@ class Reader:
             self.install_access = len(cpu.box_access)
             self.interrupt()
 
-    def mode(self, bl, via):
+    def mode(self, bl, via, mux=0xC0):
         self.trace.append(("mode", bl, via))
+        self.mode_ids.append(mux)
+        at, bit = (LAP + 12, 0x1000) if self.drivers[mux] == "lap" else (self.usb_block, 0x2004)
         if bl == 0:
-            self.box(0, 0, 16)
+            self.box(at, 0, 16)
             return 0
         assert bl == 0x0C
         if not (self.dpmi_carry or self.refuse):
-            self.box(0, 0x2004, 16)
+            self.box(at, bit, 16)
         return self.refuse
+
+    def install_answer(self, request):
+        """AX, BX, CX, DX, DI of function 00h on an id that answers, else None"""
+        mux = request >> 8
+        self.asked.append(mux)
+        kind = self.drivers.get(mux) if self.present else None
+        if kind == "usb":
+            return 0xC0FF, 0x4452, 0x5543, self.usb_dx, 0
+        if kind == "lap":
+            return 0xC0FF, 0x4452, 0x504C, self.lap_dx, LAP
+        return None
 
     def multiplex(self, cpu):
         ax = cpu.get(AX, 16)
@@ -404,16 +447,21 @@ class Reader:
             return
         if ax == 0x1684:
             bx = cpu.get(BX, 16)
-            label = {0x6D40: "vxd_stub" if self.vxd_there else None, 0x000C: "vmd_stub"}[bx]
+            label = {0x6D40: "vxd_stub" if self.vxd_there else None, 0x000C: "vmd_stub" if self.enhanced else None,
+                     0x6D42: "lap_stub" if self.lap_answer is not None else None}[bx]
             cpu.s[ES] = CODE if label else 0
             cpu.put(DI, 16, self.labels[label] if label else 0)
             return
-        if ax == 0xC003:
-            cpu.put(AX, 16, self.mode(cpu.get(BX, 8), "direct"))
-        elif ax == 0xC000 and self.present:
-            for reg, value in ((AX, 0xC0FF), (BX, 0x4452), (CX, 0x5543), (DX, 1), (DI, 0)):
-                cpu.put(reg, 16, value)
-            cpu.s[ES] = BOX
+        if ax & 0xFF == 3 and ax >> 8 in self.drivers:
+            cpu.put(AX, 16, self.mode(cpu.get(BX, 8), "direct", ax >> 8))
+            if self.drivers[ax >> 8] == "lap" and self.lap_free is not None:
+                cpu.put(CX, 16, self.lap_free)
+        elif ax & 0xFF == 0:
+            answer = self.install_answer(ax)
+            if answer:
+                for reg, value in zip((AX, BX, CX, DX, DI), answer):
+                    cpu.put(reg, 16, value)
+                cpu.s[ES] = BOX
 
     def dpmi(self, cpu):
         ax = cpu.get(AX, 16)
@@ -423,17 +471,23 @@ class Reader:
             assert cpu.s[ES] == CODE and cpu.get(DI, 16) == self.labels["rmregs"]
             at = cpu.get(DI, 16)
             request = cpu.rd(ES, at + 0x1C, 32)
-            if request == 0xC000 and self.present:
-                for offset, value in ((0, 0), (0x10, 0x4452), (0x14, 1),
-                                      (0x18, 0x5543), (0x1C, 0xC0FF), (0x22, BOX)):
-                    cpu.wr(ES, at + offset, 16, value)
-            elif request == 0xC003:
+            if request & 0xFF == 0:
+                answer = self.install_answer(request)
+                if answer:
+                    for offset, value in zip((0x1C, 0x10, 0x18, 0x14, 0), answer):
+                        cpu.wr(ES, at + offset, 16, value)
+                    cpu.wr(ES, at + 0x22, 16, BOX)
+            elif request & 0xFF == 3 and request >> 8 in self.drivers:
                 assert all(cpu.rd(ES, at + offset, 8) == 0 for offset in range(50)
                            if offset not in (0x10, 0x1C, 0x1D))
                 bl = cpu.rd(ES, at + 0x10, 32)
-                result = self.mode(bl, "dpmi")
+                result = self.mode(bl, "dpmi", request >> 8)
                 cpu.cf = int(self.dpmi_carry and bl != 0)
                 cpu.wr(ES, at + 0x1C, 16, result)
+                if self.drivers[request >> 8] == "lap" and self.lap_free is not None:
+                    cpu.wr(ES, at + 0x18, 16, self.lap_free)
+        elif ax == 0 and self.map_fails:
+            cpu.cf = 1
         elif ax == 0:
             assert cpu.get(CX, 16) == 1
             cpu.put(AX, 16, BOX)
@@ -630,6 +684,222 @@ class MouseReaderTests(unittest.TestCase):
         self.assertEqual(r.events, [(2, 0, 0), (4, 0, 0)])
 
 
+class DiscoveryTests(unittest.TestCase):
+    """Which driver's mailbox is taken: RDCUDOS.SYS over all ids first, then RDCULAP.SYS."""
+
+    def reader(self, drivers, protected, **opts):
+        r = Reader(self.image, protected=protected, **opts)
+        r.drivers = drivers
+        return r
+
+    def test_the_built_in_driver_alone(self):
+        for protected in (False, True):
+            r = self.reader({0xC3: "lap"}, protected)
+            r.enable()
+            self.assertEqual(r.mode_ids, [0xC3])
+            self.assertEqual(r.asked, list(range(0xC0, 0x100)) + list(range(0xC0, 0xC4)))
+            r.box(LAP + 304, 5, 16)             # mb_dx, mb_dy
+            r.box(LAP + 306, 0xFFFE, 16)
+            r.box(LAP + 309, 1)                 # mb_btn
+            r.box(LAP + 311, 0x80 | 0x10)       # unread, button 1 pressed
+            r.tick()
+            self.assertEqual(r.events, [(1 | 2, 5, 0xFFFE)])
+            self.assertEqual([r.box(LAP + at, bits=16) for at in (304, 306)], [0, 0])
+            self.assertEqual(r.box(LAP + 311), 0)
+            r.box(LAP + 309, 0)
+            r.box(LAP + 311, 0x80)
+            r.tick()
+            self.assertEqual(r.events[1], (4, 0, 0))
+            r.disable()
+            self.assertEqual([entry[1] for entry in r.trace if entry[0] == "mode"], [12, 0])
+            self.assertEqual(r.box(LAP + 12, bits=16), 0)
+            self.assertEqual(r.trace[-1][0], "free" if protected else "mode")
+
+    def test_an_unread_publication_with_nothing_in_it_is_taken(self):
+        # the built-in driver publishes nothing more while its unread bit stands
+        for protected in (False, True):
+            r = self.reader({0xC0: "lap"}, protected)
+            r.enable()
+            r.box(LAP + 311, 0x80)
+            r.tick()
+            self.assertEqual(r.box(LAP + 311), 0)
+            self.assertEqual(r.events, [])
+
+    def test_the_built_in_driver_s_position_and_wheel_word(self):
+        for protected in (False, True):
+            r = self.reader({0xC0: "lap"}, protected)
+            r.local("hwnd_wheel", 5)
+            r.box(LAP + 302, 0x1234, 16)        # shirq, not the wheel word
+            r.enable()
+            self.assertEqual((r.box(LAP + 300, bits=16), r.box(LAP + 302, bits=16)), (1, 0x1234))
+            r.box(LAP + 2042, 0x4000, 16)
+            r.box(LAP + 2044, 0x8000, 16)
+            r.box(LAP + 311, 0x81)
+            r.tick()
+            self.assertEqual(r.events, [(0x8001, 0x4000, 0x8000)])
+            r.local("hwnd_wheel", 0)
+            r.run("wheel_probe")
+            self.assertEqual(r.box(LAP + 300, bits=16), 0)
+
+    def test_the_built_in_mailbox_revoked(self):
+        for protected in (False, True):
+            r = self.reader({0xC0: "lap"}, protected)
+            r.enable()
+            self.assertEqual(r.mode_ids, [0xC0])
+            r.box(LAP + 12, 0, 16)              # CBF_MBOX gone
+            r.box(LAP + 304, 5, 16)
+            r.box(LAP + 311, 0x80)
+            r.tick()
+            self.assertEqual(r.events, [])
+            self.assertEqual(r.box(LAP + 304, bits=16), 5)
+
+    def test_the_usb_driver_first_over_all_ids(self):
+        for protected in (False, True):
+            for drivers, taken in (({0xC0: "lap", 0xFF: "usb"}, 0xFF),
+                                   ({0xC0: "usb", 0xC1: "lap"}, 0xC0)):
+                r = self.reader(drivers, protected)
+                r.enable()
+                r.disable()
+                self.assertEqual(r.mode_ids, [taken, taken])
+
+    def test_a_usb_driver_that_refuses_is_not_replaced(self):
+        for protected in (False, True):
+            r = self.reader({0xC0: "lap", 0xC1: "usb"}, protected, refuse=1)
+            r.enable()
+            r.disable()
+            self.assertEqual(r.mode_ids, [0xC1])
+            self.assertFalse(r.events)
+
+    def test_a_usb_driver_with_the_public_block(self):
+        for protected in (False, True):
+            r = self.reader({0xC0: "lap", 0xC1: "usb"}, protected)
+            r.usb_dx = API_MAJOR << 8 | 9
+            for offset, value in ((0, 0x4452), (2, 0x4243), (PB_VERSION, r.usb_dx),
+                                  (PB_MLAYOUT, 1), (PB_MOUSE, 0x80)):
+                r.box(offset, value, 16)
+            r.usb_block = 0x80
+            r.enable()
+            self.assertEqual(r.mode_ids, [0xC1])
+            r.box(0x80 + 4, 7, 16)
+            r.tick()
+            self.assertEqual(r.events, [(1, 7, 0)])
+
+    def test_a_usb_driver_with_another_block_is_not_replaced(self):
+        for protected in (False, True):
+            r = self.reader({0xC0: "lap", 0xC1: "usb"}, protected)
+            r.box(0, 0x4452, 16)                # RDCB this driver does not read
+            r.box(2, 0x4243, 16)
+            r.enable()
+            r.disable()
+            self.assertEqual(r.mode_ids, [])
+            self.assertEqual(r.i15, [])         # nor the plain mouse read beside it
+            self.assertEqual(r.asked, list(range(0xC0, 0x100)))
+
+    def test_a_usb_driver_whose_block_is_not_mapped_is_not_replaced(self):
+        r = self.reader({0xC0: "lap", 0xC1: "usb"}, True)
+        r.map_fails = True
+        r.enable()
+        r.disable()
+        self.assertEqual(r.mode_ids, [])
+        self.assertEqual(r.asked, list(range(0xC0, 0x100)))
+
+    def test_a_built_in_answer_of_another_version(self):
+        for protected in (False, True):
+            r = self.reader({0xC0: "lap"}, protected)
+            r.lap_dx = 0x0200
+            r.enable()
+            r.disable()
+            self.assertEqual((r.mode_ids, r.events), ([], []))
+            self.assertEqual(r.asked, list(range(0xC0, 0x100)) * 2)
+
+    def test_a_plain_mouse_by_the_bios(self):
+        """No DOS driver, or the built-in one without a pad of its own: the BIOS's route."""
+        steps = Ps2EnhancedTests.ENABLE
+        for protected in (False, True):
+            for drivers, free, taken in (({}, 0, True), ({0xC0: "lap"}, 1, True), ({0xC0: "lap"}, 0, False),
+                                          ({0xC0: "lap"}, None, False), ({0xC0: "usb"}, 0, False)):
+                with self.subTest(protected=protected, drivers=drivers, free=free):
+                    r = self.reader(drivers, protected)
+                    r.lap_free = free
+                    r.enable()
+                    self.assertEqual([ax for ax, _ in r.i15], steps if taken else [])
+                    self.assertEqual(r.vmd_calls, [])
+                    if taken:
+                        r.mouse(0x08 | 1, 5, 3)
+                        r.mouse(0x08)
+                        self.assertEqual(r.events, [(3, 5, 0xFFFD), (4, 0, 0)])
+                    r.disable()
+                    self.assertEqual(r.vector74, (CODE, r.labels["bios74"]))
+                    if taken:
+                        self.assertIn((0xC200, 0), [(ax, bx >> 8) for ax, bx in r.i15])
+        r = self.reader({0xC0: "usb"}, True, refuse=1)
+        r.enable()
+        self.assertEqual(r.i15, [])
+
+    def test_the_plain_mouse_beside_the_mailbox(self):
+        """The two sources hold their buttons apart, also one inside the other's delivery."""
+        r = self.reader({0xC0: "lap"}, True)
+        r.lap_free = 1
+        r.enable()
+        r.mouse(0x08 | 1)
+        r.box(LAP + 304, 5, 16)
+        r.box(LAP + 311, 0x80)
+        r.tick()                                    # the mailbox's movement keeps the mouse's button
+        r.mouse(0x08)
+        self.assertEqual(r.events, [(2, 0, 0), (1, 5, 0), (4, 0, 0)])
+        r.events = []
+        r.box(LAP + 309, 1)
+        r.box(LAP + 311, 0x90)
+        r.nest_mouse = [(0x08, 2, 0)]
+        r.tick()
+        r.mouse(0x08, 1, 0)
+        self.assertEqual(r.events, [(2, 0, 0), (1, 2, 0), (1, 1, 0)])
+
+    def test_neither(self):
+        for protected in (False, True):
+            r = self.reader({}, protected)
+            r.enable()
+            r.disable()
+            self.assertEqual(r.asked, list(range(0xC0, 0x100)) * 2)
+            self.assertEqual(r.trace, [])
+
+
+class BuiltInAnswerTests(unittest.TestCase):
+    """What RDCULAP.SYS answers on INT 2Fh, its own lines run, is what the reader takes."""
+
+    def test_the_installation_answer(self):
+        source = (REPO / "src/builtin/dos/rdculap.asm").read_text(encoding="ascii")
+        equates = "".join(line + "\n" for line in source.split("\n")
+                          if re.match(r"HID_MX_\w+\s+equ", line))
+        answer = source[source.index("\nint2f:\n"):]
+        answer = answer[answer.index("        cmp al, 00h\n"):answer.index("\n.mailbox:\n")]
+        assert answer.count("iret") == 1
+        work = self.work / "answer"
+        work.mkdir(parents=True, exist_ok=True)
+        (work / "answer.asm").write_text(
+            "bits 16\n" + equates + "int2f:\n" + answer.replace("iret", "hlt") +
+            "\n.mailbox:\n        hlt\ncb:\n", encoding="ascii")
+        subprocess.run([self.nasm, "-f", "bin", "-o", str(work / "answer.bin"),
+                        str(work / "answer.asm")], check=True)
+        code = (work / "answer.bin").read_bytes()
+        answer_end = len(code) - 2      # the HLT in iret's place, before .mailbox's
+        assert code[answer_end:] == b"\xf4\xf4"
+        cpu = CPU()
+        cpu.s[CS] = cpu.s[DS] = CODE
+        cpu.s[SS] = STACK
+        cpu.put(SP, 16, 0xFFFE)
+        cpu.mem[CODE << 4:(CODE << 4) + len(code)] = code
+        cpu.ip = 0
+        for reg in (AX, BX, CX, DX, DI):
+            cpu.put(reg, 16, 0)
+        cpu.stops[CODE, answer_end] = "answered"
+        with self.assertRaises(Stop):
+            cpu.run()
+        self.assertEqual(tuple(cpu.get(reg, 16) for reg in (BX, CX, DX, DI)),
+                         (0x4452, 0x504C, 0x0100, len(code)))
+        self.assertEqual((cpu.get(AX, 16) & 0xFF, cpu.s[ES]), (0xFF, CODE))
+
+
 class Ps2EnhancedTests(unittest.TestCase):
     """386 enhanced mode: a PS/2 mouse through the BIOS (roadmap question 150)."""
 
@@ -664,6 +934,77 @@ class Ps2EnhancedTests(unittest.TestCase):
                 self.assertEqual(r.vector_at_disable, (CODE, r.labels["Irq12"]))
                 self.assertEqual((r.cpu.ports[0xA1], r.cpu.ports[0x21]), (0xFF, 0xFF))
                 self.assertEqual(r.vxd_calls, ([1, 2] if takes else [1]) if there else [])
+
+    def test_the_built_in_pads_vxd(self):
+        for answer, kept in ((1, True), (0, True), (0xFFFF, False), (2, False)):
+            with self.subTest(answer=answer):
+                r = self.reader(lap_answer=answer, vxd_there=True)
+                self.assertEqual([ax for ax, _ in r.i15], self.ENABLE)      # the BIOS's route stays
+                self.assertEqual(r.lap_calls, [(1, 0x4D50, len(self.ENABLE))])
+                r.mouse(0x08, 5, 3)
+                self.assertEqual(r.events, [(1, 5, 0xFFFD)])
+                r.disable()
+                # given back before the BIOS is asked to turn the device off
+                self.assertEqual(r.lap_calls[1:], [(2, 0, len(self.ENABLE))] if kept else [])
+                r.pad(1, 3, 3)
+                self.assertEqual(len(r.events), 1)
+
+    def test_the_pads_buttons_are_a_source_of_their_own(self):
+        r = self.reader(lap_answer=1, vxd_there=True)
+        r.pad(0, 0, 1, di=2)
+        r.usb(1)
+        r.pad(0, 4, -4)
+        r.pad(2)
+        r.usb(0)
+        r.pad(0)
+        self.assertEqual(r.events, [(2, 0, 0), (1, 4, 0xFFFC), (8, 0, 0), (4, 0, 0), (16, 0, 0)])
+        r.pad(0, 0x1234, 0x5678, di=9)
+        self.assertEqual(r.events[-1], (0x8001, 0x1234, 0x5678))
+
+    def test_one_route_of_the_pad_is_believed(self):
+        r = self.reader(lap_answer=1)
+        r.mouse(0x08 | 1)               # held by the BIOS's route as the pad is taken
+        r.pad(0, 0, 1, di=2)
+        self.assertEqual(r.events, [(2, 0, 0), (4, 0, 0)])
+        for _ in range(10):
+            r.mouse(0x08 | 1)           # packets Windows still had in hand, and then silence
+        self.assertEqual(r.events[2:], [])
+        r.pad(0, 1)
+        self.assertEqual(r.events[2:], [(1, 1, 0)])
+        r.mouse(0x08)
+        r.mouse(0x08 | 1)               # one more than there can be: the pad's own report ends it
+        r.pad(0, 1)
+        self.assertEqual(r.events[3:], [(2, 0, 0), (5, 1, 0)])
+        del r.events[:]
+        r.pad(2)                        # held as the pad is given back, and no word of it
+        r.mouse(0x08, 1)
+        self.assertEqual(r.events, [(8, 0, 0), (0x11, 1, 0)])
+        del r.events[:]
+        r.pad(2)
+        r.pad(0, 0, 1, di=2)
+        r.pad(0, 0, 1, di=4)
+        r.mouse(0x08, 1)                # given back with a word: believed at once
+        self.assertEqual(r.events, [(8, 0, 0), (16, 0, 0), (1, 1, 0)])
+        r.mouse(0x08 | 1)
+        r.pad(0, di=4)                  # the word comes behind a press of the BIOS's route
+        self.assertEqual(r.events[3:], [(2, 0, 0)])
+
+    def test_ready_for_a_pad_given_back_meanwhile(self):
+        r = self.reader(lap_answer=1)
+        r.pad(0, 0, 0, di=2)            # BX bit 0 clear: the port is Windows' again
+        r.mouse(0x08 | 1, 2)
+        self.assertEqual(r.events, [(3, 2, 0)])
+        r.pad(0, 0, 0, di=2)            # and behind a press that has come already
+        self.assertEqual(r.events, [(3, 2, 0)])
+
+    def test_another_source_of_the_vxd_goes_on_beside_the_bios(self):
+        r = self.reader(lap_answer=0)
+        r.pad(1, di=0, own=0)           # an I2C source: not the pad's port
+        r.mouse(0x08 | 2)
+        r.mouse(0x08)
+        self.assertEqual(r.events, [(2, 0, 0), (8, 0, 0), (16, 0, 0)])
+        r.pad(0, di=0, own=0)
+        self.assertEqual(r.events[-1], (4, 0, 0))
 
     def test_signs_and_buttons(self):
         r = self.reader()
@@ -897,8 +1238,19 @@ class Ps2EnhancedTests(unittest.TestCase):
 ALTERED = (
     ("the PS/2 mouse only where no VxD took the callback", "        ; a PS/2 mouse beside the USB mice, with or without RDCUENH.386\n.ps2:",
      "        jmp .nombox\n.ps2:"),
-    ("a PS/2 report releases the USB buttons", "        mov [ps2_btn], cl\n        or cl, [usb_btn]\n", "        mov [ps2_btn], cl\n"),
-    ("a USB report releases the PS/2 buttons", "        or cl, [ps2_btn]\n", ""),
+    ("a PS/2 report releases the USB buttons", "        mov byte [lap_pad], 0\n        or cl, [usb_btn]\n", "        mov byte [lap_pad], 0\n"),
+    ("a pad's report releases the USB buttons", ".both:  or cl, [ps2_btn]\n        or cl, [usb_btn]\n", ".both:  or cl, [ps2_btn]\n"),
+    ("a USB report releases the pad's buttons", "        or cl, [ps2_btn]\n        or cl, [lap_btn]\n", "        or cl, [ps2_btn]\n"),
+    ("a packet Windows had in hand holds its button", "        jz .both\n        mov byte [ps2_btn], 0\n", "        jz .both\n"),
+    ("a packet from before the pad was taken believed", "        dec byte [lap_stale]\n        jmp .x\n", "        dec byte [lap_stale]\n"),
+    ("packets not believed after a give-back", "        test di, 4                      ; what the BIOS's route holds, if any, is new too\n        jnz .told\n", ""),
+    ("the pad given back without a word keeps its button", "        and [lap_btn], ch\n", ""),
+    ("the pad taken with a button of the BIOS's route held", "        mov byte [lap_stale], 11\n        mov byte [ps2_btn], 0\n", "        mov byte [lap_stale], 11\n"),
+    ("a word about a port given back lets a held button go", "        jz .told                        ;", "        mov byte [ps2_btn], 0\n        jz .told                        ;"),
+    ("a word about a port given back drops what follows", "        jz .told                        ; and what has come holds\n", ""),
+    ("the pad not given back at Disable", "        call far [lap_entry]\n        mov word [lap_entry], 0\n        mov word [lap_entry+2], 0\n.nolap:", ".nolap:"),
+    ("a refusal of the pad's VxD kept", "        cmp ax, 1\n        jbe .x\n", "        jmp .x\n"),
+    ("a USB report releases the PS/2 buttons", "        mov [usb_btn], cl\n        or cl, [ps2_btn]\n        or cl, [lap_btn]\n", "        mov [usb_btn], cl\n        or cl, [lap_btn]\n"),
     ("Y not turned over", ".yp:    neg bx\n", ".yp:\n"),
     ("IRQ 12 left hooked", "        mov al, 74h\n        mov di, old74\n        call resetvec\n", ""),
     ("held PS/2 button kept", "        call bios_ps2_disable\n        mov byte [ps2_btn], 0\n", "        call bios_ps2_disable\n"),
@@ -936,20 +1288,40 @@ ALTERED = (
 )
 
 
+# each must be seen by the discovery tests
+ALTERED_SCAN = (
+    ("the built-in driver not asked", "        mov word [want_cx], LAP_MX_CX\n        jmp .pass\n", ""),
+    ("the built-in driver asked first", "        mov word [want_cx], RDCU_MX_CX\n.pass:", "        mov word [want_cx], LAP_MX_CX\n.pass:"),
+    ("a USB driver with another block replaced", "        mov byte [usb_there], 1         ; whatever its block, it is not replaced\n", ""),
+    ("a USB driver whose block is not mapped replaced", "        mov byte [usb_there], 1\n.fail:", ".fail:"),
+    ("the built-in answer's version not held", ".lap:   cmp dx, LAP_API\n        jne .no\n", ".lap:\n"),
+    ("no plain mouse without a DOS driver", "        jne .nombox\n        call bios_ps2_enable\n        jmp .nombox\n.fenced:", "        jmp .nombox\n.fenced:"),
+    ("no plain mouse beside a built-in driver without a pad", "        jne .nombox                     ; and RDCULAP.SYS the pad\n", "        jmp .nombox\n"),
+    ("the pad read by both", "        jne .nombox                     ; and RDCULAP.SYS the pad\n", ""),
+    ("the plain mouse beside a refusing USB driver", ".alone: cmp byte [usb_there], 0\n        jne .nombox\n", ".alone:\n"),
+    ("a mailbox report lets go the plain mouse's button", "        mov [usb_btn], cl\n        or cl, [ps2_btn]\n        jmp post\n", "        mov [usb_btn], cl\n        jmp post\n"),
+    ("an unread publication left", "        test ch, 0F7h", "        test ch, 77h"),
+    ("the built-in wheel word at the USB block's place", "        add di, LAP_BOX\n        mov [mb_wheel], di\n",
+     "        add di, LAP_BOX\n        lea ax, [di+2]\n        mov [mb_wheel], ax\n"),
+)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--nasm", required=True)
     parser.add_argument("--work", type=Path, required=True)
     args = parser.parse_args()
-    MouseReaderTests.image = Ps2EnhancedTests.image = assemble(args.nasm, args.work)
+    BuiltInAnswerTests.nasm, BuiltInAnswerTests.work = args.nasm, args.work
+    DiscoveryTests.image = MouseReaderTests.image = Ps2EnhancedTests.image = assemble(args.nasm, args.work)
     result = unittest.main(argv=[sys.argv[0]], exit=False).result
     if not result.wasSuccessful():
         sys.exit(1)
     loader = unittest.TestLoader()
-    for name, old, new in ALTERED:
-        Ps2EnhancedTests.image = assemble(args.nasm, args.work / "altered", (old, new))
+    for tests, name, old, new in ([(Ps2EnhancedTests,) + row for row in ALTERED] +
+                                  [(DiscoveryTests,) + row for row in ALTERED_SCAN]):
+        tests.image = assemble(args.nasm, args.work / "altered", (old, new))
         quiet = unittest.TextTestRunner(stream=open(args.work / "altered.log", "w"))
-        result = quiet.run(loader.loadTestsFromTestCase(Ps2EnhancedTests))
+        result = quiet.run(loader.loadTestsFromTestCase(tests))
         # a run cut at the step limit is no check: one of them has to see the fault itself
         caught = any("step limit" not in text for _, text in result.failures + result.errors)
         print("altered copy %s: %s" % ("rejected" if caught else "PASSED", name))

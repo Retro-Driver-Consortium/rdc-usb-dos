@@ -7,6 +7,12 @@ attention button and plugged in a second time with a stick of other contents; be
 to the stick. After the run the sticks' images must hold their files unchanged, and that file, with both FAT
 copies alike; a critical error fails the run. eject: as hot, but the stick is first removed safely (RDCUTRDO /E)
 and must stay without a letter until the controller has gone. reserve: the same, the root port given a memory window at boot.
+refuse: the stick's cache flush fails (QEMU's blkdebug), so the button's stop must be refused, twice: the slot
+keeps its power, the controller stays and the stick goes on reading. once: the first flush alone fails: the first
+press refused, the second takes the controller out. two: two controllers as two functions of one card, the
+failing stick on the second: the press refused, the first controller (stopped before) started again. win: Windows 3.1 in 386 enhanced mode (--vxd; the start disk on a PIIX IDE controller, on q35's AHCI it does not
+start), the button pressed while it runs: after Windows the press is forgotten, the stick reads, and a press in
+DOS takes the controller out.
 cold: everything is there at power-on, /PCIHP given. coldplain: everything is there at power-on, no switch.
 
 Passes: the USB keyboard types, the stick gets a letter and a file copied from it is the same (in hot and reserve,
@@ -142,10 +148,19 @@ def dock(g, stick, n, plug):
     drive = "sd%d" % n
     cold = g.a.variant.startswith("cold")
     mark = len(g.log())
-    if not cold:
+    if not cold and g.a.variant in ("refuse", "once"):
+        g.q.cmd("blockdev-add", **{"driver": "raw", "node-name": drive, "file": {
+            "driver": "blkdebug", "image": {"driver": "file", "filename": stick.replace("\\", "/")},
+            "inject-error": [{"event": "none", "iotype": "flush", "errno": 5, "once": g.a.variant == "once"}]}})
+    elif not cold:
         g.q.cmd("human-monitor-command", **{"command-line": "drive_add 0 if=none,id=%s,format=raw,file=%s"
                                            % (drive, stick.replace("\\", "/"))})
-    if plug:
+    if plug and g.a.variant == "two":
+        # function 1 first: QEMU shows a multifunction card to the slot when function 0 arrives
+        g.q.cmd("device_add", driver="qemu-xhci", id="hc1", bus="rp0", addr="00.1", p2=6, p3=4)
+        g.q.cmd("device_add", driver="qemu-xhci", id="hc0", bus="rp0", addr="00.0", multifunction=True, p2=6, p3=4)
+        time.sleep(15)
+    elif plug:
         g.q.cmd("device_add", driver="qemu-xhci", id="hc0", bus="rp0", p2=6, p3=4)
         time.sleep(10)
     if not cold:
@@ -153,6 +168,12 @@ def dock(g, stick, n, plug):
     g.ck["a keyboard on the dock is served" + round_] = g.wait_log(H.HIDDEV + "keyboard", n, 60)
     if not cold:
         g.q.cmd("device_add", driver="usb-storage", id="st%d" % n, drive=drive, bus="hc0.0", port="2")
+    if g.a.variant == "two":
+        g.q.cmd("blockdev-add", **{"driver": "raw", "node-name": "bad", "file": {
+            "driver": "blkdebug", "image": {"driver": "file", "filename": g.bad.replace("\\", "/")},
+            "inject-error": [{"event": "none", "iotype": "flush", "errno": 5, "once": False}]}})
+        g.q.cmd("device_add", driver="usb-storage", id="stbad", drive="bad", bus="hc1.0", port="2")
+        time.sleep(10)
     time.sleep(15)
     g.ob["driver's lines" + round_] = [l.strip() for l in g.log()[mark:].split("\n")
                                        if "RDCUDOS:" in l or "storage:" in l or "blk:" in l or "xhci" in l.lower() or
@@ -184,8 +205,57 @@ def take_out(g):
         time.sleep(1)
     g.ck["QEMU removed the controller"] = deleted
     g.ck["the driver was told the controller has gone"] = g.wait_log(
-        r"dos: pcihp: gone 01:00\.0 [^\n]*generation 1\)", 1, 60)
+        r"dos: pcihp: gone 01:00\.0 [^\n]*generation %s\)" % (r"\d+" if g.a.variant == "once" else "1"), 1, 60)
     return deleted
+
+
+def refused(g, letter, n, function="0"):
+    """the n-th press whose stop is refused: the slot on, the controller there, the stick reading"""
+    round_ = ", press %d" % n
+    g.q.events = []
+    g.q.cmd("device_del", id="hc0")
+    g.ck["the stop refused for the flush" + round_] = g.wait_log(
+        r"dos: pcihp: stop refused: 01:00\.%s: data not written to a disk" % function, n, 90)
+    g.ck["the slot stays on" + round_] = g.wait_log(r"dos: pcihp: the slot stays on 01:00\.0", n, 30)
+    time.sleep(20)
+    g.q.cmd("query-status")
+    g.ck["QEMU keeps the controller" + round_] = not any(e["event"] == "DEVICE_DELETED" and
+                                                         e["data"].get("device") == "hc0" for e in g.q.events)
+    searched = []
+    g.ck["the stick still reads after it" + round_] = any(
+        TEXT in r for r in typed(g, "TYPE %s:\\STICK.TXT" % letter, "stick after press %d" % n, searched, 30)[1])
+    g.ck["no critical error after it" + round_] = not searched
+
+
+def written(g, letter, img):
+    """a file written to the stick: QEMU passes a flush on, and blkdebug fails it, only after a write"""
+    redirected(g, "COPY /B C:\\RDCU\\NEW.BIN %s:\\OUT.BIN" % letter, "copy to " + letter)
+    g.sticks[img] = dict(g.sticks[img], **{"OUT.BIN": NEW})
+
+
+def windows(g):
+    """Windows 3.1 in 386 enhanced mode started and ended, the button pressed while it runs"""
+    mark = len(g.log())
+    g.type(None, "C:\\WINDOWS\\WIN\n")
+    time.sleep(90)
+    g.ob["screen in Windows"] = [r.rstrip() for r in g.text() if r.strip()][:10]
+    g.q.cmd("screendump", filename=os.path.join(g.dir, "windows.ppm").replace("\\", "/"))
+    g.ck["Windows had the controllers when the button was pressed"] = g.wait_log(
+        r"dos: pcihp: stopped: the controllers it started to be removed", 1, 1)
+    # whether Windows still runs at the press: without it the press is one in DOS
+    g.ck["Windows still ran when the button was pressed"] = "Windows ended" not in g.log()[mark:]
+    try:
+        g.q.cmd("device_del", id="hc0")
+        g.ob["press in Windows"] = "sent"
+    except Exception as e:
+        g.ob["press in Windows"] = repr(e)
+    time.sleep(20)
+    for keys in (("alt", "f4"), ("ret",)):
+        g.q.cmd("send-key", keys=[{"type": "qcode", "data": k} for k in keys])
+        time.sleep(3)
+    time.sleep(40)
+    g.ob["driver's lines around Windows"] = [l.strip() for l in g.log()[mark:].split("\n")
+                                             if "pcihp:" in l or "RDCUDOS:" in l or "blk:" in l][:40]
 
 
 def run(g):
@@ -194,10 +264,16 @@ def run(g):
     extra = {"/RDCU/NEW.BIN": NEW}
     if a.variant == "eject":
         extra["/RDCU/RDCUTRDO.EXE"] = open(os.path.join(a.driver, "RDCUTRDO.EXE"), "rb").read()
+    if a.variant == "win":
+        extra["/RDCU/RDCUENH.386"] = open(a.vxd, "rb").read()
     g.prepare(extra=extra)
     stick = os.path.join(g.dir, "dockstick.img")
     H.make_vol(stick, 32, False, files(DATA), "RDCUDOCK")
     g.sticks[stick] = files(DATA)
+    if a.variant == "two":
+        g.bad = os.path.join(g.dir, "badstick.img")
+        H.make_vol(g.bad, 32, False, {"STICK2.TXT": TEXT.encode("ascii") + b"\r\n"}, "RDCUBAD")
+        g.sticks[g.bad] = {"STICK2.TXT": TEXT.encode("ascii") + b"\r\n"}
     devices = ["secondary-vga,id=vga1"]
     if cold:
         devices += ["qemu-xhci,id=hc0,bus=rp0,p2=6,p3=4", "usb-kbd,id=kbd,bus=hc0.0,port=1,display=vga1",
@@ -208,6 +284,45 @@ def run(g):
     g.ck["prompt after boot"] = bool(ok)
     letter = dock(g, stick, 1, not cold)
     if cold or letter is None:
+        return
+    if a.variant == "two":
+        other = next((d for d in "DEFGH" if d != letter and any(TEXT in r for r in typed(
+            g, "TYPE %s:\\STICK2.TXT" % d, "second stick at " + d, [], 30)[1])), None)
+        g.ck["the second controller's stick reads"] = other is not None
+        if other:
+            written(g, other, g.bad)
+        written(g, letter, stick)
+        refused(g, letter, 1, "1")
+        g.ck["the controller stopped before the refusal started again"] = g.wait_log(
+            r"dos: pcihp: xHCI at [0-9A-Fa-f]+, its stop asked: taken out", 1, 1) and g.ck.get(
+            "the stick still reads after it, press 1", False)
+        if other:
+            g.ck["the refusing controller's stick still reads"] = any(TEXT in r for r in typed(
+                g, "TYPE %s:\\STICK2.TXT" % other, "second stick after", [], 30)[1])
+        return
+    if a.variant == "win":
+        mark = len(g.log())
+        windows(g)
+        time.sleep(30)
+        since = g.log()[mark:]
+        g.ck["Windows ended"] = "shell: Windows ended" in since
+        g.ck["the press made under Windows forgotten"] = "made while the hot plug was stopped: forgotten" in since
+        g.ck["no stop asked after Windows"] = "its stop asked" not in since
+        searched = []
+        letter = next((d for d in "DEFGH" if any(TEXT in r for r in typed(
+            g, "TYPE %s:\\STICK.TXT" % d, "stick after Windows at " + d, searched, 30)[1])), None)
+        g.search.append((letter, searched))
+        g.ck["after Windows the stick has a letter and reads"] = letter is not None
+        if letter:
+            take_out(g)
+        return
+    if a.variant in ("refuse", "once"):
+        written(g, letter, stick)
+        refused(g, letter, 1)
+        if a.variant == "once":
+            take_out(g)
+        else:
+            refused(g, letter, 2)
         return
     if a.variant == "eject":
         # removed safely and left in the running controller: it stays stopped
@@ -237,11 +352,13 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     for k in ("base", "system", "driver", "run"):
         ap.add_argument("--" + k, required=True)
+    ap.add_argument("--vxd", default="", help="win: RDCUENH.386 of the same build as --driver")
     ap.add_argument("--port", type=int, default=4940)
     ap.add_argument("--qemu", default="qemu-system-i386")
     ap.add_argument("--nasm", default="")
     ap.add_argument("--switches", default="")
-    ap.add_argument("--variant", default="hot", choices=["hot", "reserve", "eject", "cold", "coldplain"])
+    ap.add_argument("--bios", default="", help="QEMU's firmware folder (-L)")
+    ap.add_argument("--variant", default="hot", choices=["hot", "reserve", "eject", "cold", "coldplain", "refuse", "once", "two", "win"])
     a = ap.parse_args()
     a.scenario, a.mem, a.hc, a.cpu, a.ram, a.cdsw, a.smm = "dock", "raw", "xhci", "pentium", 32, "", "auto"
     for k in ("cdrom", "ctmouse", "windrv", "dos4gw", "cwsdpmi", "hdpmi32", "djgpp_exe", "hxrt", "floppy"):
@@ -250,8 +367,23 @@ def main():
     a.qemu_arg = ["-machine", "q35", "-global", "ICH9-LPC.acpi-pci-hotplug-with-bridge-support=off",
                   "-device", "pcie-root-port,id=rp0,chassis=1,slot=1" +
                   (",mem-reserve=8M,pref64-reserve=8M" if a.variant == "reserve" else "")]
+    if a.bios:
+        a.qemu_arg += ["-L", a.bios]
     # prepare() writes these on the driver's line and result.json records them
     a.switches = " ".join(s for s in ("" if a.variant == "coldplain" else "/PCIHP", a.switches) if s)
+    if a.variant == "win":
+        a.switches += " /WINVXD:31"
+        popen = R.subprocess.Popen
+
+        def on_piix(cmd, *args, **kw):
+            for i, x in enumerate(cmd):
+                if x.startswith("ide-hd,drive=hd0,bus=ide.0"):
+                    cmd = cmd[:i - 1] + ["-device", "piix3-ide,id=pide,addr=0x3", "-device",
+                                         x.replace("bus=ide.0", "bus=pide.0")] + cmd[i + 1:]
+                    break
+            return popen(cmd, *args, **kw)
+
+        R.subprocess.Popen = on_piix
     g = C.CdGuest(a)
     g.copies, g.outputs, g.errors, g.empty, g.search, g.sticks, g.removed, g.old = [], [], [], [], [], {}, None, None
     try:

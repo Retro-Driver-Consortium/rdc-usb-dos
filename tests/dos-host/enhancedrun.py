@@ -58,6 +58,11 @@ with: it counts for that build alone. A .COM beside --probe is taken before its 
 --hub puts the USB devices of an input or disk reading behind QEMU's hub. With
 --hc ehci it adds the companion controllers, which that hub needs.
 --ram selects guest memory and --smm selects system management mode.
+--dock (design record 0034, section 4.5; --hc xhci --reading disk; /PCIHP is added) runs on q35: the
+xHCI controller is not there at boot, it is plugged into a PCI Express root port at the DOS prompt, with the
+keyboard and the stick on it. --builtin adds a second xHCI that is there at boot, the computer's own, and
+puts the keyboard on that one. Windows then has to serve both, and DOS both again after it. No tunnel, no
+connection manager and no surprise removal is in this.
 --no-driver starts W1, W3 or W3N without RDCUDOS, an RDCU VxD or the USB stick.
 --no-usb-kbd omits the USB keyboard on a --no-driver run.
 --hotplug-kbd adds the USB keyboard at the DOS prompt on a --leg run, including
@@ -1751,6 +1756,8 @@ def read_disk(g, usb, port, reading, in_dos=lambda label: None, leaving=nullcont
     pull, broken = reading == "disk-pull", reading in LONG_COPY
     if not g.boot(timeout=90):
         return
+    if getattr(g.a, "dock", False) and not dock_up(g, usb):
+        return
     if reading in BIOS_READINGS:
         # DOS numbered the disk itself and calls it through INT 13h.
         g.ck["the stick is BIOS disk 81h, served by the driver"] = bool(re.search(BIOS_DISK, g.log()))
@@ -1823,6 +1830,8 @@ def read_disk(g, usb, port, reading, in_dos=lambda label: None, leaving=nullcont
         offers = [block for block in capture(g, "inside Windows", g.match).values()
                   if running_offer(block, g.a.version) and block.get("tables match the offer")]
         g.ck["one offer is running, and its tables are its own"] = len(offers) == 1
+        if getattr(g.a, "dock", False):
+            g.ck["the offer's DMA block is 2 MB, the dock's"] = [block["dma_bytes"] for block in offers] == [2 * TRANSFER_DMA]
         g.ob["offered BIOS disks"] = [row for block in offers for row in block.get("bios", ())]
         if reading == "disk":
             units = g.ob["offered units"] = [row for block in offers for row in block.get("units", ())]
@@ -5123,6 +5132,30 @@ def behind_hub(text):
     return [name for port, name in re.findall(r"Port ([\d.]+), Speed [\d.]+ Mb/s, Product ([^,\r\n]*)", text) if "." in port]
 
 
+DOCK_PORT = "pcie-root-port,id=rp0,bus=pcie.0,chassis=1,slot=1"
+BUILTIN = "qemu-xhci,id=hcb,p2=6,p3=4"          # --builtin: the computer's own beside the dock's
+# QEMU's default on q35 hands a root port's hot plug to ACPI; the driver drives the slot itself.
+DOCK_MACHINE = ["-global", "ICH9-LPC.acpi-pci-hotplug-with-bridge-support=off"]
+
+
+def dock_controller(ctl):
+    """The controller's -device string as device_add's arguments, on the root port."""
+    driver, *props = ctl.split(",")
+    return dict({k: int(v) if v.isdigit() else v for k, v in (p.split("=", 1) for p in props)}, driver=driver, bus="rp0")
+
+
+def dock_up(g, usb):
+    """The controller plugged in at the DOS prompt, then the keyboard on it."""
+    ctl, ports = wiring(g.a, 2)
+    count = len(re.findall(H.HIDDEV + "keyboard", g.log()))
+    g.q.cmd("device_add", **dock_controller(ctl[0]))
+    time.sleep(8)
+    bus = "hcb.0" if getattr(g.a, "builtin", False) else "hc0.0"
+    g.q.cmd("device_add", driver="usb-kbd", id="kbd", bus=bus, port=ports[0], display=usb)
+    served = g.ck["a keyboard is served in DOS with the controller plugged in"] = g.wait_log(H.HIDDEV + "keyboard", count + 1, 60)
+    return served
+
+
 def hub_check(g, count):
     if getattr(g.a, "hub", False):
         names = g.ob["devices behind the hub"] = behind_hub(g.hmp("info usb"))
@@ -5454,7 +5487,10 @@ def read_guest(g, match, delta):
     if getattr(a, "reading", None) == "disk-irq-shared":
         # Four slots apart on one bus, both by pin A: the PC's bridge gives them one line.
         ctl = [ctl[0] + ",addr=0x8", *ctl[1:], "rtl8139,id=nic1,addr=0xc"]
-    devs = ["secondary-vga,id=vga1"] + ctl
+    dock = getattr(a, "dock", False)
+    devs = ["secondary-vga,id=vga1"] + ([DOCK_PORT] if dock else ctl)
+    if dock and getattr(a, "builtin", False):
+        devs.append(BUILTIN)
     # With QEMU's xHCI, a USB keyboard at boot and SMM off, Windows 3.0
     # returned to DOS without Program Manager, with the driver and with none.
     # The DOS driver's log on those stopping runs has no 1606h entry.
@@ -5462,12 +5498,12 @@ def read_guest(g, match, delta):
     hotplug_kbd = a.hotplug_kbd or bool(
         a.leg and a.hc in ("xhci", "nec") and not a.bios_kbd and not a.no_usb_kbd
     )
-    if not (a.no_usb_kbd or hotplug_kbd):
+    if not (a.no_usb_kbd or hotplug_kbd or dock):
         keyboard = "usb-kbd,id=kbd,bus=hc0.0,port=%s,display=vga1" % ports[0]
         if getattr(a, "reading", None) == "transfer":
             keyboard += ",pcap=" + str(Path(g.dir, "kbd.pcap"))
         devs.append(keyboard)
-    extra = []
+    extra = list(DOCK_MACHINE) if dock else []
     if not a.no_driver:
         stick = os.path.join(g.dir, "stick1.img")
         content = {"STICK.TXT": (STICK_TEXT + "\r\n").encode("ascii")}
@@ -5513,6 +5549,8 @@ def read_guest(g, match, delta):
         return
     if getattr(a, "reading", None) in DISK_READINGS:
         read_disk(g, usb, ports[1], a.reading)
+        if dock:
+            g.ck["no controller ran out of DMA memory"] = "USB memory for the controllers ran out" not in g.log()
         return
     if getattr(a, "reading", None) in P.READINGS:
         P.read(sys.modules[__name__], g, match, usb, ports)
@@ -5630,6 +5668,8 @@ def selfcheck():
     transfer = required[:-2] + ["--reading", "transfer", "--windows", "w30"]
     assert ap.parse_args(reading + ["--smm", "off"]).smm == "off"
     assert defaults.no_usb_kbd is False
+    assert defaults.dock is False
+    assert dock_controller(R.layout("xhci", 2)[0][0]) == dict(driver="qemu-xhci", id="hc0", p2=6, p3=4, bus="rp0")
     assert defaults.hotplug_kbd is False
     assert defaults.bios_kbd is False
     for argv, message in ((required + ["--ram", "0"], "--ram must be positive"),
@@ -6980,6 +7020,10 @@ def argument_parser():
     ap.add_argument("--no-usb-kbd", action="store_true",
                     help="omit the USB keyboard on a --no-driver run (incompatible with --hotplug-kbd)")
     keyboard = ap.add_mutually_exclusive_group()
+    ap.add_argument("--dock", action="store_true",
+                    help="--reading disk on q35: the xHCI controller plugged into a root port at the DOS prompt")
+    ap.add_argument("--builtin", action="store_true",
+                    help="--dock: a second xHCI there at boot, with the keyboard")
     keyboard.add_argument("--hotplug-kbd", action="store_true",
                           help="add the USB keyboard at the DOS prompt on a --leg run, including --no-driver")
     keyboard.add_argument("--bios-kbd", action="store_true",
@@ -7017,6 +7061,12 @@ def main():
         return 0
     ap = argument_parser()
     a = ap.parse_args()
+    if a.builtin and not a.dock:
+        ap.error("--builtin requires --dock")
+    if a.dock:
+        if a.reading != "disk" or a.hc != "xhci":
+            ap.error("--dock requires --reading disk and --hc xhci")
+        a.machine = "q35"
     if a.hotplug_kbd and a.no_usb_kbd:
         ap.error("--hotplug-kbd cannot be used with --no-usb-kbd")
     if a.no_driver and a.leg not in PLAIN_WINDOWS_LEGS:
@@ -7071,6 +7121,8 @@ def main():
     a.version = version
     a.system, a.scenario = a.dos, "phase7"
     a.switches = "/D " + selector + (" /POOL:%d" % a.pool if a.pool else "")
+    if a.dock:
+        a.switches += " /PCIHP"
     if a.ram is None:
         a.ram = 16 if version == 30 else 32
     if a.reading == "input-memory" and must_serve(a):

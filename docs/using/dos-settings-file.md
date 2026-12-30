@@ -32,6 +32,8 @@
    ignored. The log keeps up to 64 file diagnostics, including when
    `/Q` suppresses them on screen.
 
+The calibration of a touch screen is not in this file. `RDCULAPC.EXE` keeps it in `RDCULAP.INI`: see [Built-in touch pads, touch screens and keyboards](dos-builtin-devices.md#calibration).
+
 ## Setting values during Setup
 
 Give `RDCUINS /SET:Name=value` before `/O`. Repeat `/SET` for each
@@ -69,7 +71,7 @@ making changes. A flag is set by `1`.
 
 | Key | Default | Range | Switch | What it does |
 |---|---|---|---|---|
-| `RdcUsbDosPoolKB` | 3840 | 1536 to 6720 | `/POOL:n` | Reserves extended memory for USB controllers and devices, in KB rounded down to a multiple of 4. |
+| `RdcUsbDosPoolKB` | 3840 | 1536 to 6592 | `/POOL:n` | Reserves extended memory for USB controllers and devices, in KB rounded down to a multiple of 4. |
 | `RdcUsbDosXferPoolKB` | 128 | 128 to 256 | `/XFERPOOL:n` | Reserves generic USB transfer buffers, in KB rounded down to a multiple of 4. |
 
 ### Storage
@@ -78,14 +80,18 @@ making changes. A flag is set by `1`.
 |---|---|---|---|---|
 | `RdcUsbDosReserveDrives` | 2 | 1 to 16 | `/R:n` | Reserves DOS drive letters for USB disks. By default, the driver may reserve more for partitions present at startup. |
 | `RdcUsbDosNoMsc` | 0 | 0 to 1 | `/NOMSC` | Leaves USB mass storage devices alone. |
+| `RdcUsbDosNoUas` | 0 | 0 to 1 | `/NOUAS` | Do not use UAS. Every USB disk works the older way (Bulk-Only). A drive that can only do UAS does not work then. |
+| `RdcUsbDosBotDrive` | 0 | 0 to 4294967295 | `/BOTID:n` | Do not use UAS for this drive model. Give its vendor and product number, four digits each. The driver's log shows them when a drive fails with UAS. A drive that supports only UAS then does not work. In this file: 0x and eight hexadecimal digits, vendor first. |
+| `RdcUsbDosUasBiosDisks` | 0 | 0 to 1 | `/UASBIOS` | Allow UAS at USB 3 speed also for a disk the BIOS already uses. Without this switch, such a disk works the older way. |
 | `RdcUsbStorageMaxDisks` | 4 | 1 to 8 | - | Sets the number of USB storage unit slots. |
 | `RdcUsbStorageMaxTransferKB` | 0 | 0 to 4294967295 | - | Limits the size of a storage transfer in KB. Zero uses the transport's normal limit. |
 | `RdcUsbUasNoAtaPassThrough` | 0 | 0 to 1 | - | Disables ATA PASS-THROUGH on USB Attached SCSI at 1. |
 | `RdcUsbUasFastReset` | 0 | 0 to 1 | - | Enables faster escalation to a device reset on USB Attached SCSI at 1. |
 | `RdcUsbUasMaxCommands` | 0 | 0 to 4294967295 | - | Caps the USB Attached SCSI command queue depth. Zero adds no cap. |
 | `RdcUsbUasFixedTag` | 0 | 0 to 1 | - | Uses a fixed USB Attached SCSI command tag at 1. |
+| `RdcUsbDosNvme` | 0 | 0 to 1 | `/NVME` | Serve NVMe drives in Thunderbolt and USB4 docks. |
 
-In Windows 3.x 386 enhanced mode a UAS drive is used as an ordinary USB disk (Bulk-Only), and the `RdcUsbUas` settings have no effect there.
+In Windows 3.x 386 enhanced mode a UAS drive is used with UAS as in DOS, with the same `RdcUsbUas` settings; a disk DOS served over Bulk-Only stays on it there.
 
 ### Input
 

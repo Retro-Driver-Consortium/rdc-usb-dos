@@ -59,6 +59,7 @@ SINKS.update(dict.fromkeys(("rdcu_log", "RdcuSvcLogLine", "AdLog", "rdcu_plt_log
                             "printf", "vprintf", "kprintf", "puts", "say"), 0))
 SINKS.update(dict.fromkeys(("snprintf", "vsnprintf"), 2))
 SINKS.update(fputs=0, _snprintf=2, _vsnprintf=2, _snwprintf=2, _vsnwprintf=2)
+SINKS.update(rdchring_log=0)     # the built-in driver's line to its log
 for name in ("wprintf", "fwprintf", "swprintf", "snwprintf"):
     SINKS[name] = SINKS[name.replace("wprintf", "printf")]
     SINKS["v" + name] = SINKS[name]
@@ -91,7 +92,14 @@ DIRECT_WRITERS = {
     ("src/dos/rdcudos.asm", "t13_b"): "Test build disk diagnostic hex output.",
     ("src/win386/rdcuvmm.asm", "_rdcu_vxd_trace"): "Enhanced mode trace marker output.",
 }
-for path in ("src/dos/rdcudos.asm", "src/boot/rdcuboot.asm"):
+DIRECT_WRITERS.update({
+    ("src/builtin/dos/rdculapd.c", "scr_putc"): "Text console character, scroll and cursor.",
+    ("src/builtin/dos/rdculapd.c", "plat_putc"): "Log character to the serial port or E9.",
+    ("src/builtin/dos/rdculapd.c", "dos_log_init"): "Fixed UART setup values.",
+    ("src/builtin/dos/rdculapu.inc", "int_ser"): "The serial screen's interrupt enable register, no data.",
+    ("src/builtin/dos/rdculapu.inc", "ser_quiet"): "The serial screen's interrupts off and its line masked.",
+})
+for path in ("src/dos/rdcudos.asm", "src/boot/rdcuboot.asm", "src/builtin/dos/rdculap.asm"):
     DIRECT_WRITERS[path, "exc_common"] = "Exception banner on the screen and E9."
     DIRECT_WRITERS[path, "hex32"] = "Exception register hex output."
 
@@ -118,6 +126,75 @@ ASM_OUTPUT_SITES = {
         ('load.add', 'fdd3eb3fcf41111409854f2f48f26b3d3966d4d6aaaa6b7038c78f38cfa0f571', 'jmp say_hex'),
         ('refuse', '9837fce5a6b853153617aca3e2e6c460a294c7a7681626683e11ee6b3c6f8461', 'call say'),
         ('decline.zero', '9518e050c1dda4cbd3da30cfa9e9aa0ab327a1d47518a24e531a8b8686aa42c1', 'call say'),
+    },
+    "src/builtin/dos/rdculapu.inc": {
+        # The serial screen's port made silent; nothing is sent.
+        ('int_ser', '740ab14c4cd476039386ecae0848f873865746cb1aaf22a1912c6cf7fdc9b001', 'call ser_quiet'),
+        ('int_ser.storm', 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855', 'call ser_quiet'),
+        ('ser_restart.quiet', 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855', 'call ser_quiet'),
+    },
+    "src/builtin/dos/rdculapz.inc": {
+        # Fixed lines of the start about an I2C keyboard; no key is known yet.
+        ('ky_start.other', '71709f5a79491cd0914a1f1a55a6cbb62ed820479541e3114b3d34ccac28a1e7', 'call print'),
+        ('ky_start.mark', 'c259610215a264c1a5cd7818694be0087e93f5f36dbcee73ce68aef1ce255c7c', 'call print'),
+        ('ky_start.say', 'f6a36e2554a7219d4154e8f35e6897b54d05de5f12344c0826395345f4466f50', 'call print'),
+    },
+    "src/builtin/dos/rdculap.asm": {
+        # Fixed lines about the serial screen, with the port's number.
+        ('serial_keep', '52748a5bf02b4094289a02dfd9b9e108b6a0a13111e92e9130366936ae6f16d2', 'call print'),
+        ('serial_keep', 'bc1d15d9fa2d0b4a803b82254cb83910405efdb0e7978aaae70dc3b933a76556', 'jmp print'),
+        ('serial_keep.wrong', '6f87eb213e8660e13a63b4dfaaae43cb4169b1406b4a814b95295a461a256e2f', 'jmp print'),
+        ('serial_keep.taken', '0cc52ed63d61e7e3604b58a380e1dec201250e35c7d9b5cc6995a81eef69620e', 'call print'),
+        ('serial_keep.taken', '1e2e7f78fbeee7acccfb203b3fa32b03c1d9cd049ee9d0878fc9d88aa961949f', 'call print'),
+        # Fixed notice that the processor is too old.
+        ('interrupt.asked', 'a1005187141ff0e1bda394f79d3c2d14ce677d9c23719307ef21d15d41ac5209', 'call print'),
+        # Exception stub with a fixed vector number.
+        ('%macro excstub', '26c77b7c687edba520d46a8f4d8154cbe5fc727b4faa4ee1cc498e9b49561f03', 'jmp strict near exc_common'),
+        # Exception vector, CPU frame words and CR2.
+        ('exc_common.td', 'd94a1ee0b70822f642e38b5b60d429c84f6b27580bbf91f9bf11bd6b25ed9a16', 'call hex32'),
+        # Exception vector, CPU frame words and CR2.
+        ('exc_common.td', 'cc94e63fe69d5d9871a6abe18ce2a02d3dd29aa04f68e3f9d102ed3a748c5183', 'call hex32'),
+        # Exception vector, CPU frame words and CR2.
+        ('exc_common.td', '2ef6dcaa46124a35b94fb2b209d7d9a80614e549d4766bc8d3829178b9e155fd', 'call hex32'),
+        # Exception vector, CPU frame words and CR2.
+        ('exc_common.td', 'd7ab66869e68bfedd1c61e1a6e9603fb7ce5f3fb8fdb6845ba48addb41b762c7', 'call hex32'),
+        # Exception vector, CPU frame words and CR2.
+        ('exc_common.td', 'bda703f07691827858384c44d37a225935076ab6fe7e2a7e82fbee03b36bced8', 'call hex32'),
+        # The fixed line for a refused start of the controller.
+        ('kb_take', '6828afbf1d1861aabd4a647e15e5e1a2dcc8f663721c434d30d2094732d06f4c', 'call print'),
+        # Fixed notices of another pointer driver, and of RDCUDOS.SYS loaded first.
+        ('do_init.conflict', 'acf1c5bb107fec01a8dcd5bf8d2b4568baa5ce186d99bf6f45bbcb1ac9263a79', 'call print'),
+        ('do_init.order', '516b302f0c043f51edf13446028e8548c218703fc335f7798d577afabf0f1dde', 'call print'),
+        # Fixed start-up banner.
+        ('do_init.admitted', '50d62d201ab1db400673a7cf819f6da2d7848fa5d7ee8853ccd1a4ec1947821f', 'call print'),
+        # Fixed notice of a file of another build, and the file's name.
+        ('check_files.say', '57322bfbd3f6378f1a058b7787463878a9fd8c5c42d69147eb5b577b7566ee5f', 'call print'),
+        ('check_files.say', 'db8e60145664921f52dc21f7e882a3cd015e343f7e21cfc9a34550601e009728', 'call printz'),
+        ('check_files.say', 'b895b2c60399c1cda5eb665f6c2ffc34d5d8b378f6ed19fc5c151817b1e50ce1', 'call print'),
+        # Fixed notice of no XMS driver.
+        ('do_init.admitted', '72ae6585994cca560e87fac4118c78b47f299aa8538ce8134fcc655337d687e0', 'call print'),
+        # Fixed notice of a memory manager without VCPI.
+        ('do_init.win30have', 'f64ff78ab707491612b9e68b9b089801f3dab612fbaf71ac25fd20a944c92808', 'call print'),
+        # Fixed VCPI notice, /V.
+        ('do_init.vcpiok', '746149d95c56acda2d9f13b72936ceac8be7efe3d77fa0e98fff3c264eb54d08', 'call print'),
+        # Fixed notice of another pointer driver.
+        ('do_init.nobudget', 'cdd471b6ebab804291ba0d9b4809510803fa8cb9e40d7ac0667d9453ec1766fa', 'call print'),
+        # Fixed notice that the core did not start.
+        ('do_init.untouched', '098691f3d35d3b7fb3d6185ef6d74a853d9590725eaff03b63b675c9abe0ab51', 'call print'),
+        # One of two fixed lines about what stays resident.
+        ('init_fail.say', 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855', 'call print'),
+        # Fixed lines and the path of the driver's own core file.
+        ('load_core.nofile', 'edc7f5d599dcca0941715cf144a7bb4b08178b88519d366164fd4727d8ab0fe6', 'call print'),
+        # Fixed lines and the path of the driver's own core file.
+        ('load_core.nofile', '69d3dba36dda25100370dc5582f32a99aefc62db7b72dc10789f7a54ff2c8f14', 'call printz'),
+        # Fixed lines and the path of the driver's own core file.
+        ('load_core.nofile', 'f9898a4832ad97197e0e4754443d9f03f8c84690cd76e79c1c9683dcfbde9da5', 'call print'),
+        # Fixed notice of a damaged core file.
+        ('load_core.bad', '643049ae43cc8a13bf848d4abc0940ca6d66e302836f5e6161dfc88174862dc3', 'call print'),
+        # Fixed notice of too little extended memory.
+        ('load_core.noemb', '1263742dc356e8a677aa2552b2b847c977db814a0f1d057663c31ae75c74cce7', 'call print'),
+        # Fixed notice of too little extended memory.
+        ('setup_pm.fail', '1263742dc356e8a677aa2552b2b847c977db814a0f1d057663c31ae75c74cce7', 'call print'),
     },
     "src/cdrom/rdcucd.asm": {
         # Fixed CD driver banner.
@@ -171,15 +248,15 @@ ASM_OUTPUT_SITES = {
         # Fixed restart/start-owed notices.
         ('rdcu_ho_take.ok', 'f1aafc598bf338230eb9c21fb71a6e1876c42dd9ba54d3467e582cd4d331eda2', 'call e9_str'),
         # Transfer test: fixed XMS lock prefix and the physical lock address.
-        ('rdcu_ho_dma_reserve', '67486423b9970672047b91d3ea294da55121d602fbd4657c6830b3afd18b6c84', 'call e9_str'),
-        ('rdcu_ho_dma_reserve', '8227e55f1f8cb2a869c831cea3a6511de658b96800d72d53012d07bdca12705e', 'call e9_dec'),
+        ('rdcu_ho_dma_reserve', '61cb3c78ca5aad24eebd3839864f6965096899b40cbabc12072e5df7032b785c', 'call e9_str'),
+        ('rdcu_ho_dma_reserve', '5f720df2206ba8f124528a3163ef1da41a07b9cd2e7e7d4356d902aefd54aa14', 'call e9_dec'),
         # Transfer test: space and the allocation size in bytes.
-        ('rdcu_ho_dma_reserve', 'd25e4019a1f4b640b196d250df3f838a6827c8745af480c4c606948ddb7b92af', 'call e9_chr'),
-        ('rdcu_ho_dma_reserve', 'e41a32f161c3264b09cc9634dd4dbc79e918710e0d5779a4a8cef3b53b6a9b7d', 'call e9_dec'),
+        ('rdcu_ho_dma_reserve', 'db693fbc07240d37b5870312769c6eec130a9c8015dec53696951348c40ea06c', 'call e9_chr'),
+        ('rdcu_ho_dma_reserve', '44ab93ce857327ea722c295490dcdb9eb0e59901fa8809217d3bc814ef9406cc', 'call e9_dec'),
         # Transfer test: space, the XMS handle and the line ending.
-        ('rdcu_ho_dma_reserve', 'ace862017b333367925133d8584bbf534001d7486ad111116f2b4e1b26048bc9', 'call e9_chr'),
-        ('rdcu_ho_dma_reserve', '1cd2bf979d7a89700b0a5e50955943346a3822061b94297523db812efae54436', 'call e9_dec'),
-        ('rdcu_ho_dma_reserve', 'bfcf1074a93e4c8e6f248c2b45368e4438e0d28dda407f45205f810de7483c23', 'call e9_str'),
+        ('rdcu_ho_dma_reserve', '6d2eac7ea992a10d6a9d6d2c8697acee2d442e31dc0a0e7172013cf7769413d2', 'call e9_chr'),
+        ('rdcu_ho_dma_reserve', '934aba99d241313e3b2d958bb4f0d306dab6365d5ef700eb64f4f1ab9dc18f20', 'call e9_dec'),
+        ('rdcu_ho_dma_reserve', 'cb9ba5931346cb959e853c064615503a9d34ef40fb9b1c3768ebf97db3f07cd3', 'call e9_str'),
         # Transfer test: fixed XMS free prefix, the freed handle and the line ending.
         ('rdcu_ho_dma_release_inner.free', '6857b3ab45f47e3897e27598df5245b4f4f5eff75e72720d783f1a4e84a0901f', 'call e9_str'),
         ('rdcu_ho_dma_release_inner.free', '182d2f258dfd057b5414a98f5f7285e98ec123a2a760162c47de8fe1be926de6', 'call e9_dec'),
@@ -304,7 +381,7 @@ ASM_OUTPUT_SITES = {
         ('ldr_back.ask', '7082ff76cf98adb186a74e156fa7273fdd147003f417e243c36db4f9662f9e93', 'call ldr_print'),
         ('ldr_back.lost', '0c4e66ddde26ff435ae3156c6546cdb5864cb4a7fcdf74ffb1210f5dc26a8862', 'call ldr_print'),
         # Multiplex installation state and the selected ID.
-        ('rdcu_mx_find.next', 'cb72faed5be5eb10582c46bfc88fee6f501d548a297b1639300e19620da3b751', 'call e9_str'),
+        ('rdcu_mx_find.next', '684890991e01acfe92d52df3bd7f69b8fa5931b7787b7fb8e2d2038992daaa03', 'call e9_str'),
         ('rdcu_mx_find.say', 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855', 'call e9_str'),
         ('rdcu_mx_find.say', 'e634b2ab313a9b3d05a09edd0f7d6a50f316adc8ebdd00230b710b21edaebef8', 'call e9_hex2'),
         ('rdcu_mx_find.say', '3f3794945586e08d5abd271e3a1729b0147b4cf3e5fd97cf17a37c090587b55b', 'call e9_str'),
@@ -316,7 +393,7 @@ ASM_OUTPUT_SITES = {
         ('rdcu_bootdisk.unread', '6c4056635c5607da8d863a7efaf8f205855695ce417a94d7db890e351e841486', 'call print'),
         ('rdcu_bootdisk.hide', 'c0e882138a4220d2bd271cfb98a2ffa78e39389673d2a132acf30722d16383ea', 'call print'),
         # Interrupt mask and fixed INIT failure messages.
-        ('rdcu_fail', '4c8a3a17adfc697e95557a8bdda2dee362300142b1fc0c2f7d9a76cd09d08bfd', 'call rdcu_mask_screen'),
+        ('rdcu_fail', '40f292fea14a832c1af280ade5705a516eecbc2f0f10cc1b717acfab90552e26', 'call rdcu_mask_screen'),
         ('rdcu_fail.kept', 'adf0d56f3067ee90c9ef76c4854bb44bc27d3da0041b0701f3c81f3d3d93927f', 'call print'),
         ('rdcu_fail.ni', '559bd782d146bfa5c156f8a70949e063fe06e8ddc7382fdfebdb5f53784885df', 'call print'),
         ('rdcu_fail.keep_shell', '5729f6578f55ddc0d0e7f04d26e896ab016cd6e0a3a7639b7e8e817e72ac0940', 'call print'),
@@ -432,16 +509,14 @@ ASM_OUTPUT_SITES = {
         # Hex formatting of each nibble of the diagnostic byte.
         ('e9_hex2', '7053dbacc714b993fafd01b0b000095e8d4da2bce96d1b78466ae2dec91b1e45', 'call .n'),
         ('e9_hex2', 'f1cefb658101fe423420eb41fd6987cbb64a9706ab82df372b31570f843c8c19', 'call .n'),
-        # Restart vector restoration status, vector number and handler address.
-        ('rdcu_rst_unhook.log', 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855', 'call e9_str'),
-        ('rdcu_rst_unhook.log', 'a2dae89bf81f252a1a325eb971a83085a4993af504be327e678cec1d0b868d51', 'call e9_hex2'),
-        ('rdcu_rst_unhook.log', '12c4c956c375c8e4a812ca934291466b57609038a92fb1e7f4d10d0322b25268', 'call e9_str'),
-        ('rdcu_rst_unhook.log', '6f192c1c2b88b8fa59eed237409c85251fdb1bb915e4ceedc540f3690ffbe39e', 'call e9_hex2'),
-        ('rdcu_rst_unhook.log', 'daf93b14c40dbdb5541ff8eff5cf29bbe260464f4c042a403ad6400af157831f', 'call e9_hex2'),
-        ('rdcu_rst_unhook.log', 'a5d22243640ca9eddd5d9828b5605ac3cb7d7476b5c33438cdf04f7e0139db8f', 'call e9_chr'),
-        ('rdcu_rst_unhook.log', '6e54bf5a8cb39b863d89a8375d32f9c6fd846b8d49294fded4d77f674e4ee2ef', 'call e9_hex2'),
-        ('rdcu_rst_unhook.log', 'fd1b8856f4a6504c4a55935d8a33d210aa923288bd6d6fd9048a125edfc9500e', 'call e9_hex2'),
-        ('rdcu_rst_unhook.log', 'afe1941a9661d3cbd7e39009ae20135a4bd59cd24839b1935d0749e31a7c16fa', 'call e9_str'),
+        # Restart: the address of a pointer put back and the vector it now holds.
+        ('rdcu_rst_unhook.ours', '4b141fa2e0e945d898620b17b916296f15faf2914cc6f57e27e65db3c1cafe76', 'call e9_str'),
+        ('rdcu_rst_unhook.ours', 'dde6b404442564492d6db9ac0124319cc1c95eae5564f294b6dc44e6e6a49a23', 'call e9_chr'),
+        ('rdcu_rst_unhook.ours', 'a5540906439c8bb12f91c14785f4fdae13783d1a2ec906b9c4672ef3d3e1d71b', 'call e9_str'),
+        ('rdcu_rst_unhook.ours', 'd2999df3b8cca35fe527b478c3e5c1862440ac856a7976e3b3697e356923580d', 'call e9_chr'),
+        ('rdcu_rst_unhook.ours', '73d3e918e4490045a4b34d6d6ab90a0e59ad8f12925eec02d2595e633c5c3c79', 'call e9_str'),
+        ('rdcu_rst_unhook.hex', '41ae3761e31c23b8b0b20a642b4da62230f5f38ca6ab17b2f4122365d7d9cf78', 'call e9_hex2'),
+        ('rdcu_rst_unhook.hex', 'd8846671bde6770c5c25f57c54dcb36ce52a0dc1a6b528d61026173b507aac9e', 'jmp e9_hex2'),
         # Fixed restart stop, fence and timeout messages.
         ('rdcu_rst_stop', '4f798c58a7e67629addd4ea5ce5f301eb7b1d30cc53dbb0603e612306f6e1ad5', 'call e9_str'),
         ('rdcu_rst_stop.settled', '4c9be6e40080092f17d98a42abf30d1eefc59d11f39e07180a6acf0220a3b4f0', 'call e9_str'),
@@ -648,6 +723,19 @@ POISON_VXD = "src/win386/rdcupsn.c"
 
 # Existing output with verified non-keyboard operands.
 EXEMPT_CALLS = {
+    # Setup's look over the disks: names made of drive letters and of what DOS lists; the file is
+    # read as input code for its question about the keyboard built in.
+    **{("src/installer/rdcuscan.c", "scan_dirs", normalize(call)):
+       "Setup's folder walk: a path of a drive letter and of names DOS listed."
+       for call in (r"""sprintf(d1, "%c:\\", 'A' + drv - 1)""",
+                    r"""sprintf(pat, "%c:\\*.*", 'A' + drv - 1)""",
+                    r"""sprintf(d1, "%c:\\%s", 'A' + drv - 1, f1.name)""",
+                    r"""sprintf(pat, "%s\\*.*", d1)""",
+                    r"""sprintf(d2, "%s\\%s", d1, f2.name)""")},
+    **{("src/installer/rdcuscan.c", "scan_installed", normalize(call)):
+       "Setup's look for an installation: a path of the boot drive and a fixed name."
+       for call in (r"""sprintf(dir, "%c:\\RDCUSB", boot)""",
+                    r"""sprintf(p, "%c:\\%s", boot, files[freedos ? !k : k])""")},
     ("src/vxd/rdcuvexe.c", "rdcv_log", normalize("outb(0xE9, (u8)*line++)")):
         "Transfer test: the enhanced-mode host's fixed notices and the helpers' own.",
     (TRANSFER_VXD, "trace_value", normalize("outb(0xE9, ' ')")):
@@ -668,6 +756,14 @@ EXEMPT_CALLS = {
         "Second-start probe: hex digit of a BSS dword count.",
     **{(POISON_VXD, "poison_end", normalize(f"outb(0xE9, {arg})")):
        "Second-start probe: fixed line ending." for arg in ("13", "10")},
+    ("src/builtin/dos/rdculapd.c", 'plat_putc', normalize("scr_putc(c)")):
+        "The log's own character; no caller passes a key or a byte of the pad.",
+    ("src/builtin/dos/rdculapd.c", 'rdcu_log', normalize("plat_putc(*s++)")):
+        "The clock's fixed lines and numbers (rdcu_logu).",
+    ("src/builtin/dos/rdculapd.c", 'rdcu_logu', normalize("rdcu_log(d + n)")):
+        "A clock reading of the timer chip.",
+    ("src/builtin/dos/rdculapd.c", 'rdchring_log', normalize('''kprintf("%s", message)''')):
+        "The driver's fixed lines; rdchring_log is itself a checked output.",
     ("src/dos/rdcuapid.c", 'aud_log_pass', normalize(r"""rdcu_logf(0,
               "dos: USB audio %s. Engine pass %lu ticks, maximum %lu ticks. "
               "Service lateness %lu ms, maximum %lu ms.\n",
@@ -1226,7 +1322,7 @@ def exemption_test():
     log_max = ["div ecx", "mov si, e9_max4", "call e9_str", "call e9_dec"]
     apm = ["int 15h", "mov si, e9_apm3", "call e9_str", "mov al, ah", "call e9_hex2"]
     unhook = ["call e9_str", "pop si", "mov al, [si]", "call e9_hex2"]
-    reports = {"rdcu_log_max": log_max, "rdcu_apm15.set": apm, "rdcu_rst_unhook.log": unhook}
+    reports = {"rdcu_log_max": log_max, "rdcu_apm15.set": apm, "rdcu_rst_unhook.ours": unhook}
     asm_sites = {asm_path: {
         asm_anchor(scope, statements[:i], stmt)
         for scope, statements in reports.items()

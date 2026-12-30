@@ -134,6 +134,8 @@ struct blkops {
     int (*flush)(struct blkdev *d);
     int (*ready)(struct blkdev *d);
 };
+#define BLK_LOST    3           /* failed writes kept apart; more share the last place */
+
 struct blkdev {
     struct blkops *ops;
     void *priv;
@@ -157,6 +159,36 @@ struct blkdev {
     u32 crc0;                       /* not WINUSB's: the CRC-32 of the disk's first 512 bytes, as last read
                                        or written; 0 not known (design record 0010, section 9) */
 };
+
+/* design record 0002, section 4.55: what may not be on a disk, kept by the disk's identity,
+   sector count and sector size, never by its slot; sectors 0: not known, no disk's */
+#define BLK_MARKS   8
+#define BLK_UNNAMED 24          /* bits for the losses past the table */
+void blk_lost_set(u32 key, u32 key2, u64 sectors, u32 ssize);      /* marked whole */
+/* a write of the sectors [from, to) to d made, or failed */
+void blk_lost_note(struct blkdev *d, u64 from, u64 to, int failed);
+int blk_lost_has(u32 key, u32 key2, u64 sectors, u32 ssize);
+/* 1 where it may and no flush has answered so since the mark was made: a flush tells it
+   once, and the mark stays for the disk's removal */
+int blk_lost_flush(u32 key, u32 key2, u64 sectors, u32 ssize);
+/* 1 where it may, and forgotten with that: the caller's answer tells it */
+int blk_lost_take(u32 key, u32 key2, u64 sectors, u32 ssize);
+/* a removal begins: what the one before told is forgotten; or its answer reached nobody,
+   and the same disks' losses are owed again */
+void blk_lost_heard(void);
+void blk_lost_unheard(void);
+/* the mark at place n < BLK_MARKS, 0 where free; the bits of the losses past the
+   table; every mark forgotten and those bits set as given */
+int blk_lost_row(unsigned n, u32 *key, u32 *key2, u64 *sectors, u32 *ssize);
+int blk_lost_flushed(unsigned n);        /* row n: a flush has told it */
+u32 blk_lost_unnamed(void);
+void blk_lost_reset(u32 unnamed_bits);
+/* a host's word that has arrived and is not yet in the marks, taken before any of them is
+   read or made (the DOS driver's after a hand-over); NULL: none */
+extern void (*blk_lost_sync)(void);
+/* a write request of DOS's that was never made: 0 where the packet is no write, or its
+   unit has no disk now */
+int blk_dos_dropped(const u8 *pkt);
 
 int blk_register(struct blkdev *d);
 void blk_unregister(struct blkdev *d);
@@ -193,6 +225,9 @@ u32 crc32(u32 crc, const void *p, u32 n);
 void *kmalloc_align(u32 size, u32 align);
 void *plat_rm(u32 segoff);
 void plat_unit_changed(int unit);
+/* a write to drive `letter` was answered as done and not made: say so. 0: the screen
+   shows no text now, ask again */
+int plat_lost_say(int letter);
 
 /* the 64-bit arithmetic of blk.c's sector numbers, without the C library
    (roadmap question 15): Open Watcom calls its library for these */
@@ -205,5 +240,12 @@ u64 rdcu_shr64(u64 a, int n);
 /* the take-over's match of a disk to a BIOS disk (record 0002, section 4.5),
    in place of WINUSB's match_bios */
 void rdcu_bios_match(struct blkdev *d);
+/* design record 0052, section 13, point 0: BIOS hard disk k as the reader
+   read it, its valid EDD 3.0 path's PCI location plus 1 in *pci (0 none);
+   0 where disk k was not read */
+int rdcu_bios_path(u32 k, u32 *pci);
+/* INT 13h 08h's count of hard disks as the BIOS gave it, before the shell's
+   clamp to CB_MAXBIOS, in *n: 1 where the call was made and did not fail */
+int rdcu_bios_count(u32 *n);
 
 #endif

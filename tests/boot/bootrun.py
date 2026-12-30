@@ -604,7 +604,7 @@ DRV_REFUSED = "RDCUDOS: RDCUBOOT refused to stop"
 DRV_NOTSERVED = "RDCUDOS: the USB disk DOS started from is not served by this driver"
 DRV_BACK = "RDCUDOS: drive 80h is served by RDCUBOOT again"
 DRV_LOST = "RDCUDOS: the USB disk DOS started from could not be taken back: restart the computer"
-DRV_TFAIL = "RDCUDOS: test build: INIT made to fail after RDCUBOOT's stop"
+DRV_TFAIL = "RDCUDOS: test build: INIT made to fail"
 DRV_NOEMB = "RDCUDOS: cannot allocate extended memory"
 DRV_NOTINST = "RDCUDOS: not installed"
 # The image's lines of the BIOS's own hard disks (record 0017, section 10.4.1; src/dos/rdcubm.c,

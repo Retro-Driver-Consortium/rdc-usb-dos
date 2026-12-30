@@ -742,7 +742,7 @@ class Tool:
                 self.fail("the log does not show the step made after the hold")
         else:
             self.want("EF", ef, [r"^Flush failed; the device may still have unwritten data\.$",
-                                 r"^Do not remove it: part of it may be stopped\. /E again stops the rest\.$"])
+                                 r"^Do not remove it\. Try /E again\.$"])
             self.want("TF", tf, [mark + " -> " + ("%s: %s:$" % (one, two) if self.first else "%s:$" % (two if units else one))])
             used = two if units and not self.first else one
             if not any(re.match(r"^  %s:  " % used, ln) for ln in uf) or any(re.match(empty % used, ln) for ln in uf):

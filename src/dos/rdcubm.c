@@ -61,6 +61,8 @@ static struct biosdisk {
     u32 pci;                    /* a USB path's PCI location, bus << 8 | dev << 3 | fn, plus 1; 0 none */
     u32 to;                     /* mode 2: RDCU_TO_, boot_takeout's outcome */
     u32 own;                    /* mode 2: taken out as the disk chosen itself */
+    u32 path;                   /* any valid EDD 3.0 path's PCI location, plus 1; 0 none (record 0052, 13) */
+    u32 seen;                   /* its EDD answer read (the call made and not refused) */
 } bd[CB_MAXBIOS];
 #ifndef RDCU_POLL_CLASSES
 static u32 nbd;
@@ -211,6 +213,8 @@ void rdcu_stor_bios(void)
         k->usb = (u32)edd3_usb(in->edd);
         k->other = (u32)(edd3_valid(in->edd) && !k->usb);
         k->pci = k->usb ? edd3_pci(in->edd) : 0;
+        k->path = edd3_valid(in->edd) ? edd3_pci(in->edd) : 0;
+        k->seen = le16(in->edd) != 0;
         if (in->drive + 1 > *nt) *nt = in->drive + 1;
         if (rdcu_mode == RDCU_MODE_DOS && i13map != NULL) {
             /* design record 0051: the shell's hold answers "not ready" for a USB disk, or
@@ -743,6 +747,22 @@ static void dos_drives(u32 no, struct sdisk *s)
             "gets a letter here\n", 0x80 + no);
 }
 
+/* design record 0052, section 13, point 0: the NVMe survey's evidence, read
+   before any match (rdcublk.h) */
+int rdcu_bios_path(u32 k, u32 *pci)
+{
+    if (k >= CB_MAXBIOS || k >= nbd || !bd[k].seen) return 0;
+    *pci = bd[k].path;
+    return 1;
+}
+
+int rdcu_bios_count(u32 *n)
+{
+    if (bios_in == NULL || rdcu_mode == RDCU_MODE_BOOT || !bios_in->n08_ok) return 0;
+    *n = bios_in->n08;
+    return 1;
+}
+
 /* blk.c's match_bios, in slot_attach: at boot the match is made already; later none is
    made, and the disk of a BIOS disk that was away is said to be one (record 0015) */
 void rdcu_bios_match(struct blkdev *d)
@@ -788,6 +808,93 @@ static void bios_gone(struct sdisk *s)
     s->bios = -1;
 }
 
+/* section 4.55: the identity and size of the disk that is in the slot now; with no medium
+   read, the size the slot's last disk had, which the watch forgets once it has seen the
+   slot with no device. 0: none known, and no mark is made or taken */
+static u64 slot_disk(int slot, u32 *key, u32 *key2, u32 *ssize)
+{
+    SCSI_SLOT_INFO si;
+    UsbScsiGetSlot(slot, &si);
+    *key = si.Identity;
+    *key2 = si.Lun;
+    if (si.MediaReady && si.LastLba != 0) {
+        *ssize = si.BlockSize;
+        return (u64)si.LastLba + 1;
+    }
+    *ssize = sd[slot].b.ssize;
+    return sd[slot].b.key == si.Identity && sd[slot].b.key2 == si.Lun ? sd[slot].b.sectors : 0;
+}
+
+/* section 4.55: what the storage core knows was lost of the disk registered in the slot,
+   and has told nobody, into the marks, which alone tell it. Nothing is sent. leaving: the
+   disk is served no more, so its writes not flushed are lost too. The core keeps a loss
+   until it is taken, whatever has come to the slot since, and only a registered disk is
+   written to: so it is this disk's */
+static void slot_owed(int slot, int leaving)
+{
+    struct sdisk *s = &sd[slot];
+    if (s->reg && UsbScsiTakeLost(slot, leaving))
+        blk_lost_set(s->b.key, s->b.key2, s->b.sectors, s->b.ssize);
+}
+
+/* the same of every disk, before the marks go to the other side of a hand-over: asked
+   where the controllers have stopped or stop next */
+void rdcu_stor_losses(void)
+{
+    int i;
+    for (i = 0; i < SCSI_MAX_SLOTS; i++) slot_owed(i, 1);
+}
+
+/* a removal failed on the slot's disk: what it has lost by now, its flush that failed
+   included, is marked at once, since the slot may hold another disk, or none, before the
+   caller is answered. The answer that data was not written tells that disk's mark; where
+   none is given it stays for the disk's next removal */
+static struct {
+    u32 key, key2;
+    u64 sectors;
+    u32 ssize;
+} failed_disk;
+
+void rdcu_slot_failed(int slot)
+{
+    const struct blkdev *d = &sd[slot].b;
+    (void)UsbScsiTakeLost(slot, 1);
+    failed_disk.key = d->key;
+    failed_disk.key2 = d->key2;
+    failed_disk.sectors = d->sectors;
+    failed_disk.ssize = d->ssize;
+    if (d->sectors) blk_lost_set(d->key, d->key2, d->sectors, d->ssize);
+}
+
+void rdcu_slot_told(void)
+{
+    if (failed_disk.sectors)
+        (void)blk_lost_take(failed_disk.key, failed_disk.key2, failed_disk.sectors, failed_disk.ssize);
+}
+
+int rdcu_slot_lost(int slot)
+{
+    u32 key, key2, ssize;
+    u64 sectors;
+    if (slot < 0 || slot >= SCSI_MAX_SLOTS) return 0;
+    slot_owed(slot, 0);
+    sectors = slot_disk(slot, &key, &key2, &ssize);
+    if (!sectors) return 0;             /* no disk known: no mark */
+    if (!blk_lost_take(key, key2, sectors, ssize)) return 0;
+    /* this answer is for all that was written until now: writes not flushed after it are
+       new ones (rdcu_slot_spent) */
+    (void)UsbScsiTakeLost(slot, 1);
+    sd[slot].spent = 1;
+    return 1;
+}
+
+/* 1: a removal was refused for a kept loss of the slot's disk, and nothing was written to
+   it since, by any way: its next flush that fails tells nothing new */
+int rdcu_slot_spent(int slot)
+{
+    return sd[slot].reg && sd[slot].spent && !RdcuMsSlotUnflushed(slot);
+}
+
 /* the slots against the disks registered: after each worker pass, in work context */
 void rdcu_stor_watch(void)
 {
@@ -808,11 +915,13 @@ void rdcu_stor_watch(void)
             kprintf("slot %u: blocks of %lu bytes: not served\n", i, si.BlockSize);
             s->said = si.MediaGen + 1;
         }
+        slot_owed((int)i, 0);           /* a loss known by now, a disk held included */
         /* a disk held across a suspend (record 0002, section 4.42, rdcuhold.c): passed
            over while held, or once served again; taken out below once its hold ended */
         if (s->reg && hold_slot(s, &si)) continue;
         if (s->reg && (!want || si.MediaGen != s->gen || si.Identity != s->b.key || s->lost)) {
             kprintf("slot %u: the disk is gone\n", i);
+            slot_owed((int)i, 1);
             blk_unregister(&s->b);
             bios_gone(s);
             s->reg = 0;
@@ -825,6 +934,8 @@ void rdcu_stor_watch(void)
             st.unregistered++;
         }
         if (s->lostgen != 0 && si.MediaGen + 1 != s->lostgen) s->lostgen = 0;
+        /* section 4.55: the device went; a unit stopped for its removal is still its device's */
+        if (!s->reg && si.DevIndex == 0xFF) s->b.sectors = 0;
 #ifndef RDCU_POLL_CLASSES
         if (wb_units_off) continue;    /* record 0051, section 6: no unit given a disk while offered */
 #endif
@@ -846,12 +957,16 @@ void rdcu_stor_watch(void)
             s->b.present = 1;
             s->b.wprot = si.WriteProtect;
             s->used = 0;
+            s->spent = 0;
             s->b.owner = (u16)(si.DevIndex != 0xFF ? si.DevIndex + 1 : 0);    /* its id in RDCU_FN_USBTREE */
             copy_text(v, si.Inquiry + 8, 8);
             copy_text(m, si.Inquiry + 16, 16);
             UsbFormat(s->b.model, sizeof(s->b.model), "%s %s", v, m);
-            kprintf("slot %u: a disk, %s, %lu sectors of %lu bytes%s, identity %08lx\n", i, s->b.model,
-                    si.LastLba + 1, si.BlockSize, si.WriteProtect ? ", write protected" : "", si.Identity);
+            /* a last block of FFFFFFFFh: 2 TB or more with blocks of 512 bytes, and one
+                                   more than 32 bits count */
+            kprintf("slot %u: a disk, %s, %lu sectors%s of %lu bytes%s, identity %08lx\n", i, s->b.model,
+                    si.LastLba == 0xFFFFFFFFUL ? si.LastLba : si.LastLba + 1,
+                    si.LastLba == 0xFFFFFFFFUL ? " or more" : "", si.BlockSize, si.WriteProtect ? ", write protected" : "", si.Identity);
             s->reg = 1;
             st.registered++;
             blk_register(&s->b);

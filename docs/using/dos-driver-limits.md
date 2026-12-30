@@ -6,8 +6,8 @@ What the DOS driver, `RDCUDOS.SYS` with `RDCUCORE.BIN`, does not do, and what to
 
 The DOS driver serves USB devices. The BIOS and other drivers continue to serve the built-in hardware listed below.
 
-- **PS/2 keyboards, mice and touchpads.** The driver does not drive the computer's PS/2 keyboard, PS/2 mouse or touchpad, including the touchpads a laptop connects over PS/2, I2C or SMBus, and it does not read a PS/2 mouse's wheel or its fourth and fifth buttons. A PS/2 keyboard and a PS/2 mouse on the keyboard controller go on working as they did before the driver loaded, served by the BIOS and by a DOS mouse driver. In Windows 3.x with `RDCUMOUS.DRV`, a PS/2 mouse moves and clicks, through the BIOS: in real and standard mode, and in 386 enhanced mode. Its wheel does not work there (`win3-mouse.md`). What to use instead: the computer's own PS/2 support, and a USB mouse or USB keyboard where you want the wheel or the extra buttons; for a touchpad, the real-mode driver its maker gives, or the BIOS's emulation of a PS/2 mouse where the setup program offers it.
-- **NVMe drives.** An NVMe drive, inside the computer or behind a Thunderbolt or USB4 tunnel, is not served and gets no DOS drive letter (`thunderbolt.md`, "What is not served"). What to use instead: the BIOS's or the operating system's own support for the drive, and a USB stick or USB disk for the files you need in DOS.
+- **PS/2 keyboards, mice and touchpads.** `RDCUDOS.SYS` does not drive the computer's PS/2 keyboard, PS/2 mouse or touchpad. A PS/2 keyboard and a PS/2 mouse on the keyboard controller go on working as they did before it loaded, served by the BIOS and by a DOS mouse driver. Built-in touch pads, pointing sticks and touch screens are served by a second driver, `RDCULAP.SYS`: see [Built-in touch pads, touch screens and keyboards](dos-builtin-devices.md). In Windows 3.x with `RDCUMOUS.DRV`, a PS/2 mouse moves and clicks, through the BIOS: in real and standard mode, and in 386 enhanced mode. Its wheel does not work there (`win3-mouse.md`). For the wheel or the extra buttons, use a USB mouse.
+- **NVMe drives.** An NVMe drive inside the computer is not served and gets no DOS drive letter. With `/NVME`, an NVMe drive behind a Thunderbolt or USB4 tunnel gets a DOS drive letter for each partition, as a USB disk does, and no INT 13h number (`thunderbolt.md`). It is left alone where the BIOS may be using it, where it shares a port with a USB controller the driver starts, and without `/NVME`. At most two NVMe controllers with four namespaces each are served; a namespace with metadata or protection information, or with sectors other than 512, 1,024, 2,048 or 4,096 bytes, is not. What to use instead for one that is not served: the BIOS's or the operating system's own support for the drive, and a USB stick or USB disk for the files you need in DOS. DOS has no safe removal for an NVMe drive, except by the attention button of its slot (a refused press means that it is not safe to unplug): before you unplug the dock, let DOS finish writing and restart the computer (Ctrl+Alt+Del); unplugged without that, the drive can lose what it had not yet saved.
 - **PCI SD card readers.** A card reader built into the computer and reached over PCI is not served. What to use instead: a USB card reader, which the driver serves ("A memory card changed in a USB card reader", below).
 - **Disks larger than 2 TB:** only partitions that lie in the first 2 TB get a drive letter.
 - **Moving a PCI device.** The driver does not move a PCI device or its register window (PCI relocation). A USB controller whose registers the firmware placed above 4 GB is left alone rather than moved ("A USB controller whose registers are above 4 GB", below). What to use instead: turn off the "Above 4G Decoding" setting in the setup program, or use a controller the firmware places below 4 GB.
@@ -16,6 +16,10 @@ The DOS driver serves USB devices. The BIOS and other drivers continue to serve 
 ## How much memory the driver needs
 
 The driver needs a PC with 8 MB of memory or more in DOS. For USB in Windows 3.x 386 enhanced mode the PC should have 16 MB of memory. With less, Windows may start without USB, depending on the Windows version, the USB controllers, the parts you chose and the disk cache. USB normally works again in DOS after you leave Windows, except with `/WIN`. A disk cache such as `SMARTDRV` and other programs that use extended memory need more on top.
+
+On a PC with 8 MB and without `PLATDRV.SYS`, Windows 3.1 in 386 enhanced mode may start without USB. `/POOL:1536` on the `RDCUDOS.SYS` line can free enough for it to start with USB; a USB mouse then works there, with Windows set up by Setup. A smaller pool serves fewer USB devices.
+
+`PLATDRV.SYS`, needed for built-in devices on I2C, takes about 2.8 MB of extended memory. With it, a PC with 12 MB has USB in Windows 3.1 in 386 enhanced mode only with a small pool: give `/POOL:1536` on the `RDCUDOS.SYS` line. Without sound, cameras and Thunderbolt, and with no USB 3 controller, the pool is that small by itself. A PC with 8 MB does not have USB there with `PLATDRV.SYS`.
 
 On a PC with too little memory, such as 4 MB or 6 MB, the driver says `RDCUDOS: cannot allocate extended memory` and does not load, and DOS and Windows start as without it. Where it loads but Windows does not have enough for USB, Windows starts without USB, and after you leave Windows the driver usually says:
 
@@ -31,10 +35,12 @@ With `/WIN`, its second line reads `stays off, as /WIN asks.`
 In 386 enhanced mode of Windows 3.0, Windows 3.1 and Windows for Workgroups 3.11, USB keyboards, mice, disks, sticks and CD and DVD drives work. Setup arranges this ([386 enhanced mode](dos-driver-install.md#386-enhanced-mode)).
 
 - **The mouse:** a USB mouse moves Windows' pointer only where `RDCUMOUS.DRV` is the selected mouse driver. Setup keeps another mouse driver in some cases ([386 enhanced mode](dos-driver-install.md#386-enhanced-mode)).
-- **Not there:** the devices behind a Thunderbolt or USB4 dock. Sound, MIDI and cameras work where you chose those parts, and serial ports, where chosen, for DOS programs.
+- **Docks:** in Windows 3.1 and 3.11, the devices on a Thunderbolt or USB4 dock that was connected before Windows started work (`thunderbolt.md`).
+- Sound, MIDI and cameras work where you chose those parts, and serial ports, where chosen, for DOS programs.
 - **Serial and printer ports:** With `/COMM`, a Windows started in 386 enhanced mode has no serial port of the PC, no USB serial port and no printer port for Windows programs. DOS programs there can use the USB serial ports.
+- **Serial touch screens:** the built-in driver's serial touch screens (`/SERIAL`) do not work in Windows 3.x 386 enhanced mode. They work in DOS and in Windows' real and standard mode.
 - **Windows on a USB disk:** Windows 3.x cannot be started in 386 enhanced mode from a USB disk that the driver serves. This includes all of Windows for Workgroups 3.11.
-- **Disks** work over Bulk-Only only, not over UAS. A disk that can only do UAS answers "not ready" until you leave Windows.
+- **Disks** work over Bulk-Only or USB Attached SCSI (UAS), as in DOS. A disk that DOS served over Bulk-Only stays on it in Windows.
 - **The swap file** cannot be on a USB drive.
 - **Disk programs:** in 386 enhanced mode, do not use `FORMAT`, `DISKCOPY` or similar programs on USB drives. Use them in DOS, before you start Windows.
 - **Suspend:** after a suspend while Windows runs in 386 enhanced mode, USB devices, disks included, may not work until you leave Windows or restart the computer. Before you suspend, let copies finish.
@@ -73,6 +79,24 @@ and drives stop working once WINAUDIO/AUDIOWIN has loaded after this driver, and
 this driver does not load after WINAUDIO/AUDIOWIN.
 
 When the driver has to stop for this reason it says `RDCUDOS: USB stopped. Restart the PC.` on the screen, once DOS waits for input. Under MS-DOS this can be early in the computer's start, and a program that clears the screen afterwards removes the line.
+
+## FreeDOS: the driver does not fit in upper memory
+
+`DEVICEHIGH=` needs a free upper memory block of 64 KB or more. `JEMM386` and `JEMMEX` usually leave less than that when they provide expanded memory (EMS). The driver then does not load and prints the following lines.
+
+```
+RDCUDOS: not loaded, too little upper memory: use DEVICE= on this line,
+or NOEMS on the line of JEMM386
+```
+
+1. In `FDCONFIG.SYS`, replace `DEVICEHIGH=` with `DEVICE=` on the DOS driver's
+   line. Or, if no program of yours needs expanded memory, add `NOEMS` to the
+   line of `JEMM386` or `JEMMEX`.
+2. Restart the computer.
+
+Until then other programs may find less upper memory than usual.
+
+If less than 8 KB of upper memory is free, or something uses the memory right after the free block, the computer can stop or start again and again in place of these lines. Press F5 as DOS starts to skip `FDCONFIG.SYS`, then make the same change.
 
 ## No safe conventional-memory buffer for BIOS disk reads
 
@@ -128,7 +152,15 @@ If the computer's setup program has a setting that places devices above 4 GB, tu
 
 ## A USB stick pulled out while a file is being written to it
 
-DOS keeps part of what it writes in memory for a while. When a stick is pulled out before DOS has written everything, DOS reports an error, and what it had not yet written is lost: the driver refuses it once and then discards it, so that it is never written to another stick plugged into the same port. The file that was being written is incomplete or missing, and the stick may need `CHKDSK`. To remove a stick after writing to it:
+DOS keeps part of what it writes in memory for a while. When a stick is pulled out before DOS has written everything, DOS reports an error, and what it had not yet written is lost: the driver refuses it once and then discards it, so that it is never written to another stick plugged into the same port. A copy you let go on with Retry can therefore end as though it had succeeded. Where writes were discarded, the driver says so on the screen, once for each of the stick's drives concerned:
+
+```
+Drive D: was changed. Some data was not written.
+```
+
+The line is shown on an 80-column text screen only; on another screen, Windows and a program's graphics among them, it waits for a later access of a USB drive with such a screen. A Hercules card's graphics cannot be told from a text screen: there the line can be lost in the picture. In 386 enhanced mode Windows' driver discards nothing: it refuses every such write with an error.
+
+The file that was being written is incomplete or missing, and the stick may need `CHKDSK`. To remove a stick after writing to it:
 
 1. Close all files on the device's drives and return to the DOS prompt.
 2. Run `RDCUTRDO /E d:`, substituting the stick's drive letter for `d`.
@@ -173,7 +205,7 @@ The driver asks a USB card reader every second and a half whether its card is st
 
 ## A DOS mouse driver loaded before the driver
 
-A DOS mouse driver gets a USB mouse from the driver when it is loaded after it: from `AUTOEXEC.BAT`, or from a line of `CONFIG.SYS` below the driver's. A mouse driver loaded above the driver's line may get nothing from a USB mouse that was plugged in when the computer started. Without any DOS mouse driver, programs get the USB mouse from the driver itself.
+A DOS mouse driver gets a USB mouse from the driver when it is loaded after it: from `AUTOEXEC.BAT`, or from a line of `CONFIG.SYS` below the driver's. A mouse driver loaded above the driver's line may get nothing from a USB mouse that was plugged in when the computer started. Without a DOS mouse driver, the driver itself tells programs that ask where the mouse is and which buttons are down. It draws no pointer and does not call a program's mouse handler, so programs that need either, such as MS-DOS EDIT, show no pointer and do not respond to the mouse. Load a DOS mouse driver such as CTMOUSE after it.
 
 ## Shared PCI interrupts (`/IRQ`)
 
@@ -269,7 +301,7 @@ For Windows starts that require a USB controller handoff:
 When the computer is restarted with Ctrl+Alt+Del, typed on a USB or a PS/2 keyboard, or by a program that calls the BIOS's start (INT 19h), the driver first has each USB disk write its cache, then stops its USB controllers and gives them back to the BIOS, so that the BIOS's own USB support finds them as it left them.
 
 - **Other ways of restarting are not seen:** a restart a program makes through the keyboard controller, the chipset's reset register or the processor; the reset button; and Ctrl+Alt+Del where a program that reads the keyboard before the BIOS restarts the computer by itself. The controllers then run on into the restart, and whether the restart resets them depends on the computer.
-- **A program that restarts through the BIOS's start (INT 19h)** starts the system again without the computer's own start. The driver gives back the interrupts it took where no later program took them over; with MS-DOS's interrupt stacks on (`STACKS=`, on by default) the system may not get back to DOS, and FreeDOS may not get back even without the driver. Restart with Ctrl+Alt+Del instead.
+- **A program that restarts through the BIOS's start (INT 19h)** starts the system again without the computer's own start. The driver gives back the interrupts it took, also where MS-DOS's interrupt stacks (`STACKS=`) or another program in conventional memory keeps them. MS-DOS then usually gets back to its prompt, but not always with EMM386 loaded or with programs that keep such interrupts in upper memory; FreeDOS may not get back even without the driver. Restart with Ctrl+Alt+Del where you can.
 - **A Ctrl+Alt+Del that does not restart the computer** (a program took it after the driver saw it): the driver starts its controllers again about a second later, and the USB devices come back as if plugged in again.
 - On FreeDOS with JEMMEX or JEMM386 and this driver loaded, Ctrl+Alt+Del can restart the computer although a resident program catches these keys.
 
@@ -312,7 +344,7 @@ The driver keeps the memory its USB controllers and devices need in one pool, 3,
 
 The 16 controllers and 64 devices are the most the driver's tables hold, not a number it serves whatever is plugged in: each controller and each device also takes memory from the pool, and how many fit depends on that. The default pool is sized for eight controllers at once, two of them xHCI controllers, with 13 devices (four keyboards, three mice, two hubs and four USB disks): two fifths of the pool hold the controllers' and devices' small structures, of which an xHCI controller alone takes about 431 KB, and the rest their memory for transfers, of which an xHCI controller alone takes about 470 KB with 64 scratchpad pages, more with more. A larger set may not fit. A USB 3 disk on an xHCI controller takes about twice the memory of a USB 2 or USB 1 disk.
 
-A pool too small for the devices plugged in refuses what does not fit: a controller or a device is left unserved, or a transfer fails, and the log says that the heap is full or that no pages are left. Unplug a device, or give a larger pool with `/POOL:n`, up to `/POOL:6720`. With sound and cameras both left out, the default is 1,536 KB on a computer with no USB 3 (xHCI) controller and 2,560 KB with one; it stays 3,840 KB with two or more or with `/PCIHP` (Thunderbolt and USB4, unless left out, count as one more controller). `/POOL:n` takes no less than 1,536.
+A pool too small for the devices plugged in refuses what does not fit: a controller or a device is left unserved, or a transfer fails, and the log says that the heap is full or that no pages are left. Unplug a device, or give a larger pool with `/POOL:n`, up to `/POOL:6592`. With sound and cameras both left out, the default is 1,536 KB on a computer with no USB 3 (xHCI) controller and 2,560 KB with one; it stays 3,840 KB with two or more or with `/PCIHP` (Thunderbolt and USB4, unless left out, count as one more controller). `/POOL:n` takes no less than 1,536.
 
 ## A dock behind a Thunderbolt or USB4 port
 
@@ -322,20 +354,21 @@ A Thunderbolt or USB4 dock's USB ports are served through the computer's host in
 - **A host interface whose registers are above 4 GB.** It is left alone, as a USB controller is (above), and a dock on it is not served.
 - **The dock's controller and devices.** A dock's USB controller is one of the driver's 16 controllers, and a stick or disk in the dock counts as one of its storage devices; the devices in a dock count among the 64 ("How many controllers and devices", above).
 - **PCI Express resources.** A device behind a PCI Express tunnel needs usable bus numbers and a memory window. If the driver cannot allocate the resources it needs, it logs the refusal and leaves the device off. Enable the firmware reservation if the computer's setup program offers it ("Thunderbolt PCIe reservation" or "PCIe hot-plug resource reservation", `thunderbolt.md`).
-- **The functions not started behind a tunnel.** An NVMe drive, a UHCI controller and any other function that is not a USB controller are written to the log and left off; a USB controller whose register window cannot be mapped (above 4 GB, or no room in the driver's window) is left not started. A USB keyboard or stick on such a controller is not served.
+- **The functions not started behind a tunnel.** A UHCI controller and any other function that is not a USB controller, other than an NVMe drive with `/NVME`, are written to the log and left off; a USB controller whose register window cannot be mapped (above 4 GB, or no room in the driver's window) is left not started. A USB keyboard or stick on such a controller is not served.
 - **Secure Connect.** The security level "Secure Connect" is not served: it needs a key, and the driver keeps none. Use "No Security" or "User Authorization" in the setup program.
 - **How many hot plug ports.** At most 16 hot plug capable PCI Express ports are watched; a further one is written to the log. When the driver serves no Thunderbolt or USB4 host interface, including with `/NOTB`, it watches these ports only with `/PCIHP`. `/NOTBPCIE` and `/NOTBUSB` control the driver's connection manager. Firmware-managed PCI Express tunnels can still be used with `/NOTBPCIE`.
 - **A device plugged into a watched port.** The driver waits a moment after the port's link comes up before it reads the device, and tries again a few times. A card that does not answer in that time is written to the log and left; it is looked at again only when its slot is emptied and filled again, or with a new tunnel where the port is a dock's.
 - **The attention button.** A press asks the driver to flush and stop the slot's disks.
-  If the controller stops safely, the slot can power off even if a flush
-  failed or a BIOS disk was refused. Complete safe removal of the storage
-  devices as described above before using the button to preserve writes.
+  Where a disk cannot be stopped safely, the press is refused and the slot
+  stays powered (`thunderbolt.md`). Close your files before you press the
+  button. If you use a disk cache, have it write its data first (with
+  SMARTDRV: `SMARTDRV /C`).
   A second press within five seconds cancels the stop. A card in a slot
   with no button is removed by taking it out.
 - **Suspend and standby.** Before an APM suspend or standby, the controllers are stopped or fenced, and then the connection managers are suspended, each ask run to its end; after the resume the connection managers resume alongside the controllers' restart, which does not wait for them. The driver has no bound of its own that ends an ask early, so the suspend may take longer while a pass is under way. The dock's devices come back as if plugged in again, and a stick in it may be refused once ("Suspend and standby (APM)", above).
 - **A dock plugged in before the start that answers slowly.** The boot wait has its own bound; a start that has not ended by then goes on after the driver has loaded, and the log says so. The dock's devices come then.
 - **The ASM4242's handover.** The driver checks the computer's ACPI information, and for some boards its SMBIOS information, before asking the firmware to hand over USB4 control. If it cannot find a supported handover, it logs the reason and leaves the handover mailbox untouched. A dock on that host may be unavailable (`thunderbolt.md`).
-- **Windows started from DOS.** When Windows 3.x starts in 386 enhanced mode, or Windows 95, 98 or ME starts, the host interface and the tunnels stay as the driver left them, and Windows has the host interface: the driver serves none of the devices behind a dock while Windows runs. When the DOS driver restarts USB service, it brings the tunnels up again ("Windows started from DOS", above).
+- **Windows started from DOS.** When Windows 3.x starts in 386 enhanced mode, or Windows 95, 98 or ME starts, the host interface and the tunnels stay as the driver left them, and Windows has the host interface. In Windows 3.1 and 3.11 386 enhanced mode, the devices on a dock connected before Windows started work; in Windows 95, 98 and ME, no dock device is served. When the DOS driver restarts USB service, it brings the tunnels up again ("Windows started from DOS", above).
 
 ## In the text manual
 
@@ -405,16 +438,39 @@ For USB in Windows 3.x 386 enhanced mode the PC should have 16 MB of memory.
 With less, Windows may start without USB, depending on the Windows version,
 the USB controllers, the parts you chose and the disk cache. USB normally
 works again in DOS after you leave Windows, except with /WIN.
+On a PC with 8 MB and without PLATDRV.SYS, Windows 3.1 in 386 enhanced mode
+may start without USB. /POOL:1536 on the RDCUDOS.SYS line can free enough
+for it to start with USB; a USB mouse then works there, with Windows set up
+by Setup. A smaller pool serves fewer USB devices.
+PLATDRV.SYS, needed for built-in devices on I2C, takes about 2.8 MB of
+extended memory. With it, a PC with 12 MB has USB in Windows 3.1 in 386
+enhanced mode only with a small pool: give /POOL:1536 on the RDCUDOS.SYS
+line. Without sound, cameras and Thunderbolt, and with no USB 3
+controller, the pool is that small by itself. A PC with 8 MB does not have
+USB there with PLATDRV.SYS.
 With too little, as with 4 MB or 6 MB, the driver says "RDCUDOS: cannot
 allocate extended memory" and does not load. Where Windows lacks memory
 for USB, it starts without USB and the driver usually says so afterwards.
 
-The driver does not drive PS/2, NVMe or PCI card reader hardware itself. A
-PS/2 keyboard and mouse stay with the BIOS, through which the Windows mouse
+RDCUDOS.SYS does not drive PS/2 or PCI card reader hardware, or an NVMe
+drive inside the computer. With /NVME it serves an NVMe drive behind a
+Thunderbolt or USB4 tunnel. A PS/2
+keyboard and mouse stay with the BIOS, through which the Windows mouse
 driver reads the mouse.
+
+Built-in touch pads, touch screens and keyboards are served by RDCULAP.SYS (see
+DOS.TXT, "Built-in touch pads, touch screens and keyboards").
 
 Disks larger than 2 TB: only partitions that lie in the first 2 TB get a
 drive letter.
+
+FreeDOS: the driver does not fit in upper memory
+
+DEVICEHIGH= needs a free upper memory block of 64 KB or more. If the
+driver says that there is too little upper memory, use DEVICE= on its
+line in FDCONFIG.SYS, or add NOEMS to the line of JEMM386 or JEMMEX.
+If the computer stops there, press F5 as DOS starts and make the same
+change.
 
 No safe conventional-memory buffer for BIOS disk reads
 
@@ -476,9 +532,13 @@ A DOS mouse driver loaded before the driver
 
 A DOS mouse driver gets a USB mouse from the driver when it is loaded after
 it: from AUTOEXEC.BAT, or from a line of CONFIG.SYS below the driver's. A
-mouse driver loaded above the driver's line may get nothing from a USB
-mouse that was plugged in when the computer started. Without any DOS mouse
-driver, programs get the USB mouse from the driver itself.
+mouse driver loaded above the driver's line may get nothing from a USB mouse
+that was plugged in when the computer started. Without a DOS mouse driver,
+the driver itself tells programs that ask where the mouse is and which
+buttons are down. It draws no pointer and does not call a program's mouse
+handler, so programs that need either, such as MS-DOS EDIT, show no pointer
+and do not respond to the mouse. Load a DOS mouse driver such as CTMOUSE
+after it.
 
 A program that speeds up the timer, on a computer without a time stamp counter
 
@@ -530,6 +590,9 @@ Before you suspend, let copies finish.
 
 A USB controller card, such as an ExpressCard, that you plug in while
 Windows runs in 386 enhanced mode is not used until Windows ends.
+
+Serial touch screens (/SERIAL of RDCULAP.SYS) do not work in Windows 3.x
+386 enhanced mode. They work in DOS and in Windows' real and standard mode.
 
 Windows 3.x cannot be started in 386 enhanced mode from a USB disk that
 the driver serves. This includes all of Windows for Workgroups 3.11.

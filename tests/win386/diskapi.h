@@ -342,10 +342,12 @@ static void api_scenario(void)
 static struct {
     int calls, looks, flushes, busy;
     unsigned status, look, told;
-    u32 drives, arg2;
+    u32 drives, arg2, slow;     /* slow: ms the stop takes */
+    int unheard;                /* failed stops told as reaching nobody */
 } ft;
 RDCU_U32 rdcu_win_drives;
 RDHO_STOP *rdcu_stop_tables;
+RDHO_LOST *rdcu_lost_told;
 extern RDCU_U32 rdcu_dos_lol;       /* rdcuvdsk.c */
 
 unsigned short rdcu_vapi_call(const volatile RDHO_BLOCK *b, struct rdcu_apireq *r, void *buf)
@@ -355,7 +357,14 @@ unsigned short rdcu_vapi_call(const volatile RDHO_BLOCK *b, struct rdcu_apireq *
     ft.arg2 = r->arg2;
     if (buf && r->buflen) memset(buf, 0x5A, r->buflen);
     r->retlen = ft.told;
+    if (ft.slow) (void)wait_ms(ft.slow);
     return (unsigned short)ft.status;
+}
+
+void rdcu_vapi_unheard(void)
+{
+    CHECK(rdcv_on_work_stack());
+    ++ft.unheard;
 }
 
 unsigned short rdcu_vapi_look(u32 id, u32 *drives, u32 *gen)
@@ -429,6 +438,17 @@ static void tree_scenario(void)
     tables(1);
     ft.drives = 1UL << 3;               /* D: */
     ft.status = RDCU_E_OK;
+
+    /* record 0002, section 4.55: a failed stop its caller gets, and one past the bound */
+    ft.status = RDCU_E_IO;
+    CHECK(eject() == RDCU_E_IO && ft.calls == 1 && !ft.unheard);
+    ft.slow = 70000;
+    CHECK(eject() == RDCU_E_BUSY && ft.calls == 1);
+    ft.slow = 0;
+    fake_run_ms(30000);
+    CHECK(ft.unheard == 1);
+    ft.status = RDCU_E_OK;
+    ft.unheard = 0;
 
     /* nothing open: DOS's buffers, then the stop, told which device was looked at */
     CHECK(eject() == RDCU_E_OK && ft.calls == 1 && ft.flushes == 1 && ft.arg2 == 77 && !api_retlen());

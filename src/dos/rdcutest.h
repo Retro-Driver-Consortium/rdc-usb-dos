@@ -110,6 +110,7 @@ struct rdcu_hand {
 #define RDCU_SW_SNDOUT  0x0800u /* sound and MIDI, and */
 #define RDCU_SW_CAMOUT  0x1000u /* the cameras, likewise */
 #define RDCU_SW_SEROUT  0x2000u /* the shell left the serial part out of memory (record 0055, 6) */
+#define RDCU_SW_NVOUT   0x10000ul /* and the NVMe part */
 #define RDCU_SW_WIN     0x0008u  /* /WIN: DOS discovers and reserves slots, enhanced mode owns USB */
 #define RDCU_SW_NOSER   0x0020u  /* /NOSER: leave USB serial functions alone (record 0016, section 13.7) */
 #define RDCU_SW_NOSND   0x0040u /* /NOSND, /NOCAM, /NOXFER, /NOBT: parts left out (record 0055) */
@@ -131,6 +132,7 @@ struct rdcu_hand {
 #define OPT2_NOTBPCIE   0x0002u /* /NOTBPCIE: no PCI Express tunnel (its software half after lane D0b) */
 #define OPT2_NOTBUSB    0x0004u /* /NOTBUSB: no USB3 tunnel */
 #define OPT2_PCIHP      0x0008u /* /PCIHP: every hot plug capable port watched */
+#define OPT2_NVME       0x0010u /* /NVME: NVMe drives served; without it none is (design record 0052, section 11) */
 #define RDCU_PF_V86     1u      /* entered by the VCPI switch */
 #define RDCU_PF_TSC     2u      /* the processor has a time stamp counter */
 
@@ -247,6 +249,7 @@ struct rdcu_test {
 #define RDCU_TA_STOPWIN   31u   /* as RDCU_TA_STOP, at Windows' start: the units with a disk noted at its first call (rdcuback.c) */
 #define RDCU_TA_BIOSUSB   29u   /* INIT under /WIN: does the BIOS use a USB controller (rdcubusb.c) */
 #define RDCU_TA_HO_MEMORY 28u   /* DOS hand-over before anything is reserved, the free XMS in the offer's tables_phys: KB of the largest block, and of all in the high word */
+#define RDCU_TA_NVSTOP  32u     /* INIT's rollback (rdcu_fail): the NVMe controllers' ordered stops, by back-to-back calls, before the shut down entry (design record 0052, section 13, point 3) */
 #define RDCU_TR_API_HELD 256u
 #define RDCU_TA_NEWSTOP  0x100u /* first call of a stop request; subsequent calls poll its answer */
 #define RDCU_TA_SLOWOK   0x200u /* with it: the caller waits on while the answer is RDCU_TR_FLUSHING */
@@ -339,6 +342,7 @@ u32 rdcu_usb_timer(u32 arg);                        /* RDCU_TR_ bits */
 int rdcu_usb_shutdown(void);
 int rdcu_on_work_stack(void);
 int rdcu_budget_spent(void);
+u32 rdcu_budget_left(void);                         /* the time base's ticks left of the call's budget */
 void rdcu_budget_begin(void);                       /* the budget from now: the Thunderbolt handles' run */
 void rdcu_park(u32 not_before, void *ev);           /* returns when resumed */
 void rdcu_inline_poll(void);                        /* the deferred run inside a wait */
@@ -552,6 +556,8 @@ struct rdcu_biosin {
                                    its size word 0 where the call failed or was not made (section 4.34) */
     u16 scratch_first, scratch_ss_slot, scratch_sp_slot, scratch_req_slot; /* +100 */
     u8 scratch_op;              /* +108, supplied by RDCUDOS.SYS at INIT */
+    u8 n08;                     /* +109 INT 13h 08h's count of hard disks, before the clamp to 8 */
+    u8 n08_ok;                  /* +110 1: that call made and not failed (design record 0052, section 4) */
 };
 
 /* rdcustor.c: the storage core's host side and the body's block layer on DOS (section 4.5) */
@@ -560,6 +566,7 @@ void rdcu_stor_reserve(void);                      /* /WIN: reserve empty DOS un
 extern u32 rdcu_mode;                               /* rdcutest.c: the init entry's mode, RDCU_MODE_ */
 void rdcu_stor_register(void);                      /* the worker, before UsbInit */
 void rdcu_stor_watch(void);                         /* the worker, after each pass */
+void rdcu_stor_losses(void);                        /* the storage core's losses into the marks (rdcubm.c) */
 void rdcu_stor_flush(const char *why);              /* the worker: the disks' caches, before a stop (section 4.28) */
 void rdcu_stor_hold(void);                          /* rdcuhold.c, the worker: the disks held, at a suspend's stop (section 4.42) */
 void rdcu_stor_hold_end(const char *why);           /* rdcuhold.c, the worker: every hold ended, at another stop */
@@ -603,6 +610,8 @@ u32 rdcu_ho_kept(void);                                 /* the BIOS disks Window
 void rdcu_ho_forget(void);                              /* the last offer's block not to be read again */
 void rdcu_stor_summary(void (*say)(const char *fmt, ...));
 int rdcu_stor_eject(u32 dev);                       /* rdcuej.c: a device stopped for its removal, USB_OK or USB_ERR_ */
+int rdcu_stor_may_stop(u32 dev);                    /* rdcuej.c: its first pass alone, nothing stopped: an RDCU_HPW_ */
+int rdcu_stor_eject_unlisted(u32 dev);              /* rdcuej.c: stopped with no row of the stopped list */
 u32 rdcu_stor_slots(u32 dev, u32 *uas);             /* rdcuej.c: the device's logical units; *uas 1 where one is UAS */
 
 /* rdcukq.c: the keyboard controller's queue (record 0003; adapted from WINUSB's platdos.c) */

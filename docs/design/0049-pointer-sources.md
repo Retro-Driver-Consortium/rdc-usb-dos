@@ -332,6 +332,13 @@ to DOS.
 
 ### 5.1 AUX hand-over (question 1250)
 
+**The exchange below and in section 9.1 is not used.** `RDCUDOS.SYS` asks the one
+driver that shares the port, `RDCULAP.SYS`, by one far call at its INIT, that driver
+loaded first (record 0058, section 6). What holds from this section is who has what:
+DOS INT 33h, the other driver IRQ 12, 8042 AUX and INT 15h C2h. In the route table of
+section 5.3, "INIT COMMIT" is that call's answer 1, and the two rows of INIT RELEASE
+are not reached.
+
 Standalone keeps the compatibility routes. Combined roles are DOS
 INT 33h and winhid IRQ 12, 8042 AUX and INT 15h C2h. The INIT claim
 outlives the data lease. Both load orders use section 9.1.
@@ -520,7 +527,8 @@ predecessor chain without C2 dispatch. In combined mode make
 its INT 74h link pass-through, leaving AUX service to winhid
 and keyboard draining to the normal keyboard and poll paths.
 Require the verified chain to reach winhid before any BIOS port
-read or EOI.
+read or EOI. Verified is seen by the walk of the chain, or proved by
+a byte of the pad that came through it (record 0058, section 6).
 
 On return clear any unconsumed synthetic flag and the busy
 claim under CLI, restore only IRQ 12's saved mask bit, and
@@ -831,6 +839,9 @@ cycle-accounting harness, including busy and overrun cases.
 ## 9. Request to rdc-winhid
 
 ### 9.1 DOS offer and what winhid must return
+
+Not used, as section 5.1 says: record 0058, section 6, has the call in its place. The
+pointer calls of sections 2 to 4 stand.
 
 DOS offers the AL=00h discovery, marked AL=01h calls and
 per-call buffer of sections 2 to 4, ID 2, and optional USB-only

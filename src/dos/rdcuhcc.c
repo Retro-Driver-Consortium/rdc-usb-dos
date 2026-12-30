@@ -252,6 +252,8 @@ static void psw_bind(struct RdcuHost *h)
 }
 
 /* ---- the start (questions 815 and 816) ---- */
+u32 rdcu_hcc_handover;
+
 static void start_one(struct RdcuHost *h)
 {
     RDCU_START st;
@@ -261,7 +263,6 @@ static void start_one(struct RdcuHost *h)
 
     /* A hot-plug loss can be recorded before its queued removal is served. */
     if (h->cancel == RDCU_CANCEL_GONE) return;
-
     /* A controller whose halt was not proven is left off for the run
        (record 0002, section 4.15). A saved route still owed also bars start. */
     if (h->state == HCC_MASK_OWED) h->restart_owed = 1;
@@ -272,6 +273,18 @@ static void start_one(struct RdcuHost *h)
 #endif
         return;
     }
+    /* A dock or card pulled while Windows ran or the PC slept (record 0034,
+       section 4.5): nothing written to what no longer answers as itself; the
+       hot plug's event takes its own out. After Windows that is asked of every
+       controller, a dock the firmware placed among them. */
+    if ((h->hp || rdcu_hcc_handover) && h->state == HCC_STOPPED &&
+        (rdcu_pci_found(h->bdf, 0) != (((u32)h->id.Device << 16) | h->id.Vendor) ||
+         /* Windows moves no address register: one that differs was reset */
+         (h->hp && rdcu_hcc_handover && h->cfg_kept && h->type != HCC_UHCI && rdcu_pci_found(h->bdf, 0x10) != h->cfg[1]))) {
+        say_hc(h, "no longer there: not started\n");
+        return;
+    }
+
     if (h->state == HCC_FOUND) {
         if (h->type != HCC_UHCI) {
             h->regs = plat_mmio(h->bar, h->bar_len);

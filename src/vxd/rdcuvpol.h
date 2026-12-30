@@ -6,6 +6,12 @@
 #define RDCU_PAGE_SIZE 4096UL
 #define RDCU_POOL_DMA_PAGES 576
 #define RDCU_POOL_MAX_BLOCKS 64
+/* The hot plug's controllers place their DMA memory in the end of the block
+   alone (record 0034, section 4.5), so that the computer's own have the rest
+   whole: the first 1 MB where the block is larger; of a block of 1 MB the hot
+   plug's have the last 120 pages, their rings' 102 and a little to work in. */
+#define RDCU_POOL_OWN_PAGES 256
+#define RDCU_POOL_PLUG_SMALL 120
 
 typedef struct {
     u32 bytes, alignment, boundary;
@@ -34,6 +40,8 @@ int rdcu_pool_adopt(RDCU_VXD_POOL *pool, u32 linear, u32 phys, u32 bytes);
 /* Call after clients drain and DMA is fenced or marked retained. */
 void rdcu_pool_close(RDCU_VXD_POOL *pool);
 void *rdcu_pool_dma(RDCU_VXD_POOL *pool, const RDCU_VPOOL_BLOCK *need, u32 *phys);
+/* rdcu_pool_dma for a controller, a plugged one's in the block's end alone. */
+void *rdcu_pool_dma_for(RDCU_VXD_POOL *pool, const RDCU_VPOOL_BLOCK *need, u32 *phys, int plugged);
 int rdcu_pool_dma_drop(RDCU_VXD_POOL *pool, u32 phys);
 int rdcu_pool_dma_keep(RDCU_VXD_POOL *pool, u32 phys);
 

@@ -3,7 +3,7 @@
 ; screen and to port E9h.
 ;
 ; Test code, not a driver of this project; written new in rdc-usb-dos.
-; Copyright (c) 2026 Retro Driver Consortium. Original author: Yeo Kheng Meng.
+; Copyright (c) 2026 Retro Driver Consortium.
 ;
 ; C2T X   its handler given (C207h), the device enabled (C200h BH 1) and
 ;         disabled (BH 0), then C200h with BH 2, which must be refused and

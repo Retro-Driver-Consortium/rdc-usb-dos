@@ -31,7 +31,7 @@ Mice                    Yes     Part 1  Yes 3   Yes 3   Yes 3   Yes 3   Yes 3
 Mouse wheel             Yes     Part 2  Yes 3   Yes 3   Yes 3   Yes 3   Yes 3
 Tablets                 Yes     Part 4  Yes 3   Yes 3   Yes 3   Yes 3   Yes 3
 Disks and sticks        Yes     Yes     Yes     Yes     Yes     Yes 5   Yes 5
-UAS drives              Yes 6   Yes 6   Yes 6   Yes 6   Yes 6   No 5    No 5
+UAS drives              Yes 6   Yes 6   Yes 6   Yes 6   Yes 6   Yes 6   Yes 6
 CD and DVD drives       Yes 7   Yes 7   Yes 7   Yes 7   Yes 7   Yes 7   Yes 7
 Start from a USB disk   Yes     Yes     Yes     Yes     Yes     No 8    No 8
 Safe removal            Yes     Yes     Yes     Yes     Yes     Yes     Yes
@@ -39,7 +39,7 @@ Serial ports            Yes     Part 4  Yes 9   Part 4  Yes 9   Part 4  Part 4
 Sound                   Yes 10  Part 4  Part 11 Part 11 Yes 11  Part 16 Yes 16
 MIDI                    Yes     Part 4  Part 11 Part 11 Yes 11  Part 16 Yes 16
 Cameras                 Yes     Part 4  Yes     Yes     Yes     Yes     Yes
-Thunderbolt/USB4 docks  Yes 12  Yes 12  Yes 12  Yes 12  Yes 12  No      No
+Thunderbolt/USB4 docks  Yes 12  Yes 12  Yes 12  Yes 12  Yes 12  No      Yes 17
 Own USB transfers       Yes     Part 4  Yes     Yes     Yes     No      No
 WINUSB programs         Part 15 Part 4  Part 15 Part 15 Part 15 Part 13 Part 13
 USB Tree                Yes     Yes     Yes     Yes     Yes     Yes     Yes
@@ -50,8 +50,10 @@ WINAUDIO/AUDIOWIN sound Yes     Part 4  Part 4  No 14   Yes     No      No
  2. The wheel types cursor keys.
  3. With RDCUMOUS.DRV and, for the wheel, RDCUWHL.EXE. Setup can set both up.
  4. For DOS programs only.
- 5. Over Bulk-Only. A drive that has only UAS is not served in this mode.
- 6. At high speed, on EHCI and xHCI controllers.
+ 5. The port of a disk that DOS served the older way (Bulk-Only) normally stays
+    so.
+ 6. At USB 2.0 speed on EHCI and xHCI controllers, at USB 3 speed on xHCI
+    controllers.
  7. Load RDCUCD.SYS and MSCDEX or SHSUCDX in DOS, before Windows starts.
  8. Windows is not started in this mode from a USB disk the driver serves.
  9. With the communications driver (Setup's /COMM).
@@ -60,19 +62,21 @@ WINAUDIO/AUDIOWIN sound Yes     Part 4  Part 4  No 14   Yes     No      No
 11. Wave and MIDI: standard mode, Windows 3.1 or 3.0 with the Multimedia
     Extensions (/STD). Else 3.0 has beeps, synthesizer voices and, in real
     mode, system sounds.
-12. The USB devices on the dock only.
+12. The USB devices on the dock, and with /NVME its NVMe drives.
 13. The driver's status, the USB tree, disks and safe removal.
 14. WINAUDIO/AUDIOWIN cannot run Windows 3.0 in standard mode.
 15. Through RDCUWAPI.COM, without WINUSB's transfer and raw write calls.
 16. With the Sound and MIDI part chosen in Setup. Windows 3.0 needs the
     Multimedia Extensions.
+17. As note 12, with the dock connected before Windows starts.
 
-Serial ports, sound, MIDI, cameras, Thunderbolt and USB4, your own transfers
-and Bluetooth are parts you choose in Setup.
+Serial ports, sound, MIDI, cameras, Thunderbolt and USB4, access to other USB
+devices for DOS programs, and the bridge to a Bluetooth app (BTWIN) are parts
+you choose in Setup.
 
-If Windows does not start after you install the Bluetooth stack, remove the
-line device=BTWUART.386 from the [386Enh] section of SYSTEM.INI. A USB
-adapter does not need it.
+If Windows does not start after you install BTWIN, remove the line
+device=BTWUART.386 from the [386Enh] section of SYSTEM.INI. A USB adapter
+does not need it.
 
 2. Before you install
 ---------------------
@@ -89,10 +93,16 @@ Installing from Windows 3.x
      names and no spaces.
   2. In Windows, start SETUP.EXE in the top folder of the download.
   3. Make your choices, then choose Install.
-  4. Windows 3.1 closes and Setup runs in DOS. For Windows 3.0, write down
-     the command shown and run it at the DOS prompt.
-  5. At the end, choose Restart now or Restart later. USB works after the
-     restart.
+  4. Setup works in the window. An update or a removal is finished when the
+     PC restarts: it then restarts once more by itself. Do not switch it
+     off until then. If Setup says that it has to work in DOS, Windows 3.1
+     closes and Setup runs there; for Windows 3.0, write down the command
+     shown and run it at the DOS prompt. A new installation is made in DOS
+     where Windows runs in real mode, or where files of an earlier
+     installation or an interrupted run are found.
+  5. At the end, choose Restart now or Restart later. In Windows 3.0 there
+     is only Close: close Windows and restart the computer yourself. USB
+     works after the restart.
 
   To remove the driver, start SETUP.EXE and choose Remove.
   Setup also sets up USB for 386 enhanced mode.

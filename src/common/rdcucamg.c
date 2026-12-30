@@ -147,10 +147,11 @@ static int singles_take(struct rdcu_cam_budget *b, ULONG count)
 
 /* EHCI's ring of so many packets, with `spare` more pages left free. The
    usual one's descriptors come from the core's own DMA pool, which may have
-   them. */
-static int ring_take(struct rdcu_cam_budget *b, ULONG packets, ULONG spare)
+   them, or may have to grow by as many pages: `grown` counts them, so that
+   the estimate takes no more than a start finds. */
+static int ring_take(struct rdcu_cam_budget *b, ULONG packets, ULONG spare, int grown)
 {
-    ULONG count = packets == RDCU_CAM_EHCI_USUAL ? 0 :
+    ULONG count = packets == RDCU_CAM_EHCI_USUAL && !grown ? 0 :
                   (packets + RDCU_CAM_EHCI_PAGE - 1) / RDCU_CAM_EHCI_PAGE;
     return pages_left(b) >= count + spare &&
            heap_take(b, RDCU_CAM_EHCI_HEADER + packets * 8) && singles_take(b, count);
@@ -226,6 +227,7 @@ static RDCUCL_STATUS admit(struct rdcu_cam_slot *s, const RDCUVD_PLAN *p, int ne
         return RDCUCL_E_NOMEM;
     if (p->Iso) {
         ULONG queued = negotiated ? b.queued_us : p->QueuedUs;
+        ULONG late = s->glue->queues ? s->glue->queues->late_us : CAM_LATENESS_US;
         /* A stream the bus cannot carry is refused with the timing line. After
            the probe the camera has said its payload a service interval
            (dwMaxPayloadTransferSize, UVC 1.5 section 4.3.1.1), and the core took
@@ -233,16 +235,16 @@ static RDCUCL_STATUS admit(struct rdcu_cam_slot *s, const RDCUVD_PLAN *p, int ne
            such a payload is refused too. */
         if (p->Payload > p->PacketBytes || rate_short(p)) return RDCUCL_E_NOBW;
         /* Subtract each term to avoid overflow in the comparison. */
-        if (queued <= CAM_LATENESS_US ||
-            queued - CAM_LATENESS_US <= b.lead_us ||
-            queued - CAM_LATENESS_US - b.lead_us <= b.submit_us) {
+        if (queued <= late ||
+            queued - late <= b.lead_us ||
+            queued - late - b.lead_us <= b.submit_us) {
             /* A grant below what is buffered, where the estimate before the
                start had already found the pool short, is the pool's too. */
             if (b.pool_short || (negotiated && s->pool_short &&
                                  b.max_packets < p->Transfers * p->Packets))
                 return RDCUCL_E_NOMEM;
             if (negotiated && b.max_packets <= p->Transfers * p->Packets) {
-                s->need_ms = CAM_LATENESS_US / 1000 + b.lead_us / 1000 +
+                s->need_ms = late / 1000 + b.lead_us / 1000 +
                              b.submit_us / 1000 +
                              (b.lead_us % 1000 + b.submit_us % 1000 + 999) / 1000;
                 s->granted_ms = queued / 1000;
@@ -250,8 +252,17 @@ static RDCUCL_STATUS admit(struct rdcu_cam_slot *s, const RDCUVD_PLAN *p, int ne
             return RDCUCL_E_NOBW;
         }
         if (negotiated && p->Packets > b.max_packets) return RDCUCL_E_NOBW;
+        /* Every transfer is given at the start: past the grant the core
+           refuses one, so a host with shorter times ahead takes the next.
+           A grant short for want of pages is the pool's. */
+        if (negotiated && s->glue->queues && p->Transfers * p->Packets > b.max_packets)
+            return b.pool_short ? RDCUCL_E_NOMEM : RDCUCL_E_NOBW;
     }
-    if (b.reserved_transfers) return RDCUCL_OK;
+    if (b.reserved_transfers)
+        /* The stream's blocks are taken: a shorter queue where they left
+           less than what must stay free. */
+        return s->glue->queues && s->glue->queues->spare && !s->glue->queues->spare() ?
+               RDCUCL_E_NOMEM : RDCUCL_OK;
     for (i = 0; i < p->Frames; ++i)
         if (!class_take(&b, p->FrameAlloc)) return RDCUCL_E_NOMEM;
     for (i = 0; i < b.extra_count; ++i) {
@@ -265,9 +276,16 @@ static RDCUCL_STATUS admit(struct rdcu_cam_slot *s, const RDCUVD_PLAN *p, int ne
                 return RDCUCL_E_NOMEM;
             break;
         case RDCU_CAM_RING:
-            if (!ring_take(&b, block->bytes, block->align) &&
-                (!block->boundary || !ring_take(&b, block->boundary, 0)))
-                return RDCUCL_E_NOMEM;
+            if (!ring_take(&b, block->bytes, block->align, s->glue->queues != NULL)) {
+                if (!block->boundary ||
+                    !ring_take(&b, block->boundary, 0, s->glue->queues != NULL))
+                    return RDCUCL_E_NOMEM;
+                /* the usual ring holds these packets, or the start fails */
+                if (s->glue->queues && p->Transfers * p->Packets > block->boundary)
+                    return RDCUCL_E_NOMEM;
+            } else if (s->glue->queues && p->Transfers * p->Packets > block->bytes) {
+                return RDCUCL_E_NOBW;           /* as the start refuses it */
+            }
             break;
         case RDCU_CAM_CLASS:
             if (!class_take(&b, block->bytes)) return RDCUCL_E_NOMEM;
@@ -282,6 +300,14 @@ static RDCUCL_STATUS admit(struct rdcu_cam_slot *s, const RDCUVD_PLAN *p, int ne
         if ((b.request_bytes && !heap_take(&b, b.request_bytes)) ||
             (b.list_bytes && !heap_take(&b, b.list_bytes)))
             return RDCUCL_E_NOMEM;
+    /* A free run of this length must be left, as the start's blocks have to
+       leave one (spare). */
+    if (s->glue->queues && s->glue->queues->kept_pages) {
+        for (i = 0; i < b.page_count; ++i)
+            if (b.pages[i].bytes / CAM_PAGE >= s->glue->queues->kept_pages)
+                return RDCUCL_OK;
+        return RDCUCL_E_NOMEM;
+    }
     return RDCUCL_OK;
 }
 
@@ -306,10 +332,25 @@ static void refresh(struct rdcu_cam_slot *s)
     s->dev.nmodes = (UCHAR)n;
 }
 
+static const unsigned short one_time[] = { RDCU_CAM_QUEUE_MS, 0 };
+
+/* The video core's settings for a stream queued this long ahead. */
+static RDCUCL_STATUS host_cfg(struct rdcu_cam_slot *s, RDCUCL_INST *inst, ULONG queue_ms)
+{
+    RDCUVD_HOSTCFG cfg = { 0 };
+    cfg.QueueMs = queue_ms;
+    cfg.Pieces = 1;
+    cfg.Plan = check_plan;
+    cfg.Context = s;
+    /* The preview's limit (rdcu_cam_plan_preview), so Start plans as it. */
+    cfg.XferMax = RDCU_CAM_XFER_MAX;
+    return s->glue->ops->set_host(inst, &cfg);
+}
+
 unsigned short rdcu_cam_attach(struct rdcu_cam_glue *g, RDCUCL_INST *inst, USHORT usbdev)
 {
     struct rdcu_cam_slot *s = NULL, *first = NULL;
-    RDCUVD_HOSTCFG cfg = { 0 };
+    struct rdcu_cam_glue *was;
     RDCUCL_STATUS rc;
     char name[sizeof(g->info.Name) + 1];
     unsigned i;
@@ -326,16 +367,14 @@ unsigned short rdcu_cam_attach(struct rdcu_cam_glue *g, RDCUCL_INST *inst, USHOR
     }
     if (!s) s = first;
     if (!s) return RDCU_E_SMALL;
-    cfg.QueueMs = RDCU_CAM_QUEUE_MS;
-    cfg.Pieces = 1;
-    cfg.Plan = check_plan;
-    cfg.Context = s;
-    /* The preview's limit (rdcu_cam_plan_preview), so Start plans as it. */
-    cfg.XferMax = RDCU_CAM_XFER_MAX;
-    rc = g->ops->set_host(inst, &cfg);
-    if (rc != RDCUCL_OK) return status(rc);
-    s->inst = inst;
+    was = s->glue;
     s->glue = g;
+    rc = host_cfg(s, inst, g->queues ? g->queues->ms[0] : RDCU_CAM_QUEUE_MS);
+    if (rc != RDCUCL_OK) {
+        s->glue = was;
+        return status(rc);
+    }
+    s->inst = inst;
     s->dev.id = (UCHAR)(s - g->slots);
     s->dev.gone = 0;
     s->dev.usbdev = usbdev;
@@ -385,7 +424,8 @@ static unsigned short devices(struct rdcu_cam_glue *g, struct rdcu_apireq *r, UC
 
 /* The estimate for one mode. frame_bytes gets the frame's size where the
    mode has one. */
-static RDCUCL_STATUS preview(struct rdcu_cam_slot *s, const WINUSB_VID_START *in, ULONG *frame_bytes)
+static RDCUCL_STATUS preview_one(struct rdcu_cam_slot *s, const WINUSB_VID_START *in,
+                                 ULONG *frame_bytes)
 {
     RDCUVD_PLAN plan;
     RDCUCL_STATUS rc = s->glue->ops->preview(s->inst, in, &plan);
@@ -393,6 +433,71 @@ static RDCUCL_STATUS preview(struct rdcu_cam_slot *s, const WINUSB_VID_START *in
        frame's size: the camera may name a smaller one. */
     if (rc == RDCUCL_OK || rc == RDCUCL_E_NOBW) *frame_bytes = plan.FrameBytes;
     return rc == RDCUCL_OK ? admit(s, &plan, 0) : rc;
+}
+
+static int no_room(RDCUCL_STATUS rc)
+{
+    return rc == RDCUCL_E_NOMEM || rc == RDCUCL_E_NOBW;
+}
+
+/* The estimate at the longest of the host's times ahead that takes the mode;
+   short of memory at any of them is told as that. */
+static RDCUCL_STATUS preview(struct rdcu_cam_slot *s, const WINUSB_VID_START *in, ULONG *frame_bytes)
+{
+    const struct rdcu_cam_queues *q = s->glue->queues;
+    const unsigned short *ms = q ? q->ms : one_time;
+    RDCUCL_STATUS rc;
+    int short_of = 0;
+    for (;; ++ms) {
+        if (q) rdcu_cam_timing(*ms, q->late_us);
+        rc = preview_one(s, in, frame_bytes);
+        if (rc == RDCUCL_E_NOMEM) short_of = 1;
+        if (!no_room(rc) || !ms[1]) break;
+    }
+    return rc == RDCUCL_E_NOBW && short_of ? RDCUCL_E_NOMEM : rc;
+}
+
+/* A start, at each of the host's times ahead until one has the memory and the
+   time. The estimate holds for the listing alone: the probe may choose another
+   alternate, payload or frame interval, so every time of a mode that has a
+   frame size is left to the allocations and to the check of what the camera
+   chose. */
+static RDCUCL_STATUS start_stream(struct rdcu_cam_slot *s, const WINUSB_VID_START *in)
+{
+    const struct rdcu_cam_queues *q = s->glue->queues;
+    const unsigned short *ms = q ? q->ms : one_time;
+    WINUSB_VID_STATUS result;
+    ULONG frame_bytes;
+    RDCUCL_STATUS rc = RDCUCL_OK, set, left;
+    int short_of = 0;
+    for (;; ++ms) {
+        if (q) {
+            rdcu_cam_timing(*ms, q->late_us);
+            set = host_cfg(s, s->inst, *ms);
+            if (set != RDCUCL_OK) return set;
+        }
+        s->need_ms = 0;
+        frame_bytes = 0;
+        rc = preview_one(s, in, &frame_bytes);
+        s->pool_short = rc == RDCUCL_E_NOMEM;
+        if (rc == RDCUCL_OK || (no_room(rc) && frame_bytes)) {
+            rc = s->glue->ops->start(s->inst, in, &result);
+            /* A failed try may have left its pipe, its close refused at a
+               reset's gate: the stop closes it, and where that is refused
+               too the stop is owed, its refusal is the answer and no other
+               try is made, of this rate or another. */
+            if (q && s->inst && rc != RDCUCL_OK && rc != RDCUCL_E_KEPT) {
+                left = s->glue->ops->stop(s->inst);
+                if (s->inst && left != RDCUCL_OK) {
+                    s->stop_status = status(left);
+                    return left;
+                }
+            }
+        }
+        if (rc == RDCUCL_E_NOMEM) short_of = 1;
+        if (!s->inst || !no_room(rc) || !ms[1]) break;
+    }
+    return rc == RDCUCL_E_NOBW && short_of ? RDCUCL_E_NOMEM : rc;
 }
 
 static void log_refusal(struct rdcu_cam_slot *s, RDCUCL_STATUS rc)
@@ -418,17 +523,11 @@ static unsigned short stop_camera(struct rdcu_cam_slot *s)
     return s->inst ? s->stop_status : RDCU_E_NODEV;
 }
 
-static int no_room(RDCUCL_STATUS rc)
-{
-    return rc == RDCUCL_E_NOMEM || rc == RDCUCL_E_NOBW;
-}
-
 static unsigned short modes(struct rdcu_cam_slot *s, struct rdcu_apireq *r, UCHAR *buf)
 {
     const WINUSB_CAMERA *info = &s->glue->info;
     struct rdcu_cammode *out = (struct rdcu_cammode *)buf;
     WINUSB_VID_START in;
-    WINUSB_VID_STATUS result;
     unsigned f, j, k, rates, n = 0;
     unsigned short rc;
     RDCUCL_STATUS core_rc;
@@ -477,26 +576,20 @@ static unsigned short modes(struct rdcu_cam_slot *s, struct rdcu_apireq *r, UCHA
             }
             for (;; ++k) {
                 in.Interval = rates ? frame->Interval[k] : 0;
-                if (!listing) s->need_ms = 0;
                 frame_bytes = 0;
-                core_rc = preview(s, &in, &frame_bytes);
-                /* The estimate holds for the listing alone: the probe may choose
-                   another alternate, payload or frame interval, so a start that
-                   has a frame size is left to the allocations and to the check
-                   of what the camera chose. */
-                if (!listing) {
-                    s->pool_short = core_rc == RDCUCL_E_NOMEM;
-                    if (core_rc == RDCUCL_OK || (no_room(core_rc) && frame_bytes)) {
-                        core_rc = s->glue->ops->start(s->inst, &in, &result);
-                        if (!s->inst) return RDCU_E_NODEV;
-                        if (core_rc == RDCUCL_OK) {
-                            s->dev.active = (UCHAR)(n + 1);
-                            if (s->glue->clock) s->last_read = s->glue->clock();
-                        }
-                        if (core_rc == RDCUCL_E_KEPT) s->stop_status = RDCU_E_IO;
+                if (listing) {
+                    core_rc = preview(s, &in, &frame_bytes);
+                } else {
+                    core_rc = start_stream(s, &in);
+                    if (!s->inst) return RDCU_E_NODEV;
+                    if (core_rc == RDCUCL_OK) {
+                        s->dev.active = (UCHAR)(n + 1);
+                        if (s->glue->clock) s->last_read = s->glue->clock();
                     }
+                    if (core_rc == RDCUCL_E_KEPT) s->stop_status = RDCU_E_IO;
                 }
                 if (!no_room(core_rc) || k + 1 >= rates) break;
+                if (!listing && s->stop_status) break;     /* a stop is owed */
             }
             if (listing) {
                 out->fmt = (UCHAR)f;

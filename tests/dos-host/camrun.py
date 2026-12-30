@@ -54,7 +54,7 @@ REFUSALS = ("dos: camera mode does not fit the service timing; see /RTC",
 # The two timing refusals (src/common/rdcucmsg.h RDCU_CAM_LOG_TIMING and RDCU_CAM_LOG_TIME) and the pool's,
 # with the largest pool: each is required in the log where a capture is refused for its reason, and allowed
 # only there.
-POOL_DEFAULT, POOL_MAX = 3840, 6720
+POOL_DEFAULT, POOL_MAX = 3840, 6592
 REASONS = {
     "timing": re.compile(r"dos: camera mode (?:does not fit the service timing|"
                          r"needs \d+ ms of queue, the controller granted \d+ ms); see /RTC\s*$"),
@@ -470,7 +470,7 @@ def self_test():
     fs_frames = {"MJPEG.JPG": jpg, "MJPGAG.JPG": jpg}
     old_line = "dos: camera mode does not fit the service timing; see /RTC"
     new_line = "dos: camera mode needs 98 ms of queue, the controller granted 16 ms; see /RTC"
-    pool_line = "dos: camera mode does not fit the pool; build maximum /POOL:6720"
+    pool_line = "dos: camera mode does not fit the pool; build maximum /POOL:6592"
     most_line = "dos: camera mode does not fit the pool, which is at its build maximum"
     log = files["LOG"]
     fs = {**files, "CLIST": files["CLIST"].replace("38400 bytes", "0 bytes (not offered)"),
@@ -535,7 +535,7 @@ def self_test():
          {"camera_refusals"}),
         ({**small_pool, "LOG": small_pool["LOG"] + pool_line + "\n"}, big_jpg, "ehci", POOL_DEFAULT,
          {"camera_refusals"}),
-        ({**small_pool, "LOG": small_pool["LOG"].replace("6720", "6912")}, big_jpg, "ehci", POOL_DEFAULT,
+        ({**small_pool, "LOG": small_pool["LOG"].replace("6592", "6912")}, big_jpg, "ehci", POOL_DEFAULT,
          {"camera_refusals"}),
         ({**small_pool, "BIGY": head}, big_jpg, "xhci", POOL_DEFAULT, {"BIGY"}),
         ({**small_pool, "BIGJ": refused, "EL": "CLIST 0\nBIGY 3\nBIGJ 3\nLOG 0"}, {}, "ehci", POOL_DEFAULT,

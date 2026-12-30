@@ -168,9 +168,9 @@ void win_node_line(struct sbuf *s, const struct rdcu_usbnode *n)
 void win_disks(struct sbuf *s, const struct rdcu_diskinfo *d, int n, int firstdrive)
 {
     int i;
-    /* a disk of this driver is a USB disk (DK_USB, src/common/rdcublk.h): WINUSB's kinds
-       of WINDISK are not USB (D4) */
-    static const char *kind[] = { "?", "?", "?", "USB" };
+    /* a disk of this driver is a USB disk or an NVMe one behind a tunnel (DK_USB, DK_NVME,
+       src/common/rdcublk.h): WINUSB's other kinds of WINDISK are not carried (D4) */
+    static const char *kind[] = { "?", "?", "NVMe", "USB" };
     (void)firstdrive;
     sb_printf(s, "Disks managed by the driver\r\n");
     for (i = 0; i < n; i++, d++) {

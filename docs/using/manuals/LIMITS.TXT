@@ -14,16 +14,39 @@ For USB in Windows 3.x 386 enhanced mode the PC should have 16 MB of memory.
 With less, Windows may start without USB, depending on the Windows version,
 the USB controllers, the parts you chose and the disk cache. USB normally
 works again in DOS after you leave Windows, except with /WIN.
+On a PC with 8 MB and without PLATDRV.SYS, Windows 3.1 in 386 enhanced mode
+may start without USB. /POOL:1536 on the RDCUDOS.SYS line can free enough
+for it to start with USB; a USB mouse then works there, with Windows set up
+by Setup. A smaller pool serves fewer USB devices.
+PLATDRV.SYS, needed for built-in devices on I2C, takes about 2.8 MB of
+extended memory. With it, a PC with 12 MB has USB in Windows 3.1 in 386
+enhanced mode only with a small pool: give /POOL:1536 on the RDCUDOS.SYS
+line. Without sound, cameras and Thunderbolt, and with no USB 3
+controller, the pool is that small by itself. A PC with 8 MB does not have
+USB there with PLATDRV.SYS.
 With too little, as with 4 MB or 6 MB, the driver says "RDCUDOS: cannot
 allocate extended memory" and does not load. Where Windows lacks memory
 for USB, it starts without USB and the driver usually says so afterwards.
 
-The driver does not drive PS/2, NVMe or PCI card reader hardware itself. A
-PS/2 keyboard and mouse stay with the BIOS, through which the Windows mouse
+RDCUDOS.SYS does not drive PS/2 or PCI card reader hardware, or an NVMe
+drive inside the computer. With /NVME it serves an NVMe drive behind a
+Thunderbolt or USB4 tunnel. A PS/2
+keyboard and mouse stay with the BIOS, through which the Windows mouse
 driver reads the mouse.
+
+Built-in touch pads, touch screens and keyboards are served by RDCULAP.SYS (see
+DOS.TXT, "Built-in touch pads, touch screens and keyboards").
 
 Disks larger than 2 TB: only partitions that lie in the first 2 TB get a
 drive letter.
+
+FreeDOS: the driver does not fit in upper memory
+
+DEVICEHIGH= needs a free upper memory block of 64 KB or more. If the
+driver says that there is too little upper memory, use DEVICE= on its
+line in FDCONFIG.SYS, or add NOEMS to the line of JEMM386 or JEMMEX.
+If the computer stops there, press F5 as DOS starts and make the same
+change.
 
 No safe conventional-memory buffer for BIOS disk reads
 
@@ -85,9 +108,13 @@ A DOS mouse driver loaded before the driver
 
 A DOS mouse driver gets a USB mouse from the driver when it is loaded after
 it: from AUTOEXEC.BAT, or from a line of CONFIG.SYS below the driver's. A
-mouse driver loaded above the driver's line may get nothing from a USB
-mouse that was plugged in when the computer started. Without any DOS mouse
-driver, programs get the USB mouse from the driver itself.
+mouse driver loaded above the driver's line may get nothing from a USB mouse
+that was plugged in when the computer started. Without a DOS mouse driver,
+the driver itself tells programs that ask where the mouse is and which
+buttons are down. It draws no pointer and does not call a program's mouse
+handler, so programs that need either, such as MS-DOS EDIT, show no pointer
+and do not respond to the mouse. Load a DOS mouse driver such as CTMOUSE
+after it.
 
 A program that speeds up the timer, on a computer without a time stamp counter
 
@@ -139,6 +166,9 @@ Before you suspend, let copies finish.
 
 A USB controller card, such as an ExpressCard, that you plug in while
 Windows runs in 386 enhanced mode is not used until Windows ends.
+
+Serial touch screens (/SERIAL of RDCULAP.SYS) do not work in Windows 3.x
+386 enhanced mode. They work in DOS and in Windows' real and standard mode.
 
 Windows 3.x cannot be started in 386 enhanced mode from a USB disk that
 the driver serves. This includes all of Windows for Workgroups 3.11.

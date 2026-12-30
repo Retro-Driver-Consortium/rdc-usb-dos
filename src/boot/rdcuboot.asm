@@ -1818,7 +1818,7 @@ e820_dup:
         ret
 
 ; the lines, drafts (question 425)
-msg_banner      db 'RDC USB Boot 0.1.0.0 - starts DOS from a USB disk the BIOS cannot start', 10, 0
+msg_banner      db 'RDC USB Boot 0.1.1.0 - starts DOS from a USB disk the BIOS cannot start', 10, 0
 msg_again       db 'RDCUBOOT is already in memory', 0
 msg_lowmem      db 'not enough conventional memory', 0
 msg_bpb         db "the boot disk's BPB is not one RDCUBOOT can read", 0
@@ -2130,16 +2130,22 @@ int13:
         shl eax, 2
         mov al, ch                      ; EAX = cylinder (bits 9-8 from CL 7-6)
         and eax, 3FFh
+        test cl, 3Fh
+        jz .badsec
         movzx ebx, byte [cs:gheads]
+        movzx esi, byte [bp-15]         ; DH of the caller, held to the geometry, as the sector
+        cmp esi, ebx                    ; is, so that no call is served from another place of the
+        jae .inval                      ; disk (record 0051, section 4.4)
         mul ebx                         ; * heads
-        movzx ebx, byte [bp-15]         ; DH of the caller
-        add eax, ebx
+        add eax, esi
         movzx ebx, byte [cs:gspt]
         mul ebx                         ; * sectors per track
-        movzx ebx, byte [bp-12]         ; CL
-        and bl, 3Fh
-        jz .badsec
-        dec ebx
+        movzx esi, byte [bp-12]         ; CL
+        and si, 3Fh
+        cmp esi, ebx
+        ja .inval
+        dec si
+        mov ebx, esi
         add eax, ebx
         mov [cs:i13lba], eax
         mov dword [cs:i13lba+4], 0
@@ -2252,14 +2258,29 @@ i13xfer:
         push es
         call vcpi_fresh                 ; V86 mode: the buffer as the server maps it now (question 935)
         xor cx, cx
+        mov ax, es                      ; record 0051, section 4.8: EDI the buffer's linear address,
+        movzx eax, ax                   ; EDX the end of the whole transfer
+        shl eax, 4
+        movzx edi, di
+        add edi, eax
+        movzx edx, word [cs:i13left]
+        shl edx, 9
+        add edx, edi
+        cmp edx, 100000h
+        jbe .lp
+        cli                             ; at or past 1 MB: the high memory area where A20 is on,
+        call a20_check                  ; to its end at most; where it is off, the caller's
+        sti                             ; address of it is low memory's
+        jnc .on
+        sub edi, 100000h
+        jc .far                         ; from below 1 MB over it, A20 off: two places
+        sub edx, 0F0010h                ; low memory's end held by the same compare
+.on:    cmp edx, 10FFF0h
+        jbe .lp
+.far:   mov ah, 09h                     ; past what the caller can address: nothing moved
+        jmp .x
 .lp:    cmp word [cs:i13left], 0
         je .done
-        mov ax, di                      ; ES:DI normalized: the image reads at most 64K - 16
-        shr ax, 4
-        mov bx, es
-        add bx, ax
-        mov es, bx
-        and di, 0Fh
         movzx eax, byte [cs:usbdisk]
         cmp byte [cs:i13wr], 0
         je .rd
@@ -2278,10 +2299,15 @@ i13xfer:
 .n:     shl eax, 9
         mov [cs:i13req+16], eax         ; bytes
         mov dword [cs:i13req+20], 0
-        mov ax, es
-        shl eax, 16
+        mov eax, edi                    ; the buffer as the image takes it, segment:offset
+        shl eax, 12
         mov ax, di
-        mov [cs:i13req+24], eax         ; the buffer, segment:offset
+        and ax, 0Fh
+        cmp edi, 0FFFF0h
+        jb .low
+        mov eax, edi                    ; FFFFh: the offset
+        add eax, 0FFFF0000h - 0FFFF0h
+.low:   mov [cs:i13req+24], eax
         call i13api
         cmp word [cs:i13req+2], 0
         jne .ioerr
@@ -2292,10 +2318,8 @@ i13xfer:
         sub [cs:i13left], ax
         add [cs:i13lba], eax
         adc dword [cs:i13lba+4], 0
-        shl ax, 5                       ; paragraphs
-        mov bx, es
-        add bx, ax
-        mov es, bx
+        shl eax, 9
+        add edi, eax
         jmp .lp
 .done:  xor ah, ah
         jmp .x

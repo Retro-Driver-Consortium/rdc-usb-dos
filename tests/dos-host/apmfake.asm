@@ -5,7 +5,7 @@
 ; so the driver takes what it answers for the BIOS's answer.
 ;
 ; Test code, not a driver of this project; written new in rdc-usb-dos.
-; Copyright (c) 2026 Retro Driver Consortium. Original author: Yeo Kheng Meng.
+; Copyright (c) 2026 Retro Driver Consortium.
 ;
 ; A character device named RDCAPMF$ that answers every request done; at INIT it
 ; hooks INT 15h and INT 08h and stays resident. Its INT 15h:

@@ -14,6 +14,26 @@
 #undef vmm_page_alloc
 #include "rdcumssc.h"
 #include "rdcuvfwd.h"
+/* rdcucpu.h's port functions are the fakes' here */
+#define inb nv_unused_inb
+#define inw nv_unused_inw
+#define inl nv_unused_inl
+#define outb nv_unused_outb
+#define outw nv_unused_outw
+#define outl nv_unused_outl
+#include "rdcublk.h"
+#undef inb
+#undef inw
+#undef inl
+#undef outb
+#undef outw
+#undef outl
+#undef memcpy
+#undef memset
+#undef memcmp
+#include "rdcuvnvm.h"
+const struct rdcu_vnvm_part *rdcu_vnvm;    /* rdcuvxfr.c's */
+#include "rdcuvdsk.h"
 
 #define SECTORS 4200UL
 #define START 63UL
@@ -27,9 +47,25 @@
 #define PORT 0x00080203UL       /* 01:00.2, root port 3 */
 #define ROUTE 0x21UL            /* its hub's port 2, the disk on port 1 of the next */
 
+int rdcu_slot_lost(int slot);
+static int off_stack;        /* a case asks rdcu_slot_lost from outside */
+/* DOS's tables: the one stick told back as a disk that may lack data */
+static int told_lost(void);
+
+/* asked from the test, not the driver's worker: the slot is read off its stack */
+static int slot_lost(void)
+{
+    int was = off_stack, lost;
+    off_stack = 1;
+    lost = rdcu_slot_lost(0);
+    off_stack = was;
+    return lost;
+}
+static RDHO_LOST dos_lost;                  /* DOS's marks, which the driver writes back into */
+
 typedef struct {
     unsigned char *image, *shadow;
-    int present, ready_gen, syncs, sync_fails;
+    int present, ready_gen, syncs, sync_fails, write_fails, dirty;
     ULONG identity, commands, writes;
     u32 port, route;            /* where it is connected; port 0 not known */
     u32 delay, hang, arrives;
@@ -154,6 +190,13 @@ void rdcu_cls_settings(void) { }
 
 /* ---- the storage core's slots ---- */
 
+/* rdcumssg.c's: the transport here ends each command inline, known done or not */
+int MscExecuteWrite(SCSI_REQ *req, int *uncertain)
+{
+    *uncertain = 0;
+    return UsbScsiExecute(req);
+}
+
 void UsbScsiInit(void) { UsbScsiSlotCount = CD_FIRST + CD_SLOTS; }
 int UsbScsiSlotPresent(int slot) { return slot < CD_FIRST ? sticks[slot].present : cds[slot - CD_FIRST].present; }
 
@@ -161,7 +204,7 @@ void UsbScsiGetSlot(int slot, SCSI_SLOT_INFO *info)
 {
     STICK *s = &sticks[slot];
 
-    CHECK(rdcv_on_work_stack());
+    CHECK(rdcv_on_work_stack() || off_stack);
     memset(info, 0, sizeof(*info));
     if (slot >= CD_FIRST) {
         info->DevIndex = 0xFF;
@@ -226,13 +269,28 @@ BOOLEAN UsbScsiExecute(SCSI_REQ *r)
             return TRUE;
         }
     }
+    if (write && s->write_fails) {
+        r->SrbStatus = SRBST_ERROR;
+        if (s->write_fails == 2) {      /* NOT READY, 3Ah: medium not present */
+            memset(r->Sense, 0, 18);
+            r->Sense[0] = 0x70;
+            r->Sense[2] = 2;
+            r->Sense[7] = 10;
+            r->Sense[12] = 0x3A;
+            r->SenseLength = 18;
+            r->SrbStatus |= SRBST_AUTOSENSE_VALID;
+        }
+        return TRUE;
+    }
     if (write && s->pull >= 0) {
         memcpy(s->image + lba * 512, r->Data, s->pull * 512);
+        s->dirty = 1;
         s->present = 0;
         return TRUE;
     }
     if (write) {
         ++s->writes;
+        s->dirty = 1;
         memcpy(s->image + lba * 512, r->Data, r->DataLength);
     } else {
         memcpy(r->Data, s->image + lba * 512, r->DataLength);
@@ -247,8 +305,23 @@ int UsbScsiSync(int slot)
     CHECK(rdcv_on_work_stack() && !rdcu_stop_pending() && ctls[0].step == 1 && !ctls[0].host->cancel);
     CHECK(!block.result.v86_entry.segment);
     ++sticks[slot].syncs;
+    sticks[slot].dirty = 0;         /* after a failure too: the driver's own mark of it is what is tested */
     return wait_ms(sync_ms) && !sticks[slot].sync_fails ? USB_OK : USB_ERR_IO;
 }
+
+int UsbScsiRemovalSync(int slot) { return UsbScsiSync(slot); }
+
+/* writes not flushed are lost with the stick that is served no more */
+int UsbScsiTakeLost(int slot, int leaving)
+{
+    int lost;
+    if (slot >= CD_FIRST) return 0;
+    lost = leaving && sticks[slot].dirty;
+    if (leaving) sticks[slot].dirty = 0;
+    return lost;
+}
+
+int RdcuMsSlotUnflushed(int slot) { return slot < CD_FIRST && sticks[slot].dirty; }
 
 void RdcuClCbService(void)
 {
@@ -478,6 +551,10 @@ static unsigned bios(unsigned function, unsigned al, unsigned cx, unsigned dh, u
     client[5] = 0x77770000UL | dh << 8 | 0x81;
     client[4] = 0x88880000UL | (linear & 15);
     client[14] = linear >> 4;
+    if (linear >= 0x100000UL) {                         /* the high memory area */
+        client[14] = 0xFFFF;
+        client[4] = 0x88880000UL | (linear - 0xFFFF0UL);
+    }
     client[15] = edd_segment;
     client[1] = 0x99990000UL;
     far_call(0, RDCU_VDISK_BIOS, 3);
@@ -745,6 +822,19 @@ static void bios_calls(void)
     CHECK(same_images());
     CHECK(bios(0x02, 1, 0, 0, BUFFER) == 4 && bios(0x01, 0, 0, 0, 0) == 4);
     CHECK(bios(0x00, 0, 0, 0, 0) == 0 && bios(0x01, 0, 0, 0, 0) == 0 && bios(0x05, 0, 0, 0, 0) == 1);
+    /* a head or a sector past the row's geometry (record 0051, section 4.4): refused, no
+       other place of the disk read or written; its last ones served */
+    CHECK(bios(0x03, 1, 1, 16, BUFFER) == 1 && same_images());
+    CHECK(bios(0x02, 1, 1, 255, BUFFER) == 1);
+    CHECK(bios(0x02, 1, 1 << 8 | 63, 15, BUFFER) == 0 &&
+          !memcmp(v86[0] + BUFFER, sticks[0].image + (2 * 16 * 63 - 1) * 512UL, 512));
+    rdcu_offered.bios[0].sectors_per_track = 17;
+    CHECK(bios(0x03, 1, 18, 0, BUFFER) == 1 && same_images());
+    CHECK(bios(0x02, 1, 17, 0, BUFFER) == 0 && !memcmp(v86[0] + BUFFER, sticks[0].image + 16 * 512UL, 512));
+    rdcu_offered.bios[0].sectors_per_track = 63;
+    /* the high memory area, which a virtual machine reaches by FFFFh (section 4.8) */
+    CHECK(bios(0x02, 1, 10, 3, 0x100000UL) == 0 && !memcmp(v86[0] + 0x100000UL, sticks[0].image + (3 * 63 + 9) * 512UL, 512));
+    CHECK(bios(0x02, 1, 10, 3, 0x10FDF0UL) == 0 && bios(0x02, 1, 10, 3, 0x10FDF1UL) == 9);
     /* 200 sectors: two pieces of the buffer */
     memset(p, 0, 16);
     p[0] = 16;
@@ -822,6 +912,118 @@ static void leave_windows(int safe)
     CHECK(!v86[0][RESIDENT * 16 + 0x3003] && !v86[0][RESIDENT * 16 + 0x3004]);
 }
 
+static int told_lost(void)
+{
+    unsigned i, n = 0;
+    for (i = 0; i < RDHO_LOST_MAX; i++)
+        if (dos_lost.marks[i].ssize) {
+            if (dos_lost.marks[i].key != sticks[0].identity || dos_lost.marks[i].ssize != 512 || dos_lost.marks[i].last != SECTORS - 1) return 0;
+            ++n;
+        }
+    return dos_lost.word == RDHO_LOST_KNOWN && n == 1;
+}
+
+/* record 0046, section 9.8: the place of a disk DOS did not serve over UAS */
+static void uas_hold(void)
+{
+    RDHO_UNIT *unit0 = &rdcu_offered.units[0];
+    RDHO_BIOS *disk = &rdcu_offered.bios[0];
+    RDHO_CD *drive = &rdcu_offered.cds[0];
+
+    CHECK(rdcu_vsto_hold_bot(PORT, ROUTE));
+    CHECK(!rdcu_vsto_hold_bot(PORT + 1, ROUTE) && !rdcu_vsto_hold_bot(PORT, ROUTE + 1));
+    unit0->transport = RDHO_UNIT_UAS;
+    CHECK(!rdcu_vsto_hold_bot(PORT, ROUTE));
+    unit0->transport = 0;
+    unit0->type = 1;                    /* a fixed disk's volume */
+    CHECK(rdcu_vsto_hold_bot(PORT, ROUTE));
+    unit0->type = 2;
+    unit0->port = unit0->route = 0;     /* DOS could not place it */
+    CHECK(rdcu_vsto_hold_bot(PORT + 1, ROUTE));
+    unit0->port = PORT;
+    unit0->route = ROUTE;
+    unit0->state = 0;                   /* no disk in the unit */
+    CHECK(!rdcu_vsto_hold_bot(PORT, ROUTE));
+    block.header.bios_count = 1;
+    disk->state = RDHO_BIOS_SERVED;
+    disk->port = PORT;
+    disk->route = ROUTE;
+    CHECK(rdcu_vsto_hold_bot(PORT, ROUTE) && !rdcu_vsto_hold_bot(PORT + 1, ROUTE) &&
+          !rdcu_vsto_hold_bot(PORT, ROUTE + 1));
+    disk->state = RDHO_BIOS_SERVED | RDHO_BIOS_UAS;
+    CHECK(!rdcu_vsto_hold_bot(PORT, ROUTE));
+    block.header.bios_count = 0;
+    drive->present = 1;
+    drive->port = PORT;
+    drive->route = ROUTE;
+    CHECK(rdcu_vsto_hold_bot(PORT, ROUTE) && !rdcu_vsto_hold_bot(PORT + 1, ROUTE) &&
+          !rdcu_vsto_hold_bot(PORT, ROUTE + 1));
+    drive->transport = RDHO_UNIT_UAS;
+    CHECK(!rdcu_vsto_hold_bot(PORT, ROUTE));
+}
+
+/* ---- a dock's NVMe disk, DOS's unit 0 in place of the stick (rdcuvnvm.h) ---- */
+static struct blkdev nv_disk;
+static unsigned char *nv_image;
+static u32 nv_at, nv_in, nv_stops, nv_flushes, nv_reads;
+
+static int nv_rw(struct blkdev *d, u64 lba, u32 cnt, void *buf, int write)
+{
+    u32 at = (u32)lba, i;
+    (void)d;
+    for (i = 0; i < cnt * 512UL; i++)
+        if (write) nv_image[at * 512UL + i] = ((unsigned char *)buf)[i];
+        else ((unsigned char *)buf)[i] = nv_image[at * 512UL + i];
+    if (!write) nv_reads++;
+    return 0;
+}
+static int nv_flush(struct blkdev *d) { (void)d; nv_flushes++; return 0; }
+static int nv_ready(struct blkdev *d) { (void)d; return 1; }
+static struct blkops nv_ops = { nv_rw, nv_flush, nv_ready };
+static void nv_prepare(const volatile RDHO_BLOCK *b) { (void)b; }
+static void nv_service(void)
+{
+    if (nv_in || rdcv_ms() < nv_at) return;
+    CHECK(blk_register(&nv_disk) >= 0);
+    nv_in = 1;
+    rdcu_vsto_nvme(&nv_disk, 0);
+}
+static int nv_busy(void) { return !nv_in; }
+static struct blkdev *nv_get(unsigned i) { return i == 0 && nv_in ? &nv_disk : NULL; }
+static int nv_stop(void) { nv_stops++; return 1; }
+static void nv_fence(void) {}
+static const struct rdcu_vnvm_part nv_part = { nv_prepare, nv_service, nv_busy, nv_get, nv_stop, nv_fence };
+
+/* other: another disk than DOS had */
+static void nvme_disk(int other)
+{
+    nv_image = malloc(SECTORS * 512);
+    memcpy(nv_image, sticks[0].image, SECTORS * 512);
+    nv_disk.ops = &nv_ops;
+    nv_disk.kind = DK_NVME;
+    nv_disk.key = other ? KEY + 1 : KEY;
+    nv_disk.sectors = SECTORS;
+    nv_disk.ssize = 512;
+    nv_disk.maxxfer = 128;
+    nv_disk.removable = nv_disk.present = 1;
+    /* later than the settling time: a disk still starting is waited for */
+    nv_at = rdcv_ms() + RDCU_SETTLE_MS + 500;
+    rdcu_offered.units[0].port = rdcu_offered.units[0].route = 0;     /* an NVMe disk has no place */
+    rdcu_vnvm = &nv_part;
+    fake_run_ms(2 * RDCU_SETTLE_MS + 2000);
+    CHECK(nv_in);
+    if (!other) {
+        CHECK(unit(0)[U_STATE] == 1 && unit(0)[U_GEN] == 5 && !(unit(1)[U_STATE] & 1));
+        CHECK(dos(0, 4, 0, 9, 1, BUFFER) == 0x0100 && !memcmp(v86[0] + BUFFER, nv_image + (START + 9) * 512, 512));
+    } else {
+        /* unit 0's disk did not come; this one has a letter as a changed disk */
+        CHECK((unit(0)[U_STATE] & 1) + (unit(1)[U_STATE] & 1) == 1);
+        CHECK((unit(0)[U_STATE] | unit(1)[U_STATE]) & 2);
+    }
+    leave_windows(1);
+    CHECK(nv_stops == 1 && nv_flushes >= 1);
+}
+
 static void core_failure(void)
 {
     rdcu_stop_request(RDCU_E_FAILED);
@@ -855,6 +1057,13 @@ int main(int argc, char **argv)
         if (!is("cd-beside-a-disk"))
             rdcu_offered.units[0].state = 0;
     }
+    rdcu_lost_told = &dos_lost;
+    if (is("handed") || is("handed-twin")) {
+        rdcu_offered.lost.marks[0].key = rdcu_offered.units[0].key;
+        rdcu_offered.lost.marks[0].key2 = rdcu_offered.units[0].key2;
+        rdcu_offered.lost.marks[0].last = SECTORS - 1;
+        rdcu_offered.lost.marks[0].ssize = 512;
+    }
     prepare();
     if (is("no-buffer")) {
         /* The disks stay off, and the entry is never offered. */
@@ -879,6 +1088,10 @@ int main(int argc, char **argv)
     }
     if (!strncmp(mode, "cd-", 3)) {
         cd_scenario();
+        return 0;
+    }
+    if (is("uas-hold")) {
+        uas_hold();
         return 0;
     }
     if (is("missed")) {
@@ -950,6 +1163,17 @@ int main(int argc, char **argv)
         CHECK(sticks[0].syncs == 1 && sticks[1].syncs == 1);
         return 0;
     }
+    if (is("handed-twin")) {
+        /* A like disk comes first: DOS's own still hears what the offer said. */
+        make_stick(1, KEY, 0x11111111UL);
+        sticks[1].arrives = rdcv_ms() + 200;
+        sticks[0].arrives = rdcv_ms() + 1700;
+        fill(0, BUFFER, 512, 1);
+        CHECK(dos(0, 8, 0, 9, 1, BUFFER) == 0x0100);
+        leave_windows(1);
+        CHECK(slot_lost());
+        return 0;
+    }
     if (is("twins") || is("bios-twin")) {
         /* A copy of DOS's disk by every byte, on another port, comes 1.5 s before it.
            The write that waited from the start is made on DOS's disk alone. */
@@ -970,6 +1194,10 @@ int main(int argc, char **argv)
         leave_windows(1);
         return 0;
     }
+    if (is("nvme") || is("nvme-other")) {
+        nvme_disk(is("nvme-other"));
+        return 0;
+    }
     sticks[0].arrives = rdcv_ms() + 200;
     fake_run_ms(3000);
     CHECK(ctls[0].step == 1 && sticks[0].present);
@@ -986,8 +1214,9 @@ int main(int argc, char **argv)
         fill(0, BUFFER, 512, 1);
         CHECK(dos(0, 8, 0, 1, 1, BUFFER) == 0x0100);
         sticks[0].present = 0;                          /* no pass has seen it */
-        leave_windows(0);
+        leave_windows(1);
         CHECK(!sticks[0].syncs);
+        CHECK(told_lost());                             /* section 4.55: DOS hears of it */
         return 0;
     } else if (is("reads-and-writes")) {
         reads_and_writes();
@@ -1010,6 +1239,58 @@ int main(int argc, char **argv)
         CHECK(dos(0, 8, 0, 1, 1, BUFFER) == 0x0100);
         sticks[0].sync_fails = 1;
         safe = 0;
+    } else if (is("write-lost")) {
+        /* A write DOS was told failed is kept until made again, or until told. */
+        fill(0, BUFFER, 512, 1);
+        CHECK(!slot_lost());
+        sticks[0].write_fails = 1;
+        CHECK(dos(0, 8, 0, 1, 1, BUFFER) == 0x810A);
+        sticks[0].write_fails = 0;
+        CHECK(slot_lost() && !slot_lost());
+        sticks[0].write_fails = 1;
+        CHECK(dos(0, 8, 0, 1, 1, BUFFER) == 0x810A);
+        sticks[0].write_fails = 0;
+        CHECK(dos(0, 8, 0, 1, 1, BUFFER) == 0x0100);
+        CHECK(!slot_lost());
+        /* a write met by "no medium": the disk loses its letter, the drive still there */
+        sticks[0].write_fails = 2;
+        CHECK(dos(0, 8, 0, 1, 1, BUFFER) & 0x8000);
+        fake_run_ms(2000);
+        CHECK(unit(0)[U_DISK] == 0xFF);
+        off_stack = 1;
+        sticks[0].identity ^= 1;        /* another drive in the slot, with no medium's disk */
+        CHECK(!slot_lost());
+        sticks[0].identity ^= 1;
+        off_stack = 0;
+        leave_windows(safe);
+        /* told back though the disk has no letter */
+        CHECK(told_lost());
+        off_stack = 1;
+        CHECK(slot_lost());
+        return 0;
+    } else if (is("write-dropped")) {
+        /* A write given up before it is begun: the driver is at one that hangs. */
+        fill(0, BUFFER, 512, 1);
+        sticks[0].hang = 90000;
+        CHECK(dos(0, 8, 0, 20, 1, BUFFER) == 0x810A);
+        sticks[0].hang = 0;
+        CHECK(dos(0, 8, 0, 40, 1, BUFFER) & 0x8000);    /* never begun */
+        fake_run_ms(60000);
+        fill(0, BUFFER, 512, 1);
+        CHECK(dos(0, 8, 0, 20, 1, BUFFER) == 0x0100);   /* the hung one made again */
+        CHECK(slot_lost());
+        fill(0, BUFFER, 512, 1);
+        CHECK(dos(0, 8, 0, 40, 1, BUFFER) == 0x0100 && !slot_lost());
+        leave_windows(safe);
+        return 0;
+    } else if (is("handed")) {
+        /* DOS's offer said the disk may lack data: kept here, and told back. */
+        fill(0, BUFFER, 512, 1);
+        CHECK(dos(0, 8, 0, 1, 1, BUFFER) == 0x0100);
+        leave_windows(safe);
+        CHECK(told_lost());
+        CHECK(slot_lost());
+        return 0;
     } else if (is("stop-after-hung")) {
         /* The command given up ends first, then the cache is written. */
         sticks[0].hang = 90000;
@@ -1055,5 +1336,10 @@ int main(int argc, char **argv)
     }
     leave_windows(safe);
     CHECK(sticks[0].syncs == 1 && critical == 0);
+    /* record 0002, section 4.55: a flush that failed outside a removal is kept for the next one,
+       and DOS is told; a disk that lacks nothing is told as that */
+    if (is("flush-fails")) CHECK(told_lost() && slot_lost() &&
+                                 !slot_lost());
+    if (is("reads-and-writes")) CHECK(dos_lost.word == RDHO_LOST_KNOWN && !dos_lost.marks[0].ssize && !dos_lost.unnamed[0]);
     return 0;
 }

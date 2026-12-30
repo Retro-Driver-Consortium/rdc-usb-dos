@@ -5,6 +5,7 @@ Documents for users: installation, switches and settings, release notes and know
 - [The switches of the DOS driver](dos-driver-switches.md): what each switch on the driver's line in the active DOS boot configuration does.
 - [The settings file of the DOS driver](dos-settings-file.md): `RDCUSBD.INI` beside `RDCUDOS.SYS`, its keys, how Setup writes it and how the switches on the driver's line override it.
 - [Known limits of the DOS driver](dos-driver-limits.md): what the DOS driver does not do, the hardware and functions it does not carry at all, and what to do instead.
+- [Built-in touch pads, touch screens and keyboards](dos-builtin-devices.md): `RDCULAP.SYS`, its switches, the calibration program `RDCULAPC.EXE` and the limits.
 - [USB CD and DVD drives in DOS](dos-cd-drives.md): the DOS startup entries, how to assign CD drive letters past the reserved ones, and the limits.
 - [Thunderbolt and USB4 docks in DOS](thunderbolt.md): supported dock devices, firmware settings, switches and limitations.
 - [Installing and removing the DOS driver](dos-driver-install.md): `RDCUINS.EXE` and `RDCUUNI.EXE`, their switches, the Uninstall item, and what the installer changes and keeps.
@@ -22,6 +23,7 @@ Documents for users: installation, switches and settings, release notes and know
 - [USB serial ports and rates](dos-serial-view.md): `RDCUSERP.EXE` lists the USB serial ports assigned by the DOS driver. Use it to view or change a port's configured rate.
 - [Generic USB transfers](dos-usb-transfers.md): `RDCUXFER.EXE`, which sends a program's own control, bulk and interrupt transfers to a USB device no class driver serves; with [a programmer example](dos-usb-transfer-example.md) of the driver's interface 0.9.
 - [Release notes](release-notes.md): supported systems, included files and limitations.
+- [Release notes for 0.1.0.0](release-notes-0.1.0.0.md): the previous release.
 - [USB boot requirements and reference](dos-boot.md): the maker `RDCUMKB.EXE` with its `/Y` and `/U`, the start floppy and partition forms, the loader's `RDCUBOOT.CFG`, and the limits.
 
 ## For program and driver authors

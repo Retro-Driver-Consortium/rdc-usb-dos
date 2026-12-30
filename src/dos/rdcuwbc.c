@@ -158,6 +158,7 @@ static void wb_quiesce(void)
                                        "its interrupt", "a served disk's sectors not read",
                                        "a controller's firmware record not given" };
     u32 r, t = rdcu_ms();
+    hp_veto_stops();                    /* a button stop queued is refused, as by a suspend */
     wb.req = 0;
     r = wbl_quiesce(&wb_qops, &wb.plan, wb.hc, &wb.got);
     if (r == WBL_Q_OK && !wb.given_up) {
@@ -190,10 +191,24 @@ static u32 wb_qcall(u32 first)
             wb.failed = 1;
             return RDCU_TR_STOPPED;
         }
+        /* design record 0052, section 13, point 4: an NVMe controller is in no
+           link block, so it is stopped by section 11's stop, as for a suspend,
+           and the take-back starts it again */
+        if (usb_inited && !usb_none) rdcu_nv_down(RDCU_TB_SUSPEND);
         wb.req = 1;
         wb.t0 = rdcu_ms();
         rdcu_work_wake = 1;
         rdcu_log("dos: winboot: the quiesce asked\n");
+        return 0;
+    }
+    /* not answered, and so no block filled, while a stop has no outcome; each
+       has its own bound, past which its controller is fenced. What the outcome is
+       does not count: one not proven stopped is left off with its memory kept */
+    if (!rdcu_nv_down_done()) return 0;
+    /* nor before the worker has taken their disks out, so that the shell's
+       cds_sync finds their letters' units empty */
+    if (wb.quiet && !rdcu_nv_out()) {
+        rdcu_work_wake = 1;
         return 0;
     }
     if (wb.quiet || wb.failed) return RDCU_TR_STOPPED;
@@ -335,6 +350,7 @@ static void wb_back(void)
         wbb_units_on();
         wbb_start();
     }
+    hp_veto_stops();                    /* one queued meanwhile: the disks may not all be back */
     wb.offered = 0;
     wb.planned = 0;
     wb.quiet = 0;                       /* the worker's whole pass again */
@@ -367,6 +383,8 @@ static u32 wb_bcall(u32 first)
             rdcu_hcc[wb.plan.f[i]].windows =
                 wbl_state_of((const RDCU_MSBV_DOSCLAIM *)wb.block_lin, wb.session, i, &wb.hc[wb.plan.f[i]]) !=
                 RDCU_MSBV_DOS_OFFERED;
+        rdcu_nv_taken_back();
+        rdcu_nv_up();                   /* the NVMe controllers the quiesce stopped */
         wb.back_done = 0;
         wb.back_req = 1;
         rdcu_work_wake = 1;
