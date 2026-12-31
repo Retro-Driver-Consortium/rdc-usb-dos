@@ -1,0 +1,368 @@
+RDC USB: the DOS driver in use
+==============================
+
+Contents
+
+   1. USB disks and drive letters
+   2. Keyboards, mice and tablets
+   3. USB CD and DVD drives in DOS
+   4. The DOS tool, RDCUTRDO.EXE
+   5. Generic USB transfers, RDCUXFER.EXE
+   6. Built-in touch pads, touch screens and keyboards
+
+1. USB disks and drive letters
+------------------------------
+
+See /R:n for reserved letters, including the default and how DOS
+reports empty slots. Letters follow partition-table order. An unreadable
+partition can take the last letter before a FAT partition gets one.
+Reserve more letters with /R:n.
+
+By default the driver serves at most four USB disks, sticks and CD drives
+at a time. A fifth is seen and named in the log but gets no drive letter
+until one of the four is unplugged.
+
+A USB disk that was plugged in when the computer started, and that the BIOS
+gave a drive number, has a drive letter from DOS itself, not from the
+driver. LIMITS.TXT, "A USB disk that is a BIOS drive, taken out", says what
+happens when it is taken out.
+
+2. Keyboards, mice and tablets
+------------------------------
+
+RDCUDOS.SYS serves USB keyboards, mice, tablets and touch screens; the
+switches /NOHID and /NOKBC leave them alone (see SWITCHES.TXT, "The switches
+of the DOS driver"). The pointer speed of USB mice is set by /SPEED:n, in
+percent. A high-speed hub's transaction translators can be enabled per port
+on EHCI with /MULTITT.
+
+On a USB touch screen a short tap is a left click, a finger held still for
+0.9 seconds is a right click, and a finger moved before that drags with the
+left button. The setting RdcUsbHidTouchHoldTime changes the time; at 0 a
+touch holds the left button at once.
+
+For DOS mouse driver load order, see LIMITS.TXT, "A DOS mouse driver loaded
+before the driver".
+
+For Windows 3.x, "The Windows 3.x mouse driver and the wheel helper" says
+what RDCUMOUS.DRV and RDCUWHL.EXE do and do not do.
+
+3. USB CD and DVD drives in DOS
+-------------------------------
+
+A USB CD or DVD drive is read in DOS by the CD device RDCUCD.SYS, after
+the DOS driver, and MSCDEX (MS-DOS) or SHSUCDX (FreeDOS), which give the
+drive its letter.
+
+What loads it
+
+  1. Load RDCUDOS.SYS after XMS, any V86 manager and earlier block
+     drivers. Keep RDCUCORE.BIN beside it.
+  2. Load RDCUCD.SYS after RDCUDOS.SYS in the same startup file.
+  3. Load MSCDEX or SHSUCDX with the CD device name RDCUCD01.
+
+CONFIG.SYS:
+
+  DEVICE=C:\DOS\HIMEM.SYS
+  DEVICE=C:\RDCUSB\RDCUDOS.SYS
+  DEVICE=C:\RDCUSB\RDCUCD.SYS
+  LASTDRIVE=Z
+
+AUTOEXEC.BAT on MS-DOS:
+
+  C:\DOS\MSCDEX.EXE /D:RDCUCD01 /L:F
+
+At the end of FDAUTO.BAT on FreeDOS, add these two lines:
+
+  SHSUCDX /U
+  SHSUCDX /D:?FDCDX001,F /D:?RDCUCD01,F
+
+FreeDOS 1.4 already loads SHSUCDX for the computer's own CD drive, so the
+first line unloads it and the second loads it again with both drives. The
+computer's CD drive gets F: and the USB CD drive the next letter; where
+only one of the two is there, it gets F:. A drive that is not there is
+passed over without a message. If the USB drive gets no letter, look for
+RDCUCD01 in the list that SHSUCDX prints.
+
+RDCUCD.SYS exits with a message if RDCUDOS.SYS is not serving. Setup
+adds the CD device to CONFIG.SYS if RDCUCD.SYS is installed. It updates an
+MSCDEX line or adds one if it finds MSCDEX.EXE.
+
+On Windows 95, 98 or ME, Setup skips the MSCDEX edit even with /DOS.
+For Windows 95 or 98 MS-DOS mode, put the MSCDEX line in DOSSTART.BAT
+with /D:RDCUCD01 and /L: as described below.
+Windows ME has no MS-DOS mode.
+
+On FreeDOS, Setup writes the CONFIG.SYS lines into FDCONFIG.SYS where it
+exists. It does not add SHSUCDX: add the two lines above yourself.
+
+The switch of RDCUCD.SYS
+
+/N:n
+  Makes n units, 1 to 8: one drive letter each. Without it, as many units
+  as USB CD and DVD drives are plugged in when the computer starts, at
+  least one.
+
+The letter: /L: past the reserved letters
+
+RDCUDOS.SYS reserves drive letters for USB disks (two, or n with its
+switch /R:n), right after the drives DOS already has. A reserved letter
+with no disk in it is hidden, so MSCDEX and SHSUCDX would see it as free
+and may take it; a USB disk that comes later may then have no letter. Give
+the CD its letters past the reserved ones:
+
+  1. Count the drives DOS has before RDCUDOS.SYS loads: A: and B: for
+     the floppy drives, then the hard disk partitions and any drives
+     from drivers CONFIG.SYS loads earlier.
+  2. Add the reserved letters listed by RDCUDOS.SYS at load time.
+  3. Set the next letter with /L: for MSCDEX, or after the comma for
+     SHSUCDX.
+
+For example, with A:, B: and one hard disk C:, the driver reserves D: and
+E:, and the CD takes F: (MSCDEX.EXE /D:RDCUCD01 /L:F). With /R:4 it
+reserves D: to G:, and the CD takes H:.
+
+4. The DOS tool, RDCUTRDO.EXE
+-----------------------------
+
+RDCUTRDO.EXE shows driver status, USB controllers and devices, disks,
+partitions, drive letters and the log. It asks DOS and the disk cache
+to flush before asking the driver to stop USB storage for removal.
+This 16-bit real-mode tool uses WINUSB WININFO.EXE's view switches.
+
+It prints plain text to standard output in every text mode and takes no
+keystrokes. Use RDCUTRDO /L > LOG.TXT to save a log for a fault report,
+or pipe the output to MORE.
+
+What it needs
+
+RDCUDOS.SYS must be loaded. The tool checks for interface major version 0
+on INT 2Fh. It reports an absent driver or one whose interface no longer
+answers after another program restores INT 2Fh. The Thunderbolt and USB4
+view (/B) needs version 0.7. The tool reports when the view is unavailable.
+
+Running it
+
+  1. Run RDCUTRDO for status, or use a switch:
+
+     RDCUTRDO [/T] [/D id] [/E id | /E d:] [/L] [/X] [/P] [/U] [/H] [/I] [/B]
+              [/C [mode file]] [/?]
+
+  2. Read the output.
+
+A switch starts with "/" or "-". Only the first switch is acted on.
+
+No switch
+  Driver, interface and host contract versions, build and source commits,
+  state, switches, counts of controllers, devices, disks and drive letters,
+  free pool memory and uptime. Then the controllers, disks, drive letters
+  and USB tree (ports in use only), plus /B where available (active lanes
+  only).
+
+/T
+  The USB tree with every port, empty ones too.
+
+/D id
+  The descriptors of USB device id, the number in brackets in the tree: the
+  device descriptor, each configuration with its interfaces, endpoints and
+  class descriptors, field by field, each with its bytes, and the BOS
+  descriptor where the driver read one. A descriptor that is cut short or
+  malformed is shown as far as it goes, with its remaining bytes.
+
+/E id
+  Safe removal of the USB storage device id.
+
+/E d:
+  Safe removal of the device that holds drive d:.
+
+/L
+  The 16 KB log ring includes startup lines from the driver image.
+  The oldest lines are dropped as it fills. Messages the 16-bit
+  part of RDCUDOS.SYS prints itself are outside the ring.
+
+/X
+  The driver's log as its export: the lines kept, from the oldest,
+  and the log's counts.
+
+/P
+  The partitions and file systems of every disk: for an MBR or GPT disk
+  each partition with its start, size, type, drive letter and, for FAT, its
+  clusters and label; the logical drives of an extended partition; exFAT
+  and NTFS volumes are named.
+
+/U
+  The drive letters only: each letter, whether it is fixed or a reserved
+  slot, and its disk, partition, start, size, type and label.
+
+/H
+  Every USB controller found on PCI, by type, with its place on the bus,
+  interrupt line (polled where it has none), ports, register address, and
+  whether it is served by this driver or left (by a switch, to the BIOS,
+  above 4 GB, kept off, failed), with the switch reason in brackets
+  (/NOHC, not named by /HC, /NOMSC, the BIOS's USB disk, /NOUHCI
+  to /NOXHCI); and the BIOS disks this driver serves, with the DOS drives
+  mounted from each where DOS tells it.
+
+/I
+  The USB keyboards, mice and tablets with their ids, the pointer speed,
+  the state of the lock keys, who takes the wheel and how the pointer is
+  read.
+
+/B
+  Thunderbolt and USB4: each host interface the driver serves, with its
+  place on the bus and which connection manager runs on it (the driver's
+  own, or the firmware's with its security level); under the driver's
+  connection manager each router with its route, its adapters (a lane with
+  its state: up, training, disabled, unplugged; another adapter "in use"
+  where a tunnel uses it) and each PCI Express, USB3 or DisplayPort tunnel
+  with its two adapters, "(set up by the firmware)" where it was found
+  built at the start; under the firmware's, each device it reports and
+  whether it is approved. A value the driver does not know is shown as "?".
+  Where the connection manager is busy the host interface is shown alone,
+  with "ask again"; a driver built without the connection manager's view
+  shows each host interface alone, with "not in this driver".
+
+/C [mode file]
+  Lists the cameras and their modes, or saves a frame (see CAMERA.TXT,
+  "Cameras").
+
+/?
+  The usage text.
+
+/LU of WINUSB's tool is not carried.
+
+Safe removal
+
+  1. Close all files on the device's drives.
+  2. Run RDCUTRDO /E with its drive letter or decimal USB device ID.
+  3. Wait for "Device n can be removed safely." before unplugging.
+
+Use a USB storage device and, if using a letter, a drive of this driver.
+The tool refuses the boot device, or refuses if DOS cannot name its
+boot drive or a needed BIOS disk map cannot be read. If that map lacks
+DOS drive letters, the tool refuses devices listed in it. The driver
+refuses any device with a BIOS disk it serves. A flush failure can leave
+data unwritten. A later stop failure can leave part of the device
+stopped. Leave it connected and retry /E. Use its decimal ID if the letter
+is gone.
+
+Exit codes
+
+  0   Done.
+  1   Usage, not enough memory, driver not found, incompatible interface
+      major version, or unsupported switch.
+  2   Windows has the controllers, the driver stands aside, its image
+      failed to start, or the driver is busy. A camera capture timeout
+      also returns 2 if capture is available.
+  3   Device or drive absent, device not storage, flush or stop failed,
+      capture without a camera, or /B without a USB4 or Thunderbolt
+      interface or view.
+  4   A removal refused.
+
+During /E's initial disk and unit lookup, code 2 means Windows has the
+controllers or the driver stands aside. Other lookup failures return 3.
+Batch files can test ERRORLEVEL after /E.
+
+5. Generic USB transfers, RDCUXFER.EXE
+--------------------------------------
+
+RDCUXFER.EXE sends control, bulk and interrupt transfers to a USB
+device that no class driver serves, through interface 0.9 of RDCUDOS.SYS.
+The driver offers unclaimed devices, hubs and storage excepted; a HID-class
+device the HID row declines, such as a gamepad or a vendor HID device, is
+not offered and cannot be opened.
+
+  RDCUXFER /LIST                          the devices available
+  RDCUXFER /CTRL id type request value index length
+  RDCUXFER /IN id ep length               a bulk or interrupt read
+  RDCUXFER /OUT id ep file                send the named file
+  RDCUXFER /CLEAR id ep                   clear an endpoint halt
+  RDCUXFER /QUEUE id ep length depth count [/FILE:path]
+  RDCUXFER /BENCH id ep length depth count
+
+/FILE:path also names the data file of /CTRL and /IN.
+Press Ctrl+C to stop.
+BUSY in a /BENCH result means the controller had no room or bandwidth for more
+requests. /TIME:ms sets the timeout (1 to 60,000 ms; 5 seconds, 30 for /BENCH).
+Exit code 0 is success, 1 the usage and 2 a failure or a cancellation.
+
+6. Built-in touch pads, touch screens and keyboards
+---------------------------------------------------
+
+RDCULAP.SYS serves touch pads and pointing sticks on the PS/2 port, touch
+pads and touch screens on I2C (HID over I2C), and serial touch screens.
+Setup installs it as the optional part "Built-in touch pad, touch screen
+and keyboard". To install it by hand (on FreeDOS the lines below go in
+FDCONFIG.SYS where it is used), copy from the DOS folder of the download these
+files into one folder: RDCULAP.SYS, RDCULAP.BIN and RDCULAPC.EXE, for
+Windows 3.x 386 enhanced mode RDCULAP.386, and for
+I2C devices RDCULAPI.MOD, PLATDRV.SYS, PLATCORE.BIN and PLAT.386. Without
+PLAT.386, Windows 3.1 in 386 enhanced mode stops with "Cannot find a device
+file". RDCULAP.SYS is loaded before RDCUDOS.SYS, below the memory manager,
+which must offer VCPI if it runs DOS in V86 mode:
+
+  DEVICE=C:\RDCUSB\RDCULAP.SYS
+  DEVICE=C:\RDCUSB\RDCUDOS.SYS
+
+For I2C devices this line stands above RDCULAP.SYS:
+
+  DEVICE=C:\RDCUSB\PLATDRV.SYS /NOPS2 /NOTP /NOKBC /NOSMB /NORELOC
+    /M:RDCULAPI        (on the same line)
+
+Only the first PLATDRV.SYS line in CONFIG.SYS counts. If there is one
+already, replace it with the line above. If another product needs that
+line, do without the I2C devices.
+
+For a mouse in DOS programs: RDCUDOS.SYS, or a DOS mouse driver on a BIOS
+with a PS/2 mouse interface. Programs that need a pointer drawn for them,
+such as MS-DOS EDIT, need a DOS mouse driver such as CTMOUSE with
+RDCUDOS.SYS too, loaded after it. For a built-in I2C touch pad or pointing
+stick at least one of RDCUDOS.SYS and such a BIOS must be there.
+
+Switches of RDCULAP.SYS:
+
+  /NOPS2, /NOTP     Leaves the PS/2 port to the BIOS
+  /NOKBC            Sends nothing to the keyboard controller
+  /NOHIDI           Leaves I2C devices alone
+  /I2CKBD           Types a built-in keyboard on I2C
+  /NOSTICKSCROLL    No scrolling with a pointing stick's middle button
+  /NOENHTP          A Synaptics pad stays a plain mouse in Windows 3.x
+                    386 enhanced mode
+  /NOVXD            Does not load RDCULAP.386 in Windows 3.x
+  /SERIAL:COMn,controller[,rate][,IRQn]
+                    A serial touch screen. Controllers: elo, elo4b,
+                    elo3b, elo6b, mtouch, penmount, penmount6000,
+                    penmount3000, egalax
+  /Q, /V, /D, /S, /COM1   Messages and log, as for RDCUDOS.SYS
+
+Touch pads (most Synaptics, Elantech and I2C pads): a short tap clicks, a
+tap with two fingers is a right click, tap and touch again to drag, two
+fingers turn the wheel (in DOS, in programs that ask the mouse driver for
+one). Other pads have fewer gestures.
+Two-finger scrolling in DOS programs does not work while a DOS mouse
+driver such as CTMOUSE is loaded.
+
+Touch screens on I2C: a tap is a left click, a finger held still for 0.9
+seconds and lifted a right click, a moved finger drags. On a serial touch
+screen a touch is the left button until the finger lifts.
+
+Calibration: run RDCULAPC in DOS with RDCULAP.SYS loaded, and touch
+the five crosses, lifting your finger between them. Esc stops.
+RDCULAPC /RESET removes a calibration. A serial touch screen has to be
+calibrated to put the pointer under your finger. With elo4b the button lifts
+when the screen stops sending.
+
+Keyboards on I2C: add /I2CKBD only if the built-in keyboard does not type
+in DOS. It needs the PLATDRV.SYS line directly above RDCULAP.SYS. The Pause
+key does not stop a DIR listing there: press Ctrl+S. Without RDCULAP.386, or
+with /NOVXD, Windows 3.x 386 enhanced mode does not start from such a
+keyboard alone: use WIN /S, or press a key on another keyboard first. After
+a suspend, I2C devices can stay dead until a restart.
+If Windows 3.x in 386 enhanced mode does not start with /I2CKBD, write
+STACKS=9,256 in CONFIG.SYS, the line Windows 3.1's Setup writes. With
+smaller interrupt stacks, such as DOS's own 128 bytes, it can stop at a
+screen of odd characters.
+
+In Windows 3.x 386 enhanced mode, gestures work on Synaptics touch pads.
+Other built-in PS/2 pads work there as a plain mouse. A serial touch screen
+does nothing there.

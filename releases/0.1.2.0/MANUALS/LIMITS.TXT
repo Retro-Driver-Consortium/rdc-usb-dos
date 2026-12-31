@@ -1,0 +1,283 @@
+RDC USB: limits and problems
+============================
+
+1. Known limits of the DOS driver
+---------------------------------
+
+Details: docs/using/dos-driver-limits.md of the source repository.
+
+Memory
+
+The driver needs a PC with 8 MB of memory or more in DOS. A disk cache such
+as SMARTDRV and other programs that use extended memory need more on top.
+For USB in Windows 3.x 386 enhanced mode the PC should have 16 MB of memory.
+With less, Windows may start without USB, depending on the Windows version,
+the USB controllers, the parts you chose and the disk cache. USB normally
+works again in DOS after you leave Windows, except with /WIN.
+On a PC with 8 MB and without PLATDRV.SYS, Windows 3.1 in 386 enhanced mode
+may start without USB. /POOL:1536 on the RDCUDOS.SYS line can free enough
+for it to start with USB; a USB mouse then works there, with Windows set up
+by Setup. A smaller pool serves fewer USB devices.
+PLATDRV.SYS, needed for built-in devices on I2C, takes about 2.8 MB of
+extended memory. With it, a PC with 12 MB has USB in Windows 3.1 in 386
+enhanced mode only with a small pool: give /POOL:1536 on the RDCUDOS.SYS
+line. Without sound, cameras and Thunderbolt, and with no USB 3
+controller, the pool is that small by itself. A PC with 8 MB does not have
+USB there with PLATDRV.SYS.
+On a PC with 4 MB, the driver can still load, but Windows 3.1 then does
+not start in 386 enhanced mode: it says that there is not enough extended
+memory. Take the driver's line out of CONFIG.SYS to use it. Where the
+driver finds too little memory for itself, it says "RDCUDOS: cannot
+allocate extended memory" and does not load, and DOS and Windows start as
+without it. Where Windows lacks memory for USB, it starts without USB and
+the driver usually says so afterwards.
+
+RDCUDOS.SYS does not drive PS/2 or PCI card reader hardware, or an NVMe
+drive inside the computer. With /NVME it serves an NVMe drive behind a
+Thunderbolt or USB4 tunnel. A PS/2
+keyboard and mouse stay with the BIOS, through which the Windows mouse
+driver reads the mouse.
+
+Built-in touch pads, touch screens and keyboards are served by RDCULAP.SYS (see
+DOS.TXT, "Built-in touch pads, touch screens and keyboards").
+
+Disks larger than 2 TB: every partition DOS can use gets a drive letter.
+If a disk does not tell the driver its full size, only the first 2 TB are
+used (16 TB where its sectors are 4,096 bytes). DOS can use FAT12 and FAT16,
+and on MS-DOS 7.1, 8.0 and FreeDOS also FAT32 up to 2 TB, with sectors of 512
+bytes.
+
+A partition past the end of the disk gets no drive letter. This happens
+when the partition table belongs to another disk. The driver says so when
+it starts.
+
+FreeDOS: the driver does not fit in upper memory
+
+DEVICEHIGH= needs a free upper memory block of 64 KB or more. If the
+driver says that there is too little upper memory, use DEVICE= on its
+line in FDCONFIG.SYS, or add NOEMS to the line of JEMM386 or JEMMEX.
+If the computer stops there, press F5 as DOS starts and make the same
+change.
+
+No safe conventional-memory buffer for BIOS disk reads
+
+If "BIOS sector buffer own (...)" is logged on a high load and BIOS
+reads fail, use DEVICE= in place of DEVICEHIGH=. An unread USB boot
+disk leaves its controller group to the BIOS if it can be isolated,
+or all controllers otherwise.
+
+Another program takes over the processor
+
+Where a program puts the processor in virtual 8086 mode with no VCPI
+service (WINAUDIO/AUDIOWIN with /NOVCPI, for one), the driver stands
+aside and USB devices stop. It says "RDCUDOS: USB stopped. Restart the
+PC." when DOS next waits for input on a text screen.
+
+WINAUDIO/AUDIOWIN after Windows
+
+A Sound Blaster program that starts in the first two seconds after you leave
+Windows in 386 enhanced mode may have no sound through a USB Audio device.
+Start the program again.
+
+In a DOS box inside Windows in 386 enhanced mode, a Sound Blaster program can
+stay silent through a USB Audio device.
+
+A PC without a keyboard controller
+
+The driver passes USB keys to DOS through the keyboard controller. On a PC
+with none it says so and does not load, so that the BIOS keeps serving the
+USB keyboard. /HC: naming the controllers to take, without the keyboard's,
+loads it all the same. If RDCUBOOT starts DOS on such a PC, a USB keyboard
+on a controller the loader takes does not work, while the disk DOS started
+from still does.
+
+A USB controller whose registers are above 4 GB
+
+Some firmware puts USB controller registers above 4 GB ("Above 4G
+Decoding" in many setup programs). The driver reaches only addresses
+below 4 GB. It leaves the controller in place and reports it at startup.
+
+An EHCI controller and its companions
+
+Many computers have USB 2.0 ports served by an EHCI controller together
+with UHCI or OHCI controllers (its companions): a USB 2.0 device on such a
+port is the EHCI controller's, and a slower device (most keyboards and
+mice) is passed to a companion. /NOEHCI, /NOUHCI and /NOOHCI leave one type
+and not the other, so with one of them the driver and the BIOS serve the
+same ports: with /NOEHCI the driver serves the companions, and the slower
+devices the BIOS's EHCI support passes to them; with /NOUHCI or /NOOHCI
+the driver's EHCI passes the slower devices to companions the BIOS keeps, and
+when the driver stops its controllers (when Windows starts, before a
+suspend) every device on those ports goes to the BIOS's companions.
+To leave all of those ports to the BIOS, give the EHCI's switch and its
+companions' together (for an Intel chipset, /NOEHCI /NOUHCI).
+
+Another DOS USB driver
+
+Remove the other DOS USB driver before running Setup (see INSTALL.TXT,
+"Another DOS USB driver"). The /HC: and /NOHC: switches select which
+controllers this driver serves.
+
+A DOS mouse driver loaded before the driver
+
+A DOS mouse driver gets a USB mouse from the driver when it is loaded after
+it: from AUTOEXEC.BAT, or from a line of CONFIG.SYS below the driver's. A
+mouse driver loaded above the driver's line may get nothing from a USB mouse
+that was plugged in when the computer started. Without a DOS mouse driver,
+the driver itself tells programs that ask where the mouse is and which
+buttons are down. It draws no pointer and does not call a program's mouse
+handler, so programs that need either, such as MS-DOS EDIT, show no pointer
+and do not respond to the mouse. Load a DOS mouse driver such as CTMOUSE
+after it.
+
+A program that speeds up the timer, on a computer without a time stamp counter
+
+On a 386 or a 486 the driver's clock is the computer's interval timer
+(channel 0 of the PIT), measured once, when the driver loads. A program
+that later makes that timer run faster (a game or a sound player that sets
+its own rate) makes the driver's waits end early by the same ratio until
+the program puts the rate back. USB devices then get less time than they
+ask for, and some may not answer or may be reset.
+
+Windows started from DOS
+
+In standard and real mode the driver keeps serving USB.
+
+In 386 enhanced mode, what works is in the table of INSTALL.TXT, "The
+systems". A USB mouse needs mouse.drv=rdcumous.drv (see INSTALL.TXT,
+"Installing and removing"). The swap file cannot be on a USB drive. A CD
+drive needs its letter before Windows starts. Before you leave Windows, let
+copies finish, close programs that write to the stick, run SMARTDRV /C if
+SMARTDRV is loaded, wait a few seconds, and leave the stick plugged
+in until Windows has ended, or stop it for removal first. In Windows, a
+USB disk the BIOS numbered keeps its number.
+
+Setup arranges this. By hand: /WINVXD:30 with RDCUW30.386 for Windows 3.0
+or /WINVXD:31 with RDCUENH.386 for Windows 3.1 and 3.11, the file beside
+the DOS driver, the driver loaded with DEVICE=, and
+mouse.drv=rdcumous.drv. /NOVXD leaves USB off in enhanced mode. With
+/WIN, USB stays off in DOS; it requires /WINVXD:n and DEVICE= and cannot
+be combined with /NOVXD. With /WIN, on a PC that starts DOS from a hard
+disk, whose BIOS does not say which disk that is and runs a USB controller
+(for a USB keyboard, say), RDCUDOS is not installed and the USB
+controllers are left to the BIOS. Load RDCUDOS without /WIN to have USB
+in Windows. With /WIN and DOS started from a USB disk, the controller the
+BIOS names for that disk and those sharing its ports stay with the BIOS,
+and the others serve USB in Windows; where the driver cannot do that,
+RDCUDOS is normally not installed, and it is not installed where RDCUBOOT
+started the disk.
+
+With /COMM, a Windows started in 386 enhanced mode has no serial port of
+the PC, no USB serial port and no printer port for Windows programs. DOS
+programs there can use the USB serial ports.
+
+In 386 enhanced mode, do not use FORMAT, DISKCOPY or similar programs on
+USB drives. Use them in DOS, before you start Windows.
+
+After a suspend while Windows runs in 386 enhanced mode, USB devices, disks
+included, may not work until you leave Windows or restart the computer.
+Before you suspend, let copies finish.
+
+A USB controller card, such as an ExpressCard, that you plug in while
+Windows runs in 386 enhanced mode is not used until Windows ends.
+
+Serial touch screens (/SERIAL of RDCULAP.SYS) do not work in Windows 3.x
+386 enhanced mode. They work in DOS and in Windows' real and standard mode.
+
+Windows 3.x cannot be started in 386 enhanced mode from a USB disk that
+the driver serves. This includes all of Windows for Workgroups 3.11.
+
+In some virtual machines, Windows 3.0 in 386 enhanced mode has no USB. Use
+standard mode (WIN /S).
+
+Windows 3.0: if a USB disk is unplugged while a DOS box writes to it,
+Windows may turn the box into an icon after Fail; switch back with
+Alt+Tab. Windows 3.0 in 386 enhanced mode does not start under MS-DOS
+6.22's EMM386 with DOS=UMB, also without this driver: take UMB out.
+
+Windows 3.0: a CD changed while a DOS box is open. When you take a disc out
+or put one in, Windows may turn the box into an icon. Switch back to it with
+Alt+Tab, a second time if Program Manager comes first, and press a key; the
+box then goes on. The text in the box may look garbled. Windows 3.0 does the
+same with a CD drive that is not USB.
+
+Windows 3.1 and 3.11 in 386 enhanced mode show "Press a key to continue"
+while they start when a file named in a device= line of SYSTEM.INI is
+missing. A USB keyboard that this driver serves cannot answer it. Press the
+key on a PS/2 keyboard. Without one, switch the computer off and on, and in
+DOS, where the USB keyboard works, remove the line from SYSTEM.INI before
+you start Windows again.
+
+In rare cases the keyboard does not work in DOS after you leave Windows 3.x
+in 386 enhanced mode. Restart the computer.
+
+In Windows 1.04, key combinations with Shift or Alt on a USB keyboard do not
+always work. Starting the driver with /POLL /NORTC avoids it.
+
+For Windows 95, 98 and ME, and with no enhanced mode driver:
+
+  - USB devices stay off while Windows runs without a USB driver of its
+    own, and the BIOS's USB keyboard support may not be there either.
+  - For a start that would hand off the controllers, RDCUDOS refuses
+    and prints a message if it serves the USB boot disk. With the companion
+    enabled, it also refuses if it cannot check the companion's drive or
+    serves that drive or the Windows loader's drive. Windows startup files
+    must remain readable after DOS USB stops.
+  - If Windows restarts the computer, the controllers stay stopped for
+    the BIOS.
+  - Windows 95, 98 or ME can show a "Performance Warning" because RDCUDOS
+    hooks the BIOS disk services. Windows warns "A new MS-DOS driver named
+    'RDCUDOS ' may decrease your system's performance" and uses MS-DOS
+    compatibility mode for the hard disk unless RDCUDOS.SYS is in the
+    Windows directory's IOS.INI under [SafeList].
+
+    If you add the driver to CONFIG.SYS by hand:
+
+    1. Open IOS.INI in the Windows directory.
+    2. Add RDCUDOS.SYS under [SafeList].
+
+    The line does not make USB disks work in Windows; the driver's own
+    drive letters stay empty while Windows runs.
+
+A USB disk that is a BIOS drive, taken out
+
+A USB disk that was plugged in when the computer started, and that the BIOS
+gave a drive number, has a drive letter from DOS itself, not from the
+driver. DOS takes it for a hard disk and does not look again after it has
+been out, so DOS would write what it remembers of it over whatever was
+changed on it meanwhile. Restart the computer to recover its drive letter.
+
+If you change USB sticks while Windows runs, drive letters can be different
+afterwards. Close all files before you change a stick, and check with DIR
+before you copy.
+
+If two USB sticks were written from the same image, do not swap them while
+the computer sleeps or while Windows starts.
+
+Restarting the computer
+
+On FreeDOS with JEMMEX or JEMM386 and this driver loaded, Ctrl+Alt+Del can
+restart the computer although a resident program catches these keys.
+
+Setup in DOS and a very large WIN.INI
+
+Setup in DOS can stop with "Out of memory" when Windows 3.x has a WIN.INI of
+about 50 KB or more and little DOS memory is free. Start DOS without other
+resident programs and run it again, or run SETUP.EXE in Windows.
+
+How many controllers and devices
+
+The pool defaults to 3,840 KB (see /POOL:n), and with sound and
+cameras both left out to 1,536 KB with no USB 3 (xHCI) controller and
+2,560 KB with one. It supports up to 16 controllers and 64 devices as memory
+permits; what does not fit is refused.
+
+2. Reporting a problem
+----------------------
+
+  1. If needed, use /COM1, /S or /D to send the log to a serial port,
+     show it on the screen or add detail (see SWITCHES.TXT, "The driver's
+     log").
+  2. Save the log with RDCUTRDO /L > LOG.TXT or page it with
+     RDCUTRDO /L | MORE. Other views show controllers, disks, drive
+     letters and input devices (see DOS.TXT, "The DOS tool, RDCUTRDO.EXE").

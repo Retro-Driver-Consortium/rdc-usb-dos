@@ -1,0 +1,33 @@
+Serial ports
+------------
+
+The driver serves up to two USB serial ports through BIOS and FOSSIL
+INT 14h calls.
+
+The driver lists its assignments while loading, for example:
+
+  RDCUDOS: USB serial ports as COM2 COM3
+
+/NOSER
+  Leaves USB serial ports off. The driver leaves CDC ACM, FTDI, PL2303,
+  CP210x and CH34x devices alone and does not hook INT 14h. Interface 0.9
+  programs such as RDCUXFER can use unclaimed devices. /NOSER alone does
+  not free conventional memory: the serial code and buffers, about 5 KB,
+  stay resident unless /WIN is given or interrupts are off (/POLL or
+  RdcUsbUseInterrupts=0).
+
+/COM:n
+  Starts assigning ports at COM number n (one digit, 1 to 8, default 1),
+  skipping numbers in the BIOS serial table. Programs use the ports through INT
+  14h. The table stays unchanged, so programs using it cannot find these ports.
+
+/COM1 sends the driver log to COM1 at 3F8h, 115,200 bits per second, 8 data
+bits, no parity and 1 stop bit (see SWITCHES.TXT, "The switches of the DOS
+driver").
+
+/COMM installs RDCUCOMM.DRV and RDCUCSV.EXE in SYSTEM for Windows 3.x
+real and standard mode. It serves PC serial, printer and (3.1
+standard, 3.0 real mode) USB serial ports. In 386 enhanced mode Windows
+programs get none of these from it; do not use /COMM for a Windows you start
+in that mode. DOS programs there can use the USB serial ports, where you
+choose the serial ports.
