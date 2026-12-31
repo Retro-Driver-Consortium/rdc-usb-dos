@@ -33,8 +33,8 @@ static int sd_lost(struct sdisk *s)
     return -2;
 }
 
-/* one READ(10) or WRITE(10) of at most 64 KB, cnt blocks of the device's size: 0, -2
-   the medium or device gone, -3 write protected, -1 another error (WINUSB's rw results).
+/* one READ(10) or WRITE(10), or past block FFFFFFFFh one READ(16) or WRITE(16), of at most
+   64 KB, cnt blocks of the device's size: 0, -2 the medium or device gone, -3 write protected, -1 another error (WINUSB's rw results).
    Record 0002, section 4.29: a disk whose slot has read another medium, or none, is gone
    until rdcu_stor_watch registers what is there, so that nothing meant for one card is
    written to the next; a unit attention for a medium change (06h/28h) answering the
@@ -47,23 +47,18 @@ static int sd_rw(struct blkdev *d, u64 lba, u32 cnt, void *buf, int wr)
     SCSI_REQ *r = &sreq;
     u32 l = lo32(lba);
     RDCU_SCMD_SENSE sense;
-    int tries = 0, first = !s->used, uncertain = 0;
+    int tries = 0, first = !s->used, uncertain = 0, wide;
     if (s->lost) return -2;
     if (!UsbScsiSlotPresent(s->slot) || slot_gen(s->slot) != s->gen) return sd_lost(s);
-    /* READ(10) and WRITE(10): no transfer past block FFFFFFFFh, where a device's own count may
-       start again at 0 */
-    if (hi32(lba) != 0 || cnt == 0 || cnt > d->maxxfer || lo32(lba) + (cnt - 1) < lo32(lba)) return -1;
+    /* none past the disk's last block, and none by READ(10) or WRITE(10) past block FFFFFFFFh,
+       where a device's own count may start again at 0 (design record 0063, section 2.2) */
+    if (cnt == 0 || cnt > d->maxxfer || lba >= d->sectors || cnt > d->sectors - lba) return -1;
+    wide = hi32(lba + (cnt - 1)) != 0;
 again:
     UsbMemSet(r, 0, sizeof(*r));
     r->Target = (UCHAR)s->slot;
-    r->CdbLength = 10;
-    r->Cdb[0] = (UCHAR)(wr ? 0x2A : 0x28);
-    r->Cdb[2] = (UCHAR)(l >> 24);
-    r->Cdb[3] = (UCHAR)(l >> 16);
-    r->Cdb[4] = (UCHAR)(l >> 8);
-    r->Cdb[5] = (UCHAR)l;
-    r->Cdb[7] = (UCHAR)(cnt >> 8);
-    r->Cdb[8] = (UCHAR)cnt;
+    r->CdbLength = (UCHAR)RdcuScmdReadWrite(r->Cdb, wr ? RDCU_SCMD_WRITE : RDCU_SCMD_READ, wide ? 16 : 10,
+                                            hi32(lba), l, cnt);
     r->Direction = (UCHAR)(wr ? SCSI_DIR_OUT : SCSI_DIR_IN);
     r->Data = buf;
     r->DataLength = cnt * d->ssize;
@@ -89,6 +84,7 @@ again:
         return sd_lost(s);
     }
     st.rw_errors++;
+    if (hi32(lba) != 0) kprintf("slot %d: past block FFFFFFFFh, by %lx00000000h:\n", s->slot, hi32(lba));
     kprintf("slot %d: %s of %u at %lu: SRB status %02x, SCSI status %02x, sense %x/%02x/%02x, %lu moved\n",
             s->slot, wr ? "write" : "read", cnt, l, r->SrbStatus, r->ScsiStatus,
             sense.Key, sense.Asc, sense.Ascq, r->Transferred);
@@ -135,7 +131,10 @@ static void serve_i13(struct i13req *q)
         return;
     }
     t = secs512(s);
-    if (n == 0 || q->lba_hi != 0 || q->lba_lo + n < q->lba_lo || (hi32(t) == 0 && q->lba_lo + n > lo32(t))) {
+    /* what a number reaches (design record 0063): never its last 32-bit sector, so that a caller that
+       takes a request in pieces cannot step from one to sector 0 */
+    if (hi32(t) != 0) t = 0xFFFFFFFFUL;
+    if (n == 0 || q->lba_hi != 0 || (u64)q->lba_lo + n > t) {
         q->status = 0x04;
         st.i13_errors++;
         return;

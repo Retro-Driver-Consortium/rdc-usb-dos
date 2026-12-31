@@ -1216,7 +1216,10 @@ int rdcu_hp_gone(unsigned long loc, unsigned long gen)
 {
     u32 n, k;
     struct RdcuHost *h = rdcu_hcc_hp_find((u32)loc & 0xFFFFUL, (u32)gen);
-    if (h != RDCU_NULL) RdcuSvcWaitCancel(h, RDCU_CANCEL_GONE);
+    if (h != RDCU_NULL) {
+        h->pulled = 1;
+        RdcuSvcWaitCancel(h, RDCU_CANCEL_GONE);
+    }
     for (n = 0; n < hpq_n; n++) {
         k = (hpq_head + n) % HPQ_MAX;
         if ((hpq[k].kind == HPQ_ADD || hpq[k].kind == HPQ_STOP) &&
@@ -1749,6 +1752,7 @@ void __cdecl rdcu_work_body(void)
         say("RDCUDOS: no USB controller started; PCI Express hot plug watched\n");
         rdcu_log("dos: worker: no controller started; the hot plug's ports watched\n");
     } else if (n == 0) {
+        rdcu_hcc_cut_owed(20);          /* the driver goes: no poll will try again */
         usb_none = 1;
         say("RDCUDOS: no USB controller started\n");
         rdcu_log("dos: worker: no controller started\n");

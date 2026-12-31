@@ -338,26 +338,39 @@ static int is_ext(unsigned t)
     return t == 0x05 || t == 0x0F || t == 0x85;
 }
 
-static int letter_of(const struct fsdisk *d, unsigned long lba)
+/* lba and hi, its bits past 32, in the disk's blocks; a unit's start is in 512-byte sectors */
+static int letter_of(const struct fsdisk *d, unsigned long lba, unsigned long hi)
 {
     int k;
-    unsigned long l512 = lba * (d->ssize / 512);
+    unsigned long f = d->ssize / 512, l512 = lba * f;
+    if (hi > 255) return 0;             /* past what a unit reaches */
+    hi = hi * f + (f > 1 ? lba / (0x80000000UL / (f / 2)) : 0);
     for (k = 0; k < d->nunits; k++)
-        if (d->units[k].disk == d->index && (d->units[k].state & RDCU_US_PRESENT) && d->units[k].lba == l512)
+        if (d->units[k].disk == d->index && (d->units[k].state & RDCU_US_PRESENT) && d->units[k].lba == l512 &&
+            d->units[k].lba_hi == hi)
             return 'A' + d->firstdrive + k;
     return 0;
+}
+
+/* a partition past 32 bits of blocks: its letter and type alone (design record 0063) */
+static void far_line(struct sbuf *s, const struct fsdisk *d, int num, unsigned long lba, unsigned long hi, const char *ptype)
+{
+    int dl = letter_of(d, lba, hi);
+    sb_printf(s, dl ? " %2d  %c: " : " %2d  ", num, dl);
+    sb_printf(s, "beyond 2 TB, %s\r\n", ptype);
 }
 
 static void part_line(struct sbuf *s, const struct fsdisk *d, int num, unsigned long lba, unsigned long n,
                       unsigned long lbahi, const char *ptype)
 {
     char fs[64], lbl[40], sz[24];
-    int dl = lbahi ? 0 : letter_of(d, lba);
-    win_size(sz, n, 0, d->ssize);
+    int dl;
     if (lbahi) {
-        sb_printf(s, " %2d  beyond 2 TB, %s\r\n", num, ptype);
+        far_line(s, d, num, lba, lbahi, ptype);
         return;
     }
+    dl = letter_of(d, lba, 0);
+    win_size(sz, n, 0, d->ssize);
     win_fsdetect(d, lba, n, fs, sizeof(fs), lbl, sizeof(lbl));
     sb_printf(s, " %2d  %c%s %s\r\n", num, dl ? dl : ' ', dl ? ":" : " ", fs);
     if (lbl[0]) sb_printf(s, "       label \"%s\"\r\n", lbl);
@@ -432,7 +445,7 @@ static void gpt(struct sbuf *s, const struct fsdisk *d)
         first = d32(e + 32);
         last = d32(e + 40);
         if (d32(e + 36) || d32(e + 44)) {
-            sb_printf(s, " %2d  beyond 2 TB, %s\r\n", ++num, *tn ? tn : g);
+            far_line(s, d, ++num, first, d32(e + 36), *tn ? tn : g);
             continue;
         }
         part_line(s, d, ++num, first, last - first + 1, 0, *tn ? tn : g);
@@ -468,7 +481,7 @@ void win_partitions(struct sbuf *s, const struct fsdisk *d)
         /* a FAT/NTFS/exFAT boot sector on the whole medium (no partition table) */
         if (!valid || !any || fat_type(m, NULL) || !memcmp(m + 3, "NTFS    ", 8) || (!memcmp(m + 3, "EXFAT   ", 8) && zeros(m + 11, 53))) {
             if (win_fsdetect(d, 0, d->sectors, fs, sizeof(fs), lbl, sizeof(lbl)) || !any) {
-                char dl = (char)letter_of(d, 0);
+                char dl = (char)letter_of(d, 0, 0);
                 sb_printf(s, "No partition table (whole medium)\r\n");
                 sb_printf(s, "  %c%s %s\r\n", dl ? dl : ' ', dl ? ":" : " ", fs);
                 if (lbl[0]) sb_printf(s, "     label \"%s\"\r\n", lbl);
@@ -491,10 +504,15 @@ void win_partitions(struct sbuf *s, const struct fsdisk *d)
                     memcpy(x, d->work->sec + 446, 32);
                     if (x[4] && d32(x + 12)) {
                         sprintf(tn, "%02X %s (logical)", x[4], mbr_name(x[4]));
-                        part_line(s, d, 5 + num++, ebr + d32(x + 8), d32(x + 12), 0, tn);
+                        /* a sum past 32 bits: beyond 2 TB */
+                        part_line(s, d, 5 + num++, ebr + d32(x + 8), d32(x + 12), ebr + d32(x + 8) < ebr, tn);
                     }
                     next = is_ext(x[16 + 4]) ? d32(x + 16 + 8) : 0;
                     ebr = st + next;
+                    if (ebr < st) {
+                        sb_printf(s, "     the next drives beyond 2 TB\r\n");
+                        break;
+                    }
                 } while (next && ++guard < 64);
                 continue;
             }

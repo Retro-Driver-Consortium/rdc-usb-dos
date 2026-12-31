@@ -1,5 +1,41 @@
 # DOS core pin adoptions
 
+## Core 0.2.7.0 at contract 0.51, function drivers 0.2.4.0
+
+| Dependency | Commit |
+| --- | --- |
+| rdc-usb-core (main, 0.2.7.0, contract 0.51) | `ab0877b0b7f7fbc1d6bc427bc82669e53bcb8aa2` |
+| rdc-usb-function-drivers (main, 0.2.4.0) | `83db611a54bd160e4b14c36ecee82da6d407c5e7` |
+
+### What changes in DOS
+
+- **EHCI, a sound device behind a USB 2.0 hub** (core records 0126, 0129 and
+  0130): playback, its feedback endpoint and a recording find a place beside each
+  other and beside keyboards and mice of the same hub. Before, a keyboard there
+  refused the playback. The interrupt pipes of one
+  period behind a hub stand in the list in the order of their start-splits, with
+  sound or without.
+- **EHCI, a cancel of a sound pipe** waits its two frames only when it took a
+  descriptor off the schedule (0128).
+- **EHCI, the start** (core record 0040, section 5.1): the schedules' memory is
+  made before the controller's reset, not after it. `CONFIGFLAG`, which takes the
+  ports from the companion controllers, is written with the run bit, before the
+  wait for the run and not after it. This host states bounded segments, so the
+  core stalls for no reset with the lock held: a reset not over at the first look
+  is waited for outside it, as before. The hand-off from the BIOS comes before all
+  of this and is unchanged. A start that fails after it took the ports gives them
+  back.
+- **A device's address** (0127) is in `RDCU_FN_USBTREE`'s node and the USB Tree
+  shows it. An xHCI's is read from its device context, with no command.
+- **One setting more**, `RdcUsbIsoBeforeInterrupt`, table version 7, thirteen
+  entries. It is a key of `RDCUSBD.INI` with no switch, and absent without the key.
+  The hand-over to Windows' enhanced mode carries it, with the `/NOEHCI` exclusion:
+  its tables have 2,544 bytes and layout 21.
+- **Function drivers:** a HID transfer that ends for want of memory pauses as one
+  refused so, and does not count as the device's error. The changes to the storage
+  core belong to commands a host times itself, which DOS and the enhanced mode
+  driver do not do: nothing changes there. The rest of 0.2.4.0 is for Windows.
+
 ## DOS release 1's function drivers
 
 | Dependency | Commit |

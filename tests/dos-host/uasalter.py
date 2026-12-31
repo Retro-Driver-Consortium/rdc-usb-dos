@@ -81,6 +81,8 @@ MUTANTS = (
      "    if (cmd->Transferred != 0) {", "deferred CHECK CONDITION issues exactly one WRITE IU"),
     ("block-busy-retry", "rdcumssg", "    if (cmd->Status == RDCUUAS_SRB_BUSY) {",
      "    if (FALSE) {", "a pre-execution BUSY permits a fresh WRITE IU"),
+    ("write16-not-watched", "rdcumssg", "(cmd->Cdb[0] == 0x2A || cmd->Cdb[0] == 0x8A)", "cmd->Cdb[0] == 0x2A",
+     "ambiguous UAS write fails once after accepting data"),
     ("lose-uncertain-write", "rdcumssg", "        MscWriteUncertain = TRUE;", "",
      "ambiguous UAS write fails once after accepting data"),
     ("replay-uncertain-write", "ctlink", "if (r == -2 || r == -3 || r == BLK_WRITE_UNCERTAIN) break;",

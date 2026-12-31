@@ -106,7 +106,7 @@ ini_mark_row:
 %endif
 
 %define DRVNAME         'RDCUDOS'
-%define BANNER          'RDC USB Driver for DOS 0.1.1.0'
+%define BANNER          'RDC USB Driver for DOS 0.1.2.0'
 %define COREFILE        'RDCUCORE.BIN'
 RDCU_E_INIT     equ 0                   ; the image's entries (rdcuent.asm)
 RDCU_E_TEST     equ 1
@@ -607,9 +607,70 @@ a20_restore:
 .p92:   cmp byte [cs:a20_local], 2
         jne .x
         mov al, [cs:a20_p92]
+        test al, 02h                    ; set with A20 off: something else had closed it, and the
+        jnz a20_shut                    ; byte written back would leave it on (record 0066)
         and al, 0FEh                    ; never pulse the reset bit (record 0013, section 3.1)
         out 92h, al
 .x:     ret
+
+; Record 0066: A20 off although port 92h says on, which is how HIMEM's keyboard controller
+; handler leaves a PC whose two gates are not joined. A BIOS that asks port 92h alone would run
+; its timer's 32-bit code so. CF set: the write was made, a20_shut owed. Interrupts are off.
+; Nothing but the test in every other case, and not even that in V86 mode. Keeps every register.
+a20_tick:
+        push ax
+        smsw ax
+        test al, 1
+        jnz .no
+        call a20_check
+        jnc .no
+        in al, 92h
+        cmp al, 0FFh
+        je .no
+        test al, 02h
+        jz .no                          ; the BIOS sees it and opens A20 itself
+        and al, 0FEh                    ; never pulse the reset bit
+        out 92h, al                     ; the bit as it was: the write opens the gate, and
+                                        ; where it does not, a20_shut finds A20 off
+        pop ax
+        stc
+        ret
+.no:    pop ax
+        clc
+        ret
+
+; A20 off again by the keyboard controller, port 92h's bit left set: with the bit clear such a
+; BIOS would shut A20 behind HIMEM's back at a later tick. The writes are HIMEM's own. Left on
+; where it is off already or the controller does not take the command. Keeps every register.
+a20_shut:
+        pushf
+        cli
+        push ax
+        push cx
+        call a20_check
+        jc .x
+        mov cx, 4000
+        call .ready
+        jnz .x
+        mov al, 0D1h                    ; write the output port
+        out 64h, al
+        call .taken
+        jnz .x
+        mov al, 0DDh                    ; A20 off, the reset line high
+        out 60h, al
+        call .taken
+        jnz .x
+        mov al, 0FFh                    ; no line pulsed: the end of the sequence for a USB
+        out 64h, al                     ; controller's legacy support, as HIMEM ends it
+.x:     pop cx
+        pop ax
+        popf
+        ret
+.taken: xor cx, cx                      ; under way: 65,536 reads, as its answer is due
+.ready: in al, 64h                      ; ZF set: its input buffer is empty, within CX reads
+        test al, 02h
+        loopnz .ready
+        ret
 
 ; ---------------------------------------------------------------------------
 ; 32-bit protected mode part (CS = flat, EIP = driver linear + offset)
@@ -1469,8 +1530,16 @@ int33:
 ; timer: drive the DOS-mode USB stack
 int08:
         inc dword [cs:st_irq0]          ; first, before it chains: the PIT clock's N (record 0002, section 4.4)
+        call a20_tick                   ; record 0066: a BIOS that goes by port 92h's bit alone
+        jc .opened
         pushf
         call far [cs:old08]
+        jmp short .chained
+.opened:
+        pushf
+        call far [cs:old08]
+        call a20_shut
+.chained:
 %if RDCU_API_V09
         pushf
         cli

@@ -11,7 +11,7 @@
 #endif
 
 #define RDHO_SIGNATURE 0x4F484452UL
-#define RDHO_VERSION 20
+#define RDHO_VERSION 21
 #define RDHO_SIZE 168
 #define RDHO_TABLES_SIGNATURE 0x54484452UL
 #define RDHO_TABLES_SIZE (2484 + 12 * (RDHO_SETTING_MAX - 8))
@@ -107,7 +107,7 @@
 
 enum { RDHO_SETTING_APPLICABLE, RDHO_SETTING_UNKNOWN, RDHO_SETTING_EXCLUDED };
 
-#if RDCU_SET_COUNT > 12
+#if RDCU_SET_COUNT > 13
 #error "Review rdho_setting_state for the new core settings"
 #endif
 
@@ -132,6 +132,9 @@ static __inline RDCU_U32 rdho_setting_state(RDCU_U32 id, RDCU_U32 opts)
         break;
     case RDCU_SET_AMD_SMBUS_REV:
     case RDCU_SET_MAX_PCI_BUS:
+#ifdef RDCU_SET_ISO_BEFORE_INTERRUPT
+    case RDCU_SET_ISO_BEFORE_INTERRUPT:
+#endif
         exclude = RDHO_OPT_NOUHCI >> 2;
         break;
     case RDCU_SET_DEBUG_LEVEL:
@@ -281,13 +284,15 @@ typedef struct {
 /* What disks may lack across a hand-over (design record 0002, section 4.55). DOS writes its
    marks after the stop's flush; the Windows driver takes them all, and before its
    controllers stop writes back what it has then, with word RDHO_LOST_KNOWN, which DOS takes
-   once in place of its own. A mark is a disk's identity, last block and block size; a
+   once in place of its own. A mark is a disk's identity, last block and block size (bits 0
+   to 15 of ssize), with the last block's bits 32 to 39 at RDHO_MARK_HIGH; a
    row with block size 0 is free; RDHO_MARK_FLUSHED with the size: a flush has told it,
    a removal has not. unnamed: 24 bits for the losses past the table
    (rdculost.c). */
 #define RDHO_LOST_MAX   8
 #define RDHO_LOST_KNOWN 1
 #define RDHO_MARK_FLUSHED 0x80000000UL
+#define RDHO_MARK_HIGH  16
 typedef struct {
     RDCU_U32 key, key2, last, ssize;
 } RDHO_MARK;

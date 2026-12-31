@@ -64,6 +64,12 @@ struct RdcuHost {
     u32 not_before;             /* its *not_before, when PASS_DONE or PARKED */
     u32 work_at;                /* when it was called last, ms */
     RDCU_STARTED started;
+    u32 cut;                    /* cut off from memory: Bus Master Enable read back clear since its start */
+    u32 pulled;                 /* the hot plug said that its function went: its place may be another's */
+    u32 cut_said;               /* ... read back set: said once, tried again */
+    const char *cut_why;        /* still to be cut off, and why: tried at each poll */
+    u32 dead_set, dead_at;      /* a failed controller whose registers read all ones, and since when (design record 0064) */
+    u32 bme_off;                /* its core's last write of the Command register had Bus Master Enable clear */
     u32 dma_kept;               /* RdcuSvcDmaKeep: the controller's memory kept for the run */
     u32 windows;                /* Windows has had it (record 0051, section 6): no poll and no work until the take-back decides it */
     u32 failed, fail_reason;    /* RdcuSvcReportFailed */
@@ -199,6 +205,8 @@ u32 rdcu_hcc_parked(void);              /* a started controller's work sequence 
 /* the stop's bound and the start afresh (record 0002, section 4.15; questions 896,
    897 and 899) */
 extern u32 rdcu_hcc_fenced;             /* the bound passed: every controller fenced; a start gives up */
+u32 rdcu_hcc_there(const struct RdcuHost *h);   /* 1: its place in configuration space still answers as it */
+void rdcu_hcc_cut_owed(u32 ms);
 u32 rdcu_hcc_fence(void);               /* bus mastering off, the started ones' cancel word; count fenced */
 void rdcu_hcc_cfg_save(void);           /* each started controller's registers, at a stop's ask */
 

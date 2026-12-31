@@ -63,19 +63,17 @@ REASONS = {
     "most": re.compile(r"dos: camera mode does not fit the pool, which is at its build maximum\s*$"),
 }
 # Full speed (UHCI and OHCI): an isochronous endpoint carries at most 1,023 bytes in each 1 ms frame,
-# 1,023,000 bytes a second. An uncompressed frame has an exact size, so its rate is known: usb-uvc's
-# smallest YUY2 mode, 160 x 120, is 38,400 bytes a frame at 30 frames a second, 1,152,000 bytes a
-# second, and the larger ones need more. The driver refuses every YUY2 mode there (src/common/rdcucamg.c,
-# rate_short): the listing marks it (not offered), the capture ends with exit code 3 and the tool's
-# message, and the log carries the timing line. A Motion-JPEG frame size is a bound, not a rate, and
-# usb-uvc's payload at full speed fits its 1,023-byte alternate, so the MJPEG modes are captured.
-# Bulk transfers have no such ceiling and take the capture path.
+# 1,023,000 bytes a second. An uncompressed frame has an exact size, so its rate is known. The driver
+# takes the shortest frame interval of the camera's list that fits (src/common/rdcucamg.c, rate_short):
+# usb-uvc's YUY2 160 x 120, 38,400 bytes a frame, does not fit at 30 frames a second and is captured at
+# 15. No interval of its YUY2 640 x 480 fits: the listing marks it (not offered), the capture ends with
+# exit code 3 and the tool's message, and the log carries the timing line. A Motion-JPEG frame size is a
+# bound, not a rate, and usb-uvc's payload at full speed fits its 1,023-byte alternate, so the MJPEG
+# modes are captured. Bulk transfers have no such ceiling and take the capture path.
 FULL_SPEED = ("uhci", "ohci")
+FULL_SPEED_REFUSED = {2}
 # RDCUTRDO's message for a mode the driver refuses to start (src/dostools/rdcucamt.c CT_MODE).
 REFUSED = "Camera mode is not offered. See the driver's log."
-FULL_SPEED_NEED = min(width * height * 2 for fmt, width, height in MODES.values() if fmt == "YUY2") * 30
-FULL_SPEED_MOST = 1023 * 1000
-assert FULL_SPEED_NEED == 38400 * 30 > FULL_SPEED_MOST
 # At high speed YUY2 640 x 480 plans 29 transfers of 21 packets, 76 ms against the 98 ms the timing
 # wants, and is not offered in any pool. MJPEG 640 x 480 plans 29 of 32 and fits the largest pool but not
 # the default (tests/dos-host/camgmod.c, shipped_pool). By the admission's accounting, with the
@@ -92,7 +90,7 @@ def refusal(index, hc, bulk, pool=POOL_DEFAULT):
     if bulk:
         return None
     if hc in FULL_SPEED:
-        return "timing" if MODES[index][0] == "YUY2" else None
+        return "timing" if index in FULL_SPEED_REFUSED else None
     if index == 2:
         return "timing"
     return "pool" if index == 4 and pool < MJPEG640_POOL else None
@@ -425,6 +423,7 @@ def big_report(a, res, files, frames):
 
 
 def self_test():
+    global FULL_SPEED_REFUSED
     from PIL import Image
 
     def picture(fmt, size, solid=False):
@@ -465,7 +464,8 @@ def self_test():
     wrong = 0
     head = "RDC USB Driver Status 0.1.0.0\n"
     refused = head + REFUSED + "\n"
-    # Full speed: the YUY2 mode (not offered) and refused, the MJPEG mode captured.
+    # Full speed, a camera whose YUY2 modes have no frame interval that fits: the YUY2 mode (not offered)
+    # and refused, the MJPEG mode captured.
     fs_el = files["EL"].replace("YUY2 0", "YUY2 3").replace("YUY2_AGN 0", "YUY2_AGN 3")
     fs_frames = {"MJPEG.JPG": jpg, "MJPGAG.JPG": jpg}
     old_line = "dos: camera mode does not fit the service timing; see /RTC"
@@ -552,12 +552,21 @@ def self_test():
         if failed != expected:
             print(f"camrun self-test big case {number}: expected {sorted(expected)}, got {sorted(failed)}")
             wrong += 1
-    for number, (texts, pictures, hc, bulk, expected) in enumerate(full_cases, 1):
+    # usb-uvc's own list at full speed: YUY2 160 x 120 captured, a listing without it wrong.
+    own_cases = [
+        (files, frames, "uhci", False, set()),
+        (files, frames, "ohci", False, set()),
+        ({**files, "LOG": log + old_line + "\n"}, frames, "uhci", False, {"camera_refusals"}),
+        (fs, fs_frames, "uhci", False, {"camera_listing", "camera_refusals"} | yuy2),
+    ]
+    for number, (texts, pictures, hc, bulk, expected) in enumerate(own_cases + full_cases, 1):
+        FULL_SPEED_REFUSED = {2} if number <= len(own_cases) else {0, 1, 2}
         checks = judge(texts, pictures, hc, bulk)
         failed = {name for name, check in checks.items() if check["status"] == "FAIL"}
         if failed != expected:
             print(f"camrun self-test controller case {number}: expected {sorted(expected)}, got {sorted(failed)}")
             wrong += 1
+    FULL_SPEED_REFUSED = {2}
     for number, (texts, pictures, expected) in enumerate(cases, 1):
         checks = judge({**files, **texts}, {**frames, **pictures})
         failed = {name for name, check in checks.items() if check["status"] == "FAIL"}
@@ -569,7 +578,7 @@ def self_test():
     if use != {"heap_peak": 600000, "heap_size": 1572864, "dma_pages_most": 70, "dma_pages": 576, "streaming": True}:
         print("camrun self-test: the pool figures are not read")
         wrong += 1
-    print(f"camrun self-test: {len(cases) + len(full_cases) + len(big_cases) + 1} cases, {wrong} wrong")
+    print(f"camrun self-test: {len(cases) + len(own_cases) + len(full_cases) + len(big_cases) + 1} cases, {wrong} wrong")
     return int(bool(wrong))
 
 

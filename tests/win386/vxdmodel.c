@@ -7,9 +7,9 @@
 #include "rdcuvxd.c"
 #include "holayout.h"
 #ifdef RDCU_SET_XHCI_PACKET_ALIGN
-/* Contract 0.47: twelve settings rows make the hand-over tables 2532 bytes, layout 20. */
-typedef char vxd_twelve_row_offer[(RDHO_TABLES_SIZE == 2532 && sizeof(RDHO_TABLES) == 2532 &&
-                                   RDHO_SETTING_MAX == 12) ? 1 : -1];
+/* Contract 0.51: thirteen settings rows make the hand-over tables 2544 bytes, layout 21. */
+typedef char vxd_thirteen_row_offer[(RDHO_TABLES_SIZE == 2544 && sizeof(RDHO_TABLES) == 2544 &&
+                                     RDHO_SETTING_MAX == 13) ? 1 : -1];
 #endif
 
 #define POISON 0xA55AA55AU
@@ -346,7 +346,7 @@ static void merged_settings(void)
         CHECK(!settings_accepted());
     }
 #ifdef RDCU_SET_XHCI_PACKET_ALIGN
-    test_case = "twelve-row offer with both xHCI rules";
+    test_case = "an offer with both xHCI rules";
     fresh_offer(55);
     CHECK(settings_accepted());
     tables.settings.opts |= RDHO_OPT_NOUHCI >> 3;
@@ -471,6 +471,7 @@ static void invalid_offers(void)
               tables.settings.entries[RDCU_SET_OHCI_OUT_PACKETS].state = RDHO_SETTING_EXCLUDED);
     BAD_TABLE("left-off PCI type disabled", offer_pci(); tables.settings.opts |= RDHO_OPT_NOUHCI >> 2;
               tables.settings.entries[RDCU_SET_AMD_SMBUS_REV].state = RDHO_SETTING_EXCLUDED;
+              tables.settings.entries[RDCU_SET_ISO_BEFORE_INTERRUPT].state = RDHO_SETTING_EXCLUDED;
               tables.settings.entries[RDCU_SET_MAX_PCI_BUS].state = RDHO_SETTING_EXCLUDED);
     BAD_TABLE("PCI bus beyond last bus", offer_pci(); tables.pci[3].bdf += 0x100);
     BAD_TABLE("first unused PCI row", offer_pci(); --offer->header.pci_count; offer->eligible = 1 << 1);
@@ -519,9 +520,9 @@ static void invalid_offers(void)
     BAD_FIELD("prior reason", offer->result.reason = -1);
     BAD_FIELD("prior PCI outcome", offer->result.pci[15] = RDHO_STARTING);
 #ifdef RDCU_SET_XHCI_PACKET_ALIGN
-    BAD_TABLE("eleven-row settings table", tables.settings.count = RDCU_SET_COUNT - 1;
+    BAD_TABLE("settings table a row short", tables.settings.count = RDCU_SET_COUNT - 1;
               memset(&tables.settings.entries[RDCU_SET_COUNT - 1], 0, sizeof(RDHO_SETTING)));
-    BAD_TABLE("version 5 settings table", tables.settings.version = 5);
+    BAD_TABLE("settings table of an earlier version", tables.settings.version = RDCU_SET_TABLE_VERSION - 1);
 #endif
 }
 

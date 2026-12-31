@@ -737,3 +737,13 @@ altered copies (`ctalter.py`) check the values reach the table unchanged and
 apart, absent without a key, and the hand-over's exclusion; the VxD model
 accepts the twelve-row offer and refuses the ten- and eleven-row sizes and an
 eleven-row or version 5 table.
+
+## Recording beside keyboards behind a hub
+
+At contract 0.51 (settings table version 7, thirteen entries; rdc-usb-core
+record 0129) the core adds `RdcUsbIsoBeforeInterrupt`, entry 12, for EHCI. It is
+a key with no switch, like `RdcUsbUsb3Hubs`: the core's log names it when it
+places a recording so, and a user whose keyboard misses keys then needs a way to
+turn it off. The default, 1, is the core's. Without the key the entry is absent.
+In the hand-over it is an EHCI-only row, excluded by `/NOEHCI`; the thirteen-row
+offer is layout 21 (record 0010, section 19.8).

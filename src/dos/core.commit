@@ -67,4 +67,8 @@
 # for UAS at SuperSpeed (design record 0046, section 9).
 # Contract 0.50, a host refuses the hot-plug button's stop (core record 0124,
 # design record 0059), on contract 0.49's final head.
-8695a4d6c54cc54c3123ed33fa9cf67ad5d99dfb
+# rdc-usb-core 0.2.7.0 at contract 0.51 and settings table version 7, thirteen entries:
+# a device's address on its bus for the USB Tree (core record 0127), and split
+# isochronous pipes behind a USB 2.0 hub placed beside keyboards, mice and each other
+# (records 0126 and 0128 to 0130).
+ab0877b0b7f7fbc1d6bc427bc82669e53bcb8aa2

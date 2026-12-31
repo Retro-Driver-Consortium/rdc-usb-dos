@@ -87,6 +87,55 @@ Compare the normal inputs with one and four workers and check that a copy
 which passes the model still makes both runs fail. A timing switch for the
 build host reports the wall time for each altered-copy suite.
 
+## Steps beside each other
+
+`scripts/build.ps1` runs a step that nothing after it waits for (a host test,
+its altered copies, a check of a finished file) beside the build: `Later` gives
+it to `scripts/later.py`, which runs it while the script goes on compiling.
+The compilers, the links and the steps whose files a later step reads stay in
+the script, in their old order. The two builds of the enhanced mode images run
+beside the rest too. `WaitLater` stands before the first step that reads whole
+output folders (the release check), so every test has passed by then.
+
+The limit on work is one for the whole build. `-AlterJobs N` gives N places,
+files that a program locks while it uses one, so a program that dies gives its
+place back. A step takes one place. A suite of altered copies takes none
+itself, and each of its copies takes one, so that several suites share the N
+places and a long suite does not hold up the others. Without `-AlterJobs` or
+`DOSJ` there are four. A copy's time limit starts when it has its place.
+The suites that defaulted to one worker because more gained them little
+(initmodel, vxdalter and ctadapt) take the build's number here, as the places
+they do not use are used by others.
+
+The log is written in the order of the script, whatever order the steps end
+in. The screen shows each step's lines when it ends. The steps that failed most
+often in past builds, and the longest, are started first (`LaterFirst`). The
+checks of the texts and sources before the build run beside each other as well.
+
+A failed step stops the build at the script's next step. With `-KeepGoing` the
+build goes on and reports every failed step at its end, so that a release build
+that fails need not be repeated to find the next fault. A step still running
+when the build stops, or when its process dies, is stopped with all it started.
+
+A program's start is no longer held under the lock the copies share
+(`tests/altpar.py`): a start of a freshly linked program can take seconds on
+Windows, and the other copies waited for it.
+
+`-Reuse` is for iteration. A step that passed is not run again while every file
+it can read is the same. What it can read is not worked out for each step, so
+that nothing is missed: it is every file of the repository but `docs/` and the
+texts at its root, every file of the four checkouts, the compiler and the
+assembler, Python, the system's version, the variables that steer the tools,
+and the command line. A step whose script, or one it imports or names, speaks of
+docs is always run. So a change of a document costs little, and a change of a
+source runs everything. A build that reused a step says so and leaves no
+`build.ok`, without which `scripts/rdcu-dist.py` makes no download. `-Full`
+refuses `-Reuse` and sets the test cache aside; a release's build takes it.
+
+`scripts/later.py --self-test` holds the order, the places, the failure of a
+step that another needs, the stop, and what is and is not reused.
+`scripts/build.sh` still runs its steps one after another.
+
 ## Installer copies by section
 
 In a single reading at commit `b0ce628a` on the Windows build host, the

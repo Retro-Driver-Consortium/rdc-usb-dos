@@ -289,13 +289,15 @@ foreach ($c in $Compiler) {
             $env:LIB = ""
             $kitDirs = @($bin)
         }
+        $OwnPlace = Wait-AltParPlace
         $exe = Build-Glue $c $dir ""
         if ($exe -eq "") {
             Write-Host "$c rdcuclgd: BUILD FAILED"
+            $OwnPlace.Dispose()
             $bad = $true
             continue
         }
-        try { $r = Run-One $exe; $rc = $r.Code } finally { Exit-TestLock $exe }
+        try { $r = Run-One $exe; $rc = $r.Code } finally { Exit-TestLock $exe; $OwnPlace.Dispose() }
         $r.Text | ForEach-Object { Write-Host "   $_" }
         Write-Host ("{0} rdcuclgd: exit {1}, {2} build warnings" -f $c, $rc, $script:Warn.Count)
         $script:Warn | ForEach-Object { Write-Host "   $_" }

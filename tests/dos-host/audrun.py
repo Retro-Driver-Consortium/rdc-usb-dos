@@ -33,6 +33,12 @@ high-speed playback on bare EHCI, which needs the deep isochronous queue. On
 xHCI the same device's plan is longer than the core's grant, and the leg
 expects each start refused with one line. --stick adds a USB stick on port 2
 that holds the WAV of A1, so that the stick is read while its sound plays.
+--hub (A1, --hc ehci, --model uac) puts a full-speed sound device with a
+stereo microphone behind a USB 2.0 hub with one translator, with a keyboard and
+a mouse on the same hub, and records after it has played; keys are pressed
+while it records and the driver's count of them is read. The playback is over
+before the recording starts, and the keyboard asks for 10 ms. The emulator runs a
+split transfer whole at its frame: no timing inside a real hub is shown.
 """
 
 import argparse
@@ -119,7 +125,11 @@ def unmuted(a):
     return a.model == "uac" and not refused(a)
 
 
-def steps(kind, stick=False, refuse=False, unmute=False):
+REC_KEYS = 20
+REC_STEP = ("REC", r"C:\RDCU\RDCUATST.EXE REC C:\RDCU\REC.WAV 6 0 48000")
+
+
+def steps(kind, stick=False, refuse=False, unmute=False, hub=False):
     # A marker precedes each redirected command. PAUSE lets the host finish a
     # capture or a hotplug operation before the batch starts the next command.
     listing = ("LIST", r"C:\RDCU\RDCUATST.EXE")
@@ -132,7 +142,7 @@ def steps(kind, stick=False, refuse=False, unmute=False):
             return (listing, tone, ("TLOG", r"C:\RDCU\RDCUATST.EXE LOG"),
                     play, ("PLOG", r"C:\RDCU\RDCUATST.EXE LOG"))
         if unmute:
-            return (listing, ("UNMUTE", r"C:\RDCU\RDCUATST.EXE MIX 0 MUTE 0"), tone, play)
+            return (listing, ("UNMUTE", r"C:\RDCU\RDCUATST.EXE MIX 0 MUTE 0"), tone, play) + ((REC_STEP,) if hub else ())
         return (listing, tone, play)
     if kind == "A2":
         return (listing, ("LONG", r"C:\RDCU\RDCUATST.EXE TONE 440 0 20"),
@@ -158,7 +168,7 @@ def steps(kind, stick=False, refuse=False, unmute=False):
 
 
 def boot_text(kind, system, hc, hc2, usbsb=False, mem="raw", nov86=False, stick=False, refuse=False,
-              unmute=False):
+              unmute=False, hub=False):
     shell, path = ((r"C:\COMMAND.COM C:\ /E:1024 /P", r"C:\DOS") if system == "msdos622"
                    else (r"C:\FREEDOS\BIN\COMMAND.COM C:\FREEDOS\BIN /E:1024 /P=C:\FDAUTO.BAT",
                          r"C:\FREEDOS\BIN"))
@@ -172,7 +182,7 @@ def boot_text(kind, system, hc, hc2, usbsb=False, mem="raw", nov86=False, stick=
     batch = ["@ECHO OFF", "PATH " + path, "C:", r"CD \RDCU"]
     if kind in ("C0", "C1"):
         batch += ["SET BLASTER=A220 I5 D1 H5 P330 T6"]
-    for name, command in steps(kind, stick, refuse, unmute):
+    for name, command in steps(kind, stick, refuse, unmute, hub):
         if name in ("PLAY", "RETURN", "HOLD"):
             batch += ["ECHO AUD-WAIT-" + name, "PAUSE > NUL"]
         if command is None:
@@ -191,7 +201,7 @@ def sha(data):
 
 def stage(a, host, disk, result):
     config, batch = boot_text(a.kind, a.system, a.hc, a.hc2, a.usbsb, a.mem, a.nov86, a.stick, refused(a),
-                              unmuted(a))
+                              unmuted(a), a.hub)
     system = host.SYSTEMS[a.system]
     files = {"/" + system["config"]: config.encode("ascii"),
              "/" + system["autoexec"]: batch.encode("ascii")}
@@ -244,7 +254,7 @@ def qemu_command(a, run, disk):
            "-debugcon", "file:%s" % (run / "e9.log"),
            "-qmp", "tcp:127.0.0.1:%d,server=on,wait=off" % a.port,
            "-device", ("ich9-usb-ehci1,id=hc0,addr=1d.7,multifunction=on"
-                       if companion else HC[a.hc] + ",id=hc0")]
+                       if companion else HC[a.hc] + ",id=hc0" + (",x-split=on" if getattr(a, "hub", False) else ""))]
     if companion:
         for index in range(3):
             cmd += ["-device", "ich9-usb-uhci%d,masterbus=hc0.0,firstport=%d,addr=1d.%d,multifunction=on"
@@ -254,11 +264,16 @@ def qemu_command(a, run, disk):
     if a.kind == "A3":
         device = "usb-uac,uac=1,hs=off,midi=on,midiin=on,capture=off,debug=1"
     elif a.model == "uac":
-        device = "usb-uac,uac=2,hs=on,capture=off"
+        device = ("usb-uac,uac=1,hs=off,capture=on,ratemask=2" if getattr(a, "hub", False) else
+                  "usb-uac,uac=2,hs=on,capture=off")
     else:
         device = "usb-audio"
     cmd += ["-audiodev", "wav,id=snd0,path=%s" % (run / "audio.wav"),
-            "-device", device + ",id=probe,bus=hc0.0,port=1,audiodev=snd0"]
+            "-device", device + ",id=probe,bus=hc0.0,port=%s,audiodev=snd0" % ("1.1" if getattr(a, "hub", False) else "1")]
+    if getattr(a, "hub", False):
+        cmd[cmd.index("-audiodev"):cmd.index("-audiodev")] = [
+            "-device", "usb-hub,tt=single,id=hub,bus=hc0.0,port=1",
+            "-device", "usb-kbd,usb_version=1,id=kbd,bus=hc0.0,port=1.2", "-device", "usb-mouse,usb_version=1,id=mouse,bus=hc0.0,port=1.3"]
     if getattr(a, "stick", False):
         cmd += ["-drive", "file=%s,format=raw,if=none,id=stick0" % (run / "stick.img"),
                 "-device", "usb-storage,id=stick,drive=stick0,bus=hc0.0,port=2"]
@@ -298,6 +313,10 @@ def observe(a, host, run, proc, result):
                     if now - events["hold_wait"] >= 3 and "hold_release" not in events:
                         events["hold_release"] = now
                         q.keys("ret")
+            if a.hub and "AUD-STEP-REC" in rows and DONE not in rows and time.monotonic() - t0 > events.setdefault("rec", now) + 1:
+                if result.setdefault("keys", 0) < REC_KEYS:
+                    q.keys("shift", hold_ms=60)
+                    result["keys"] += 1
             if a.kind == "A1" and "AUD-WAIT-PLAY" in rows:
                 if "play_wait" not in events:
                     events["play_wait"] = now
@@ -325,6 +344,8 @@ def observe(a, host, run, proc, result):
                         events["return_release"] = now
                         q.keys("ret")
             if DONE in rows:
+                if "done" not in events:
+                    result["log_at_the_end"] = file_size(run / "e9.log")
                 events.setdefault("done", now)
                 # Let the emulation and the WAV backend drain the last buffers;
                 # an A1 run also waits for a figures line after its starts.
@@ -425,7 +446,7 @@ def judge(a, run, result, files):
     status = files.get("STATUS", "").splitlines()
     e9 = read_text(run / "e9.log")
     checks["batch_finished"] = "done" in times
-    for name, command in steps(a.kind, a.stick, refused(a), unmuted(a)):
+    for name, command in steps(a.kind, a.stick, refused(a), unmuted(a), a.hub):
         if command is None or (a.kind == "C1" and name in ("LIST", "LOG")):
             continue
         want = "FAIL" if name == "LONG" or (refused(a) and name in ("TONE", "PLAY")) else "OK"
@@ -434,7 +455,23 @@ def judge(a, run, result, files):
     found = LIST_ROW.findall(files.get("LIST", ""))
     if a.kind == "A1":
         checks["usb_audio_listed"] = any(", play" in caps and ", REMOVED" not in caps for _, caps in found)
-        result["recording"] = "Skipped: this fixture has no configured USB audio input."
+        if a.hub:
+            counts = re.findall(r"hid: ([0-9]+) keyboard\(s\), ([0-9]+) pointer\(s\); key events ([0-9]+) down, ([0-9]+) up", e9)
+            result["hid"] = counts[-1:]
+            checks["keyboard_and_mouse"] = bool(counts) and counts[-1][:2] == ("1", "1")
+            # behind the hub's translator, as the sound device is
+            checks["hub_devices_full_speed"] = len(re.findall(r"(?m)^dos: screen: .* on EHCI port 1\.[123], full speed", e9)) == 3
+            checks["every_key_counted"] = bool(counts) and counts[-1][2:] == (str(REC_KEYS + 1),) * 2     # and the Enter of the PAUSE
+            # a figures line written while it recorded has most of them: not all given afterwards
+            during = re.findall(r"key events ([0-9]+) down", e9[:result.get("log_at_the_end", 0)])
+            result["keys_while_recording"] = during[-1:]
+            checks["keys_come_while_it_records"] = bool(during) and int(during[-1]) > REC_KEYS // 4
+            checks["no_refused_pipe"] = "no periodic bandwidth" not in e9
+            rec = run / "rec.wav"
+            result["recorded"] = audwav.analyse(str(rec)) if rec.exists() else None
+            checks["recorded"] = rec.exists() and result["recorded"]["non_silent_seconds"] >= 5
+        else:
+            result["recording"] = "Skipped: this fixture has no configured USB audio input."
         # The refusal line belongs to a start the admission refused: present then, absent after a start that ran.
         lines = ADMISSION_FIGURES.findall(e9)
         # TONE and PLAY each open the idle direction once, and a refused start logs one line.
@@ -524,11 +561,14 @@ def run_leg(a):
                     result["qemu_exit"] = proc.wait(timeout=10)
         result["verdicts"]["qemu_clean_exit"] = result["qemu_exit"] == 0
         files = {}
-        for name in [name for name, _ in steps(a.kind, a.stick, refused(a), unmuted(a))] + ["STATUS"]:
+        for name in [name for name, _ in steps(a.kind, a.stick, refused(a), unmuted(a), a.hub)] + ["STATUS"]:
             content = host.get_file(str(disk), "/RDCU/" + name + ".TXT")
             if content is not None:
                 (run / (name + ".TXT")).write_bytes(content)
                 files[name] = content.decode("cp437")
+        content = host.get_file(str(disk), "/RDCU/REC.WAV") if a.hub else None
+        if content is not None:
+            (run / "rec.wav").write_bytes(content)
         judge(a, run, result, files)
     except Exception as error:
         result["errors"].append(str(error))
@@ -735,6 +775,7 @@ def main():
     parser.add_argument("--mem", choices=("raw", "vcpi"), default="raw")
     parser.add_argument("--usbsb", action="store_true", help="C1 with WINAUDIO.SYS /USBSB")
     parser.add_argument("--stick", action="store_true", help="A1 with its WAV on a USB stick")
+    parser.add_argument("--hub", action="store_true", help="A1 with the device, a keyboard and a mouse behind a USB 2.0 hub")
     parser.add_argument("--timeout", type=int, default=120)
     a = parser.parse_args()
     if a.self_test:
@@ -753,6 +794,8 @@ def main():
         parser.error("--hc2 applies to C2 and C3")
     if a.model == "uac" and (a.kind != "A1" or a.hc not in ("ehci", "xhci")):
         parser.error("--model uac requires --kind A1 and --hc ehci or xhci")
+    if a.hub and (a.kind != "A1" or a.hc != "ehci" or a.model != "uac"):
+        parser.error("--hub requires --kind A1, --hc ehci and --model uac")
     if a.stick and (a.kind != "A1" or refused(a)):
         parser.error("--stick applies to A1 on a controller that plays the device")
     if (a.kind == "A3" or a.model == "uac") and not a.qemu_midi:

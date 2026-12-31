@@ -265,6 +265,18 @@ void RdcuCtlDeferred(RDCU_CTL *ctl)
         settle(cancels ? RDCU_E_CANCELLED : RDCU_OK);
     if ((is("core-fails") || is("dock-core-fails")) && ctl->works > 1 && ctl->host->slot)
         RdcuSvcReportFailed(ctl->host, 7, NULL);
+    /* a UHCI, OHCI or EHCI core whose status register reads all ones (record 0064) */
+    if ((is("core-gone") || is("dock-core-gone")) && ctl->works > 1 && ctl->host->slot)
+        RdcuSvcWaitCancel(ctl->host, RDCU_CANCEL_GONE);
+    /* an xHCI core whose own fence gave no proof, and one that keeps a page and runs on */
+    if (is("core-keeps") && ctl->works > 1 && ctl->host->slot && !ctl->host->dma_kept) {
+        CHECK(command(ctl->host, 0x0003) == RDCU_OK);
+        fake_fn[0].cfg[1] |= 4;
+        fake_fn[1].cfg[1] |= 4;
+        RdcuSvcDmaKeep(ctl->host);
+    }
+    if (is("core-keeps-page") && ctl->works > 1 && ctl->host->slot)
+        RdcuSvcDmaKeep(ctl->host);
 }
 
 /* The clock one timer period behind the time, which it catches up us from now. */
@@ -329,7 +341,7 @@ RDCU_BOOL RdcuCtlStop(RDCU_CTL *ctl, RDCU_BOOL gone)
 {
     if (gone) {
         /* as the xHCI core: the halt of what is gone is not proven, its memory kept */
-        CHECK((dock() || is("planar-pulled")) && ctl->host->slot && ctl->step < 3);
+        CHECK(is("core-gone") || ((dock() || is("planar-pulled")) && ctl->host->slot && ctl->step < 3));
         order[ordered++] = ctl->host->slot;
         ctl->step = 3;
         RdcuSvcDmaKeep(ctl->host);
@@ -985,11 +997,27 @@ int main(int argc, char **argv)
               block.result.pci[1] == (RDHO_CLEAN | RDHO_IRQ_PROVED));
         return 0;
     }
-    if (is("dock-pulled") || is("dock-core-fails") || is("planar-pulled") || is("dock-moved")) {
+    if (is("core-keeps-page")) {
+        fake_run_ms(300);
+        CHECK(block.result.phase == RDHO_RUNNING && !rdcu_stop_pending() && !ordered && !lines("USB controller gone\n"));
+        return 0;
+    }
+    if (is("dock-pulled") || (is("dock-core-fails") || is("dock-core-gone")) || is("planar-pulled") || is("dock-moved") || is("core-gone")) {
         CHECK(created == 2);
+        if (is("core-gone")) {
+            /* one of the computer's own: it is taken out alone, and USB as a whole goes on */
+            fake_run_ms(300);
+            CHECK(block.result.phase == RDHO_RUNNING && !rdcu_stop_pending() && !halt_seen);
+            CHECK(ordered == 1 && order[0] == 1 && ctls[1].step == 6 && ctls[0].step == 1 && unbound == 1);
+            CHECK((fake_fn[0].cfg[1] & 4) != (fake_fn[1].cfg[1] & 4));
+            CHECK(lines("USB controller gone\n") == 1);
+            rdcu_poll_exit();
+            CHECK(block.result.terminal == RDHO_EXIT_SAFE && transfer_done && ctls[0].step == 7);
+            return 0;
+        }
         if (is("dock-moved"))
             fake_fn[0].cfg[4] = 0;
-        else if (!is("dock-core-fails"))
+        else if (!(is("dock-core-fails") || is("dock-core-gone")))
             pull();
         fake_cfc_outs = 0;
         fake_run_ms(300);
@@ -997,7 +1025,7 @@ int main(int argc, char **argv)
         CHECK(block.result.phase == RDHO_RUNNING && !rdcu_stop_pending() && !halt_seen);
         CHECK(ordered == 1 && order[0] == 1 && ctls[1].step == 6 && ctls[0].step == 1 && unbound == 1);
         /* Nothing is written to what is gone; one still there loses its memory access. */
-        CHECK(is("dock-core-fails") || is("dock-moved") ? !(fake_fn[0].cfg[1] & 4) : !fake_cfc_outs);
+        CHECK((is("dock-core-fails") || is("dock-core-gone")) || is("dock-moved") ? !(fake_fn[0].cfg[1] & 4) : !fake_cfc_outs);
         CHECK(lines("USB controller gone\n") == 1);
         looks = 0;
         fake_run_ms(300);
@@ -1008,7 +1036,7 @@ int main(int argc, char **argv)
               block.result.pci[1] == (RDHO_CLEAN | RDHO_IRQ_PROVED));
         return 0;
     }
-    if (is("start-fails") || is("core-fails") || is("bind-refused") || is("swapped")) {
+    if (is("start-fails") || is("core-fails") || is("core-keeps") || is("bind-refused") || is("swapped")) {
         CHECK(block.result.phase == RDHO_EXIT && block.result.terminal == RDHO_EXIT_RETAIN);
         CHECK(block.result.pci[0] == RDHO_FENCED && block.result.pci[1] == RDHO_FENCED);
         CHECK(!(fake_fn[0].cfg[1] & 4) && !(fake_fn[1].cfg[1] & 4) && halt_seen == 2);

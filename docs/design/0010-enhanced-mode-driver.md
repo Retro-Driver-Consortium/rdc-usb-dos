@@ -593,6 +593,9 @@ the DOS INI value for setting 9, which defaults to 320 ms, and for settings 10
 and 11, `RdcUsbXhciPacketAlign` and `RdcUsbXhciDoorbellReadback`, the value the
 file or switch gave, else 1; both are xHCI-only rows. The DOS core
 start table marks setting 8 absent, and settings 10 and 11 absent unless given.
+Core 0.2.7.0 at contract 0.51 has table version 7 and a thirteenth row,
+`RdcUsbIsoBeforeInterrupt` (rdc-usb-core record 0129), an EHCI-only row with the
+INI value or 1: layout 21.
 See [the DOS pin record](../testing/dos-pin.md).
 Device_Init checks the layout number and size before anything else. A block of
 another layout has its result elsewhere, so nothing is written to it and the

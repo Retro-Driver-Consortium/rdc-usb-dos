@@ -85,6 +85,7 @@ static struct rdcu_biosin *bios_in = &bin;
 static u8 fill[SCSI_MAX_SLOTS];
 static u32 fail_lba = 0xFFFFFFFFUL;     /* a sector that cannot be read */
 static unsigned reads, registers, unregisters;
+static u32 read_hi;                     /* bits 32 and up of the last sector read */
 static u32 now_ms;
 static u32 read_ms;                     /* each read moves the clock by this much: a slow device */
 static u32 fenced;
@@ -98,8 +99,9 @@ int blk_read_abs(struct blkdev *d, u64 lba512, u32 cnt512, void *buf)
 {
     struct sdisk *s = (struct sdisk *)d->priv;
     reads++;
+    read_hi = (u32)(lba512 >> 32);
     now_ms += read_ms;
-    if ((u32)lba512 == fail_lba || lba512 + cnt512 > d->sectors) return -1;
+    if (lba512 == fail_lba || lba512 + cnt512 > d->sectors) return -1;
     memset(buf, fill[s->slot] ^ (u8)lba512, cnt512 * 512);
     return 0;
 }
@@ -121,7 +123,7 @@ typedef unsigned char UCHAR;
 typedef struct { int msc; int slot; } SDEV;     /* msc: offered a storage interface */
 typedef struct {
     UCHAR Present, DeviceType, MediaReady, WriteProtect, Lun, DevIndex;
-    ULONG BlockSize, LastLba, Identity, MediaGen;
+    ULONG BlockSize, LastLba, LastLbaLow, LastLbaHigh, Identity, MediaGen;
     UCHAR Inquiry[36];
 } SCSI_SLOT_INFO;
 static SCSI_SLOT_INFO slots[SCSI_MAX_SLOTS];
@@ -132,7 +134,20 @@ static struct blkops sd_ops;
 static int size_served(u32 bs) { return bs == 512 || bs == 4096; }
 static void copy_text(char *o, const u8 *in, int n) { (void)in; (void)n; o[0] = 0; }
 static void UsbFormat(char *o, unsigned long n, const char *f, ...) { (void)n; (void)f; o[0] = 0; }
-static void UsbScsiGetSlot(int i, SCSI_SLOT_INFO *si) { *si = slots[i]; }
+/* LastLba of FFFFFFFFh: the last block's full address is last48's (rdcumsco.c, SlotSetLast) */
+static struct { ULONG low, high; } last48[SCSI_MAX_SLOTS];
+static void UsbScsiGetSlot(int i, SCSI_SLOT_INFO *si)
+{
+    *si = slots[i];
+    si->LastLbaLow = si->LastLba == 0xFFFFFFFFUL ? last48[i].low : si->LastLba;
+    si->LastLbaHigh = si->LastLba == 0xFFFFFFFFUL ? last48[i].high : 0;
+}
+static void last_is(int i, u64 last)
+{
+    last48[i].low = (ULONG)last;
+    last48[i].high = (ULONG)(last >> 32);
+    slots[i].LastLba = last48[i].high ? 0xFFFFFFFFUL : last48[i].low;
+}
 /* the core's record of a loss (rdcumssl.c), taken once; ctlink has the real one */
 static int core_lost[SCSI_MAX_SLOTS];
 static int RdcuMsSlotUnflushed(int i) { (void)i; return 0; }
@@ -249,6 +264,7 @@ static void suspend(u32 t)
 int main(void)
 {
     u32 r0;
+    int i17;
 
     /* 1. the stick back after the start: served as before, never unregistered */
     machine();
@@ -483,6 +499,27 @@ int main(void)
     hold_figures("at the end");
     check(strstr(logbuf, "disks held across a suspend 1, back 1, gone 0; requests that waited 1") != NULL,
           "12: the figures line");
+
+    /* 17. a disk past 2^32 blocks (design record 0063, section 2.2): held and back; another
+       whose last block agrees in its low 32 bits is not it */
+    for (i17 = 0; i17 < 2; i17++) {
+        machine();
+        last_is(0, 5999999999UI64);
+        slots[0].MediaGen++;
+        rdcu_stor_watch();
+        cbm.units[0].disk = sd[0].b.index;
+        cbm.units[0].state = US_PRESENT;
+        cbm.units[0].lba = 1;
+        cbm.units[0].lba_hi = 1;
+        suspend(2000);
+        check(sd[0].held == 1 && read_hi == 1, "17: 3 TB: held, the first sector of a unit past 2 TB read");
+        medium(0x111, 0xFFFFFFFFUL, 0x5A);
+        if (i17) last48[0].high++;
+        unregisters = 0;
+        rdcu_stor_watch();
+        check(sd[0].held == 0 && unregisters == (unsigned)i17, i17 ? "17: 2^32 blocks more: another disk" : "17: the same disk back");
+        cbm.units[0].lba_hi = 0;
+    }
 
     printf("holdmodel: %u checks, %u failures\n", checks, failures);
     return failures ? 1 : 0;

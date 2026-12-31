@@ -165,6 +165,8 @@ xms_dx          times 4 dw 0
 xmsentry        dd 0
 msg_notinst     db DRVNAME, ': not installed', 13, 10, '$'
 
+a20_tick:       clc                     ; A20 as the BIOS takes it: shellvec.py has the rest
+a20_shut:       ret
 rdcu_timed:     int 0F0h
                 ret
 rdcu_mask_screen: inc byte [cs:mask_prints]
@@ -2541,7 +2543,7 @@ def check_ini(image, sy, folder, contract, process, test_build=False, bridge=Non
         if log is not None:
             data = (folder / "snapshot.bin").read_bytes()
             version, rows_count = struct.unpack_from("<HH", data, 16)
-            assert (version, rows_count) == (6, 12), (version, rows_count)
+            assert (version, rows_count) == (7, 13), (version, rows_count)
         for name, (core_id, switch) in xhci_rows.items():
             value, _, source, present, offered = row(trial, name)
             expected = want.get(name)
@@ -3687,7 +3689,7 @@ e9_str: int 0F1h
                     "rdcu_kbc_gate: clc", "        ret", "msg_nokbc db '$'"]
     hooks = ["init_hooks:"] + cut(shell, "        test byte [ho_switches], RDHO_SW_WIN", "        ; at least one unit")
     hooks += ["        ret"]
-    timer = cut(shell, "int08:", "int28:")
+    timer = cut(shell, "int08:", "int28:") + ["a20_tick: clc", "a20_shut: ret"]
     restart = (cut(init, "rdcu_rst_hook:", "; Windows' start") +
                cut(resident, "irq_kept ", "rdcu_restart_watch:") +
                cut(resident, "rdcu_int19:", "; rdcu_gate's part") +

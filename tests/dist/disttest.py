@@ -604,9 +604,9 @@ def cases(base):
     repo2 = copy_repo(base, "repo2")
     hdr = (ROOT / "src" / "installer" / "rdcuver.h").read_bytes()
     (repo2 / "src" / "installer" / "rdcuver.h").write_bytes(
-        hdr.replace(f'"{version}"'.encode("ascii"), b'"0.1.1.1"').replace(b"RDCU_PKG_V4 0", b"RDCU_PKG_V4 1"))
+        hdr.replace(f'"{version}"'.encode("ascii"), b'"0.1.2.1"').replace(b"RDCU_PKG_V4 0", b"RDCU_PKG_V4 1"))
     rc, text = run(["check", str(good), "--repo", str(repo2)])
-    expect(rc == 1 and f"the folder is not {dist.PREFIX}0.1.1.1" in text,
+    expect(rc == 1 and f"the folder is not {dist.PREFIX}0.1.2.1" in text,
            "altered rdcuver.h: the tree of another version fails")
     (repo2 / "src" / "installer" / "rdcuver.h").write_bytes(hdr.replace(b"RDCU_PKG_V2 1", b"RDCU_PKG_V2 2"))
     rc, text = run(["check", str(good), "--repo", str(repo2)])

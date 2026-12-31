@@ -22,6 +22,17 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import altpar  # noqa: E402
 
 ALTERATIONS = [
+    ("a burst at the gap of a hand's keys", "    if (n >= KEY_BURST) bursting = 1;", "    if (0) bursting = 1;"),
+    ("a burst's end written past the BIOS's buffer", "gap_passed() && burst_may(room)", "gap_passed()"),
+    ("a burst that does not end", "    if (ring_head == ring_tail) bursting = 0; ", "    ; "),
+    ("a chord handed on as a burst", "#define KEY_BURST       16 ", "#define KEY_BURST       2 "),
+    ("a burst written past the BIOS's buffer", "k && burst_may(room); k--", "k; k--"),
+    ("a burst's release held for room", " || ring[ring_head].brk;", ";"),
+    ("a burst handed on by the call and not by the time", "    k = (now - last_out_ms) / KEY_BURST_MS;", "    k = 1;"),
+    ("a burst kept for ever where nobody reads", "now - bios_ms >= KEY_IDLE_MS", "0"),
+    ("a full ring drops the new event", "        ring_out();\r\n        last_out_ms", "        return;\r\n        last_out_ms"),
+    ("a full ring handed on whole", "        ring_out();\r\n        last_out_ms", "        while (ring_head != ring_tail) ring_out();\r\n        n = 1;\r\n        last_out_ms"),
+    ("a full ring that stays full", "        last_out_ms = last; ", "        ; "),
     ("the unregistered timer returns early without the pointer's poll",
      "        if (external_pointer) rdcu_kq_poll();\r\n",
      ""),

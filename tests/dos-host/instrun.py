@@ -795,7 +795,7 @@ class Inst:
             cmd += ["-drive", "file=%s,format=raw,if=none,id=scan_d,cache=writethrough" % self.scan_image,
                     "-device", "ide-hd,drive=scan_d,bus=ide.0,unit=1,cyls=%d,heads=%d,secs=%d,bios-chs-trans=none"
                     % (cyls, heads, secs)]
-        cmd = hostrun.smm_rule(cmd)
+        cmd = hostrun.smm_rule(cmd) + os.environ.get("RDCU_QEMU_ARGS", "").split()      # such as "-d nochain"
         with open(os.path.join(self.dir, "qemu.cmd.txt"), "w") as f:
             f.write(" ".join(cmd) + "\n")
         with open(os.path.join(self.dir, "qemu.out.txt"), "wb") as output:

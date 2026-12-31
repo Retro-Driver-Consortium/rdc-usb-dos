@@ -6,11 +6,11 @@ Partition table: GPT
        48 MB, start 2048
        type basic data
        name "FAT32"
-  2     NTFS 3.1
+  2  E: NTFS 3.1
        label "DATA"
        195 MB, start 200000
        type basic data
-  3  beyond 2 TB, basic data
+  3  D: beyond 2 TB, basic data
 -- GPT, 4K sectors: FAT32 and NTFS
 Partition table: GPT
   disk GUID 04030201-0605-0807-090A-0B0C0D0E0F10
@@ -19,8 +19,8 @@ Partition table: GPT
        48 MB, start 256
        type basic data
        name "FAT32"
-  2     NTFS 3.1
+  2  E: NTFS 3.1
        label "DATA"
        195 MB, start 25000
        type basic data
-  3  beyond 2 TB, basic data
+  3  D: beyond 2 TB, basic data

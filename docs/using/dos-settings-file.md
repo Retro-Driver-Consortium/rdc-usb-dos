@@ -55,6 +55,7 @@ making changes. A flag is set by `1`.
 | `RdcUsbXhciPacketAlign` | 1 | 0 to 4294967295 | `/XPALIGN:n` | Ends xHCI bulk and interrupt transfers on a whole packet burst where the transfer ring wraps. 0 is off, 1 is on for the Renesas uPD720201 and uPD720202 only, and 2 is on for every xHCI controller, at the user's own risk. A value above 2 is read as 1. |
 | `RdcUsbXhciDoorbellReadback` | 1 | 0 to 4294967295 | `/XDBREAD:n` | Reads an xHCI endpoint doorbell back after each write to it. 0 is off, 1 is on for the Renesas uPD720201 and uPD720202 only, and 2 is on for every xHCI controller, at the user's own risk. A value above 2 is read as 1. |
 | `RdcUsbHubMultiTt` | 0 | 0 to 1 | `/MULTITT` | Uses a separate transaction translator for each port of a capable high-speed hub behind EHCI. |
+| `RdcUsbIsoBeforeInterrupt` | 1 | 0 to 1 | - | For a sound device behind a USB 2.0 hub on an EHCI controller. At 1, recording may be sent before a keyboard or mouse of the same hub when no other place is free. At 0, such a recording does not start. |
 | `RdcUsbUsb3Hubs` | 1 | 0 to 1 | - | Uses the SuperSpeed part of USB 3 hubs at 1 and serves only their USB 2 part at 0. |
 | `RdcUsbVendorConfig` | 1 | 0 to 1 | - | At 1, prefers a later vendor-specific configuration when the first is CDC networking. |
 | `RdcUsbDisableControllers` | 0 | 0 to 15 | `/NOUHCI`, `/NOOHCI`, `/NOEHCI`, `/NOXHCI` | Adds the bits for the controller types left to the BIOS: 1 UHCI, 2 OHCI, 4 EHCI and 8 xHCI. |

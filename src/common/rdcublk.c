@@ -201,9 +201,16 @@ static int fat32_bs(const u8 *bs)
 
 static void unit_fill_bpb(struct winunit *u, const u8 *bs)
 {
+    u32 spt = bs[24] | ((u32)bs[25] << 8), heads = bs[26] | ((u32)bs[27] << 8);
     memcpy(u->bpb, bs + 11, 25);
     memset(ubpbx(u), 0, WIN_BPBXSIZE);
     memcpy(ubpbx(u), bs + 11, fat32_bs(bs) ? 53 : 25);
+    /* Not WINUSB's (design record 0063, section 2.3): a volume whose start no 16-bit cylinder reaches:
+       DOS's track calls count from the volume's own start, for which its hidden sectors are 0 */
+    if (u->lba_hi || u->lba / ((spt ? spt : 63) * (heads ? heads : 255)) > 0xFFFF) {       /* as geom has them */
+        memset(u->bpb + 17, 0, 4);
+        memset(ubpbx(u) + 17, 0, 4);
+    }
     if (fat32_bs(bs)) {
         u->media = bs[21];
         if (bs[66] == 0x29) {
@@ -431,6 +438,7 @@ static int bios_mounted(struct blkdev *d, u64 start)
 {
     int i;
     if (!d->shared) return 0;
+    if (rdcu_shr64(start, 32)) return 0;    /* DOS's own disk drivers count 32 bits of 512-byte sectors */
     if (cb->nmounted == 0xFF) return 1;     /* FreeDOS: its own drives, list unknown */
     for (i = 0; i < cb->nmounted && i < 16; i++) {
         if (cb->mounted[i].biosdrv - 0x80 == (int)d->shared - 1 && cb->mounted[i].start == start) return 1;
@@ -443,6 +451,47 @@ struct pent { u8 type; u8 fs; u8 novol; u64 start; u32 size; };   /* 512-byte se
 /* collect the volumes of a disk: primaries first, then logical drives */
 static int scan_parts_raw(struct blkdev *d, struct pent *pe, int max);
 
+/* Not WINUSB's (design record 0063, section 2.1): an entry that names blocks the disk does not have,
+   from another disk's table or a table written for another block size. No letter; said in the log,
+   and at the start on the screen by the count */
+static void no_letter(struct blkdev *d, u64 start)
+{
+    if (d->past < 0xFF) d->past++;
+    kprintf("  partition at sector %lx%08lxh past the disk's end: no drive letter\n", (u32)rdcu_shr64(start, 32), (u32)start);
+}
+
+/* 1 where the 512-byte sector start, on the disk, begins a FAT volume that ends on it too; reads secbuf */
+static int volume_fits(struct blkdev *d, u64 start)
+{
+    int fs = classify(d, start, 0);
+    u32 n;
+    if (fs != FS_FAT && fs != FS_FAT32) return 0;
+    n = secbuf[0x13] | ((u32)secbuf[0x14] << 8);
+    if (!n) n = *(u32 *)(secbuf + 0x20);
+    return n && n <= dev_sectors512(d) - start;
+}
+
+/* An entry's first and last block, by the table, against the disk's (design record 0063, section 2.1):
+   the entry's count of blocks, at most 2^32 - 1, which holds any FAT volume; or 0, no letter and no place
+   in the list. One that starts on the disk and ends past it is kept for a FAT volume that ends on the
+   disk, and cut there. A disk that does not give its size past 2^32 blocks ends there. novol: nothing is
+   said of an entry that is no partition (a boot program's bytes, a protective one). Reads secbuf (1 in
+   *read) where the entry ends past the disk */
+static u32 on_disk(struct blkdev *d, u64 first, u64 last, int novol, int *read)
+{
+    *read = 0;
+    if (last >= d->sectors) {
+        u64 start = rdcu_mul64(first, d->ssize / 512);
+        last = d->sectors - 1;
+        *read = first <= last;
+        if (first > last || !volume_fits(d, start)) {
+            if (!novol) no_letter(d, start);
+            return 0;
+        }
+    }
+    return (u32)MIN(last - first, 0xFFFFFFFEUL) + 1;
+}
+
 /* partition tables are written in device sectors: convert to 512-byte units, then find the
    file system of every partition. foreign: file systems DOS cannot mount stay in the list
    (they get a drive letter of their own on removable disks) */
@@ -454,7 +503,7 @@ static int scan_parts(struct blkdev *d, struct pent *pe, int max, int foreign)
         for (i = 0; i < n; i++) {
             if (pe[i].start == 0 && pe[i].size == (u32)MIN(dev_sectors512(d), 0xFFFFFFFFUL)) continue;
             pe[i].start = rdcu_mul64(pe[i].start, f);
-            /* a FAT volume ends below 2^32 512-byte sectors */
+            /* a FAT volume has fewer than 2^32 512-byte sectors */
             pe[i].size = rdcu_mul64(pe[i].size, f) > 0xFFFFFFFFUL ? 0xFFFFFFFFUL : pe[i].size * f;
         }
     }
@@ -467,21 +516,12 @@ static int scan_parts(struct blkdev *d, struct pent *pe, int max, int foreign)
     return n < 0 ? n : k;
 }
 
-/* a disk of 2^32 blocks or more: the commands reach no block past FFFFFFFFh (sd_rw), so a
-   partition whose last block (the disk's, as its table has it) is past it, where writes would
-   fail part way, gets no letter and takes no place in the list, whatever it holds now */
-static int past_reach(struct blkdev *d, u64 last)
-{
-    if (!rdcu_shr64(d->sectors, 32) || !rdcu_shr64(last, 32)) return 0;
-    kprintf("  partition past block FFFFFFFFh: no drive letter\n");
-    return 1;
-}
-
 static int scan_parts_raw(struct blkdev *d, struct pent *pe, int max)
 {
-    int n = 0, i, guard;
-    u32 ext = 0, total = (u32)MIN(dev_sectors512(d), 0xFFFFFFFFUL);
+    int n = 0, i, guard, read, novol;
+    u32 size, ext = 0, total = (u32)MIN(dev_sectors512(d), 0xFFFFFFFFUL);
     static u8 mbr[512];
+    d->past = 0;
     if (blk_read_abs(d, 0, 1, secbuf)) return -1;
     memcpy(mbr, secbuf, 512);
     /* superfloppy: a volume boot sector at LBA 0 (FAT, NTFS, exFAT) */
@@ -500,30 +540,39 @@ static int scan_parts_raw(struct blkdev *d, struct pent *pe, int max)
            LBAs are in device sectors */
         u64 entlba;
         u32 nent, esz, k;
+        int again = 0;
         if (tab_read(d, 1, 0)) return n;
         if (memcmp(secbuf, "EFI PART", 8)) return n;
         entlba = *(u32 *)(secbuf + 72) | rdcu_shl64(*(u32 *)(secbuf + 76), 32);
         nent = *(u32 *)(secbuf + 80);
         esz = *(u32 *)(secbuf + 84);
         if (esz < 128 || esz > 512) return n;
-        for (k = 0; k < nent && k < 128 && n < max; k++) {
+        for (k = 0; k < nent && k < 128; k++) {
             u32 off = (k * esz) % 512;
             u8 *e;
             u64 first, last;
-            if (off == 0 && tab_read(d, entlba, (k * esz) / 512)) break;
+            if ((off == 0 || again) && tab_read(d, entlba, (k * esz) / 512)) break;
+            again = 0;                      /* 1: the table's sector was read over */
             e = secbuf + off;
             if (!(*(u32 *)e | *(u32 *)(e + 4) | *(u32 *)(e + 8) | *(u32 *)(e + 12))) continue;   /* unused */
             first = *(u32 *)(e + 32) | rdcu_shl64(*(u32 *)(e + 36), 32);
             last = *(u32 *)(e + 40) | rdcu_shl64(*(u32 *)(e + 44), 32);
-            if (last < first || past_reach(d, last)) continue;
-            if (last - first >= 0xFFFFFFFFUL) continue;                     /* too big for a letter */
-            if (rdcu_shr64(first, 32) >= 256 / (d->ssize / 512)) continue;          /* beyond 512 TB */
-            pe[n].type = 0x0E; pe[n].novol = (u8)gpt_novol(e); pe[n].start = first; pe[n].size = (u32)(last - first + 1);
+            if (last < first) continue;
+            novol = gpt_novol(e);
+            size = on_disk(d, first, last, novol, &again);
+            if (!size || n >= max || rdcu_shr64(first, 32) >= 256 / (d->ssize / 512)) continue;     /* beyond 512 TB */
+            if (novol) {                    /* a kind that holds no volume as a rule: no place taken for one without */
+                u32 f = d->ssize / 512;
+                int fs = classify(d, rdcu_mul64(first, f), size > 0xFFFFFFFFUL / f ? 0xFFFFFFFFUL : size * f);
+                again = 1;
+                if (fs == FS_NONE || fs == FS_UNKNOWN) continue;
+            }
+            pe[n].type = 0x0E; pe[n].novol = (u8)novol; pe[n].start = first; pe[n].size = size;
             n++;
         }
         return n;
     }
-    for (i = 0; i < 4 && n < max; i++) {
+    for (i = 0; i < 4; i++) {               /* max is 16 or more */
         u8 *e = mbr + 446 + i * 16;
         u32 s = *(u32 *)(e + 8), sz = *(u32 *)(e + 12);
         if (!e[4] || !sz) continue;
@@ -531,27 +580,37 @@ static int scan_parts_raw(struct blkdev *d, struct pent *pe, int max)
             if (!ext) ext = s;
             continue;
         }
-        if (past_reach(d, (u64)s + (sz - 1))) continue;
-        pe[n].type = e[4]; pe[n].novol = (u8)(e[4] == 0xEE || !mbr_table(mbr)); pe[n].start = s; pe[n].size = sz; n++;
+        novol = e[4] == 0xEE || !mbr_table(mbr);
+        size = on_disk(d, s, (u64)s + (sz - 1), novol, &read);
+        if (!size) continue;
+        pe[n].type = e[4]; pe[n].novol = (u8)novol; pe[n].start = s; pe[n].size = size; n++;
     }
     if (ext) {
-        u32 cur = ext;
-        for (guard = 0; guard < 64 && n < max; guard++) {
-            u8 *e1, *e2;
+        u64 cur = ext;                      /* past 32 bits too: the sums of a chain on a large disk */
+        for (guard = 0; guard < 64; guard++) {
+            u8 *e1, e2[16];
+            if (cur >= d->sectors) {
+                if (mbr_table(mbr)) no_letter(d, rdcu_mul64(cur, d->ssize / 512));     /* its drives' places are not known */
+                break;
+            }
             if (tab_read(d, cur, 0)) break;
             if (secbuf[510] != 0x55 || secbuf[511] != 0xAA) break;
             e1 = secbuf + 446;
-            e2 = secbuf + 462;
-            if (e1[4] && !is_ext_type(e1[4]) && *(u32 *)(e1 + 12) &&
-                !past_reach(d, (u64)cur + *(u32 *)(e1 + 8) + (*(u32 *)(e1 + 12) - 1)) && cur + *(u32 *)(e1 + 8) >= cur) {
-                pe[n].type = e1[4]; pe[n].novol = (u8)!mbr_table(mbr);
-                pe[n].start = cur + *(u32 *)(e1 + 8);
-                pe[n].size = *(u32 *)(e1 + 12);
-                n++;
+            memcpy(e2, secbuf + 462, 16);
+            if (e1[4] && !is_ext_type(e1[4]) && *(u32 *)(e1 + 12)) {
+                u64 first = cur + *(u32 *)(e1 + 8);
+                u8 type = e1[4];
+                novol = !mbr_table(mbr);
+                size = on_disk(d, first, first + (*(u32 *)(e1 + 12) - 1), novol, &read);
+                if (size && n < max) {
+                    pe[n].type = type; pe[n].novol = (u8)novol;
+                    pe[n].start = first;
+                    pe[n].size = size;
+                    n++;
+                }
             }
             if (is_ext_type(e2[4])) {
-                u32 nx = ext + *(u32 *)(e2 + 8);
-                if (nx < ext) break;            /* a start past the 32 bits: no table there */
+                u64 nx = (u64)ext + *(u32 *)(e2 + 8);
                 if (nx == cur || !*(u32 *)(e2 + 8)) break;
                 cur = nx;
             } else {
@@ -588,7 +647,7 @@ int blk_has_bpb(struct blkdev *d, const u8 *bpb)
             !memcmp(secbuf + 0x15, bpb + 10, 3) && btot == total)
             return 1;
         if (!bpb_valid(secbuf) && !(secbuf[0x26] == 0x29 && secbuf[0x52] == 'F') &&
-            (hidden == (u32)pe[i].start || (total && total == pe[i].size)))
+            (hidden == pe[i].start || (total && total == pe[i].size)))
             return 1;
     }
     return 0;
@@ -1073,6 +1132,16 @@ static void geom(struct winunit *u, u16 *heads, u16 *spt, u16 *cyl)
     *cyl = (u16)(c ? c : 1);
 }
 
+/* 1 where the volume's last sector, counted from the disk's start, is in no cylinder of 16 bits */
+static int past_cylinders(const struct winunit *u, u32 spt, u32 heads)
+{
+    const u8 *b = u->bpb;
+    u32 n = b[8] | ((u32)b[9] << 8);    /* the volume's own count: its partition may be longer */
+    if (!n) n = b[21] | ((u32)b[22] << 8) | ((u32)b[23] << 16) | ((u32)b[24] << 24);
+    if (!n || n > u->sectors) n = u->sectors;
+    return rdcu_divq64(unit_lba(u) + n - 1, spt * heads) > 0xFFFF;
+}
+
 static int dos_ioctl(u8 *pkt, struct winunit *u)
 {
     u8 cat = pkt[0x0D], fn = pkt[0x0E];
@@ -1153,10 +1222,11 @@ static int dos_ioctl(u8 *pkt, struct winunit *u)
             setst(pkt, ST_ERR | ST_DONE | (fn == 0x41 ? E_WP : E_NOTFOUND));
             return 0;
         }
-        /* Not WINUSB's, an NVMe disk's alone (design record 0052): a CHS address past 32
-           bits is not found, never wrapped to a sector of the unit, and one before the
-           volume's first sector is not found, read or written */
-        if (d->kind == DK_NVME && (track > (0xFFFFFFFFUL - sec) / spt || abs < hidden)) {
+        /* Not WINUSB's: a CHS address past 32 bits is not found, never wrapped to a sector of
+           the unit (design record 0063, section 2.3); and, on an NVMe disk (design record 0052) and
+           in a volume that ends past what a 16-bit cylinder reaches, one before the volume's first
+           sector is not found, read or written: there it is a cylinder cut to 16 bits */
+        if (track > (0xFFFFFFFFUL - sec) / spt || ((d->kind == DK_NVME || past_cylinders(u, spt, heads)) && abs < hidden)) {
             setst(pkt, ST_ERR | ST_DONE | E_NOTFOUND);
             return 0;
         }

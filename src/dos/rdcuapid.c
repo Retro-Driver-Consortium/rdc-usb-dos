@@ -422,8 +422,8 @@ static int stopped(u32 id)
    class, the speed, the configuration's counts, and the serial decoded; the
    driver from what the glues bound (MscBound, HidFunction) or a hub by its
    class, a storage device's units and the drive letters of its disks, the
-   mark of its stop; the address and a hub's ports are the device layer's,
-   not RdcuDevInfo's, and stay 0 */
+   mark of its stop; a hub's ports are the device layer's, not RdcuDevInfo's,
+   and stay 0 */
 static void dev_node(struct rdcu_usbnode *o, u32 id, const RDCU_DEV_INFO *di, const struct RdcuHost *host)
 {
     RDCU_DEV *d = dev_of(id);

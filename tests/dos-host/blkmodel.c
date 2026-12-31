@@ -838,9 +838,9 @@ static void case_lost(void)
     unplug();
 }
 
-/* A disk of 512-byte blocks larger than 2 TB, GPT, as the DOS host gives it (rdcubm.c: 2^32
-   blocks, what READ(10) addresses): the partition below the limit a unit; the one across it and
-   the one that starts beyond it none, and said in the log */
+/* A disk of 512-byte blocks larger than 2 TB that does not give its size (rdcubm.c: 2^32
+   blocks), GPT: the partition below the end a unit; the one across it and the one that starts
+   beyond it none, and said in the log */
 static void case_beyond2t_512(void)
 {
     u8 b[512];
@@ -854,8 +854,10 @@ static void case_beyond2t_512(void)
     put512(&fd, 2048, b, 512);
     cb->dosver = 0x0616;
     plug();
-    check((U(0)->state & US_PRESENT) && U(0)->lba == 2048 && !(U(1)->state & US_PRESENT), "3 TB, 512: one unit, below 2 TB: none for the volume across it");
-    check(logged("partition past block FFFFFFFFh: no drive letter"), "3 TB, 512: the partitions left out are in the log");
+    check((U(0)->state & US_PRESENT) && U(0)->lba == 2048 && !(U(1)->state & US_PRESENT),
+          "2^32 blocks: one unit, below the end: none for the volume across it");
+    check(logged("partition at sector 100100000h past the disk's end: no drive letter") && fd.b.past == 2,
+          "2^32 blocks: the partitions left out are in the log and counted");
     unplug();
     /* a volume across the limit that holds no FAT yet gets no letter either: formatted later
        from its letter it would be written across it */
@@ -869,7 +871,7 @@ static void case_beyond2t_512(void)
     b[12] = 2;
     put512(&fd, 0xFFFF0000UL, b, 512);
     plug();
-    check(!(U(0)->state & US_PRESENT), "3 TB, 512: another file system across the limit: no letter");
+    check(!(U(0)->state & US_PRESENT), "2^32 blocks: another file system across the end: no letter");
     unplug();
     /* sixteen entries past the limit, then one below it: those left out take no place */
     fd_make(&fd, 512, (u64)1 << 32, 0x1303);
@@ -887,8 +889,532 @@ static void case_beyond2t_512(void)
     fat16_bs(b, 65536, 2048, "SEVENTEENTH", 512);
     put512(&fd, 2048, b, 512);
     plug();
-    check((U(0)->state & US_PRESENT) && U(0)->lba == 2048, "3 TB, 512: the seventeenth entry, below the limit, a unit");
+    check((U(0)->state & US_PRESENT) && U(0)->lba == 2048, "2^32 blocks: the seventeenth entry, below the end, a unit");
     unplug();
+}
+
+/* ---- design record 0063: volumes past 2 TB, and tables that name blocks the disk has not ---- */
+
+static int named(int unit, const char *label);
+
+static u32 rnd(void)
+{
+    static u32 s = 20260001UL;
+    s ^= s << 13;
+    s ^= s >> 17;
+    s ^= s << 5;
+    return s;
+}
+
+static u32 written(void)                    /* blocks the disk holds */
+{
+    struct blk *x;
+    u32 i, n = 0;
+    for (i = 0; i < 64; i++)
+        for (x = fd.list[i]; x; x = x->next) n++;
+    return n;
+}
+
+/* a FAT32 volume's boot sector at 512-byte sector at, and the blocks where a 32-bit sum would
+   land named, so that a wrapped write shows */
+static void fat32_at(u64 at, u32 total)
+{
+    u8 b[512];
+    fat32_bs(b, total, (u32)at, "FAR        ");
+    put512(&fd, at, b, 512);
+}
+
+/* a 3 TB disk of 512-byte blocks: a volume below 2 TB, one across it, two past it, the last to
+   the disk's last block, GPT; each written at its ends and around 2^32 */
+static void case_past2t(u16 dosver)
+{
+    static const u64 first[4] = { 2048, 0xFFFF0000UL, 0x100100000UI64, 0x140000000UI64 };
+    static const u64 last[4] = { 2048 + 199999, 0x1000EFFFFUI64, 0x13FFFFFFFUI64, 5999999999UI64 };
+    u8 c[512];
+    int i;
+    fd_make(&fd, 512, 6000000000UI64, 0x7000 + dosver);
+    gpt(&fd, 4, first, last);
+    for (i = 0; i < 4; i++) fat32_at(first[i], (u32)(last[i] - first[i] + 1));
+    cb->dosver = dosver;
+    plug();
+    check(fd.b.past == 0 && !logged("no drive letter"), "3 TB: every partition on the disk");
+    for (i = 0; i < 4; i++) {
+        u32 n = (u32)(last[i] - first[i] + 1), k;
+        u32 at[5];
+        at[0] = 1; at[1] = n - 1; at[2] = n - 200;
+        at[3] = i == 1 ? 0xFFFFFFFFUL - 0xFFFF0000UL : 70000;       /* i 1: the sector before 2^32 */
+        at[4] = n / 2;
+        check((U(i)->state & US_PRESENT) && U(i)->lba == (u32)first[i] && U(i)->lba_hi == (u8)(first[i] >> 32) &&
+              U(i)->sectors == n, "3 TB: a unit for each, its start whole");
+        if (dosver < 0x070A) {
+            mount((u8)i);
+            check(named(i, "FAT32      ") && rw((u8)i, 1, 1, 1, io) == 0x8100, "3 TB: FAT32 on an older DOS: the placeholder");
+            continue;
+        }
+        mount((u8)i);
+        check(!(U(i)->state & US_FOREIGN) && *(u32 *)(U(i)->bpb + 17) == (first[i] >= 65536UI64 * 255 * 63 ? 0 : (u32)first[i]),
+              "3 TB: DOS's, its hidden sectors 0 where no cylinder reaches it");
+        if (i == 1) {                       /* a boot sector with no geometry: 63 and 255 taken, as for its tracks */
+            get512(&fd, first[i], c);
+            memset(c + 24, 0, 4);
+            put512(&fd, first[i], c, 512);
+            mount((u8)i);
+            check(*(u32 *)(U(i)->bpb + 17) == 0, "3 TB: no geometry in the boot sector: its hidden sectors 0 too");
+        }
+        for (k = 0; k < 5; k++) {
+            u32 cnt = MIN(n - at[k], 150), had = written(), j;
+            fill(io, cnt * 512, rnd());
+            check(rw((u8)i, 1, at[k], (u16)cnt, io) == 0x0100, "3 TB: a write");
+            check(written() == had + cnt || k == 2, "3 TB: as many blocks written as asked, none elsewhere");
+            for (j = 0; j < cnt; j++)
+                if (!get512(&fd, first[i] + at[k] + j, c) || memcmp(c, io + j * 512, 512)) break;
+            check(j == cnt, "3 TB: each at its own block");
+        }
+        check(rw((u8)i, 1, n, 1, io) == 0x8108 && rw((u8)i, 1, n - 1, 2, io) == 0x8108 && rw((u8)i, 1, 0xFFFFFFFFUL, 1, io) == 0x8108,
+              "3 TB: past the volume: not found");
+        get512(&fd, first[i], c);
+        check(rw((u8)i, 0, 0, 1, io) == 0x0100 && !memcmp(io, c, 512), "3 TB: the boot sector still its own");
+        {   /* the track calls: by the volume's own cylinders where its hidden sectors are 0 */
+            u8 *x = io + 512;
+            u32 hid = *(u32 *)(U(i)->bpb + 17), rel = 12345, lba = hid + rel;
+            memset(pkt, 0, sizeof(pkt));
+            pkt[0] = 0x17; pkt[1] = (u8)i; pkt[2] = 0x13; pkt[0x0D] = 0x48; pkt[0x0E] = 0x41;
+            rm[2] = x;
+            rm[3] = io;
+            le32(pkt + 0x13, 2);
+            memset(x, 0, 16);
+            le16(x + 1, lba / 63 % 255);
+            le16(x + 3, lba / 63 / 255);
+            le16(x + 5, lba % 63);
+            le16(x + 7, 1);
+            le32(x + 9, 3);
+            fill(io, 512, 77 + i);
+            blk_dos_request(pkt);
+            check(status() == 0x0100 && get512(&fd, first[i] + rel, c) && !memcmp(c, io, 512), "3 TB: a track call at its place");
+        }
+    }
+    check(fd.bad == 0, "3 TB: no block past the disk asked for");
+    unplug();
+}
+
+/* 3 TB, an MBR: a primary across 2^32 (its start and size of 32 bits), and a logical drive */
+static void case_past2t_mbr(void)
+{
+    u8 b[512], t[2] = { 0x0C, 0x0F }, lt = 0x0C, c[512];
+    u32 s[2] = { 0xF0000000UL, 0xE0000000UL }, n[2] = { 0x40000000UL, 0x10000000UL }, ls = 2048, ln = 0x20000000UL;
+    fd_make(&fd, 512, 6000000000UI64, 0x7100);
+    mbr(b, 2, t, s, n);
+    put512(&fd, 0, b, 512);
+    mbr(b, 1, &lt, &ls, &ln);
+    put512(&fd, s[1], b, 512);
+    fat32_at(s[0], n[0]);
+    fat32_at(s[1] + 2048, 0x20000000UL);
+    cb->dosver = 0x070A;
+    plug();
+    mount(0);
+    mount(1);
+    check(U(0)->lba == s[0] && U(0)->sectors == n[0] && U(1)->lba == s[1] + 2048 && U(1)->sectors == ln &&
+          fd.b.past == 0, "3 TB, MBR: a primary and a logical drive across 2^32");
+    fill(io, 512, 3);
+    check(rw(0, 1, 0x3FFFFFFFUL, 1, io) == 0x0100 && get512(&fd, 0x12FFFFFFFUI64, c) && !memcmp(c, io, 512) &&
+          rw(1, 1, 0x1FFFFFFFUL, 1, io) == 0x0100 && get512(&fd, 0x1000007FFUI64, c) && !memcmp(c, io, 512) && fd.bad == 0,
+          "3 TB, MBR: the last sector of each written at its place");
+    unplug();
+}
+
+/* 4 TB, an MBR whose extended partition starts below 2^32: its second table and both drives past it */
+static void case_past2t_chain(void)
+{
+    u8 b[512], t = 0x0F, lt[2] = { 0x0C, 0x05 }, c[512];
+    u32 s = 0xFFFF0000UL, n = 0xFFFFFFFFUL, ls[2] = { 0x18000UL, 0x20000000UL }, ln[2] = { 0x10000000UL, 0x20000000UL };
+    fd_make(&fd, 512, 8000000000UI64, 0x7110);
+    mbr(b, 1, &t, &s, &n);
+    put512(&fd, 0, b, 512);
+    mbr(b, 2, lt, ls, ln);
+    put512(&fd, s, b, 512);
+    ls[0] = 2048;
+    mbr(b, 1, lt, ls, ln);
+    put512(&fd, 0x11FFF0000UI64, b, 512);
+    fat32_at(0x100008000UI64, ln[0]);
+    fat32_at(0x11FFF0800UI64, ln[0]);
+    cb->dosver = 0x070A;
+    plug();
+    mount(0);
+    mount(1);
+    check(U(0)->lba == 0x8000 && U(0)->lba_hi == 1 && U(1)->lba == 0x1FFF0800UL && U(1)->lba_hi == 1 && fd.b.past == 0,
+          "4 TB, MBR: logical drives past 2^32");
+    fill(io, 512, 9);
+    check(rw(1, 1, 77, 1, io) == 0x0100 && get512(&fd, 0x11FFF084DUI64, c) && !memcmp(c, io, 512) && fd.bad == 0,
+          "4 TB, MBR: the second written at its place");
+    unplug();
+}
+
+/* sixteen entries that start on the disk and end past it, then a good one, in a GPT; and one of
+   them with a volume that fits, its table's sector read again after it */
+static void case_stale_many(void)
+{
+    u64 f[19], l[19];
+    u8 b[512];
+    int i, fits;
+    for (fits = 0; fits < 2; fits++) {
+        fd_make(&fd, 512, 4000000UL, 0x7350 + fits);
+        for (i = 0; i < 16; i++) {
+            f[i] = 100000UL + 1000UL * i;
+            l[i] = 8000000UL;
+        }
+        f[16] = 2048; l[16] = 2048 + 65535;
+        f[17] = 70000; l[17] = 70000 + 9999;
+        f[18] = (u64)1 << 41; l[18] = f[18] + 99;           /* past what a unit reaches too: counted as well */
+        gpt(&fd, 19, f, l);
+        fat16_bs(b, 65536, 2048, "GOOD       ", 512);
+        put512(&fd, 2048, b, 512);
+        if (fits) {
+            fat16_bs(b, 900, 102000UL, "FITS       ", 512);
+            put512(&fd, 102000UL, b, 512);
+        }
+        plug();
+        check((U(fits)->state & US_PRESENT) && U(fits)->lba == 2048 && named(fits + 1, "UNKNOWN    ") && fd.b.past == 17 - fits &&
+              (!fits || (U(0)->lba == 102000UL && U(0)->sectors == 4000000UL - 102000UL)) && fd.bad == 0,
+              "stale: sixteen that end past the disk hide none after them");
+        unplug();
+    }
+}
+
+/* one past the end after more good ones than the scan keeps: counted all the same, in a GPT and a chain */
+static void case_stale_last(void)
+{
+    u64 f[20], l[20];
+    u8 b[512], t = 0x05, lt[2] = { 0x83, 0x05 };
+    u32 s = 1000, n = 900000, ls[2] = { 10, 0 }, ln[2] = { 20, 100 };
+    int i;
+    fd_make(&fd, 512, 4000000UL, 0x7360);
+    for (i = 0; i < 20; i++) f[i] = 2048UL + 1000UL * i, l[i] = f[i] + 999;
+    f[19] = 5000000UL; l[19] = 5000099UL;
+    gpt(&fd, 20, f, l);
+    plug();
+    check((U(3)->state & US_PRESENT) && fd.b.past == 1 && fd.bad == 0, "stale: the twentieth entry counted");
+    unplug();
+    fd_make(&fd, 512, 4000000UL, 0x7361);
+    mbr(b, 1, &t, &s, &n);
+    put512(&fd, 0, b, 512);
+    for (i = 0; i < 20; i++) {
+        ls[0] = i == 19 ? 5000000UL : 10;
+        ls[1] = 100UL * (i + 1);
+        mbr(b, i == 19 ? 1 : 2, lt, ls, ln);
+        put512(&fd, 1000UL + 100UL * i, b, 512);
+    }
+    plug();
+    check((U(3)->state & US_PRESENT) && fd.b.past == 1 && fd.bad == 0, "stale: the twentieth logical drive counted");
+    unplug();
+}
+
+/* sixteen entries of a kind that holds no volume, past 2^32 blocks, take no place from a FAT volume after them */
+static void case_novol_first(void)
+{
+    static const u8 bios[16] = { 0x48, 0x61, 0x68, 0x21, 0x49, 0x64, 0x6F, 0x6E, 0x74, 0x4E, 0x65, 0x65, 0x64, 0x45, 0x46, 0x49 };
+    u64 f[17], l[17];
+    u8 b[512];
+    int i;
+    fd_make(&fd, 512, 6000000000UI64, 0x7365);
+    for (i = 0; i < 16; i++) f[i] = 5000000000UI64 + 1000UL * i, l[i] = f[i] + 999;
+    f[16] = 2048; l[16] = 2048 + 65535;
+    gpt(&fd, 17, f, l);
+    for (i = 0; i < 4; i++) {
+        int k;
+        get512(&fd, 2 + i, b);
+        for (k = 0; k < 4; k++) memcpy(b + 128 * k, bios, 16);
+        put512(&fd, 2 + i, b, 512);
+    }
+    fat16_bs(b, 65536, 2048, "GOOD       ", 512);
+    put512(&fd, 2048, b, 512);
+    plug();
+    check((U(0)->state & US_PRESENT) && U(0)->lba == 2048 && !U(0)->lba_hi && !(U(1)->state & US_PRESENT) && fd.bad == 0,
+          "past 2 TB: sixteen entries with no volume hide none after them");
+    unplug();
+}
+
+/* a volume whose partition alone passes cylinder 65,535: its tracks counted from the volume are found */
+static void case_padded(void)
+{
+    u64 f = 2048, l = 1999999999UL;
+    u8 *x = io + 512, c[512];
+    fd_make(&fd, 512, 2000000000UL, 0x7371);
+    gpt(&fd, 1, &f, &l);
+    fat32_at(f, 1000000UL);
+    cb->dosver = 0x070A;
+    plug();
+    mount(0);
+    memset(pkt, 0, sizeof(pkt));
+    pkt[0] = 0x17; pkt[2] = 0x13; pkt[0x0D] = 0x48; pkt[0x0E] = 0x41;
+    rm[2] = x;
+    rm[3] = io;
+    le32(pkt + 0x13, 2);
+    memset(x, 0, 16);
+    le16(x + 1, 0);
+    le16(x + 3, 0);
+    le16(x + 5, 7);
+    le16(x + 7, 1);
+    le32(x + 9, 3);
+    fill(io, 512, 77);
+    blk_dos_request(pkt);
+    check(status() == 0x0100 && get512(&fd, 2048 + 7, c) && !memcmp(c, io, 512), "a volume shorter than its partition: a track counted from it is its own");
+    unplug();
+}
+
+/* a volume that starts in cylinder 65,535 and ends past it: a track call whose cylinder a program cut
+   to 16 bits is not found, neither read nor written at the volume's start */
+static void case_last_cylinder(void)
+{
+    u64 f = 65535UI64 * 255 * 63 + 63, l = f + 999999;
+    u8 *x = io + 512, c[512];
+    u32 k, w;
+    fd_make(&fd, 512, 2000000000UL, 0x7370);
+    gpt(&fd, 1, &f, &l);
+    fat32_at(f, 1000000UL);
+    cb->dosver = 0x070A;
+    plug();
+    mount(0);
+    check(*(u32 *)(U(0)->bpb + 17) == (u32)f, "the last cylinder: its hidden sectors kept");
+    for (k = 0; k < 3; k++) {
+        memset(pkt, 0, sizeof(pkt));
+        pkt[0] = 0x17; pkt[2] = 0x13; pkt[0x0D] = 0x48; pkt[0x0E] = 0x41;
+        rm[2] = x;
+        rm[3] = io;
+        le32(pkt + 0x13, 2);
+        memset(x, 0, 16);
+        le16(x + 1, k == 2 ? 1 : 0);
+        le16(x + 3, k == 2 ? 65535 : k);            /* cylinders 65,536 and 65,537 cut; 65,535 */
+        le16(x + 7, 1);
+        le32(x + 9, 3);
+        fill(io, 512, 50 + k);
+        w = fd.writes;
+        blk_dos_request(pkt);
+        if (k < 2) check(status() == 0x8108 && fd.writes == w, "the last cylinder: one cut to 16 bits not found, nothing written");
+        else check(status() == 0x0100 && get512(&fd, 65535UI64 * 255 * 63 + 63, c) && !memcmp(c, io, 512), "the last cylinder: itself written at its place");
+    }
+    unplug();
+}
+
+/* partitions of 2^32 blocks and more: NTFS the placeholder, a FAT32 volume in one DOS's */
+static void case_huge(void)
+{
+    static const u64 first[2] = { 2048, 6000000000UI64 }, last[2] = { 5999999999UI64, 11999999999UI64 };
+    u8 b[512];
+    fd_make(&fd, 512, 12000000000UI64, 0x7200);
+    gpt(&fd, 2, first, last);
+    memset(b, 0, 512);
+    memcpy(b + 3, "NTFS    ", 8);
+    b[12] = 2;
+    put512(&fd, 2048, b, 512);
+    fat32_at(first[1], 0xFFFFFFF0UL);
+    cb->dosver = 0x070A;
+    plug();
+    check(named(0, "NTFS       ") && rw(0, 1, 1, 1, io) != 0x0100, "6 TB: NTFS of 3 TB the placeholder");
+    mount(1);
+    check((U(1)->state & US_PRESENT) && !(U(1)->state & US_FOREIGN) && U(1)->sectors == 0xFFFFFFFFUL && fd.b.past == 0 &&
+          rw(1, 1, 0xFFFFFFEFUL, 1, io) == 0x0100 && fd.lastlba == first[1] + 0xFFFFFFEFUL && fd.bad == 0,
+          "6 TB: a FAT32 volume of 2 TB in a larger partition, written to its last sector");
+    unplug();
+}
+
+/* design record 0063, section 2.1: a table that names blocks the disk does not have */
+static void case_stale(u32 ssize)
+{
+    u32 f = ssize / 512, blocks = 409600, k;
+    u8 b[512], t[4] = { 0x06, 0x06, 0x06, 0x06 };
+    u32 s[4], n[4], ls[2], ln[2];
+    u8 lt[2] = { 0x06, 0x05 };
+    cb->dosver = 0x0616;
+    /* starts at the end; past it; ends past it with a volume that does too; and one good one */
+    fd_make(&fd, ssize, blocks, 0x7300 + ssize);
+    s[0] = blocks; n[0] = 1000;
+    s[1] = 0xF0000000UL; n[1] = 0x20000000UL;
+    s[2] = 200000; n[2] = 300000;
+    s[3] = 2048; n[3] = 60000;
+    mbr(b, 4, t, s, n);
+    put512(&fd, 0, b, 512);
+    fat16_bs(b, 300000, s[2] * f, "STALE      ", 512);
+    if (f > 1) le32(b + 32, 300000UL * f);
+    put512(&fd, s[2] * f, b, 512);
+    fat16_bs(b, n[3] * f, s[3] * f, "GOOD       ", 512);
+    put512(&fd, s[3] * f, b, 512);
+    plug();
+    check((U(0)->state & US_PRESENT) && U(0)->lba == s[3] * f && !(U(1)->state & US_PRESENT) && fd.b.past == 3,
+          "stale: the good partition alone, three counted");
+    check(logged("past the disk's end: no drive letter") && fd.bad == 0, "stale: said in the log, no block past the end asked for");
+    unplug();
+    /* a disk with stale partitions alone */
+    s[3] = blocks - 1; n[3] = 2;
+    mbr(b, 4, t, s, n);
+    put512(&fd, 0, b, 512);
+    plug();
+    check(!(U(0)->state & US_PRESENT) && fd.b.past == 4 && fd.bad == 0, "stale: no unit at all");
+    unplug();
+    /* the entry runs over the end, the volume in it does not: a letter, held to the disk's end */
+    for (k = 0; k < 2; k++) {
+        u32 tot = (blocks - 200000) * f + k;            /* k 1: one sector more than there is */
+        fd_make(&fd, ssize, blocks, 0x7310 + ssize + k);
+        mbr(b, 1, t, s + 2, n + 2);
+        put512(&fd, 0, b, 512);
+        fat16_bs(b, tot, s[2] * f, "OVER       ", 512);
+        put512(&fd, s[2] * f, b, 512);
+        plug();
+        if (k) {
+            check(!(U(0)->state & US_PRESENT) && fd.b.past == 1, "over: a volume one sector past the disk: none");
+        } else {
+            mount(0);
+            check((U(0)->state & US_PRESENT) && U(0)->sectors == tot && fd.b.past == 0 && rw(0, 1, tot - 1, 1, io) == 0x0100 &&
+                  rw(0, 1, tot, 1, io) == 0x8108 && rw(0, 1, tot - 1, 2, io) == 0x8108 && fd.bad == 0,
+                  "over: a volume that ends with the disk: its unit cut there, nothing past it asked for");
+        }
+        unplug();
+    }
+    /* what is no partition is not counted: a boot program's bytes, a protective entry */
+    fd_make(&fd, ssize, blocks, 0x7318 + ssize);
+    mbr(b, 4, t, s, n);
+    b[446] = 0x33;
+    put512(&fd, 0, b, 512);
+    plug();
+    check(!(U(0)->state & US_PRESENT) && fd.b.past == 0 && fd.bad == 0, "past the end by a boot program's bytes: none, nothing said");
+    unplug();
+    t[1] = 0xEE;
+    n[0] = 60000; s[0] = 2048; s[1] = 1; n[1] = 0xFFFFFFFFUL;
+    mbr(b, 2, t, s, n);
+    put512(&fd, 0, b, 512);
+    plug();
+    check((U(0)->state & US_PRESENT) && fd.b.past == 0, "a protective entry past the end, not the first: nothing said");
+    unplug();
+    t[1] = 0x06;
+    /* the last block exactly */
+    fd_make(&fd, ssize, blocks, 0x7320 + ssize);
+    s[0] = 2048; n[0] = blocks - 2048;
+    mbr(b, 1, t, s, n);
+    put512(&fd, 0, b, 512);
+    fat16_bs(b, n[0] * f, s[0] * f, "WHOLE      ", 512);
+    put512(&fd, s[0] * f, b, 512);
+    plug();
+    check((U(0)->state & US_PRESENT) && U(0)->sectors == n[0] * f && fd.b.past == 0, "a partition to the last block: a unit");
+    unplug();
+    /* logical drives: one good, one over the end; an extended partition past the end */
+    fd_make(&fd, ssize, blocks, 0x7330 + ssize);
+    t[0] = 0x05;
+    s[0] = 100000; n[0] = 900000;
+    mbr(b, 1, t, s, n);
+    put512(&fd, 0, b, 512);
+    ls[0] = 64; ln[0] = 60000; ls[1] = 200000; ln[1] = 500000;
+    mbr(b, 2, lt, ls, ln);
+    put512(&fd, 100000UL * f, b, 512);
+    ls[0] = 64; ln[0] = 400000; ls[1] = 400000; ln[1] = 100;
+    mbr(b, 2, lt, ls, ln);
+    put512(&fd, 300000UL * f, b, 512);
+    fat16_bs(b, 60000 * f, 64, "LOGICAL    ", 512);
+    put512(&fd, 100064UL * f, b, 512);
+    fat16_bs(b, 400000, 64, "LOGICAL2   ", 512);
+    le32(b + 32, 400000UL * f);
+    put512(&fd, 300064UL * f, b, 512);
+    plug();
+    check((U(0)->state & US_PRESENT) && U(0)->lba == 100064UL * f && !(U(1)->state & US_PRESENT) && fd.b.past == 2 && fd.bad == 0,
+          "stale: the logical drive on the disk alone, the next and the chain's end past it counted");
+    unplug();
+    /* a logical drive whose start wraps 32 bits to a volume of another's */
+    fd_make(&fd, ssize, blocks, 0x7338 + ssize);
+    mbr(b, 1, t, s, n);
+    put512(&fd, 0, b, 512);
+    ls[0] = 0xFFFFFFFFUL - s[0] + 1 + 2048; ln[0] = 60000;
+    mbr(b, 1, lt, ls, ln);
+    put512(&fd, 100000UL * f, b, 512);
+    fat16_bs(b, 60000 * f, 64, "WRAPPED    ", 512);
+    put512(&fd, 2048UL * f, b, 512);
+    plug();
+    check(!(U(0)->state & US_PRESENT) && fd.bad == 0, "a logical drive whose start wraps 32 bits to a FAT volume: none");
+    unplug();
+    t[0] = 0x06;
+    /* a table written in 512-byte sectors, the disk's blocks 4,096 bytes */
+    if (f > 1) {
+        fd_make(&fd, ssize, blocks, 0x7340);
+        s[0] = 2048; n[0] = blocks * 8 - 2048;
+        mbr(b, 1, t, s, n);
+        put512(&fd, 0, b, 512);
+        fat16_bs(b, n[0], 2048, "SMALLSECTOR", 512);
+        put512(&fd, 2048, b, 512);
+        put512(&fd, 2048 * 8, b, 512);
+        plug();
+        check(!(U(0)->state & US_PRESENT) && fd.b.past == 1, "stale: a table in 512-byte sectors on 4,096-byte blocks: none");
+        unplug();
+    }
+}
+
+/* Disks, tables and volumes at random, 512- and 4,096-byte blocks, below and past 2 TB, some
+   partitions past the end: the test's own arithmetic, in whole 64-bit sectors, says which
+   partition is a unit and where each sector of it lies; each write lands there and nowhere
+   else, and no partition past the disk has a unit */
+static void case_random(void)
+{
+    u32 r, i, wrong = 0, units = 0, none = 0, high = 0;
+    u8 c[512];
+    for (r = 0; r < 600; r++) {
+        u32 ssize = r & 1 ? 4096 : 512, f = ssize / 512, np = 0, u;
+        int isgpt = (r & 6) != 0;
+        u64 blocks = r % 5 == 0 ? 500000 + rnd() % 60000000 : (u64)(1 + rnd() % 5) * 1500000000UL + rnd() % 100000;
+        u64 first[4], last[4], at = 64 + rnd() % 5000, start[4];
+        u32 total[4];
+        fd_make(&fd, ssize, blocks, 0x8000 + r);
+        for (i = 0; i < 4; i++) {
+            u64 left = blocks > at ? blocks - at : 0;
+            u32 size = 20000 + rnd() % 0x1FFFFFFFUL / f;
+            if (rnd() % 3 == 0 && left > size) at += left - size + (rnd() % 3) * (rnd() % 50000);   /* near the end, or over it */
+            if (!isgpt && at > 0xFFFFFFFFUL) break;
+            first[i] = at;
+            last[i] = at + size - 1;
+            total[i] = size * f - (rnd() & 3);
+            at += size + rnd() % 100000 + (rnd() % 2 == 0 ? (u64)rnd() : 0);
+            np++;
+        }
+        if (isgpt) {
+            gpt(&fd, (int)np, first, last);
+        } else {
+            u8 t[4] = { 0x0C, 0x0C, 0x0C, 0x0C };
+            u32 s[4], n[4];
+            for (i = 0; i < np; i++) s[i] = (u32)first[i], n[i] = (u32)(last[i] - first[i] + 1);
+            mbr(c, (int)np, t, s, n);
+            put512(&fd, 0, c, 512);
+        }
+        for (i = 0; i < np; i++) if (first[i] < blocks) fat32_at(first[i] * f, total[i]);
+        cb->dosver = 0x070A;
+        plug();
+        for (i = u = 0; i < np; i++) {
+            if (first[i] * f + total[i] > blocks * f) { none++; continue; }
+            if (!(U(u)->state & US_PRESENT) || U(u)->part != u) { wrong++; break; }
+            start[u] = first[i] * f;
+            total[u] = total[i];
+            u++;
+        }
+        if (u < 4 && (U(u)->state & US_PRESENT)) wrong++;
+        if (fd.b.past != np - u) wrong++;
+        for (i = 0; i < u; i++) {
+            u32 k, j, cnt, rel, had, blk;
+            mount((u8)i);
+            units++;
+            if (start[i] >> 32) high++;
+            for (k = 0; k < 6; k++) {
+                cnt = 1 + rnd() % 200;
+                rel = k == 0 ? total[i] - cnt : 1 + rnd() % (total[i] - cnt - 1);
+                fill(io, cnt * 512, rnd());
+                for (had = 0, blk = 0; blk < (u32)((start[i] + rel + cnt - 1) / f - (start[i] + rel) / f + 1); blk++)
+                    if (!blockp(&fd, (start[i] + rel) / f + blk, 0)) had++;
+                had += written();
+                if (rw((u8)i, 1, rel, (u16)cnt, io) != 0x0100 || written() != had) { wrong++; break; }
+                for (j = 0; j < cnt; j++)
+                    if (!get512(&fd, start[i] + rel + j, c) || memcmp(c, io + j * 512, 512)) break;
+                memset(io, 0, cnt * 512);
+                if (j != cnt || rw((u8)i, 0, rel, (u16)cnt, io) != 0x0100 || memcmp(io + (cnt - 1) * 512, c, 512)) { wrong++; break; }
+            }
+        }
+        if (fd.bad) wrong++;
+        unplug();
+    }
+    check(wrong == 0, "at random: each unit's writes at their places, none for a partition past the end");
+    check(units > 500 && none > 200 && high > 100, "at random: units, partitions past the end and starts past 2 TB enough");
 }
 
 /* record 0002, section 4.28: blk_flush_all, WINUSB's lines, calls the flush of every
@@ -1079,7 +1605,8 @@ static void case_fsnames(u32 ssize)
         /* the disk ends before the volume does */
         onepart(512, 2048 + m->sec, 2048, 65536, 0x2300 + i);
         plug();
-        say(named(0, "UNKNOWN    ") && fd.bad == 0, m->name, "nothing asked past the disk's end");
+        say(!(U(0)->state & US_PRESENT) && fd.b.past == 1 && fd.bad == 0 && fd.hi <= 2048 + m->sec, m->name,
+            "nothing asked past the disk's end, and no letter");
         unplug();
     }
 }
@@ -1115,7 +1642,7 @@ static void case_short(void)
     unplug();
     onepart(512, 4096, 4095, 100, 0x2431);
     plug();
-    check(named(0, "UNKNOWN    ") && fd.bad == 0, "a partition whose first sector is the disk's last");
+    check(!(U(0)->state & US_PRESENT) && fd.b.past == 1 && fd.bad == 0, "a partition whose first sector is the disk's last");
     unplug();
 }
 
@@ -1749,6 +2276,19 @@ int main(void)
     case_beyond2t();
     case_lost();
     case_beyond2t_512();
+    case_past2t(0x070A);
+    case_past2t(0x0616);
+    case_past2t_mbr();
+    case_past2t_chain();
+    case_stale_many();
+    case_stale_last();
+    case_last_cylinder();
+    case_novol_first();
+    case_padded();
+    case_huge();
+    case_stale(512);
+    case_stale(4096);
+    case_random();
     case_flush();
     cb->dosver = 0x0616;
     case_tables(512);

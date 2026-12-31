@@ -151,7 +151,7 @@ A device's `id` is what the USB functions, `RDCU_FN_USBDESC` and `RDCU_FN_USBEJE
 | `pciloc`, `mmio`, `irq` | a controller: PCI location, registers, interrupt line (FFh none) |
 | `manuf`, `product`, `serial` | text, zero-ended |
 
-Fields not named here (`addr`, `nports`, `errors`, `xfers`, `slot`, `rsv`) can be 0. Offsets: `RDCU_NODE_TYPE` to `RDCU_NODE_SERIAL`.
+`addr` is a device's address on its bus, and may change over a reset; 0 where it is not known. Other fields not named here (`nports`, `errors`, `xfers`, `slot`, `rsv`) can be 0. Offsets: `RDCU_NODE_TYPE` to `RDCU_NODE_SERIAL`.
 
 ### RDCU_FN_USBDESC (0011h)
 

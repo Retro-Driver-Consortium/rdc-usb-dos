@@ -2,6 +2,8 @@
 
 import argparse
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
+import contextlib
 import hashlib
 import os
 import re
@@ -11,6 +13,7 @@ import struct
 from pathlib import Path
 import subprocess
 import sys
+import tempfile
 
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -213,10 +216,53 @@ def read_input_kit(api, folder):
 IMAGES_ONLY = False
 
 
-def run(command, work, env, timeout=120):
+def run(command, work, env, timeout=120, output=None):
     if IMAGES_ONLY and any("tests" in Path(str(arg)).parts or "--self-test" == str(arg) for arg in command):
         return
-    subprocess.run([str(arg) for arg in command], cwd=work, env=env, check=True, timeout=timeout)
+    command = [str(arg) for arg in command]
+    suite = "--jobs" in command
+    if suite and altpar.PLACES in os.environ:
+        # its copies wait for the build's places, one for each, beside those of other suites
+        timeout *= 4
+    with contextlib.nullcontext() if suite else altpar.shared_place():
+        subprocess.run(command, cwd=work, env=env if suite else altpar.placed_env(env), check=True,
+                       timeout=timeout, stdout=output, stderr=output and subprocess.STDOUT)
+
+
+class Beside:
+    """The host suites, which read nothing of each other's: in a build that shares its places
+    (tests/altpar.py) they run beside each other; else each in its turn. finish() writes what each
+    printed in the order given, and raises the first failure once all have ended. Where main()
+    fails before it, finish() is called all the same, so that no suite's failure is lost."""
+
+    last = None
+
+    def __init__(self):
+        Beside.last = self
+        self.pool = ThreadPoolExecutor(8) if altpar.PLACES in os.environ else None
+        self.suites = []
+
+    def run(self, command, work, env, timeout=120):
+        if not self.pool:
+            return run(command, work, env, timeout)
+        output = tempfile.TemporaryFile()
+        self.suites.append((output, self.pool.submit(run, command, work, env, timeout, output)))
+
+    def finish(self):
+        failure = None
+        suites, self.suites = self.suites, []
+        for output, suite in suites:
+            error = suite.exception()
+            output.seek(0)
+            sys.stdout.flush()
+            sys.stdout.buffer.write(output.read())
+            sys.stdout.buffer.flush()
+            output.close()
+            if error:
+                print("a host suite failed: %s" % error, flush=True)
+            failure = failure or error
+        if failure:
+            raise failure
 
 
 def check_header(image, device_id=0x6D40, device_name=b"RDCUENH "):
@@ -1167,8 +1213,8 @@ def main():
             listed = name.lower() + "-x86.allow"
             (held / listed).write_text((lists / listed).read_text(encoding="ascii") + HOLD_SERVICES[target], encoding="ascii")
         lists = held
-    if (contract, settings_count) != (50, 12):
-        raise SystemExit(f"{core}: expected contract 0.50 with twelve settings, got {contract:#x} with {settings_count} settings")
+    if (contract, settings_count) != (51, 13):
+        raise SystemExit(f"{core}: expected contract 0.51 with thirteen settings, got {contract:#x} with {settings_count} settings")
     helpers = obj / "core"
     helpers.mkdir(exist_ok=True)
     for name in ("rdcvlib.h", "rdcvcpu.h", "rdcvtime.h", "rdcvheap.h",
@@ -1188,8 +1234,9 @@ def main():
     for units in NORMAL_UNITS.values():
         units.update({unit.stem.lower() for unit in core_units} - EMPTY_UNITS)
     # Allow the full suite time to finish or report an individual copy's deadline.
+    beside = Beside()
     model_variant = ["--transfer-test"] if args.transfer_test else []
-    run([*PYTHON, ROOT / "tests/win386/vxdalter.py", *model_variant,
+    beside.run([*PYTHON, ROOT / "tests/win386/vxdalter.py", *model_variant,
          "--wcl", bin_dir / ("wcl386" + suffix), "--host", "nt" if windows else "linux",
          "--core", core_headers, "--package", package, "--nasm", nasm,
          "--work", obj / "model", "--jobs", jobs], obj, env,
@@ -1220,7 +1267,7 @@ def main():
     run([nasm, "-f", "obj", "-o", bss_end, ROOT / "src/win386/rdcubss.asm"], obj, env)
     run([nasm, "-f", "obj", "-I" + str(obj) + os.sep, "-o", switch,
          helpers / "rdcvswt.asm"], obj, env)
-    run([*PYTHON, ROOT / "tests/win386/hostalt.py",
+    beside.run([*PYTHON, ROOT / "tests/win386/hostalt.py",
          "--wcl", bin_dir / ("wcl386" + suffix), "--host", "nt" if windows else "linux",
          "--core", helpers, "--core-tree", core, "--class-tree", classes, "--switch", switch, "--work", obj / "hostmodel"],
         obj, env, timeout=altpar.scaled_timeout(altpar.PROGRAM_TIMEOUT))
@@ -1252,7 +1299,7 @@ def main():
          classes / "src/class/video/rdcuvdco.c", classes / "src/common/rdcuclut.c"], camera_model, env)
     if not IMAGES_ONLY:
         run([stream_exe], camera_model, env)
-    run([*PYTHON, ROOT / "tests/win386/poisonalt.py", "--wcl", bin_dir / ("wcl386" + suffix),
+    beside.run([*PYTHON, ROOT / "tests/win386/poisonalt.py", "--wcl", bin_dir / ("wcl386" + suffix),
          "--host", "nt" if windows else "linux", "--work", obj / "poisonmodel"], obj, env,
         timeout=altpar.scaled_timeout(altpar.PROGRAM_TIMEOUT))
     # the NVMe part (record 0010, section 25): its host on the controller model, and its altered copies
@@ -1268,20 +1315,21 @@ def main():
     nvm_exe = nvm_work / ("vnvmmod" + suffix)
     run([*nvm_cc, *nvm_inc, "-wx", "-we", "-fo=" + str(nvm_work) + os.sep, "-fe=" + str(nvm_exe), *nvm_sources], obj, env)
     run([nvm_exe], obj, env)
-    run([*PYTHON, ROOT / "tests/win386/vnvmalt.py", "--jobs", jobs, "--src", ROOT, "--work", nvm_work / "altered",
+    beside.run([*PYTHON, ROOT / "tests/win386/vnvmalt.py", "--jobs", jobs, "--src", ROOT, "--work", nvm_work / "altered",
          "--", *nvm_cc, "-i={dir}", *nvm_inc, "-w0", "-fo={dir}" + os.sep, "-fe={exe}", *nvm_sources], obj, env,
         timeout=altpar.scaled_timeout(600))
-    run([*PYTHON, ROOT / "tests/win386/stopalt.py",
+    beside.run([*PYTHON, ROOT / "tests/win386/stopalt.py",
          "--wcl", bin_dir / ("wcl386" + suffix), "--host", "nt" if windows else "linux",
          "--core", core, "--class-tree", classes, "--switch", obj / "helpers/hostswitch.obj",
          "--work", obj / "stopmodel"], obj, env, timeout=altpar.scaled_timeout(600))
-    run([*PYTHON, ROOT / "tests/win386/diskalt.py",
+    beside.run([*PYTHON, ROOT / "tests/win386/diskalt.py",
          "--wcl", bin_dir / ("wcl386" + suffix), "--host", "nt" if windows else "linux",
          "--core", core, "--class-tree", classes, "--switch", obj / "helpers/hostswitch.obj",
          "--work", obj / "diskmodel", "--jobs", jobs], obj, env, timeout=altpar.scaled_timeout(900))
-    run([*PYTHON, ROOT / "tests/win386/irqalt.py",
+    beside.run([*PYTHON, ROOT / "tests/win386/irqalt.py",
          "--wcl", bin_dir / ("wcl386" + suffix), "--host", "nt" if windows else "linux",
          "--core", core, "--work", obj / "irqmodel"], obj, env, timeout=altpar.scaled_timeout(900))
+    beside.finish()
     arith = obj / "rdcuar32.obj"
     run([nasm, "-f", "obj", "-DRDCU_AR_SEG=_LTEXT", "-o", arith, ROOT / "src/common/rdcuar32.asm"], obj, env)
     images = []
@@ -1456,4 +1504,8 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    finally:
+        if Beside.last:
+            Beside.last.finish()

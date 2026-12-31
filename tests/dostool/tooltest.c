@@ -1306,12 +1306,19 @@ static void group_part(void)
         memcpy(b + 128 + 16, "\x22\x22\x22\x22\x22\x22\x22\x22\x22\x22\x22\x22\x22\x22\x22\x22", 16);
         p32(b, 128 + 32, 200000UL / per);
         p32(b, 128 + 40, 200000UL / per + 400000UL / per - 1);
-        p32(b, 256 + 36, 1);            /* a third entry beyond 2 TB */
+        p32(b, 256 + 36, 1);            /* a third entry beyond 2 TB, its low half the first's start */
+        p32(b, 256 + 32, 2048 / per);
+        memset(u, 0, sizeof(u));        /* D: is the third, whose start agrees with the first's in 32 bits; E: the second */
+        u[0].disk = u[1].disk = 1;
+        u[0].state = u[1].state = RDCU_US_PRESENT;
+        u[0].lba = 2048;
+        u[0].lba_hi = (unsigned char)per;
+        u[1].lba = 200000UL;
         memcpy(b + 256, basic, 16);
         fat_boot(msec(&k, 2048 / per), 32, (unsigned)ss, "GPTFAT");
         ntfs_boot(&k, 200000UL / per);
         show(i ? "GPT, 4K sectors: FAT32 and NTFS" : "GPT, 512-byte sectors: FAT32 and NTFS", &k,
-             8000000UL / per, NULL, 0);
+             8000000UL / per, u, 2);
         mfree(&k);
     }
     finish_sb("PART2");

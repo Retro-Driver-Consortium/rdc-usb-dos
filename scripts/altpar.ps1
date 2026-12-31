@@ -167,6 +167,27 @@ function ConvertFrom-AltParReturn {
     return ,$AltParList.ToArray()
 }
 
+function Open-AltParPlace {
+    # One of the places the suites of one build share (tests/altpar.py,
+    # take_place; scripts/later.py), as the open file that holds it;
+    # $null while all are in use. Where the build gives none, $true.
+    if (-not $env:RDCU_COPY_PLACES) { return $true }
+    $count, $folder = $env:RDCU_COPY_PLACES -split ';', 2
+    for ($n = 0; $n -lt [int]$count; $n++) {
+        $file = New-Object System.IO.FileStream((Join-Path $folder "place-$n"),
+            [System.IO.FileMode]::OpenOrCreate, [System.IO.FileAccess]::ReadWrite, [System.IO.FileShare]::ReadWrite)
+        try { $file.Lock(0, 1); return $file } catch [System.IO.IOException] { $file.Dispose() }
+    }
+    return $null
+}
+
+function Wait-AltParPlace {
+    # A place for what a suite runs before its copies; the caller disposes of it.
+    while ($null -eq ($file = Open-AltParPlace)) { Start-Sleep -Milliseconds 30 }
+    if ($file -is [System.IDisposable]) { return $file }
+    return (New-Object System.IO.MemoryStream)
+}
+
 # The worker's part: the body made again in this runspace (a script block
 # belongs to the runspace that made it), run in the copy's own folder, with
 # every stream it writes kept in order.
@@ -258,12 +279,14 @@ function Invoke-AlteredCopies {
         $AltParEmit = 0
         $AltParLive = 0
         $AltParFailed = $false
+        $AltParPlace = $true
         while ($AltParEmit -lt $AltParItems.Count) {
             # The copies that have ended are taken in first; one that failed
             # stops the starts below.
             foreach ($AltParRun in @($AltParRuns | Where-Object { -not $_.Done -and $_.Handle.IsCompleted })) {
                 $AltParRun.Done = $true
                 $AltParLive--
+                if ($AltParRun.Place -is [System.IDisposable]) { $AltParRun.Place.Dispose() }
                 try {
                     $AltParGot = @($AltParRun.PS.EndInvoke($AltParRun.Handle))
                     if ($AltParGot.Count -ne 1 -or @($AltParGot[0]).Count -ne 2) {
@@ -290,8 +313,10 @@ function Invoke-AlteredCopies {
             # Copies are started only while fewer than N run and none that has
             # ended has failed: a copy is not started after a failure is seen.
             while (-not $AltParFailed -and $AltParNext -lt $AltParItems.Count -and $AltParLive -lt $AltParN) {
+                $AltParPlace = Open-AltParPlace
+                if ($null -eq $AltParPlace) { break }
                 $AltParPs = [powershell]::Create()
-                $AltParRun = @{ PS = $AltParPs; Handle = $null; Done = $false; Pair = $null; Fatal = $null
+                $AltParRun = @{ Place = $AltParPlace; PS = $AltParPs; Handle = $null; Done = $false; Pair = $null; Fatal = $null
                                  Clock = [System.Diagnostics.Stopwatch]::StartNew(); Index = $AltParNext }
                 $AltParRuns.Add($AltParRun)
                 $AltParPs.RunspacePool = $AltParPool
@@ -312,7 +337,8 @@ function Invoke-AlteredCopies {
             }
             # Waited for in short steps, so that a Ctrl+C is taken.
             $AltParWait = @($AltParRuns | Where-Object { -not $_.Done } | ForEach-Object { $_.Handle.AsyncWaitHandle })
-            if ($AltParWait.Count -gt 0) { [void][System.Threading.WaitHandle]::WaitAny([System.Threading.WaitHandle[]]$AltParWait, 250) }
+            if ($AltParWait.Count -gt 0) { [void][System.Threading.WaitHandle]::WaitAny([System.Threading.WaitHandle[]]$AltParWait, $(if ($null -eq $AltParPlace) { 30 } else { 250 })) }
+            elseif ($null -eq $AltParPlace) { Start-Sleep -Milliseconds 50 }
         }
         $AltParOk = $true
         return ,$AltParOut.ToArray()
@@ -326,6 +352,7 @@ function Invoke-AlteredCopies {
             $AltParLeft = @()
             try { $AltParLeft = @(Stop-AltParPrograms $AltParSince) } catch { Write-Warning "altpar: the copies' programs were not all stopped: $_" }
             foreach ($AltParRun in $AltParRuns) {
+                if ($AltParRun.Place -is [System.IDisposable]) { $AltParRun.Place.Dispose() }
                 if ($null -ne $AltParRun.PS -and -not $AltParRun.Done) {
                     try { $AltParRun.Stop = $AltParRun.PS.BeginStop($null, $null) } catch { $AltParRun.Stop = $null }
                 }

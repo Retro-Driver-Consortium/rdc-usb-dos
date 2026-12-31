@@ -49,9 +49,6 @@ int rdcu_run_prepare(volatile RDHO_BLOCK *block, const volatile u32 *resident,
         settings_held[i] = settings[i];
     if (settings_held[RDCU_SET_ISO_QUEUE_MS].Value > RDCU_VXD_ISO_QUEUE_MS)
         settings_held[RDCU_SET_ISO_QUEUE_MS].Value = RDCU_VXD_ISO_QUEUE_MS;
-#ifdef RDCU_TEST_HOLD
-    rdcu_hold_figure("RDSET AT", (u32)settings);        /* the table each core is started with */
-#endif
     slot_count = 0;
     run_block = block;
     run_generation = block->header.generation;
@@ -192,6 +189,9 @@ void rdcu_run_starts(void)
             start.Caps |= RDCU_CAP_XHCI_RESTORE_BME;
         start.PciCommand = slot->command;
         start.PciCommandValid = slot->command != 0xFFFFUL;
+#ifdef RDCU_TEST_HOLD
+        rdcu_hold_figure("RDSET AT", (u32)start.Settings);
+#endif
         status = rdcu_poll_start(&slot->host, ctl, &start);
         if (status != RDCU_OK) {
             rdcv_log("USB controller did not start\n");

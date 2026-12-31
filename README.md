@@ -19,10 +19,10 @@ It runs on:
 
 Supported:
 
-- Keyboards, mice (with wheel), tablets and touch screens
+- Keyboards (also barcode scanners that work as a keyboard), mice (with wheel), tablets and touch screens
 - Touch pads, pointing sticks and touch screens built into a laptop, and serial touch screens ([what works where](docs/using/dos-builtin-devices.md))
 - Keyboards built into a laptop on I2C
-- Sticks, hard disks and USB card readers, as DOS drive letters
+- Sticks, hard disks (also larger than 2 TB) and USB card readers, as DOS drive letters
 - UAS (USB Attached SCSI) drives, at USB 2.0 and USB 3 speed
 - CD and DVD drives, with MSCDEX or SHSUCDX
 - Serial adapters: CDC ACM, FTDI, PL2303, CP210x and CH34x
@@ -154,7 +154,7 @@ Details, and what the installer changes and keeps: [docs/using/dos-driver-instal
 
 Leaving parts out saves memory. Without sound and cameras, the driver sets aside 1.5 or 2.5 MB of extended memory instead of 3.8 MB on most computers.
 
-A new installation starts with the parts the computer can use ticked, so you can leave the list as it is. "Let DOS programs use other USB devices" starts clear. To change it later, run Setup again and restart.
+A new installation starts with the parts the computer can use ticked, so you can leave the list as it is. Sound and cameras are ticked only on a computer with 16 MB of memory or more. "Let DOS programs use other USB devices" starts clear. To change it later, run Setup again and restart.
 
 ### Installing by hand
 
@@ -174,7 +174,7 @@ Run Setup from the new download over the installed version. You need not remove 
 
 ### Uninstalling
 
-In Windows 3.x, start `SETUP.EXE` from the download and choose Remove, then restart. Or in DOS:
+In Windows 3.x, start `SETUP.EXE` from the download and choose Remove, then restart. The computer restarts twice. Or in DOS:
 
 1. Exit Windows. Undo any `LASTDRIVE` change you made by hand solely for the USB CD drive. Remove hand-added MSCDEX or SHSUCDX lines for `RDCUCD01` from the startup batch file where you added them (`AUTOEXEC.BAT`, `FDAUTO.BAT` or `DOSSTART.BAT`). If a command also serves other CD drives, remove only the `RDCUCD01` device option and leave the other devices in place.
    Remove any `RDCUWAPI.COM` command you added by hand to `FDAUTO.BAT` or `DOSSTART.BAT`.
@@ -240,6 +240,9 @@ Every switch, with its range and effect: [The switches of the DOS driver](docs/u
 | `RDCUTR16.EXE` | The USB Tree for Windows 3.x | [usb-tree.md](docs/using/usb-tree.md) |
 | `RDCUTR12.EXE` | The USB Tree for Windows 1.0x and 2.x | [usb-tree.md](docs/using/usb-tree.md) |
 | `RDCUTRFS.EXE` | The USB Tree for DOS, full screen | [usb-tree.md](docs/using/usb-tree.md) |
+| `RDCUCAM.EXE` | Shows the live picture of a USB camera in Windows 3.x and saves photos and videos | [cameras.md](docs/using/cameras.md) |
+| `RDCUMIX.EXE` | The volume control for USB sound devices in Windows 3.x | [dos-sound.md](docs/using/dos-sound.md) |
+| `RDCUATST.EXE` | Lists USB sound devices in DOS, plays and records sound files, and sets the volume | [sound.md](docs/using/sound.md) |
 
 ## Programming interface
 
@@ -302,10 +305,10 @@ rdc-usb-dos/
 |   |-- nvme/         The driver part for NVMe drives in Thunderbolt and USB4 docks
 |   |-- boot/         The loader that starts DOS from a USB disk
 |   |-- mouse/        The Windows 3.x mouse driver
-|   |-- sound/        The Windows sound drivers (the Windows 3.0 sound driver is here)
+|   |-- sound/        The Windows 3.x sound drivers
 |   |-- comm/         The Windows 3.x communications driver
-|   |-- dostools/     DOS programs: the tool, the benchmark, the start disk maker, WINUSB's interface, the sound test program, the camera frame files
-|   |-- wintools/     Windows programs: the USB Tree, the wheel helper, the mixer, the camera decoder and the COMM comparison program
+|   |-- dostools/     DOS programs: the tool, the USB Tree, the benchmark, the serial port viewer, the start disk maker, USB transfers, WINUSB's interface, the sound test program
+|   |-- wintools/     Windows programs: the USB Tree, the wheel helper, the volume control, the camera program and two test programs
 |   |-- installer/    The installer and uninstaller, the program group helper, and the installation files
 |   |-- dist/         The text files at the top of the download
 |   |-- vxd/          Shared VxD code

@@ -206,7 +206,7 @@ def self_test(files):
     altered = [
         (TITLES, '"RDC USB Tree " RDCU_PKG_VERSION', '"USB Tree (RDC) " RDCU_PKG_VERSION'),
         (TITLES, '"RDC Camera Viewer " RDCU_PKG_VERSION', '"RDC Camera Viewer"'),
-        (TITLES, '"RDC USB Volume Control " RDCU_PKG_VERSION', '"RDC USB Volume Control 0.1.1.0"'),
+        (TITLES, '"RDC USB Volume Control " RDCU_PKG_VERSION', '"RDC USB Volume Control 0.1.2.0"'),
         (TITLES, '#include "../installer/rdcuver.h"', ""),
         ("src/wintools/rdcucam.c", '"RDCUCAM", RDCU_TITLE_CAMERA', '"RDCUCAM", "RDCU Camera"'),
         ("src/wintools/rdcumix.c", "RDCU_TITLE_MIXER, MB_OK", '"RDCUMIX", MB_OK'),
@@ -230,7 +230,7 @@ def self_test(files):
         ("src/dos/rdcudos.asm", f"'RDC USB Driver for DOS {v}'", "'RDCUDOS (draft)'"),
         ("src/cdrom/rdcucd.asm", f"CD/DVD Driver {v}", "CD/DVD Driver"),
         ("src/boot/rdcuboot.asm", f"RDC USB Boot {v}", f"RDC USB Boot {v}.9"),
-        ("src/dos/rdcuapid.c", '"RDCUDOS " RDCU_PKG_VERSION', '"RDCUDOS 0.1.1.0"'),
+        ("src/dos/rdcuapid.c", '"RDCUDOS " RDCU_PKG_VERSION', '"RDCUDOS 0.1.2.0"'),
         ("src/dostools/rdcuinfo.c", '"RDC USB Driver Status "', '"RDCUTRDO "'),
         ("src/dostools/rdcuinfo.c", 'printf("RDC USB Driver Status " RDCU_PKG_VERSION "\\n");',
          '/* printf("RDC USB Driver Status " RDCU_PKG_VERSION "\\n"); */ printf("RDCUTRDO\\n");'),

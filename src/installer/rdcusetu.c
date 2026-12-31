@@ -1412,13 +1412,39 @@ static int setup_cd_letter(int first, int loaded_units, int *last)
     return first + units < 26 ? 'A' + first + units : 0;
 }
 
-/* from the first unit's drive of the driver loaded now, whose units DOS's block devices (blocks,
-   -1 not known) hold already; from the block devices where none is loaded */
-static int setup_cd_from(int loaded, int first, int units, int blocks, int *last)
+/* DOS's block devices (blocks, -1 not known) hold the units of the driver loaded now, from its
+   first unit's drive, and those of the drivers loaded after it, which keep letters beside
+   its units at the next start. fixed: its units of disks that are not removable, beside which a
+   number that is set counts, to 16 in all; -1 not known, then all of its units but one may be.
+   loaded -1: the driver is there and does not answer. Its units, one or more, are among the
+   block devices. Where a number is not known, the letter and *last are past the most it may
+   take; where blocks is not, no letter is
+   taken to be free, and *last is the driver's own */
+static int setup_cd_from(int loaded, int first, int units, int fixed, int blocks, int *last)
 {
-    if (loaded)
-        return setup_cd_letter(first, units, last);
-    /* not known: no letter is taken to be free */
+    int after, extra;
+
+    if (loaded < 0 && blocks > 0) {
+        first = blocks + (reserve_drives ? reserve_drives : (int)RDCU_INI_DOSRESERVEDRIVES_DEFAULT) - 1;
+        *last = 'A' + first - 1;
+        return first < 26 ? 'A' + first : 0;
+    }
+    if (loaded > 0) {
+        after = blocks - first - units;
+        if (after < 0)
+            after = 0;
+        if (reserve_drives) {
+            extra = fixed >= 0 ? fixed : units ? units - 1 : 0;
+            if (extra > (int)RDCU_INI_DOSRESERVEDRIVES_MAX - reserve_drives)
+                extra = (int)RDCU_INI_DOSRESERVEDRIVES_MAX - reserve_drives;
+            after += extra;
+        }
+        if (blocks < 0) {
+            setup_cd_letter(first + after, units, last);
+            return 0;
+        }
+        return setup_cd_letter(first + after, units, last);
+    }
     return setup_cd_letter(blocks < 0 ? 26 : blocks, 0, last);
 }
 
@@ -1767,6 +1793,37 @@ static int make_dir(const char *d)
 }
 
 #endif
+/* the file that is copied now, on one line of a console that is written over; path NULL: the
+   line blank again. Not in a file that takes the output, nor where the full screen has its bar */
+#if !defined(UNINST) && !defined(RDCU_WINSETUP)
+static void copy_shown(int file, int of, const char *path)
+{
+    static int shown;
+    union REGS r;
+    const char *name = path && strrchr(path, '\\') ? strrchr(path, '\\') + 1 : path;
+
+    if (ed_quiet || (!name && !shown))
+        return;
+    r.x.ax = 0x4400;            /* bit 7 a device, bit 1 the console's output */
+    r.x.bx = 1;
+    intdos(&r, &r);
+    if (r.x.cflag || (r.x.dx & 0x82) != 0x82)
+        return;
+#ifdef RDC_SCREENS
+    if (scr_active())
+        return;
+#endif
+    shown = name != NULL;
+    if (name)
+        printf("\r  File %d of %d: %-12s", file, of, name);
+    else
+        printf("\r%32s\r", "");
+    fflush(stdout);
+}
+#else
+#define copy_shown(file, of, name)
+#endif
+
 static int copy_file(const char *src, const char *dst)
 {
     /* Keep the copy buffer outside the DOS linker's 64 KB DGROUP. */
@@ -2294,10 +2351,13 @@ static int find_mscdex(char *out)
 #ifndef RDCU_WINSETUP
 /* the driver loaded now, found by its interface as RDCUCD.SYS finds it (design record
    0007, sections 3.1 and 3.3): 1 with its first unit's drive and its units, from
-   RDCU_FN_INFO */
-static int drv_info(unsigned char *first, unsigned char *units)
+   RDCU_FN_INFO; -1 where it does not answer that. fixed: of them those of disks that are not
+   removable, from RDCU_FN_UNITS, left as it is where that is not answered */
+static int drv_info(unsigned char *first, unsigned char *units, int *fixed)
 {
     static struct rdcu_info info;
+    static struct rdcu_unit __far u[26];
+    int i;
     static unsigned char req[RDCU_REQ_BYTES];
     union REGS r;
     struct SREGS s;
@@ -2327,35 +2387,50 @@ static int drv_info(unsigned char *first, unsigned char *units)
     r.x.bx = FP_OFF((void __far *)req);
     int86x(0x2F, &r, &r, &s);
     if (r.x.ax != RDCU_E_OK || *(unsigned long *)(req + RDCU_REQ_RETLEN) <= 92)
-        return 0;
+        return -1;
     *first = info.first_drive;
     *units = info.units;
+    if (info.units > 26)
+        return 1;
+    memset(req, 0, sizeof(req));
+    *(unsigned short *)(req + RDCU_REQ_FN) = RDCU_FN_UNITS;
+    *(unsigned long *)(req + RDCU_REQ_BUFLEN) = sizeof(u);
+    *(void __far **)(req + RDCU_REQ_BUF) = (void __far *)u;
+    segread(&s);
+    memset(&r, 0, sizeof(r));
+    r.h.ah = (unsigned char)id;
+    r.h.al = RDCU_AL_CALL;
+    s.es = FP_SEG((void __far *)req);
+    r.x.bx = FP_OFF((void __far *)req);
+    int86x(0x2F, &r, &r, &s);
+    if (r.x.ax == RDCU_E_OK && *(unsigned short *)(req + RDCU_REQ_RETLEN) == info.units * sizeof(u[0]))
+        for (*fixed = i = 0; i < info.units; i++)
+            *fixed += u[i].type == RDCU_UT_FIXED;
     return 1;
 }
 #endif
 
 /* the letter past the driver's reserved units, for MSCDEX's /L: (roadmap question 180,
    (b); design record 0009, section 4.10): from the driver's first unit's drive where it is
-   loaded now, else the block devices DOS has now (its List of Lists, byte 20h), the
-   driver's line going after every other block device driver's. */
+   loaded now, with the block devices DOS has now (its List of Lists, byte 20h) for the drivers
+   after it, else from those alone, the driver's line going after every other one's */
 static int cd_letter(int *last)
 {
 #ifdef RDCU_WINSETUP
     unsigned char f = 0, u = 0;
-    int loaded = w_drv_info(&f, &u);
+    int fixed = -1, loaded = w_drv_info(&f, &u, &fixed);
 
-    return setup_cd_from(loaded, f, u, loaded ? 0 : w_block_units(), last);
+    return setup_cd_from(loaded, f, u, fixed, w_block_units(), last);
 #else
     union REGS r;
     struct SREGS s;
     unsigned char f = 0, u = 0;
+    int fixed = -1, loaded = drv_info(&f, &u, &fixed);
 
-    if (drv_info(&f, &u))
-        return setup_cd_from(1, f, u, 0, last);
     segread(&s);
     r.h.ah = 0x52;
     intdosx(&r, &r, &s);
-    return setup_cd_from(0, 0, 0, *((unsigned char __far *)MK_FP(s.es, r.x.bx) + 0x20), last);
+    return setup_cd_from(loaded, f, u, fixed, *((unsigned char __far *)MK_FP(s.es, r.x.bx) + 0x20), last);
 #endif
 }
 
@@ -2428,7 +2503,7 @@ static int aut_install(const char *dir, int cd, int wapi, int have)
         warn("the letters RDCUDOS.SYS reserves reach %s: no /L: given to MSCDEX", "Z:");
     if (lhave && lhave <= last) {
         l[0] = (char)lhave;
-        warn("MSCDEX's /L:%s is a letter RDCUDOS.SYS reserves: give it a later one", l);
+        warn("MSCDEX's /L:%s is a letter RDCUDOS.SYS or another disk driver takes: give it a later one", l);
     }
     use = lhave ? lhave : letter;
     if (use && ld_have && (ld_have == '?' || ld_have < use)) {
@@ -3039,7 +3114,7 @@ static int other_mouse(void)
 #endif
     int type = 0, ps2 = 0, com = 0;
 #ifndef RDCU_WINSETUP
-    int i;
+    int i, fixed;
 #endif
 
     if (_dos_getvect(0x33)) {
@@ -3052,7 +3127,7 @@ static int other_mouse(void)
     /* RDCUDOS.SYS answers as a PS/2 mouse for a USB one, on INT 33h and on the BIOS's C2h:
        where it is loaded neither says what Windows' own driver reaches */
 #ifndef RDCU_WINSETUP            /* a new installation: the driver is not loaded */
-    if (drv_info(&first, &units)) {
+    if (drv_info(&first, &units, &fixed)) {
         if (type == 4)
             type = 0;
         for (i = 0; i < 4; i++)
@@ -5246,7 +5321,9 @@ static int setup_install(const char *src, char *cfg, char *dir,
 #endif
     for (i = 0; i < copied; i++) {
         UI_NEXT();
+        copy_shown(i + 1, copied, dst[i]);
         if (copy_file(src_of[i], stg[i])) {
+            copy_shown(0, 0, NULL);
             printf("  Cannot copy %s to %s\n", src_of[i], stg[i]);
             /* the failed copy deleted what it made, and made nothing over a name that was
                there: only the earlier files' staged copies, this run's, are deleted */
@@ -5256,6 +5333,7 @@ static int setup_install(const char *src, char *cfg, char *dir,
             return 1;
         }
     }
+    copy_shown(0, 0, NULL);
     if (copied) {
         for (i = 0; i < copied && !ed_hold; i++)
             _dos_setfileattr(dst[i], _A_NORMAL);

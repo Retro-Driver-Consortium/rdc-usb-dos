@@ -1259,9 +1259,11 @@ EOF
     run "$IO/scrtest"
     # -zt=256: arrays of 256 bytes or more go to far segments, which keeps DGROUP under 64 KB
     GATE_D=$("$PY" -I -B "$REPO/scripts/rdcu-package.py" --gate-defines) || exit 1
-    IC=(-q -ml -bt=dos -zt=256 -ox -s -wx -we "-I$SI" $(echo $GATE_D) -DRDC_SCREENS)
-    # -zm: a segment a function; the module is past what one 64 KB code segment holds
-    INCLUDE=$W/h run wcc "${IC[@]}" -zm "-fo=$IO/rdcuedit.obj" "$SI/rdcuedit.c"
+    # -zm and the linker's eliminate: a segment a function, and those nobody calls left out; with
+    # -os this keeps the memory the full screens need (design record 0056)
+    IC=(-q -ml -bt=dos -zt=256 -ox -os -zm -s -wx -we "-I$SI" $(echo $GATE_D) -DRDC_SCREENS)
+    # -zm above also lets this module pass what one 64 KB code segment holds
+    INCLUDE=$W/h run wcc "${IC[@]}" "-fo=$IO/rdcuedit.obj" "$SI/rdcuedit.c"
     INCLUDE=$W/h run wcc "${IC[@]}" "-fo=$IO/rdcuwins.obj" "$SI/rdcuwins.c"
     INCLUDE=$W/h run wcc "${IC[@]}" "-fo=$IO/rdcupkg.obj" "$SI/rdcupkg.c"
     INCLUDE=$W/h run wcc "${IC[@]}" "-fo=$IO/rdcuchs.obj" "$SI/rdcuchs.c"
@@ -1282,7 +1284,7 @@ EOF
         cat > "$IO/${p%%:*}.lnk" << EOF
 system dos
 name $DOUT/${p##*:}
-option quiet, stack=12288, map=$IO/${p%%:*}.map
+option quiet, eliminate, packcode=57344, stack=12288, map=$IO/${p%%:*}.map
 file $IO/${p%%:*}.obj
 file $IO/rdcuedit.obj
 file $IO/rdcuwins.obj
@@ -1299,7 +1301,11 @@ EOF
         [ "${p%%:*}" != rdcuins ] || echo "file $IO/rdcscrd.obj" >> "$IO/rdcuins.lnk"
         run wlink "@$IO/${p%%:*}.lnk"
         run "$PY" -I -B "$REPO/scripts/check-dgroup.py" "$IO/${p%%:*}.map"
+        run "$PY" -I -B "$REPO/scripts/check-codeseg.py" "$IO/${p%%:*}.map"
     done
+    run "$PY" -I -B "$REPO/scripts/check-codeseg.py" --self-test
+    run "$PY" -I -B "$REPO/scripts/check-setupmem.py" --self-test
+    run "$PY" -I -B "$REPO/scripts/check-setupmem.py" "$DOUT/RDCUINS.EXE" "$IO/rdcuins.map" "$SI/rdcscrd.c"
     # /COMM takes both files from the directory beside RDCUINS.EXE.
     run cp "$WOUT/RDCUCOMM.DRV" "$WOUT/RDCUCSV.EXE" "$DOUT/"
     # the DOS tool (design record 0012, section 12), as build.ps1 builds it: the host test on

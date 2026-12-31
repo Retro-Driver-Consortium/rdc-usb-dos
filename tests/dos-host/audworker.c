@@ -38,6 +38,7 @@ static const struct { void (*service)(void); } *rdcu_hcc_bind;
 #define TB_BOOT_MS 1UL
 #define RDCU_MODE_BOOT 1
 static u32 rdcu_hcc_fenced;
+static void rdcu_hcc_cut_owed(u32 ms) { (void)ms; }     /* record 0064: ctmodel.c's to test */
 static u32 RdcuClAcIsoPassLate, RdcuClAcIsoLateMax;
 
 static void rdcu_logf(u32 level, const char *fmt, ...)

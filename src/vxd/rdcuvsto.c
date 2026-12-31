@@ -209,6 +209,15 @@ void rdcu_vsto_nvme(struct blkdev *d, unsigned i)
     back.nv_attached |= 1UL << i;
 }
 
+/* the count of sectors DOS had of a BIOS disk is this disk's, or stops at 2^32 where the disk is
+   larger, as RDCUBOOT's does (rdcubm.c, count_cut; record 0063) */
+static int count_is(u32 low, u32 high, struct sdisk *s)
+{
+    u64 n = secs512(s);
+    return (low == lo32(n) && high == hi32(n)) ||
+           (n > rdcu_shl64(1, 32) && (high == 0 ? low == 0xFFFFFFFFUL : high == 1 && low == 0));
+}
+
 /* A disk that has come: what DOS had of it goes on, if it is the one. */
 static void look(u32 slot)
 {
@@ -221,8 +230,7 @@ static void look(u32 slot)
         const RDHO_BIOS *row = &rdcu_offered.bios[i];
         k = row->drive - RDHO_BIOS_FIRST;
         if (!(back.bios & (1UL << k)) || row->key != d->key || row->key2 != d->key2 || row->crc != d->crc0 ||
-            row->port != port || row->route != route || row->capacity.low != lo32(secs512(s)) ||
-            row->capacity.high != hi32(secs512(s)) || !bios_alone(i)) continue;
+            row->port != port || row->route != route || !count_is(row->capacity.low, row->capacity.high, s) || !bios_alone(i)) continue;
         back.bios &= ~(1UL << k);
         if (OsTimeMs() - back.opened >= RDCU_KEEP_MS) back.late |= 1UL << k;
         bd[k].state = BS_SERVED;

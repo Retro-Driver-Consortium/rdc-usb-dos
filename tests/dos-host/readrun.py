@@ -72,6 +72,9 @@ bootpath the same start from the BIOS's USB disk, on an EHCI (--boot-group:
          controller taken as before. With --boot-overflow, 31 extra PCI OHCI
          functions overflow the controller table (33 in all), so the path that names the
          boot controller must leave every controller to the BIOS.
+gone     a controller whose registers all read ones from some moment on (design record 0064),
+         beside another controller with a stick; with --wincmd in a DOS box of Windows.
+burst    keys as from a barcode scanner, --key-rate a second, at the prompt and in MS-DOS EDIT.
 empty    the reserved letters with no disk (task 3.2): DIR of each before a
          stick is plugged in, with it, after it is unplugged and when it is
          back; a stick the BIOS numbered beside them.
@@ -328,6 +331,8 @@ class Guest:
 
     def start(self, devs, usb_disk=None, extra=(), probe_qmp=False):
         a = self.a
+        if getattr(a, "disk_tb", 0):            # the same volumes at the start of a larger disk
+            subprocess.check_call([H.QEMU_IMG, "resize", "-q", self.disk, "%dT" % a.disk_tb])
         port = a.port
         if probe_qmp:
             port = H.free_qmp_port(port)
@@ -509,11 +514,20 @@ class Guest:
         else:
             self.q.cmd("input-send-event", events=events)
 
+    one_by_one = False      # a DOS box of standard mode loses Shift where the key comes at once behind it, with or without this driver
+
     def down(self, dev, *keys):
-        self.send(dev, [kev(k, True) for k in keys])
+        self.keys(dev, True, keys)
 
     def up(self, dev, *keys):
-        self.send(dev, [kev(k, False) for k in reversed(keys)])
+        self.keys(dev, False, keys[::-1])
+
+    def keys(self, dev, down, keys):
+        if not self.one_by_one:
+            return self.send(dev, [kev(k, down) for k in keys])
+        for k in keys:
+            self.send(dev, [kev(k, down)])
+            time.sleep(0.06)
 
     def press(self, dev, *keys, hold=0.06):
         # --key-scale: the hold and the gap stretched for a guest slowed by -icount, whose
@@ -2523,6 +2537,15 @@ def letters_since(g, n0):
     return re.findall(r"dos: blk: disk\d+ part \d+ -> ([A-Z]):", g.log())[n0:]
 
 
+def letters_at_start(g):
+    """the letters of a disk that was there at the start, partition by partition: the driver's, or
+    those DOS gave through the BIOS before it (D: onwards), which the driver leaves as they are"""
+    bios, out = iter("DEFGHIJ"), []
+    for part, letter in re.findall(r"dos: blk: disk0 part (\d+)(?: -> ([A-Z]):|: already a DOS drive)", g.log()):
+        out.append(letter or next(bios))
+    return out
+
+
 def plug_stick(g, dev_id, drive, port, wait=40, serial=None):
     """a usb-storage device plugged in; the letters the driver's log gives for it"""
     n0 = len(re.findall(r"dos: blk: disk\d+ part \d+ -> [A-Z]:", g.log()))
@@ -3276,7 +3299,7 @@ def sc_log(g):
     g.ending()
 
 
-NEWV = ("4k", "gpt", "big", "eject", "flush", "fat12", "fat12sf", "fs", "fsboot")
+NEWV = ("tb3", "tb3m", "tb34k", "past", "4k", "gpt", "big", "eject", "flush", "fat12", "fat12sf", "fs", "fsboot")
 
 
 def sc_stor(g):
@@ -3295,15 +3318,19 @@ def sc_stor(g):
     (APMCALL.COM S) and Windows' two broadcasts (WINSIM.COM), the stick's cache
     flushed before each stop, the files compared after each start. fs and fsboot (section 4.37):
     two sticks with GPTs of sixteen and of ten entries, each entry a file system's signature, read
-    as sc_stor_fs says. Each of the others: DIR, files of 1 KB and 64 KB written and
+    as sc_stor_fs says. tb3, tb3m, tb34k and past: a disk of 3 TB and a partition table of
+    another disk (make_tb3, make_past_stick; design record 0063), plugged in, or with --at-start
+    there from the start. Each of the others: DIR, files of 1 KB and 64 KB written and
     compared by FC /B, CHKDSK, and the files read on the host."""
     a, ck, ob = g.a, g.ck, g.ob
+    if a.variant.startswith("tb3") and "/R:" not in a.switches.upper() and not a.at_start:
+        a.switches = (a.switches + " /R:6").strip()
     extra = {"/RDCU/F1K.BIN": H.gen_data(1024, 11), "/RDCU/F64K.BIN": H.gen_data(65536, 12),
              "/RDCU/EJT.COM": g.nasm("ejtcall.asm", "EJT.COM"), "/RDCU/FS.BAT": FS_BAT.encode("ascii")}
     if a.variant == "flush":
         extra["/RDCU/APMCALL.COM"] = g.nasm("apmcall.asm", "APMCALL.COM")
         extra["/RDCU/WINSIM.COM"] = g.nasm("winsim.asm", "WINSIM.COM")
-    g.prepare(extra=extra)
+    g.prepare(extra=with_windows_image(g, extra))
     if a.hc in ("xhci", "nec"):
         ctl = ["%s,id=hc0,p2=6,p3=4" % ("nec-usb-xhci" if a.hc == "nec" else "qemu-xhci")]
         pa, pb = "5", "6"
@@ -3459,7 +3486,9 @@ def sparse_file(path, size):
         done = wintypes.DWORD()
         ctypes.windll.kernel32.DeviceIoControl(wintypes.HANDLE(msvcrt.get_osfhandle(f.fileno())), 0x900C4,
                                                None, 0, None, 0, ctypes.byref(done), None)
-    f.truncate(size)
+    f.seek(size - 1)                    # not truncate: the C library writes the zeros out
+    f.write(b"\0")
+    f.seek(0)
     return f
 
 
@@ -3883,6 +3912,131 @@ def make_big_stick(path):
             "high_sector": p1s + data0 + (high_cl - 2) * spc}
 
 
+# a disk over 2 TB (design record 0063): 2^32 sectors of 512 bytes are 2 TB
+TB2 = 1 << 32
+TB3_TOTAL = 3 * (1 << 31)               # 3 TB
+
+
+def make_fat32_at(put, start, size, label, name, text, edge=0):
+    """a FAT32 volume of size sectors at sector start, written by put(sector, bytes), with one file;
+    with edge, a filler file (allocated, never written) holds every cluster before the one that lies
+    32 KB before sector edge, so that what DOS writes next goes across it. Clusters of 4 KB; MS-DOS takes a volume of fewer than 65,525 clusters for a FAT16 one,
+    so size is 512 MB or more."""
+    from array import array
+    spc, rsv, nfat = 8, 32, 2
+    spf = 1
+    while spf * 128 < (size - rsv - nfat * spf) // spc + 2:
+        spf += 1
+    rsv += -(start + rsv + nfat * spf) % 8      # the data on a 4 KB boundary of the disk
+    data0 = rsv + nfat * spf
+    clusters = (size - data0) // spc
+    fat = array("I", bytes(spf * 512))
+    fat[0], fat[1], fat[2], fat[3] = 0x0FFFFFF8, 0x0FFFFFFF, 0x0FFFFFFF, 0x0FFFFFFF
+    entries, nxt = [(name, 3, len(text))], 4
+    if edge:
+        end = 2 + (edge - 64 - start - data0) // spc
+        fat[4:end - 1] = array("I", range(5, end))
+        fat[end - 1] = 0x0FFFFFFF
+        entries.append(("FILL    BIN", 4, (end - 4) * spc * 512))
+        nxt = end
+    bs = bytearray(512)
+    bs[0:11] = b"\xEB\x58\x90MSWIN4.1"
+    struct.pack_into("<HBHBHHBHHHII", bs, 11, 512, spc, rsv, nfat, 0, 0, 0xF8, 0, 63, 255, start & 0xFFFFFFFF, size)
+    struct.pack_into("<IHHIHH", bs, 36, spf, 0, 0, 2, 1, 6)
+    bs[64], bs[66] = 0x80, 0x29
+    struct.pack_into("<I", bs, 67, start >> 11)
+    bs[71:90] = label.ljust(11).encode("ascii") + b"FAT32   "
+    bs[510], bs[511] = 0x55, 0xAA
+    fsi = bytearray(512)
+    struct.pack_into("<I", fsi, 0, 0x41615252)
+    struct.pack_into("<III", fsi, 484, 0x61417272, clusters + 2 - nxt, nxt)
+    struct.pack_into("<I", fsi, 508, 0xAA550000)
+    root = bytearray(spc * 512)
+    root[0:12] = label.ljust(11).encode("ascii") + b"\x08"
+    for i, (n, cl, sz) in enumerate(entries, 1):
+        root[32 * i:32 * i + 12] = n.encode("ascii") + b"\x20"
+        struct.pack_into("<HHHHHHHI", root, 32 * i + 14, 0, 0x5A21, 0x5A21, cl >> 16, 0, 0x5A21, cl & 0xFFFF, sz)
+    for at in (0, 6):
+        put(start + at, bytes(bs))
+        put(start + at + 1, bytes(fsi))
+    for k in range(nfat):
+        put(start + rsv + k * spf, fat.tobytes())
+    put(start + data0, bytes(root))
+    put(start + data0 + spc, text)
+
+
+def make_tb3(path, kind):
+    """A disk of 3 TB, a sparse file, with four volumes: LOW, FAT32 in the first 2 TB; EDGE, FAT32
+    across their end, its next free cluster 32 KB before it; HIGH16, FAT16 behind it; LAST, FAT32
+    up to the disk's last sectors. kind tb3: in a GPT; tb34k: in a GPT of a disk of 4,096-byte
+    blocks; tb3m: an MBR's primary partition and three logical drives (no LAST, but HIGH32 behind
+    HIGH16). The volumes: name, start, sectors, FAT32."""
+    import zlib
+    b = 8 if kind == "tb34k" else 1
+    ext = TB2 - 2000000
+    if kind == "tb3m":
+        vols = [("LOW", 2048, 1048576, 1), ("EDGE", ext + 2048, 4194304, 1), ("HIGH16", ext + 4202496, 131072, 0),
+                ("HIGH32", ext + 4341760, 1048576, 1)]
+    else:
+        vols = [("LOW", 2048, 1048576, 1), ("EDGE", TB2 - 4194304, 8388608, 1), ("HIGH16", TB2 + 6291456, 131072, 0),
+                ("LAST", TB3_TOTAL - 2048 - 1048576, 1048576, 1)]
+    f = sparse_file(path, TB3_TOTAL * 512)
+    try:
+        def put(sector, data):
+            f.seek(sector * 512)
+            f.write(data)
+        for name, start, size, big in vols:
+            text = ("RDCU 3 TB disk: the volume %s\r\n" % name).encode("ascii")
+            if big:
+                make_fat32_at(put, start, size, "RDCU" + name, name.ljust(8) + "TXT", text, TB2 if name == "EDGE" else 0)
+            else:
+                put(start, fat16_part(size, start & 0xFFFFFFFF, "RDCU" + name, {name + ".TXT": text}))
+        if kind == "tb3m":
+            put(0, mbr_sector([(0x0C, vols[0][1], vols[0][2]), (0x0F, ext, 5500000)]))
+            ebr = [v[1] - 2048 for v in vols[1:]]
+            for i, (name, start, size, big) in enumerate(vols[1:]):
+                e = [(0x0C if big else 0x06, 2048, size)]
+                if i + 1 < len(ebr):
+                    e.append((0x05, ebr[i + 1] - ext, vols[i + 2][2] + 2048))
+                put(ebr[i], mbr_sector(e))
+            return vols
+        total = TB3_TOTAL // b              # from here in the disk's blocks
+        n = 128 * 128 // (512 * b)
+        ents = bytearray(128 * 128)
+        for i, (name, start, size, big) in enumerate(vols):
+            ents[128 * i:128 * i + 32] = GUID_BASIC + hashlib.md5(name.encode("ascii")).digest()
+            struct.pack_into("<QQQ", ents, 128 * i + 32, start // b, (start + size) // b - 1, 0)
+        ecrc = zlib.crc32(ents) & 0xFFFFFFFF
+
+        def header(cur, other, entlba):
+            h = bytearray(512)
+            struct.pack_into("<8sIIIIQQQQ16sQIII", h, 0, b"EFI PART", 0x00010000, 92, 0, 0, cur, other, 2 + n, total - 2 - n,
+                             hashlib.md5(b"rdcu 3 tb disk").digest(), entlba, 128, 128, ecrc)
+            struct.pack_into("<I", h, 16, zlib.crc32(bytes(h[:92])) & 0xFFFFFFFF)
+            return bytes(h)
+
+        put(0, mbr_sector([(0xEE, 1, min(total - 1, 0xFFFFFFFF))]))
+        for at, data in ((1, header(1, total - 1, 2)), (2, ents), (total - 1 - n, ents), (total - 1, header(total - 1, 1, total - 1 - n))):
+            put(at * b, bytes(data))
+    finally:
+        f.close()
+    return vols
+
+
+def make_past_stick(path):
+    """A stick of 64 MB with another disk's partition table: a FAT16 partition that is there, one
+    that starts on the stick with nothing written in it and runs past its end, and one past it."""
+    total = 64 * 2048
+    f = sparse_file(path, total * 512)
+    try:
+        f.write(mbr_sector([(0x06, 2048, 65536), (0x06, 80000, 4000000), (0x0C, 5000000, 8000000)]))
+        f.seek(2048 * 512)
+        f.write(fat16_part(65536, 2048, "RDCUHERE", {"HERE.TXT": b"RDCU stick: the volume that is there\r\n"}))
+    finally:
+        f.close()
+    return 2048
+
+
 def fat32_file(path, start, name):
     """a file of the FAT32 volume at sector start, from the root directory, by its
     8.3 name ("W64K    BIN"): (its bytes, its first cluster, its first sector on the
@@ -3932,11 +4086,11 @@ def trace_text(g):
         return ""
 
 
-def stor_copy(g, L, tag):
+def stor_copy(g, L, tag, over=""):
     """1 KB and 64 KB copied to drive L, the 64 KB compared there by FC /B"""
     P = None
-    g.cmd(P, "COPY C:\\RDCU\\F1K.BIN %s:\\W1K.BIN" % L, ["copied|=>>"], "%s: 1 KB written to %s:" % (tag, L))
-    g.cmd(P, "COPY C:\\RDCU\\F64K.BIN %s:\\W64K.BIN" % L, ["copied|=>>"], "%s: 64 KB written to %s:" % (tag, L))
+    g.cmd(P, "COPY%s C:\\RDCU\\F1K.BIN %s:\\W1K.BIN" % (over, L), ["copied|=>>"], "%s: 1 KB written to %s:" % (tag, L))
+    g.cmd(P, "COPY%s C:\\RDCU\\F64K.BIN %s:\\W64K.BIN" % (over, L), ["copied|=>>"], "%s: 64 KB written to %s:" % (tag, L))
     g.cmd(P, "FC /B C:\\RDCU\\F64K.BIN %s:\\W64K.BIN" % L, ["no differences"], "%s: 64 KB compared on %s:" % (tag, L), 120)
 
 
@@ -3971,6 +4125,14 @@ def sc_stor_new(g, ctl, pa, pb):
         g.r["partitions"] = make_gpt_stick(s1, 128)
     elif a.variant == "big":
         g.r["big"] = make_big_stick(s1)
+    elif a.variant in ("tb3", "tb3m", "tb34k"):
+        g.r["tb3"] = make_tb3(s1, a.variant)
+        with open(s1, "rb") as f:
+            g.r["tb3_head"] = hashlib.sha256(f.read(2048 * 512)).hexdigest()
+        if a.variant == "tb34k":
+            props = {"logical_block_size": 4096, "physical_block_size": 4096}
+    elif a.variant == "past":
+        g.r["past"] = make_past_stick(s1)
     elif a.variant in ("fat12", "fat12sf"):
         g.r["fat12start"] = make_fat12_stick(s1, a.variant == "fat12sf")
     else:
@@ -3979,18 +4141,22 @@ def sc_stor_new(g, ctl, pa, pb):
         if a.removable:
             props = {"removable": True}
         a.trace.append("scsi_req_parsed")
+    if a.at_start:
+        ctl = ctl + [",".join(["usb-storage,id=st1,drive=sd1,bus=hc0.0,port=%s" % pa] +
+                              ["%s=%s" % (k, v) for k, v in props.items()])]
     g.start(ctl, extra=["-drive", "if=none,id=sd1,format=raw,file=%s" % s1])
     if not g.boot():
         return
-    n0 = len(re.findall(r"dos: blk: disk\d+ part \d+ -> [A-Z]:", g.log()))
+    n0 = 0 if a.at_start else len(re.findall(r"dos: blk: disk\d+ part \d+ -> [A-Z]:", g.log()))
     args = dict(driver="usb-storage", id="st1", drive="sd1", bus="hc0.0", port=pa)
     args.update(props)
-    g.q.cmd("device_add", **args)
+    if not a.at_start:
+        g.q.cmd("device_add", **args)
     t0 = time.time()
-    while time.time() - t0 < 60 and len(letters_since(g, n0)) < {"gpt": 2, "big": 2}.get(a.variant, 1):
+    while time.time() - t0 < 60 and len(letters_since(g, n0)) < {"gpt": 2, "big": 2, "tb3": 4, "tb3m": 4, "tb34k": 4}.get(a.variant, 1):
         time.sleep(0.5)
     time.sleep(3)
-    ls = letters_since(g, n0)
+    ls = letters_at_start(g) if a.at_start else letters_since(g, n0)
     e9 = g.log()
     ob["letters given"] = ls
     ob["the stick's lines"] = [ln.strip() for ln in e9.split("\n") if re.search(r"dos: blk: (slot|disk)|blocks of", ln)][-8:]
@@ -4005,6 +4171,46 @@ def sc_stor_new(g, ctl, pa, pb):
         stor_copy(g, L, "4K")
         g.cmd(P, "CHKDSK %s:" % L, ["bytes|total"], "CHKDSK of the 4K stick", 180)
         ob["CHKDSK of the 4K stick"] = [r for r in txt_of(g, "CHKDSK of the 4K stick") if r.strip()][-8:]
+    elif a.variant in ("tb3", "tb3m", "tb34k"):
+        vols = g.r["tb3"]
+        ck["four volumes, four letters"] = len(ls) == 4 and len(set(ls)) == 4
+        if a.at_start:
+            ob["the start's screen"] = [r for r in txt_of(g, "boot") if r.strip()][-12:]
+        if len(ls) < 4:
+            return
+        for L, (name, start, size, big) in zip(ls, vols):
+            if big and not fat32:
+                g.cmd(P, "DIR %s:" % L, ["FAT32"], "DIR of %s: the placeholder" % name)
+                continue
+            g.cmd(P, "DIR %s:" % L, ["%s TXT|%s.txt" % (name.ljust(8), name.lower())], "DIR of %s" % name, 180)
+            g.cmd(P, "TYPE %s:\\%s.TXT" % (L, name), ["the volume %s" % name], "a file read from %s" % name)
+            stor_copy(g, L, name)
+        g.r["tb3_done"] = True
+        if a.wincmd:                            # the same volumes in a DOS box of Windows
+            if not windows_box(g):
+                return
+            for L, (name, start, size, big) in zip(ls, vols):
+                if not big or fat32:
+                    g.cmd(P, "COPY C:\\RDCU\\F64K.BIN %s:\\WIN64K.BIN" % L, ["copied|=>>"], "in Windows, %s: 64 KB written" % name)
+                    g.cmd(P, "FC /B C:\\RDCU\\F64K.BIN %s:\\WIN64K.BIN" % L, ["no differences"], "in Windows, %s: compared" % name, 120)
+            if not windows_left(g):
+                return
+            time.sleep(8)
+            for L, (name, start, size, big) in zip(ls, vols):
+                if not big or fat32:
+                    g.cmd(P, "FC /B %s:\\W64K.BIN %s:\\WIN64K.BIN" % (L, L), ["no differences"], "after Windows, %s: compared" % name, 120)
+            g.r["win_done"] = True
+    elif a.variant == "past":
+        ck["one letter: the partition that is there"] = len(ls) == 1
+        ck["the driver's log names two partitions past the end"] = len(set(re.findall(r"partition at sector (\w+) past the disk's end: no drive letter", e9))) == 2
+        if a.at_start:
+            rows = [r for r in txt_of(g, "boot") if r.strip()]
+            ob["the start's screen"] = rows[-12:]
+            ck["the start says that two partitions get no letter"] = any(re.search(r": 2 partition\(s\) past its end get no", r) for r in rows)
+        if not ls:
+            return
+        g.cmd(P, "DIR %s:" % ls[0], ["HERE     TXT|here.txt"], "DIR of the partition that is there")
+        stor_copy(g, ls[0], "past")
     elif a.variant == "gpt":
         ck["two letters: the FAT16 and the FAT32 entries, none for the reserved partition"] = len(ls) == 2
         if len(ls) < 2:
@@ -4108,6 +4314,47 @@ def sc_stor_new(g, ctl, pa, pb):
     g.ending()
 
 
+def tb3_after(g, s1, fat32, part_files, files):
+    """the 3 TB disk on the host: each file whole at the place its volume says, EDGE's across 2 TB,
+    and nothing written at the places of the first 2 TB that a sector number cut to 32 bits names"""
+    ck, ob = g.ck, g.ob
+    low = 2048 + 1048576                        # the first volume's end: up to EDGE all is zero
+    with open(s1, "rb") as f:
+        for name, start, size, big in g.r["tb3"]:
+            at = []
+            if not big:
+                part_files(start, "the volume " + name)
+                at.append((start, 2048))
+            elif fat32:
+                for fn, want in files:
+                    key = "host: %s: %s" % (name, fn.replace(" ", ""))
+                    try:
+                        got = fat32_file(s1, start, fn)
+                    except Exception as e:
+                        got = None
+                        g.r.setdefault("host_errors", {})[key] = str(e)
+                    ck[key + " holds its bytes"] = got is not None and got[0] == want
+                    if got is None:
+                        continue
+                    ob[key + ": first cluster and sector"] = [got[1], got[2]]
+                    at.append((got[2], len(want) // 512))
+                    if name == "EDGE" and len(want) > 4096:
+                        ck[key + " lies across 2 TB"] = got[2] < TB2 < got[2] + len(want) // 512
+            for sector, n in at:
+                for w in range(max(sector, TB2 + low), sector + n):
+                    f.seek((w - TB2) * 512)
+                    if f.read(512).strip(b"\0"):
+                        ck["host: nothing written at a sector number cut to 32 bits"] = False
+                        ob["written at"] = w - TB2
+                        return
+    # the part of EDGE's file just behind 2 TB would fall on the disk's first sectors: behind the
+    # tables, up to the first volume, all is still zero, and the table is still one
+    with open(s1, "rb") as f:
+        head = f.read(2048 * 512)
+    ck["host: the disk's tables and all up to the first volume as they were"] = hashlib.sha256(head).hexdigest() == g.r["tb3_head"]
+    ck["host: nothing written at a sector number cut to 32 bits"] = True
+
+
 def sync_count(g):
     return len(re.findall(r"scsi_req_parsed .*command 53 ", trace_text(g)))
 
@@ -4171,6 +4418,15 @@ def sc_stor_new_after(g):
                 g.r.setdefault("host_errors", {})[tag + name] = str(e)
             ck["host: %s: %s holds its bytes" % (tag, name)] = got == want
 
+    if a.variant == "past" and "past" in g.r:
+        part_files(g.r["past"], "the partition that is there")
+    if g.r.get("win_done"):
+        for name, start, size, big in g.r["tb3"]:
+            if not big or fat32:
+                got = read_part_file(s1, start, "WIN64K.BIN") if not big else (fat32_file(s1, start, "WIN64K  BIN") or [None])[0]
+                ck["host: the volume %s: the file Windows wrote holds its bytes" % name] = got == want64
+    if g.r.get("tb3_done"):
+        tb3_after(g, s1, fat32, part_files, (("W1K     BIN", want1), ("W64K    BIN", want64)))
     if a.variant == "4k" and "start512" in g.r:
         part_files(g.r["start512"], "the 4K stick")
     if a.variant in ("fat12", "fat12sf") and "fat12start" in g.r:
@@ -7050,6 +7306,303 @@ def sc_win3in_after(g):
             ob["expected: " + n] = list(w)
 
 
+def config32(g, slot, at, write=None):
+    """a dword of the configuration space of function 0 of a device on bus 0, the guest
+    stopped for it and its own address in port CF8h put back"""
+    g.q.cmd("stop")
+    try:
+        old = int(g.hmp("i/w 0xcf8").split("=")[1], 16)
+        g.hmp("o/w 0xcf8 0x%08x" % (0x80000000 | slot << 11 | at))
+        if write is not None:
+            g.hmp("o/w 0xcfc 0x%08x" % write)
+        v = int(g.hmp("i/w 0xcfc").split("=")[1], 16)
+        g.hmp("o/w 0xcf8 0x%08x" % old)
+    finally:
+        g.q.cmd("cont")
+    return v
+
+
+def silence(g, slot, rom_slot):
+    """every register of the controller reads all ones from here on and no write reaches it. Its
+    decode is turned off; a UHCI's ports then read so by themselves, where QEMU's memory that no
+    device answers reads zeros: over its place goes the expansion ROM, all ones, of another device."""
+    cmd = config32(g, slot, 4) & 0xFFFF
+    config32(g, slot, 4, cmd & ~3)
+    if rom_slot:
+        config32(g, rom_slot, 0x30, (config32(g, slot, 0x10) & 0xFFFFF000) | 1)
+        config32(g, rom_slot, 4, (config32(g, rom_slot, 4) & 0xFFFF) | 2)
+    return cmd
+
+
+def windows_box(g):
+    """--wincmd typed with COMMAND.COM behind it, so that Windows starts with a DOS box on the
+    whole screen: 1 once its prompt is there"""
+    g.type(None, "CLS\n")
+    time.sleep(1)
+    g.q.cmd("query-status")
+    g.r["resets before Windows"] = len(g.q.reset_times)
+    g.type(None, g.a.wincmd + " C:\\COMMAND.COM\n")
+    t0, up = time.time(), False
+    while time.time() - t0 < 180 and not up:
+        time.sleep(1)
+        rows = [x for x in g.text() if x.strip()]
+        up = any("MS-DOS(R) Version" in x for x in rows) and g.prompt_back(rows)
+    g.ck["a DOS box in Windows"] = up
+    g.one_by_one = "/S" in g.a.wincmd.upper()
+    if not up:
+        png_shot(g, "no DOS box")
+    time.sleep(5)
+    return up
+
+
+def windows_left(g):
+    """the DOS box closed, Windows left by Alt+F4 and Enter: 1 once DOS's prompt is back"""
+    g.type(None, "EXIT\n")
+    g.one_by_one = False
+    time.sleep(6)
+    png_shot(g, "Windows")
+    g.press(None, "alt", "f4")
+    time.sleep(3)
+    g.press(None, "ret")
+    t0, back = time.time(), False
+    while time.time() - t0 < 120 and not back:
+        time.sleep(0.5)
+        back = g.prompt_back(g.text())
+    g.shot("after Windows")
+    g.q.cmd("query-status")                     # reads the events before its answer
+    g.ck["Windows left: the prompt back"] = back and len(g.q.reset_times) == g.r["resets before Windows"]
+    if not back:
+        png_shot(g, "no prompt")
+    return back
+
+
+def with_windows_image(g, extra):
+    """the enhanced mode part that --switches names by /WINVXD:, put where the driver looks"""
+    image = re.search(r"/WINVXD:(30|31)", g.a.switches.upper())
+    if image:
+        name = {"30": "RDCUW30.386", "31": "RDCUENH.386"}[image.group(1)]
+        folder = g.a.windrv or os.path.join(os.path.dirname(os.path.abspath(g.a.driver)), "win")
+        with open(os.path.join(folder, name), "rb") as f:
+            extra["/RDCU/" + name] = f.read()
+    return extra
+
+
+def other_copy(g, L, tag, k="A"):
+    """bytes no earlier step wrote, to a new file on drive L, compared there"""
+    g.cmd(None, "COPY C:\\RDCU\\G64K%s.BIN %s:\\NEW%s.BIN" % (k, L, k), ["copied|=>>"], "%s: 64 KB written to %s:" % (tag, L))
+    g.cmd(None, "FC /B C:\\RDCU\\G64K%s.BIN %s:\\NEW%s.BIN" % (k, L, k), ["no differences"], "%s: 64 KB compared on %s:" % (tag, L), 120)
+
+
+def sc_gone(g):
+    """A controller whose registers all read ones from some moment on, as one that stops answering
+    (design record 0064): --hc with a USB keyboard and a stick, another controller with a second
+    stick, at the prompt, or with --wincmd given in a DOS box of Windows. Read: bus mastering of
+    the first turned off and kept off, the second stick read and written on, a drive letter of the
+    first answered with an error and no hang, and a warm restart that starts both again."""
+    a, ck, ob = g.a, g.ck, g.ob
+    extra = with_windows_image(g, {"/RDCU/F1K.BIN": H.gen_data(1024, 11), "/RDCU/F64K.BIN": H.gen_data(65536, 12)})
+    g.prepare(extra=extra)
+    H.put_files(g.disk, {"/RDCU/G64KA.BIN": H.gen_data(65536, 21), "/RDCU/G64KB.BIN": H.gen_data(65536, 22)})
+    model = {"uhci": "piix3-usb-uhci", "ohci": "pci-ohci", "ehci": "usb-ehci", "xhci": "qemu-xhci", "nec": "nec-usb-xhci"}
+    other = "ohci" if a.hc == "uhci" else "uhci"
+    rom = os.path.join(g.dir, "ones.rom")
+    with open(rom, "xb") as f:
+        f.write(b"\xff" * (0x4000 if a.hc in ("xhci", "nec") else 0x1000))
+    sticks = [os.path.join(g.dir, "stick%d.img" % n) for n in (1, 2)]
+    for n, s in enumerate(sticks):
+        H.make_vol(s, 32, False, {"FIRST.TXT": b"RDCU stick %d\r\n" % (n + 1)}, "RDCUGONE%d" % (n + 1))
+    devs = ["secondary-vga,id=vga1", model[a.hc] + ",id=hc0,addr=5", model[other] + ",id=hc1,addr=6",
+            "pci-testdev,addr=7,romfile=%s" % rom.replace(",", ",,"),
+            "usb-kbd,id=kbd,bus=hc0.0,port=1,display=vga1"]
+    g.start(devs, extra=[x for n in (1, 2) for x in ("-drive", "if=none,id=sd%d,format=raw,file=%s" % (n, sticks[n - 1]))])
+    if not g.boot():
+        return
+    P, win = None, a.wincmd
+    n0 = len(letters_since(g, 0))
+    for n, port in ((1, "2"), (2, "1")):
+        g.q.cmd("device_add", driver="usb-storage", id="st%d" % n, drive="sd%d" % n, bus="hc%d.0" % (n - 1), port=port)
+        t0 = time.time()
+        while time.time() - t0 < 40 and len(letters_since(g, n0)) < n:
+            time.sleep(0.3)
+    time.sleep(3)
+    ls = ob["letters given"] = letters_since(g, n0)
+    ck["a letter for each stick"] = len(ls) == 2
+    if len(ls) != 2:
+        return
+    L1, L2 = ls
+    stor_copy(g, L1, "before, the first controller")
+    stor_copy(g, L2, "before, the other controller")
+
+    if win:
+        if not windows_box(g):
+            return
+        stor_copy(g, L1, "in Windows, the first controller", " /Y")
+        stor_copy(g, L2, "in Windows, the other controller", " /Y")
+    bm = lambda: bool(config32(g, 5, 4) & 4)
+    ck["bus mastering on before"] = bm()
+    mark = len(g.log())
+    ob["the command register before"] = "%04x" % silence(g, 5, 0 if a.hc == "uhci" else 7)
+    if a.hc != "uhci":
+        at = config32(g, 5, 0x10) & 0xFFFFF000
+        ob["the first registers now"] = g.hmp("xp/4xw 0x%x" % at).strip()
+        ck["the registers read all ones"] = ob["the first registers now"].count("0xffffffff") == 4
+    t0 = time.time()
+    while time.time() - t0 < 60 and bm():
+        time.sleep(0.3)
+    ck["bus mastering turned off"] = not bm()
+    ob["seconds until then, at most"] = round(time.time() - t0, 1)
+    g.press("vga1", "shift")                    # a report that cannot come any more
+    other_copy(g, L2, "after, the other controller")
+    g.cmd(P, "ECHO STILL.HERE", ["STILL.HERE"], "the PS/2 keyboard after")
+    g.type(P, "CLS\n")
+    time.sleep(1)
+    kind, rows = dir_kind(g, P, L1, "DIR of the first controller's stick after")
+    ob["DIR of the first controller's stick after"] = [kind, rows]
+    ck["the silent controller's letter answered with an error"] = kind in ("invalid", "critical")
+    time.sleep(10)
+    ck["bus mastering still off"] = not bm()
+    ob["the driver's lines"] = [x.strip() for x in g.log()[mark:].split("\n")
+                                if x.strip() and "figures" not in x and "blk: read" not in x][:30]
+    if win:
+        if not windows_left(g):
+            return
+        ob["the screen after Windows"] = [x for x in g.text() if x.strip()][-6:]
+        time.sleep(8)
+        # the driver writes the saved Command register back as it starts afresh, and that turns the
+        # decode on again here: the controller answers and is started, else it stays cut off
+        back = config32(g, 5, 4) & 3
+        ob["the first controller answers again after Windows"] = bool(back)
+        ck["after Windows: started again, or still cut off"] = bm() == bool(back)
+        other_copy(g, L2, "after Windows, the other controller", "B")
+        g.r["gone_win"] = True
+    e9 = g.log()
+    ck["no exception"] = "EXCEPTION" not in e9
+    ck["the PC did not restart by itself"] = e9.count(H.BANNER4) == 1
+    g.press(P, "ctrl", "alt", "delete")
+    time.sleep(3)
+    txt, ok = g.wait_screen(re.escape(H.MARK), 300, "boot2")
+    ck["Ctrl+Alt+Del: the prompt again"] = ok and g.log().count(H.BANNER4) == 2
+    if ok:
+        time.sleep(5)
+        ck["bus mastering on after the restart"] = bm()
+        g.cmd("vga1", "ECHO USB.AGAIN", ["USB.AGAIN"], "the USB keyboard after the restart")
+        for name in ("F64K.BIN",):              # both sticks, by the letters they have now
+            for n, L in enumerate("DE", 1):
+                g.cmd(P, "FC /B C:\\RDCU\\%s %s:\\W64K.BIN" % (name, L), ["no differences"], "after the restart, stick %d: compared" % n, 120)
+
+
+def sc_gone_after(g):
+    """what the other controller's stick holds, on the host"""
+    s = os.path.join(g.dir, "stick2.img")
+    for name, want in [("W1K.BIN", H.gen_data(1024, 11)), ("W64K.BIN", H.gen_data(65536, 12)), ("NEWA.BIN", H.gen_data(65536, 21))] + \
+            ([("NEWB.BIN", H.gen_data(65536, 22))] if g.r.get("gone_win") else []):
+        try:
+            got = H.get_vol(s, name)
+        except Exception as e:
+            got = None
+            g.r.setdefault("host_errors", {})[name] = str(e)
+        g.ck["host: the other controller's stick: %s holds its bytes" % name] = got == want
+
+
+def burst(g, dev, text, rate):
+    """text typed on one keyboard as a scanner sends it: rate keys a second, each down for half its time"""
+    t0 = last = time.perf_counter()
+    for i, ch in enumerate(text):
+        for j, down in enumerate((True, False)):
+            left = t0 + (i + j / 2) / rate - time.perf_counter()
+            if left > 0:
+                time.sleep(left)
+            g.q.cmd("input-send-event", device=dev, events=[kev(qcodes(ch)[0], down)])
+            now = time.perf_counter()
+            g.r["longest gap"] = max(g.r.get("longest gap", 0), round((now - last) * 1000, 1))
+            last = now
+    return round(len(text) / (time.perf_counter() - t0), 1)
+
+
+def sc_burst(g):
+    """Keys that come as from a barcode scanner, --key-rate a second, on a USB keyboard (design record
+    0003): codes of 13, 20, 40 and 100 characters at the prompt, codes with Enter in MS-DOS EDIT, that
+    editor's menu by Alt+F twenty times, and Ctrl+Alt+Del right behind a burst."""
+    a, ck, ob = g.a, g.ck, g.ob
+    ctl, ports = layout(a.hc, 1)
+    g.prepare()
+    g.start(["secondary-vga,id=vga1"] + ctl + ["usb-kbd,id=kbd,bus=hc0.0,port=%s,display=vga1" % ports[0]])
+    U = "vga1"
+    if not g.boot():
+        return
+    g.cmd(U, "ECHO USB", ["USB"], "the USB keyboard")
+    chars = "0123456789abcdefghijklmnopqrstuvwxyz"
+    arrived, rates = {}, []
+
+    def line(after):
+        t = "".join(x.ljust(80) for x in g.text())
+        i = t.lower().rfind(after)
+        return "" if i < 0 else t[i + len(after):].split(" ")[0].lower()
+
+    for n in (13, 20, 40, 100):
+        for k in range(1 if n == 100 else 5):
+            want = "".join(chars[(i * 7 + k) % 36] for i in range(n))
+            g.type(None, "CLS\n")
+            time.sleep(1)
+            g.type(None, "REM ")
+            time.sleep(0.5)
+            rates.append(burst(g, U, want, a.key_rate))
+            time.sleep(4)
+            got = line(">rem ")
+            arrived.setdefault(str(n), []).append("whole" if got == want else "%d: %s" % (len(got), got))
+            g.type(None, "\n")
+            time.sleep(1)
+    ob["codes at the prompt"], ob["keys a second, as sent"] = arrived, [min(rates), max(rates)]
+    for n, v in arrived.items():
+        ck["at the prompt: every code of %s characters whole" % n] = set(v) == {"whole"}
+    g.shot("prompt")
+    if a.system == "msdos622":
+        g.type(None, "CLS\n")
+        g.type(None, "EDIT C:\\RDCU\\CODES.TXT\n")
+        g.wait_screen(r"File\s+Edit\s+Search", 40, "EDIT")
+        time.sleep(3)
+        codes = ["".join(chars[(i * 5 + k * 3) % 36] for i in range((13, 20, 40)[k % 3])) for k in range(9)]
+        for c in codes:
+            rates.append(burst(g, U, c, a.key_rate))
+            time.sleep(1.0 / a.key_rate)
+            g.press(U, "ret", hold=0.01)
+            time.sleep(1.5)
+        time.sleep(3)
+        rows = [x.replace("\xb3", " ").strip(" |.?").lower() for x in g.shot("codes in EDIT")]
+        rows = [re.sub(r"[^0-9a-z]+$|^[^0-9a-z]+", "", x) for x in rows]
+        at = next((i for i, x in enumerate(rows) if x == codes[0]), 0)
+        hit = [c for i, c in enumerate(codes) if rows[at + i:at + i + 1] == [c]]    # each a line of its own, in their order
+        ob["codes whole in EDIT"] = "%d of %d" % (len(hit), len(codes))
+        ck["in EDIT: every code whole"] = len(hit) == len(codes)
+        opened = 0
+        for k in range(20):
+            g.press(U, "alt", "f")
+            time.sleep(1.2)
+            opened += any(re.search(r"Save As", x) for x in g.text())
+            g.press(U, "esc")
+            time.sleep(0.6)
+            g.press(U, "esc")
+            time.sleep(0.6)
+        ob["Alt+F opened the menu"] = "%d of 20" % opened
+        ck["in EDIT: Alt+F opened the menu each time"] = opened == 20
+        g.press(None, "alt", "f")
+        time.sleep(1)
+        g.press(None, "x")
+        time.sleep(2)
+        g.press(None, "n")
+        time.sleep(3)
+    n = g.log().count(H.BANNER4)
+    rates.append(burst(g, U, "0123456789" * 4, a.key_rate))
+    ck["the keys sent at the rate asked for"] = min(rates) >= 0.97 * a.key_rate
+    ob["the longest wait between two key events sent, ms"] = g.r["longest gap"]
+    ck["no pause of 40 ms or more within a burst"] = g.r["longest gap"] < 40
+    g.press(U, "ctrl", "alt", "delete")
+    time.sleep(3)
+    txt, ok = g.wait_screen(re.escape(H.MARK), 300, "boot2")
+    ck["Ctrl+Alt+Del behind a burst: restarted"] = ok and g.log().count(H.BANNER4) == n + 1
+    g.ending()
+
+
 SCENARIOS = {"ps2": (sc_ps2, sc_ps2_after), "kbd2": (sc_kbd2, sc_kbd2_after), "wheel": (sc_wheel, None),
              "both": (sc_both, None), "touch": (sc_touch, None), "usbboot": (sc_usbboot, sc_usbboot_after), "win": (sc_win, sc_win_after),
              "bootpath": (sc_bootpath, sc_bootpath_after),
@@ -7071,7 +7624,8 @@ SCENARIOS = {"ps2": (sc_ps2, sc_ps2_after), "kbd2": (sc_kbd2, sc_kbd2_after), "w
              "winrefuse": (sc_winrefuse, None),
              "win3": (sc_win3, sc_win3_after),
              "win3in": (sc_win3in, sc_win3in_after),
-             "media": (sc_media, sc_media_after)}
+             "media": (sc_media, sc_media_after), "gone": (sc_gone, sc_gone_after),
+             "burst": (sc_burst, None)}
 
 
 def main():
@@ -7093,6 +7647,7 @@ def main():
     ap.add_argument("--switches", default="", help="text after RDCUDOS.SYS on its CONFIG.SYS line")
     ap.add_argument("--ini", type=Path, metavar="FILE", help="copy FILE beside the DOS driver as RDCUSBD.INI")
     ap.add_argument("--usb2", action="store_true", help="usbboot on xHCI: the disk on a USB 2.0 port (high speed)")
+    ap.add_argument("--disk-tb", type=int, default=0, help="usbboot: the start disk made this many TB large")
     ap.add_argument("--stacks0", action="store_true",
                     help="STACKS=0,0 in CONFIG.SYS: MS-DOS's own stacks on no interrupt (design record 0019, question 543)")
     ap.add_argument("--beside", default="none", choices=["none", "usb", "ide", "clone"],
@@ -7100,8 +7655,9 @@ def main():
     ap.add_argument("--no-driver", action="store_true", help="ps2, win, w95ios: the measure without RDCUDOS.SYS")
     ap.add_argument("--expect-pct", type=int, default=100, help="speed: the percentage the switch must give")
     ap.add_argument("--no-boot-stick", action="store_true", help="nomsc, empty, w95ios: no stick present at boot")
-    ap.add_argument("--variant", default="ext", choices=["ext", "ports", "ro", "same", "other", "4k", "gpt", "big", "eject", "flush", "fat12", "fat12sf", "blank", "fs", "fsboot"],
+    ap.add_argument("--variant", default="ext", choices=["ext", "ports", "ro", "same", "other", "4k", "gpt", "big", "eject", "flush", "fat12", "fat12sf", "blank", "fs", "fsboot", "tb3", "tb3m", "tb34k", "past"],
                     help="stor: which reading; unplugw: the stick plugged in afterwards")
+    ap.add_argument("--at-start", action="store_true", help="stor tb3, tb3m, tb34k, past: the disk there from the start")
     ap.add_argument("--with-uhci", action="store_true", help="above4g: a UHCI with a USB keyboard beside the xHCI")
     ap.add_argument("--no-barhi", action="store_true", help="above4g: the measure, BARHI.SYS not loaded")
     ap.add_argument("--win", default="2", choices=["1", "2"], help="win: Windows 1.0x or 2.x on the base disk")
@@ -7167,6 +7723,7 @@ def main():
     ap.add_argument("--win-wait", type=int, default=90, help="handover, win95, w95ios: seconds left to Windows before a screendump")
     ap.add_argument("--ios-safe", default="", help="w95ios: a line put first in IOS.INI's [SafeList] (RDCUDOS.SYS)")
     ap.add_argument("--key-scale", type=float, default=1.0, help="a key's hold and the gap after it multiplied by this (a guest slowed by -icount)")
+    ap.add_argument("--key-rate", type=float, default=60, help="burst: keys a second")
     ap.add_argument("--peek", default="", help="dosmode: four hex digits, the offset in RDCUDOS.SYS of a byte VECS.COM prints (in13: from NASM's listing)")
     ap.add_argument("--gui-boot", action="store_true", help="dosmode: MSDOS.SYS's BootGUI kept 1, Windows started by the start itself")
     ap.add_argument("--cdrom", default="", help="dosmode: an install CD's image (a copy, only read) attached as a CD-ROM")
@@ -7225,6 +7782,8 @@ def main():
         if "/3" in mode or not ("/S" in mode or "/R" in mode):
             ap.error("--saved-speed: the driver answers the helper only in real or standard mode (--wincmd ... /S or /R)")
     H.dos_switches(ap, "--switches", a.switches)
+    if a.scenario in ("gone", "stor") and "--wincmd" not in " ".join(sys.argv):
+        a.wincmd = ""                           # at the prompt
     if a.scenario == "ini":
         if a.ini or a.switches or a.no_driver or a.failbios is not None:
             ap.error("ini supplies its own driver settings and boot files")

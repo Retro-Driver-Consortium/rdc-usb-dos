@@ -51,6 +51,8 @@ from unittest.mock import patch
 sys.path.insert(0, os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")))
 import altpar  # noqa: E402
 
+# insttest's own limit for its run folder (RUNDIR_MAX): the installer's path buffers are short
+RUNDIR_MAX = 99
 PROGRAM_TIMEOUT = 900
 COPY_TIMEOUT = 1200
 
@@ -103,6 +105,10 @@ ALTERATIONS = [
      '(!stricmp(file, "RDCUCORE.BIN") && un_ref("RDCUDOS.SYS"))',
      '0',
      "the review's findings: the core image of a driver still named is kept"),
+    ("the platform's files deleted beside a driver another product loads",
+     '((!stricmp(file, "PLATCORE.BIN") || !stricmp(file, "PLAT.386")) && un_ref("PLATDRV.SYS"))',
+     '0',
+     "uninstall: the platform's three files stay where a line still names its driver"),
     ("an old CD line's switches are dropped on FreeDOS",
      '        strcpy(opts, cd_carry);',
      '        ;',
@@ -1426,9 +1432,21 @@ ALTERATIONS = [
 
 ENTRY_ALTERATIONS = [
     ("in the window the loaded driver's units counted twice",
-     '    if (loaded)\r\n        return setup_cd_letter(first, units, last);',
-     '    if (loaded)\r\n        return setup_cd_letter(blocks, units, last);',
+     '        after = blocks - first - units;',
+     '        after = blocks - first;',
      "Setup DOS: in the window, an update: the loaded driver's own units are counted once"),
+    ("the units of a driver loaded after ours not counted",
+     '        after = blocks - first - units;', '        after = 0;',
+     'Setup DOS: an update: the units of a disk driver loaded after the driver are counted'),
+    ("the units of fixed disks not kept beside the number set",
+     'extra = fixed >= 0 ? fixed : units ? units - 1 : 0;', 'extra = 0;',
+     'Setup DOS: an update that reserves more beside a fixed disk\'s unit and a later driver\'s'),
+    ("a driver that does not answer taken as absent",
+     '    if (loaded < 0 && blocks > 0)', '    if (0 && blocks > 0)',
+     'Setup DOS: a driver that is there and does not answer: its units are counted once'),
+    ('an update with block devices not known: none after ours',
+     '        if (blocks < 0) {\r\n', '        if (0) {\r\n',
+     'Setup DOS: an update, block devices not known: no letter'),
     ('block devices not known taken as none',
      'setup_cd_letter(blocks < 0 ? 26 : blocks, 0, last)', 'setup_cd_letter(blocks < 0 ? 0 : blocks, 0, last)',
      'Setup DOS: in the window, block devices not known: no letter'),
@@ -1946,6 +1964,13 @@ def main():
     if os.name != "nt":
         # insttest has Setup's run on the NT host only; no copy judged by it can fail here
         alterations = [a3 for a3 in alterations if not a3[2][3].startswith("Setup's run:")]
+    # before anything is built: the longest of the folders the program is run in (run_one, time_base,
+    # run_base)
+    longest = os.path.join(a.work, "a" + "0" * max(2, len(str(len(alterations)))), "run")
+    if os.name == "nt" and len(longest) > RUNDIR_MAX:
+        sys.exit("instalter: the work folder's path is too long: a copy's run folder %s is %d characters, "
+                 "at most %d; give a --work of at most %d characters" %
+                 (longest, len(longest), RUNDIR_MAX, RUNDIR_MAX - len(longest) + len(a.work)))
     handoff_bad = check_handoff()
     jobs = altpar.jobs_from(a)
     built = []

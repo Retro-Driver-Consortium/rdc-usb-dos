@@ -16,9 +16,15 @@
    bytes would then reach the BIOS a millisecond apart, which no keyboard does;
    MS-DOS's EDIT was read to stop taking keys after Alt and F pressed that way.
    A key event is handed on at once only when KEY_GAP_MS have passed since the
-   one before it; otherwise it waits in a small ring, one event handed on a
-   timer call once the gap has passed. Nothing is dropped: a full ring is handed
-   on whole. */
+   one before it; otherwise it waits in a ring, one event handed on a timer
+   call once the gap has passed.
+
+   A sender of machine speed (a barcode scanner) is faster than that: 60 keys a
+   second are 120 events, and a timer call comes each 8 ms at best. From
+   KEY_BURST waiting events on, more than any chord of a hand has, they are
+   handed on as fast as they come, but no more than the BIOS's buffer can take,
+   while a program reads it: what is written past its 15 keys is lost. Nothing is dropped here: a
+   full ring hands on its oldest event for each new one. */
 /* on the contract (record 0002, section 4.47.3): the HID glue's contract form
    (rdcuhdsg.h), its row registered with the class binding, and this host's
    names for the seam's log (rdcuosn.h) */
@@ -31,7 +37,14 @@
 #include "rdcuspd.h"
 
 #define KEY_GAP_MS      8       /* between two key events handed on; a test figure (record 0003, question K7) */
-#define KEY_RING        64
+#define KEY_RING        256
+#define KEY_BURST       16      /* this many waiting are a machine's: below, and down to it, the gap above holds */
+#define KEY_BURST_MS    3       /* of a burst, one event for each so many ms since the last */
+#define KEY_BURST_CALL  8       /* and at most so many in one timer call */
+#define KEY_BURST_ROOM  5       /* the BIOS's buffer keeps so many free: four for another keyboard's keys, and one
+                                   for the byte that may be in the keyboard controller */
+#define KEY_IDLE_MS     500     /* the buffer not read that long: its program does not read, and the gap above holds,
+                                   so that Ctrl+Alt+Del behind a burst is not kept */
 
 static struct {
     u32 registered;
@@ -41,13 +54,15 @@ static struct {
     u32 led_sets;               /* changes of the lock state given to the core */
     u32 leds;                   /* the state last given, 0xFF none yet */
     u32 waited, wait_max;       /* key events that waited for the gap, and the most waiting at once */
-    u32 overrun;                /* times the ring was full and handed on whole */
+    u32 overrun;                /* times the ring was full and its oldest event handed on at once */
     u32 tm_seq;                 /* record 0003, section 3.2: the shell's count of INT 16h AX=0305h last taken */
 } h = { 0, 0, 0, 0, 0, 0, 0xFF, 0, 0, 0, 0 };
 
 static struct { u16 usage; u16 brk; } ring[KEY_RING];
 static u32 ring_head, ring_tail;    /* head: the next to hand on */
 static u32 last_out_ms, any_out;
+static int bursting;                /* from KEY_BURST waiting events until none waits */
+static u32 bios_read, bios_ms;      /* where the BIOS's buffer was last read, and since when */
 static int key_event_logged;
 static int external_pointer;
 
@@ -63,6 +78,13 @@ static int gap_passed(void)
     return !any_out || rdcu_ms() - last_out_ms >= KEY_GAP_MS;
 }
 
+static void ring_out(void)
+{
+    key_out(ring[ring_head].usage, ring[ring_head].brk);
+    ring_head = (ring_head + 1) % KEY_RING;
+    if (ring_head == ring_tail) bursting = 0;   /* the next key is a hand's again */
+}
+
 static void key_in(u32 usage, int brk)
 {
     u32 n = (ring_tail - ring_head + KEY_RING) % KEY_RING;
@@ -70,20 +92,56 @@ static void key_in(u32 usage, int brk)
         key_out(usage, brk);
         return;
     }
-    if (n == KEY_RING - 1) {            /* full: all of it now, in order, nothing dropped */
+    if (n == KEY_RING - 1) {            /* full: one out for one in, in order, nothing dropped */
+        u32 last = last_out_ms;
         h.overrun++;
-        while (ring_head != ring_tail) {
-            key_out(ring[ring_head].usage, ring[ring_head].brk);
-            ring_head = (ring_head + 1) % KEY_RING;
-        }
-        key_out(usage, brk);
-        return;
+        ring_out();
+        last_out_ms = last;             /* the timer's pace goes on beside it, or a full ring would stay full */
+        n--;
     }
     ring[ring_tail].usage = (u16)usage;
     ring[ring_tail].brk = (u16)brk;
     ring_tail = (ring_tail + 1) % KEY_RING;
     h.waited++;
     if (n + 1 > h.wait_max) h.wait_max = n + 1;
+}
+
+/* a burst's next event may go: a release takes no place in the BIOS's buffer, and one held back
+   would leave its key, a Shift perhaps, down for another keyboard's */
+static int burst_may(u32 room)
+{
+    return room > KEY_BURST_ROOM || ring[ring_head].brk;
+}
+
+/* one timer call's waiting events */
+static void ring_timer(void)
+{
+    u32 n = (ring_tail - ring_head + KEY_RING) % KEY_RING, room, read, k, now = rdcu_ms();
+    if (n >= KEY_BURST) bursting = 1;
+    if (!bursting) {
+        if (n && gap_passed()) ring_out();      /* one waiting key event a call */
+        bios_ms = now;                          /* a burst begins with its program taken to read */
+        return;
+    }
+    room = rdcu_kq_room(&read);
+    if (read != bios_read || room >= KEY_BURST_ROOM + 1) {
+        bios_read = read;
+        bios_ms = now;
+    } else if (now - bios_ms >= KEY_IDLE_MS) {
+        if (gap_passed()) ring_out();
+        return;
+    }
+    if (n < KEY_BURST) {                        /* its end, at the gap again */
+        if (gap_passed() && burst_may(room)) ring_out();
+        return;
+    }
+    k = (now - last_out_ms) / KEY_BURST_MS;
+    if (k > KEY_BURST_CALL) k = KEY_BURST_CALL;
+    if (k > n - (KEY_BURST - 1)) k = n - (KEY_BURST - 1);
+    for (; k && burst_may(room); k--) {
+        if (!ring[ring_head].brk) room--;
+        ring_out();
+    }
 }
 
 /* Deferred context (a report's completion, the core's typematic tick) and the
@@ -205,10 +263,7 @@ void rdcu_hid_timer(void)
             UsbLog(LOG_INFO, "dos: hid: typematic BX=%04x from INT 16h 0305h out of range: not changed\n", bx);
         }
     }
-    if (ring_head != ring_tail && gap_passed()) {   /* one waiting key event a call */
-        key_out(ring[ring_head].usage, ring[ring_head].brk);
-        ring_head = (ring_head + 1) % KEY_RING;
-    }
+    ring_timer();
     rdcu_kq_poll();
 }
 

@@ -610,7 +610,7 @@ static void MscUasCommand(void *context, RDCUMS_XCMD *cmd)
         portResets = stats.Counters[RDCUUAS_CTR_PORT_RESETS];
     }
     watchWrite = (BOOLEAN)(MscBlockWrite != NULL && MscBlockWrite->Data == data &&
-                           cmd->Cdb[0] == 0x2A);
+                           (cmd->Cdb[0] == 0x2A || cmd->Cdb[0] == 0x8A));      /* WRITE(10), WRITE(16) */
     if (watchWrite && bounce != NULL) {
         (void)RdcuClAcWatchOut(b->Dev, bounce);
     }

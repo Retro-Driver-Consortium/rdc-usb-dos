@@ -215,7 +215,7 @@ void UsbScsiGetSlot(int slot, SCSI_SLOT_INFO *info)
     info->DevIndex = 0xFF;
     info->MediaGen = s->ready_gen;
     if (s->present) {
-        info->LastLba = SECTORS - 1;
+        info->LastLba = info->LastLbaLow = SECTORS - 1;
         info->BlockSize = 512;
         info->Identity = s->identity;
     }

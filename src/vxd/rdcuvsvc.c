@@ -210,20 +210,37 @@ void RdcuSvcDmaKeep(RDCU_HOST *host)
 RDCU_STATUS RdcuSvcBusMasterOff(RDCU_HOST *host)
 {
     const RDHO_PCI *row = &rdcu_offered.pci[host->row];
+    unsigned bus = host->bdf >> 8, dev = (host->bdf >> 3) & 31, fn = host->bdf & 7, i, none = 0;
+    u32 cmd;
 
     /* What is not there starts no DMA, and another function at the address
        is not written (record 0034, section 4.5). That it is not there is not
        taken from one read of all ones: looked at again a while later, and the
-       slot above it must show no card. */
-    if (!rdcu_row_present(row)) {
-        if (!rdcu_row_absent(row))
+       slot above it must show no card. Nor is a command register of all ones,
+       which the helper takes as gone, a proof that the bit is clear
+       (record 0064). */
+    for (i = 0; i < 8; ++i) {
+        if (!rdcu_row_present(row)) {
+            if (!rdcu_row_absent(row)) {
+                if (rdcu_row_present(row)) {
+                    none = 0;
+                    continue;           /* back between the two looks */
+                }
+                return RDCU_OK;
+            }
+            if (none++)
+                return rdcu_row_slot_full(row) ? RDCU_E_FAILED : RDCU_OK;
+            rdcv_udelay(2000);
+            continue;
+        }
+        none = 0;
+        if (!rdcv_pci_bm_off(bus, dev, fn))
+            continue;
+        cmd = rdcv_pci_read(bus, dev, fn, 4, 2);
+        if (cmd != 0xFFFFUL && !(cmd & 4))
             return RDCU_OK;
-        rdcv_udelay(2000);
-        if (!rdcu_row_present(row))
-            return rdcu_row_absent(row) && rdcu_row_slot_full(row) ? RDCU_E_FAILED : RDCU_OK;
     }
-    return rdcv_pci_bm_off(host->bdf >> 8, (host->bdf >> 3) & 31, host->bdf & 7)
-        ? RDCU_OK : RDCU_E_FAILED;
+    return RDCU_E_FAILED;
 }
 
 RDCU_TOKEN RdcuSvcCtlLock(RDCU_HOST *host) { (void)host; return rdcv_lock(); }
@@ -459,6 +476,8 @@ RDCU_STATUS RdcuSvcPciWrite(RDCU_HOST *host, RDCU_U32 offset, const void *buffer
         value |= (RDCU_U32)bytes[i] << (8 * i);
     rdcv_pci_write(host->bdf >> 8, (host->bdf >> 3) & 31, host->bdf & 7,
                    offset, value, length);
+    if (offset <= 4 && length > 4 - offset)
+        host->bme_off = !(bytes[4 - offset] & 4);
     cpu_restore(flags);
     *moved = length;
     return RDCU_OK;

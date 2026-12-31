@@ -222,6 +222,7 @@ def main():
     ap.add_argument("--case", choices=["load", "nofile", "loader", "measure", "core", "serve", "handover"],
                     default="load")
     ap.add_argument("--stick")
+    ap.add_argument("--stick-tb", type=int, default=0, help="serve, handover: the USB disk made this many TB large")
     ap.add_argument("--uas-model", help="attach the boot disk through this high-speed USB SCSI bridge")
     ap.add_argument("--probe-edd", action="store_true", help="read drive 80h LBA 0 with INT 13h AH=42h")
     ap.add_argument("--host-fsck-deferred", action="store_true",
@@ -1341,6 +1342,8 @@ def run_disk(a):
                 "-device", "usb-storage,id=st1,drive=stick2,bus=hc1.0"]
     with open(os.path.join(run, "qemu.cmd.txt"), "w") as f:
         f.write(" ".join(cmd) + "\n")
+    if a.stick_tb:                      # the same volume at the start of a larger disk
+        subprocess.check_call([hostrun.QEMU_IMG, "resize", "-q", st, "%dT" % a.stick_tb])
     proc = subprocess.Popen(cmd, stdout=open(os.path.join(run, "qemu.out.txt"), "wb"), stderr=subprocess.STDOUT)
     res["qemu_pid"] = proc.pid
     q = None
@@ -1396,6 +1399,13 @@ def run_disk(a):
             proc.wait(20)
         except subprocess.TimeoutExpired:
             proc.kill()
+    if a.stick_tb:                      # its own size again for the host's checks
+        size = os.path.getsize(a.stick)
+        past = [e for e in json.loads(subprocess.check_output([hostrun.QEMU_IMG, "map", "--output=json", st]))
+                if e.get("data") and e["start"] + e["length"] > size + (1 << 16)]
+        res["written_past_the_volume"] = past[:4]
+        res["stick_tb"] = a.stick_tb
+        subprocess.check_call([hostrun.QEMU_IMG, "resize", "-q", "--shrink", st, str(size)])
     # the overlay tied to this run: its SHA-256, its base's and the checked partition's
     link = {"overlay": os.path.abspath(st), "overlay_sha256": file_sha256(st),
             "base": os.path.abspath(a.stick), "base_sha256": file_sha256(a.stick)}
@@ -1404,6 +1414,9 @@ def run_disk(a):
     print("bootrun: overlay sha256 %s, base %s sha256 %s, partition sha256 %s"
           % (link["overlay_sha256"], link["base"], link["base_sha256"], link.get("partition_sha256")))
     report_host_fsck(res, fsck, a.host_fsck_deferred, a.system)
+    if res.get("written_past_the_volume"):
+        res["checks"] = {"nothing written past the volume of the large disk": False}
+        return finish_disk_run(a, expect, run, res)
     if fsck[0] == -1:
         # Partition evidence can be too damaged for pyfatfs to open.
         res["checks"] = {HOST_FSCK_CHECK: False}

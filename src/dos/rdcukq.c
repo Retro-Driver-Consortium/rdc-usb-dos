@@ -88,6 +88,10 @@ static u8 side_n;
 #define RDCU_BIOS_KBFLAGS3 (*(volatile u8 *)0x496)     /* bit 1: an E0h is held for the next byte */
 #endif
 
+#ifndef RDCU_BIOS_WORD
+#define RDCU_BIOS_WORD(off) (*(volatile u16 *)(0x400 + (off)))
+#endif
+
 static int kq_hw_space(void)
 {
     int used = (cb->kq_head - cb->kq_tail + WIN_KQLEN) % WIN_KQLEN;
@@ -327,6 +331,23 @@ void rdcu_kq_poll(void)
     if (ptr) ps2_flush();
     else compat_pending();
     kq_drain();
+}
+
+/* The keys the BIOS's buffer (0040:001A head, :001C tail, :0080 and :0082 its bounds) can still
+   take, less what is on its way there; *read: where the next key is taken from, so that a
+   program that reads is seen by its moving. A handler of INT 09h that keeps the keys itself
+   leaves the buffer empty (record 0003, change 8) */
+u32 rdcu_kq_room(u32 *read)
+{
+    u32 head = RDCU_BIOS_WORD(0x1A), tail = RDCU_BIOS_WORD(0x1C), from = RDCU_BIOS_WORD(0x80), to = RDCU_BIOS_WORD(0x82), size, held;
+    *read = head;
+    if (from >= to || ((from | to) & 1)) from = 0x1E, to = 0x3E;     /* a BIOS that keeps no bounds */
+    size = (to - from) / 2;
+    if (head < from || head >= to || tail < from || tail >= to) return 0;
+    held = (tail + (to - from) - head) % (to - from) / 2;
+    if (cb != NULL)
+        held += (u32)((kq2_head - kq2_tail + KQ2LEN) % KQ2LEN) + (u32)((cb->kq_head - cb->kq_tail + WIN_KQLEN) % WIN_KQLEN);
+    return held >= size - 1 ? 0 : size - 1 - held;
 }
 
 /* the shell's mouse flags (CBF_), for the figures */

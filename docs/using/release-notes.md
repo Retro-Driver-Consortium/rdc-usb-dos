@@ -1,43 +1,28 @@
-# Release notes for 0.1.1.0
+# Release notes for 0.1.2.0
 
-The [0.1.0.0 release notes](release-notes-0.1.0.0.md) cover the previous release.
+The [0.1.1.0 release notes](release-notes-0.1.1.0.md) cover the previous release.
 
 ## What is new
 
-- **Built-in touch pads, touch screens and pointing sticks.** A second driver, `RDCULAP.SYS`, serves them in DOS and in Windows 3.x. In 386 enhanced mode, gestures work on Synaptics touch pads; other built-in PS/2 pads work there as a plain mouse. Setup installs it as an optional part. Serial touch screens work with its `/SERIAL` switch, and `RDCULAPC.EXE` calibrates a touch screen. Serial touch screens do not work in Windows 3.x 386 enhanced mode; they work in DOS and in Windows' real and standard mode. See [Built-in touch pads, touch screens and keyboards](dos-builtin-devices.md).
-- **Keyboards built into a laptop on I2C** that the PC itself does not type are typed by `RDCULAP.SYS` with its `/I2CKBD` switch, in DOS and in Windows 3.x.
-- **UAS drives at USB 3 speed (SuperSpeed)** in DOS, on xHCI controllers, where the controller and the drive can do it and there is enough memory. A drive that can also work the older way stays on it where the BIOS uses the disk, or may use it, unless you give `/UASBIOS`.
-- **UAS drives in Windows 3.x 386 enhanced mode.** The USB port of a disk that DOS served the older way (Bulk-Only) normally stays on it until Windows ends.
-- **Three switches for UAS:** `/NOUAS`, `/BOTID:vvvv:pppp` and `/UASBIOS`. See [The switches of the DOS driver](dos-driver-switches.md).
-
-- **Thunderbolt and USB4 docks in Windows 3.1 and 3.11 386 enhanced mode.** The USB devices on a dock work there when the dock is connected before Windows starts. See [known limits](dos-driver-limits.md#windows-in-386-enhanced-mode).
-- **NVMe drives in Thunderbolt and USB4 docks,** with the `/NVME` switch, in DOS and in Windows 3.1 and 3.11 386 enhanced mode. An NVMe drive inside the computer is not served.
-- **Setup in Windows 3.x** now installs, updates and removes the driver itself, in its window. An update and a removal are finished when the computer restarts, which it then does twice. On some computers Setup still works in DOS. See [Installing from Windows 3.x](dos-driver-install.md#installing-from-windows-3x).
-- **A new installation** starts with the optional parts the computer can use ticked. "Let DOS programs use other USB devices" starts clear.
+- **Disks larger than 2 TB.** Every partition DOS can use gets a drive letter, wherever it lies on the disk. Before, only partitions in the first 2 TB got one. See [known limits](dos-driver-limits.md) for the partitions DOS can use.
+- **Sound behind a USB 2.0 hub.** On an EHCI controller, a USB sound device behind a USB 2.0 hub now plays and records when a keyboard or a mouse is on the same hub. Before, the driver refused it and the device stayed silent.
+- **Setup in DOS** shows the name of each file while it copies.
+- The USB Tree shows the address of each device on its bus.
+- A new setting for `RDCUSBD.INI`, `RdcUsbIsoBeforeInterrupt`. Leave it out unless a keyboard or mouse behind a USB 2.0 hub misses input while you record. Then set it to 0. See [the settings file](dos-settings-file.md).
 
 ## What is fixed
 
-- On some PCs, files at the very end of a USB stick that the BIOS had numbered at the start could not be read or written, and DOS said "General failure". With 0.1.0.0, if that happens and the PC can start without the stick, plug it in after DOS has started.
-- Shift, Ctrl or Alt could stay down when you typed on the PC's own keyboard while a USB keyboard or wheel sent keys.
-- Safe removal could say that a disk was safe to remove although a write to it had failed earlier. Where the driver still has the failure on record, the next removal now fails once and says so.
-- After a stick was pulled out, DOS could end a copy as if it had succeeded although data was not written. In DOS, when the driver throws such data away, it now says "Drive D: was changed. Some data was not written." In a graphics mode the message can come later.
-- The hot-plug button of a PCI Express slot could turn the slot off although a disk's data had not been written. The press is now refused where the driver knows of it. What DOS or a disk cache still holds is not known to it. Close your files before you press the button. If you use a disk cache, have it write its data first (with SMARTDRV: `SMARTDRV /C`).
-- A program that restarted MS-DOS through the BIOS (INT 19h) could fail to get back to the prompt with `STACKS=` on. It now usually does, but not always with EMM386.
-- In Windows 3.x 386 enhanced mode, some USB 2.0 cameras gave no picture, and the driver reported too little memory. Picture sizes that need more than the memory or the USB connection allows are still refused.
+- A partition table that belongs to another disk could give a drive letter to a partition that lies past the end of the disk. Such a partition gets no letter now, and the driver says so when it starts.
+- Keys from a barcode scanner, or another device that types very fast, could get lost.
+- A USB controller that stops answering, or does not stop when it should, no longer keeps its access to the computer's memory. Before, this was so only in some modes.
+- Setup could give a CD drive a letter that another disk driver takes when the computer starts again.
+- Removing the driver could delete files that another product still used.
+- Setup in DOS shows its full screens again. In 0.1.1.0, most PCs got plain text questions instead.
+- Fixed: DOS could stop at a restart in QEMU with a USB 3 controller and a USB keyboard.
 
-- On FreeDOS with `DEVICEHIGH=`, the PC could stop with "exception 06" while the driver loaded. The driver now usually says that there is too little upper memory and is not loaded. With 0.1.0.0, or if the PC still stops, use `DEVICE=` on the line of `RDCUDOS.SYS` in `FDCONFIG.SYS`.
-- A program that read or wrote a disk through the BIOS disk calls (INT 13h) with its data above 1 MB could have memory overwritten, or wrong data written to the disk, without an error.
-- The end of a sound could be cut off when a program stopped as soon as the last buffer was done, or when Windows ended.
-<!-- Waits for the core with the standstill fix: "After the computer had stood still for a moment, USB devices could be lost until a restart." -->
+## When you update from 0.1.1.0
 
-## When you update from 0.1.0.0
-
-Run Setup from the new download over the installed version. There is no need to remove the old one first.
-
-- No switch or setting was removed or renamed.
-- The largest `/POOL:n` is now 6592 KB. A larger number is taken as 6592.
-- A UAS drive now uses UAS in more places. If a drive that also works the older way gives trouble, use `/NOUAS` or `/BOTID:vvvv:pppp`.
-- Setup has new names for two parts: "Let DOS programs use other USB devices" and "Bridge to Bluetooth App".
+Run Setup from the new download over the installed version. There is no need to remove the old one first. No switch or setting was removed or renamed.
 
 ## The systems
 

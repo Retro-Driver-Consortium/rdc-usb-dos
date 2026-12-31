@@ -42,7 +42,7 @@ are in the run's folder.
         --download DIR/rdc-usb-dos-<ver> --old DIR --run RUNDIR [--port N] [--qemu EXE]
         [--timeout SECONDS] [--keep-disk] [--check-inputs]
 
---old holds the earlier build's dos output (RDCUINS.EXE, RDCUUNI.EXE, RDCUDOS.SYS and what
+--old is an earlier download (its folders DOS and WIN1-3), or holds an earlier build's dos output (RDCUINS.EXE, RDCUUNI.EXE, RDCUDOS.SYS and what
 goes beside them). The earlier Setup must be from before versions were recorded and must
 know the start files of the DOS it runs on: FDCONFIG.SYS on FreeDOS. Every path
 is an argument. Python 3 with pyfatfs.
@@ -67,6 +67,8 @@ INIS = ("/WINDOWS/SYSTEM.INI", "/WINDOWS/WIN.INI", "/WINDOWS/PROGMAN.INI")
 IMAGES = ("RDCUENH.386", "RDCUW30.386")
 # what the download must hold, whatever its own list says
 NAMES = IMAGES + (
+    "PLAT.386", "PLATCORE.BIN", "PLATDRV.SYS", "RDCUBTB.386", "RDCUENHB.386", "RDCUW30B.386", "RDCULAP.386",
+    "RDCULAP.BIN", "RDCULAP.SYS", "RDCULAPC.EXE", "RDCULAPI.MOD",
     "OEMSETUP.INF", "RDCUATST.EXE", "RDCUBEEP.DRV", "RDCUBNCH.EXE", "RDCUBOOT.BIN", "RDCUCAM.EXE",
     "RDCUCD.SYS", "RDCUCOMM.DRV", "RDCUCORE.BIN", "RDCUCSV.EXE", "RDCUDOS.SYS", "RDCUDOX.SYS",
     "RDCUGRP.EXE", "RDCUINS.EXE", "RDCUMIX.EXE", "RDCUMKB.EXE", "RDCUMOUS.DRV",  "RDCUSBD.INI",
@@ -84,7 +86,7 @@ STAGED = (".$$$", ".RD$", ".ST$", ".STG", ".SS$", ".SSG", ".PS$", ".PSG", ".U$0"
 DEVICE = re.compile(rb"(?im)^[0-9]*[?!]?[ \t]*DEVICE(?:HIGH)?[ \t]*=[ \t]*C:\\RDCUSB\\RDCUDOS\.SYS(?=[ \t\r;]|$)")
 # the lines Setup adds to a start file; the bases have none of them
 # (on FreeDOS plain too, with no menu's choices before them: record 0009, section 4.2.1)
-ADDED = re.compile(rb"(?i)DEVICE=C:\\RDCUSB\\RDCU(DOS|CD)\.SYS|LASTDRIVE=Z|C:\\RDCUSB\\RDCUWAPI\.COM"
+ADDED = re.compile(rb"(?i)DEVICE=C:\\RDCUSB\\RDCU(DOS|CD)\.SYS(?: /WINVXD:\d+)?|LASTDRIVE=Z|C:\\RDCUSB\\RDCUWAPI\.COM"
                    rb"|C:\\DOS\\MSCDEX\.EXE /D:RDCUCD01 /L:[A-Z]")
 PAIR = re.compile(r"(;?)\s*(RdcUsb\w+)\s*=\s*(.*)", re.I)
 USER = ("RdcUsbDosPointerSpeed", "150")     # the user's setting under the earlier build
@@ -149,12 +151,13 @@ def only_edited(old, new, edits):
 
 def package(download):
     """The files RDCUDIST.TXT lists, {name: bytes}, each held to its size and CRC-32."""
-    built = {}
+    built, pages = {}, 0
     with open(os.path.join(download, "dos", "RDCUDIST.TXT"), "rb") as f:
         lines = f.read().decode("ascii").splitlines()
     for line in lines:
         m = re.fullmatch(r"(DOS|WIN1-3) (\S+) (\d+) ([0-9A-F]{8})", line)
         if not m:
+            pages += bool(re.match(r"MANUALS \S+ \d+ [0-9A-F]{8}$", line))
             continue
         with open(os.path.join(download, m[1].lower(), m[2]), "rb") as f:
             data = f.read()
@@ -162,7 +165,7 @@ def package(download):
             raise SystemExit("%s is not as RDCUDIST.TXT lists it" % m[2])
         built[m[2]] = data
     end = re.fullmatch(r"END (\d+) [0-9A-F]{8}", lines[-1]) if lines else None
-    if not end or int(end[1]) != len(built) or built.keys() != set(NAMES):
+    if not end or int(end[1]) != len(built) + pages or built.keys() != set(NAMES):
         raise SystemExit("RDCUDIST.TXT does not list the download's files; missing or not known here: "
                          + ", ".join(sorted(built.keys() ^ set(NAMES))))
     return built
@@ -180,6 +183,16 @@ def near(a, b):
         return False
     box = instrun.changed_box(a, b, (0, 0) + a[:2])
     return box is None or box[2] - box[0] <= 48 and box[3] - box[1] <= 48
+
+
+def released(old):
+    """1 where --old is a whole earlier download, which records its version"""
+    return os.path.isdir(os.path.join(old, "win1-3"))
+
+
+def old_dos(old):
+    """the folder of --old with its Setup and driver"""
+    return os.path.join(old, "dos") if released(old) else old
 
 
 class State:
@@ -229,6 +242,10 @@ class Dist(instrun.Inst):
     def __init__(self, a):
         self.version = re.search(r"rdc-usb-dos-([0-9.]+)$", os.path.basename(os.path.normpath(a.download))).group(1)
         self.built = package(a.download)
+        old = re.search(r"rdc-usb-dos-([0-9.]+)$", os.path.basename(os.path.normpath(a.old)))
+        if released(a.old) and not old:
+            raise SystemExit("--old: an earlier download's folder is named rdc-usb-dos-<version>")
+        self.old_version = old and old.group(1)
         self.cfg = "/FDCONFIG.SYS" if a.system == "fd14" else "/CONFIG.SYS"
         self.states, self.said, self.code = {}, {}, {}
         super().__init__(a)
@@ -291,7 +308,11 @@ class Dist(instrun.Inst):
             folder(os.path.join(a.download, "dos"), "/DL/DOS")
             folder(os.path.join(a.download, "win1-3"), "/DL/WIN1-3")
             folder(os.path.join(a.download, "dos"), "/CUT/DOS")
-            folder(a.old, "/OLD")
+            if released(a.old):
+                folder(old_dos(a.old), "/OLD/DOS")
+                folder(os.path.join(a.old, "win1-3"), "/OLD/WIN1-3")
+            else:
+                folder(a.old, "/OLD")
             for d in ("/RD", "/RD/ORIG"):
                 fs.makedir(d)
             self.kept = [p for p in START + INIS if fs.exists(p)]
@@ -309,8 +330,10 @@ class Dist(instrun.Inst):
                 fs.fs.update_directory_entry(e.get_parent_dir())
             for name, data in (("THIRD.SYS", THIRD_SYS), ("THIRD.INI", THIRD_INI), ("NEWER.INI", NEWER)):
                 fs.writebytes("/RD/" + name, data)
-            for step in self.plan() + [LIVE, self.last()]:
-                fs.writebytes("/RD/S%s.BAT" % step[0], self.batch(*step))
+            for k, before, cmd in self.plan() + [LIVE, self.last()]:
+                if cmd == OLD_SETUP and released(a.old):
+                    cmd = "C:\\OLD\\DOS\\RDCUINS /Y" + SET + " < NUL"
+                fs.writebytes("/RD/S%s.BAT" % k, self.batch(k, before, cmd))
         finally:
             fs.close()
         view.commit(self.dir)
@@ -585,8 +608,16 @@ class Dist(instrun.Inst):
     def old_installed(self, k):
         """The earlier build is really there: its own driver, and no version recorded."""
         c, s = self.res["checks"], self.states[k]
-        with open(os.path.join(self.a.old, "RDCUDOS.SYS"), "rb") as f:
+        with open(os.path.join(old_dos(self.a.old), "RDCUDOS.SYS"), "rb") as f:
             driver = f.read()
+        if released(self.a.old):
+            self.was = instrun.ini_value(s.files.get("/RDCUSB/RDCUINS.INI", b""), "RdcUsbSetup", "RdcUsbSetupVersion")
+            c[k + " the earlier version installs and records itself"] = \
+                self.code[k] == 0 and s.files.get("/RDCUSB/RDCUDOS.SYS") == driver and \
+                driver != self.built["RDCUDOS.SYS"] and self.was == self.old_version and self.was != self.version and \
+                pairs(s.files.get("/RDCUSB/" + SETTINGS))[1] == [USER] and \
+                len(DEVICE.findall(s.files.get(self.cfg, b""))) == 1
+            return
         c[k + " the earlier build installs, with no version recorded"] = \
             self.code[k] == 0 and s.files.get("/RDCUSB/RDCUDOS.SYS") == driver and \
             driver != self.built["RDCUDOS.SYS"] and "/RDCUSB/RDCUINS.INI" not in s.files and \
@@ -595,6 +626,9 @@ class Dist(instrun.Inst):
 
     def upgraded(self, k):
         self.installed(k, k + " upgraded", user=True)
+        if released(self.a.old):
+            self.res["checks"][k + " the upgrade names the earlier version"] = str(self.was) in self.said[k]
+            return
         self.res["checks"][k + " the upgrade says the earlier build had no version"] = \
             "made before versions were recorded" in self.said[k]
 
@@ -607,6 +641,8 @@ class Dist(instrun.Inst):
     def removed_old(self, k, old):
         """As it was, but for the originals the earlier build took at step old, each whole."""
         c, s, base = self.res["checks"], self.states[k], self.states["00"]
+        if released(self.a.old):
+            return self.as_before(k, k + " removed after the upgrade")
         kept = {rdu(p): base.files[p] for p in self.kept if rdu(p) in self.states[old].files}
         c[k + " removed after the upgrade: exit 0"] = self.code[k] == 0
         c[k + " removed after the upgrade: as it was, the earlier build's originals kept whole"] = \
@@ -701,7 +737,7 @@ def parse(argv=None):
     if a.system == "fd14" and not a.windows_from:
         ap.error("fd14 needs --windows-from")
     # what instrun.py's Inst reads
-    for name, value in dict(driver=a.old, inst=os.path.join(a.download, "dos"), win=None, second_from="",
+    for name, value in dict(driver=old_dos(a.old), inst=os.path.join(a.download, "dos"), win=None, second_from="",
                             legacy_only="", manual="", winusb="", untouched_from=[], second_dir="WIN2",
                             hc="uhci", ram=32, start_windows=False).items():
         setattr(a, name, value)
@@ -712,7 +748,7 @@ def main(reading=Dist):
     ap, a = parse()
     need = [a.base, os.path.join(a.download, "dos", "RDCUDIST.TXT")]
     need += [os.path.join(a.download, "win1-3", n) for n in IMAGES]
-    need += [os.path.join(a.old, n) for n in OLD_NAMES] + ([a.windows_from] if a.windows_from else [])
+    need += [os.path.join(old_dos(a.old), n) for n in OLD_NAMES] + ([a.windows_from] if a.windows_from else [])
     missing = [p for p in need if not os.path.isfile(p)]
     if missing:
         ap.error("not there: " + ", ".join(missing))
