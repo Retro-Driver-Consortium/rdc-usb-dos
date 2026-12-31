@@ -251,6 +251,89 @@ static void psw_bind(struct RdcuHost *h)
         say_hc(h, "port routing declined (binding refused)\n");
 }
 
+/* ---- a controller's access to memory ended (design record 0064) ---- */
+u32 rdcu_hcc_there(const struct RdcuHost *h)
+{
+    return rdcu_pci_found(h->bdf, 0) == (((u32)h->id.Device << 16) | h->id.Vendor);
+}
+
+/* 1: it answers now, with Bus Master Enable clear */
+static u32 bus_off(const struct RdcuHost *h)
+{
+    u32 cmd = rdcu_hcc_there(h) ? rdcu_pci_found(h->bdf, 4) & 0xFFFF : 0xFFFF;
+    return cmd != 0xFFFF && !(cmd & 4);
+}
+
+static void cut_off(struct RdcuHost *h, const char *why)
+{
+    if (h->cut || (h->cut_why != RDCU_NULL && !rdcu_hcc_there(h))) return;
+    h->cut_why = why;
+    if (RdcuSvcBusMasterOff(h) == RDCU_OK) {
+        /* nothing answers at its place: pulled, which is the hot plug's to say, or a moment of
+           all ones, after which it could still master the bus: looked at again */
+        if (h->pulled || !bus_off(h)) return;
+        h->cut = 1;
+    } else if (h->cut_said) {
+        return;
+    }
+    h->cut_said = 1;
+    say_hc(h, why);
+    rdcu_log(h->cut ? ": cut off from memory\n" : ": NOT cut off from memory, bus mastering read back set\n");
+}
+
+static u32 regs_dead(const struct RdcuHost *h)
+{
+    if (h->type == HCC_UHCI) return inw((u16)h->bar) == 0xFFFF && inw((u16)(h->bar + 2)) == 0xFFFF;
+    return h->regs != RDCU_NULL && *(volatile u32 *)h->regs == 0xFFFFFFFFUL;     /* no core's first register can read so */
+}
+
+#define DEAD_MS     5000    /* a failed controller's registers read all ones that long: past the core's tries to recover it,
+                               which wait for up to 1,000 ms and need its bus mastering */
+
+/* before a driver with no controller goes: those still to be cut off tried again, for ms at most */
+void rdcu_hcc_cut_owed(u32 ms)
+{
+    u32 i, k, owed, t0 = rdcu_ms();
+    for (k = 0; k <= ms; k++) {         /* counted too: with interrupts off a clock may stand still */
+        for (i = owed = 0; i < rdcu_hcc_n; i++) {
+            struct RdcuHost *h = &rdcu_hcc[i];
+            if (h->cut_why == RDCU_NULL || h->cut || h->pulled) continue;
+            cut_off(h, h->cut_why);
+            if (!h->cut) owed++;
+        }
+        if (!owed || rdcu_ms() - t0 >= ms) return;
+        RdcuSvcStall(1000);
+    }
+}
+
+/* Each poll path of a started controller. The UHCI, OHCI and EHCI cores call one gone whose
+   status register reads all ones and never touch it again; the xHCI core declares it failed and
+   tries to recover it. A core that could not prove a halt has kept the memory; but the xHCI core
+   keeps it for one page of a controller that runs on too, so its word counts only where the core
+   wanted bus mastering off and has not turned it on again, or its registers read all ones. */
+static void watch_dead(struct RdcuHost *h, u32 now)
+{
+    if (h->cut || h->pulled) return;
+    if (h->cut_why != RDCU_NULL) {
+        cut_off(h, h->cut_why);         /* whatever became of it since */
+    } else if (h->state != HCC_STARTED) {
+        return;
+    } else if (h->cancel == RDCU_CANCEL_GONE) {
+        cut_off(h, "it no longer answers");
+    } else if (h->dma_kept && (h->type == HCC_XHCI ? (h->bme_off || regs_dead(h)) && h->work_last != RDCU_WORK_PARKED : h->failed)) {
+        cut_off(h, "it failed and its halt was not proven");
+    } else if (h->failed && regs_dead(h)) {
+        if (!h->dead_set) {
+            h->dead_set = 1;
+            h->dead_at = now;
+        } else if (now - h->dead_at >= DEAD_MS) {
+            cut_off(h, "it no longer answers");
+        }
+    } else {
+        h->dead_set = 0;
+    }
+}
+
 /* ---- the start (questions 815 and 816) ---- */
 u32 rdcu_hcc_handover;
 
@@ -278,7 +361,7 @@ static void start_one(struct RdcuHost *h)
        hot plug's event takes its own out. After Windows that is asked of every
        controller, a dock the firmware placed among them. */
     if ((h->hp || rdcu_hcc_handover) && h->state == HCC_STOPPED &&
-        (rdcu_pci_found(h->bdf, 0) != (((u32)h->id.Device << 16) | h->id.Vendor) ||
+        (!rdcu_hcc_there(h) ||
          /* Windows moves no address register: one that differs was reset */
          (h->hp && rdcu_hcc_handover && h->cfg_kept && h->type != HCC_UHCI && rdcu_pci_found(h->bdf, 0x10) != h->cfg[1]))) {
         say_hc(h, "no longer there: not started\n");
@@ -361,6 +444,8 @@ static void start_one(struct RdcuHost *h)
     st.PciCommand = h->pci_cmd;
     st.PciCommandValid = h->pci_cmd != 0xFFFF ? RDCU_TRUE : RDCU_FALSE;
     h->cancel = RDCU_CANCEL_NONE;
+    h->cut = h->cut_said = h->dead_set = h->bme_off = 0;
+    h->cut_why = RDCU_NULL;
     h->restart_owed = 0;
     h->kick = h->wake = h->defer_set = 0;
     h->work_last = RDCU_WORK_IDLE;
@@ -393,6 +478,7 @@ static void start_one(struct RdcuHost *h)
         h->start_residual = 1;
         h->residual_logged = 0;
     }
+    if (h->dma_kept) cut_off(h, "its failed start's halt was not proven");
     RdcuCtlClose(h->ctl);
     RdcuCtlRelease(h->ctl);
     h->state = HCC_FAILED;
@@ -423,7 +509,11 @@ u32 rdcu_hcc_start_all(void)
 void rdcu_hcc_poll(u32 i, u32 now)
 {
     struct RdcuHost *h = &rdcu_hcc[i];
-    if (h->state != HCC_STARTED || h->windows) return;
+    if (h->windows) return;
+    if (h->state != HCC_STARTED) {
+        watch_dead(h, now);             /* one whose access did not end at its stop or its failed start */
+        return;
+    }
     h->interrupts++;
     if (!h->contained && (!h->live || h->polled_told != h->polled_seen) &&
         RdcuCtlInterrupt(h->ctl)) h->claims++;
@@ -431,6 +521,7 @@ void rdcu_hcc_poll(u32 i, u32 now)
     if (h->defer_set && (s32)(now - h->defer_due) >= 0) h->defer_set = 0;
     h->defers++;
     RdcuCtlDeferred(h->ctl);
+    watch_dead(h, now);
 }
 
 /* ---- the work (question 813): one pass calls the work entry of each started
@@ -514,7 +605,7 @@ static void release_stopped(struct RdcuHost *h)
 
 static void stop_one(struct RdcuHost *h, u32 gone, u32 restart, u32 unload)
 {
-    u32 t0 = rdcu_ms();
+    u32 t0 = rdcu_ms(), told = gone;    /* the caller's word: no register of its is touched */
     RDCU_U32 nb;
     RDCU_BOOL halted;
     int r;
@@ -558,10 +649,8 @@ static void stop_one(struct RdcuHost *h, u32 gone, u32 restart, u32 unload)
            mastering cleared, and its state and memory kept for the run */
         say_hc(h, unload ? "exceptional unload: cancelled work replied non-idle, halted, fenced and kept\n" :
                            "its work entry did not end within the stop's bound: halted, fenced and kept\n");
-        if (!gone) {
-            RdcuCtlHalt(h->ctl);
-            RdcuSvcBusMasterOff(h);
-        }
+        if (!gone) RdcuCtlHalt(h->ctl);
+        if (!told) cut_off(h, "its work entry did not end");
         h->dma_kept = 1;
 #if RDCU_API_V09
         rdcu_xfer_keep_domain(h);
@@ -578,7 +667,10 @@ static void stop_one(struct RdcuHost *h, u32 gone, u32 restart, u32 unload)
     rdcu_ser_stopping(h, gone != 0);
 #endif
     halted = RdcuCtlStop(h->ctl, gone ? RDCU_TRUE : RDCU_FALSE);
-    if (!halted) say_hc(h, "its halt was not proven: its memory kept\n");
+    if (!halted) {
+        say_hc(h, "its halt was not proven: its memory kept\n");
+        if (!told) cut_off(h, "its halt was not proven");
+    }
     if (!gone && h->type != HCC_XHCI) {
         u32 i = (u32)(h - rdcu_hcc);
         r = rdcu_hcc_irq_off(i);
@@ -609,7 +701,6 @@ static void stop_one(struct RdcuHost *h, u32 gone, u32 restart, u32 unload)
     }
 #endif
     if (!gone && !halted && h->mask_owed) {
-        RdcuSvcBusMasterOff(h);
         h->dma_kept = 1;
         contain_mask(h);
         h->state = HCC_STUCK;
@@ -798,8 +889,14 @@ u32 rdcu_hcc_fence(void)
         struct RdcuHost *h = &rdcu_hcc[i];
         if (h->ctl == RDCU_NULL) continue;      /* never made, or freed: not this image's */
         if (h->live || h->mask_owed) contain_mask(h);
-        say_hc(h, RdcuSvcBusMasterOff(h) == RDCU_OK ? "fenced: bus mastering cleared\n"
-                                                   : "fenced: bus mastering read back set\n");
+        if (RdcuSvcBusMasterOff(h) != RDCU_OK) {
+            say_hc(h, "fenced: bus mastering read back set\n");
+            h->cut_why = "the stop passed its bound";
+        } else {
+            h->cut = bus_off(h);
+            say_hc(h, h->cut ? "fenced: bus mastering cleared\n" : "fenced: it does not answer\n");
+            if (!h->cut) h->cut_why = "the stop passed its bound";
+        }
         n++;
     }
     rdcu_hcc_cancel(RDCU_CANCEL_STOPPING);
@@ -1022,6 +1119,8 @@ struct RdcuHost *rdcu_hcc_add(u32 bdf, u32 gen)
         if (rdcu_hcc_n >= RDCU_HCC_MAX) return RDCU_NULL;
         h = &rdcu_hcc[rdcu_hcc_n++];
     }
+    for (i = 0; i < rdcu_hcc_n; i++)
+        if (rdcu_hcc[i].bdf == bdf) rdcu_hcc[i].pulled = 1;     /* a kept record of what stood there */
     /* nothing of the slot's last holder kept */
     for (i = 0; i < sizeof(*h); i++) ((u8 *)h)[i] = 0;
     hcc_take(h, bdf, type);
@@ -1046,6 +1145,7 @@ u32 rdcu_hcc_take_out(struct RdcuHost *h, u32 gone)
     struct rdcu_hcc_psw *psw = &hcc_psw[h - rdcu_hcc];
     u32 cmd, kept, touched = h->state != HCC_FOUND && h->state != HCC_REFUSED;
     if (gone) {
+        h->pulled = 1;
         RdcuSvcWaitCancel(h, RDCU_CANCEL_GONE);
 #if RDCU_API_V09
         rdcu_ser_stopping(h, 1);
@@ -1079,6 +1179,9 @@ u32 rdcu_hcc_take_out(struct RdcuHost *h, u32 gone)
         cmd = rdcu_pci_found(h->bdf, 4) & 0xFFFF;
         if (cmd != 0xFFFF) rdcu_pci_put(h->bdf, 4, cmd & ~7UL, 2);
     }
+    /* what comes to its place is another record's (rdcu_hcc_add); until then one still to be cut
+       off is tried again */
+    if (gone || bus_off(h)) h->pulled = 1;
     return kept;
 }
 

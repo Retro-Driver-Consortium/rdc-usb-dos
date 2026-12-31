@@ -42,7 +42,7 @@ ALTERATIONS = {
                                            "        (void)d;", "unit(1)[U_STATE] & 1", "nvme-other"),
     "serve-without-the-buffer": ("rdcuvdsk.c", "    return data != NULL;", "    return 1;", "!rdcu_vdisk_prepare", "no-buffer"),
     "a-page-short": ("rdcuvdsk.c", "(RDCU_FWD_PAYLOAD_MAX / 4096)", "(RDCU_FWD_PAYLOAD_MAX / 4096 - 1)", "pages * 4096", "reads-and-writes"),
-    "one-sector-off": ("rdcurw.c", "    r->Cdb[5] = (UCHAR)l;", "    r->Cdb[5] = (UCHAR)(l + 1);",
+    "one-sector-off": ("rdcurw.c", "hi32(lba), l, cnt);", "hi32(lba), l + 1, cnt);",
                        "", "reads-and-writes"),
     "success-for-a-failed-write": ("rdcuvdsk.c", "                status = given_up_status(packet[2]);",
                                    "                status = 0x0100;", "== 0x810A", "hung"),
@@ -318,27 +318,29 @@ def main():
                         *(("-dRDCV_WIN3", "-fi=" + str(FAKE)) if vxd else ()),
                         "-fo=" + str(out), str(source)], cwd=out.parent, check=True, timeout=60)
 
-    # The model keeps the core's fakes out of the warnings of this repository's rules.
-    subprocess.run([str(wcc), *options, *includes, *(["-s"] if args.host == "linux" else []), "-od",
-                    "-fo=" + str(base / "diskmod.obj"), str(MODEL)], cwd=base, check=True, timeout=60,
-                   stdout=subprocess.DEVNULL)
-    subprocess.run([str(wcc), *options, *includes, *(["-s"] if args.host == "linux" else []),
-                    "-fo=" + str(base / "rdcucdtf.obj"), str(args.class_tree / DRIVE)], cwd=base, check=True, timeout=60)
-    sources = [*(ROOT / "src/vxd" / name for name in VXD), *SHARED, *(args.class_tree / name for name in CLASS)]
-    objects = {}
-    for source in sources:
-        objects[source.name] = base / (source.stem + ".obj")
-        compile_unit(source, objects[source.name])
+    # one of the build's places for the program without alterations; each copy takes its own
+    with altpar.shared_place():
+        # The model keeps the core's fakes out of the warnings of this repository's rules.
+        subprocess.run([str(wcc), *options, *includes, *(["-s"] if args.host == "linux" else []), "-od",
+                        "-fo=" + str(base / "diskmod.obj"), str(MODEL)], cwd=base, check=True, timeout=60,
+                       stdout=subprocess.DEVNULL)
+        subprocess.run([str(wcc), *options, *includes, *(["-s"] if args.host == "linux" else []),
+                        "-fo=" + str(base / "rdcucdtf.obj"), str(args.class_tree / DRIVE)], cwd=base, check=True, timeout=60)
+        sources = [*(ROOT / "src/vxd" / name for name in VXD), *SHARED, *(args.class_tree / name for name in CLASS)]
+        objects = {}
+        for source in sources:
+            objects[source.name] = base / (source.stem + ".obj")
+            compile_unit(source, objects[source.name])
 
-    def link(folder, altered=None):
-        exe = folder / ("diskmod" + suffix)
-        used = dict(objects, **(altered or {}))
-        subprocess.run([str(args.wcl), "-q", "-bt=" + args.host, "-l=" + args.host, "-fe=" + str(exe),
-                        str(base / "diskmod.obj"), str(base / "rdcucdtf.obj"), *map(str, used.values()), str(args.switch.resolve())],
-                       cwd=folder, check=True, timeout=60)
-        return exe
+        def link(folder, altered=None):
+            exe = folder / ("diskmod" + suffix)
+            used = dict(objects, **(altered or {}))
+            subprocess.run([str(args.wcl), "-q", "-bt=" + args.host, "-l=" + args.host, "-fe=" + str(exe),
+                            str(base / "diskmod.obj"), str(base / "rdcucdtf.obj"), *map(str, used.values()), str(args.switch.resolve())],
+                           cwd=folder, check=True, timeout=60)
+            return exe
 
-    exe = link(base)
+        exe = link(base)
 
     def scenario_passes(scenario):
         result = subprocess.run([str(exe), scenario], capture_output=True, text=True, timeout=120)

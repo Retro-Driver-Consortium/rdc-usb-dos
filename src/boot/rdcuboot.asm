@@ -1818,7 +1818,7 @@ e820_dup:
         ret
 
 ; the lines, drafts (question 425)
-msg_banner      db 'RDC USB Boot 0.1.1.0 - starts DOS from a USB disk the BIOS cannot start', 10, 0
+msg_banner      db 'RDC USB Boot 0.1.2.0 - starts DOS from a USB disk the BIOS cannot start', 10, 0
 msg_again       db 'RDCUBOOT is already in memory', 0
 msg_lowmem      db 'not enough conventional memory', 0
 msg_bpb         db "the boot disk's BPB is not one RDCUBOOT can read", 0

@@ -477,10 +477,13 @@ void win_units(struct sbuf *s, const struct rdcu_unit *units, int n, int firstdr
         memcpy(lbl, u->label, 11);
         lbl[11] = 0;
         sb_printf(s, "  %c:  %-6s ", 'A' + firstdrive + i, u->type == RDCU_UT_FIXED ? "fixed" : "slot");
-        if (u->state & RDCU_US_PRESENT)
-            sb_printf(s, "disk%u part %u  start %lu  %lu MB  type %02X  \"%s\"%s\r\n", u->disk, u->part, u->lba,
+        if (u->state & RDCU_US_PRESENT) {
+            /* in three parts: the program is held to 64 KB */
+            sb_printf(s, "disk%u part %u  ", u->disk, u->part);
+            sb_printf(s, u->lba_hi ? "beyond 2 TB" : "start %lu", u->lba);     /* design record 0063 */
+            sb_printf(s, "  %lu MB  type %02X  \"%s\"%s\r\n",
                    u->sectors >> 11, u->ptype, lbl, (u->state & RDCU_US_WPROT) ? " read-only" : "");
-        else
+        } else
             sb_printf(s, "empty\r\n");
     }
 }

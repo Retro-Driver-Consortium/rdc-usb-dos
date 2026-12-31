@@ -23,7 +23,8 @@ Documents for users: installation, switches and settings, release notes and know
 - [USB serial ports and rates](dos-serial-view.md): `RDCUSERP.EXE` lists the USB serial ports assigned by the DOS driver. Use it to view or change a port's configured rate.
 - [Generic USB transfers](dos-usb-transfers.md): `RDCUXFER.EXE`, which sends a program's own control, bulk and interrupt transfers to a USB device no class driver serves; with [a programmer example](dos-usb-transfer-example.md) of the driver's interface 0.9.
 - [Release notes](release-notes.md): supported systems, included files and limitations.
-- [Release notes for 0.1.0.0](release-notes-0.1.0.0.md): the previous release.
+- [Release notes for 0.1.1.0](release-notes-0.1.1.0.md): the previous release.
+- [Release notes for 0.1.0.0](release-notes-0.1.0.0.md).
 - [USB boot requirements and reference](dos-boot.md): the maker `RDCUMKB.EXE` with its `/Y` and `/U`, the start floppy and partition forms, the loader's `RDCUBOOT.CFG`, and the limits.
 
 ## For program and driver authors

@@ -9,7 +9,9 @@ The DOS driver serves USB devices. The BIOS and other drivers continue to serve 
 - **PS/2 keyboards, mice and touchpads.** `RDCUDOS.SYS` does not drive the computer's PS/2 keyboard, PS/2 mouse or touchpad. A PS/2 keyboard and a PS/2 mouse on the keyboard controller go on working as they did before it loaded, served by the BIOS and by a DOS mouse driver. Built-in touch pads, pointing sticks and touch screens are served by a second driver, `RDCULAP.SYS`: see [Built-in touch pads, touch screens and keyboards](dos-builtin-devices.md). In Windows 3.x with `RDCUMOUS.DRV`, a PS/2 mouse moves and clicks, through the BIOS: in real and standard mode, and in 386 enhanced mode. Its wheel does not work there (`win3-mouse.md`). For the wheel or the extra buttons, use a USB mouse.
 - **NVMe drives.** An NVMe drive inside the computer is not served and gets no DOS drive letter. With `/NVME`, an NVMe drive behind a Thunderbolt or USB4 tunnel gets a DOS drive letter for each partition, as a USB disk does, and no INT 13h number (`thunderbolt.md`). It is left alone where the BIOS may be using it, where it shares a port with a USB controller the driver starts, and without `/NVME`. At most two NVMe controllers with four namespaces each are served; a namespace with metadata or protection information, or with sectors other than 512, 1,024, 2,048 or 4,096 bytes, is not. What to use instead for one that is not served: the BIOS's or the operating system's own support for the drive, and a USB stick or USB disk for the files you need in DOS. DOS has no safe removal for an NVMe drive, except by the attention button of its slot (a refused press means that it is not safe to unplug): before you unplug the dock, let DOS finish writing and restart the computer (Ctrl+Alt+Del); unplugged without that, the drive can lose what it had not yet saved.
 - **PCI SD card readers.** A card reader built into the computer and reached over PCI is not served. What to use instead: a USB card reader, which the driver serves ("A memory card changed in a USB card reader", below).
-- **Disks larger than 2 TB:** only partitions that lie in the first 2 TB get a drive letter.
+- **Disks larger than 2 TB:** every partition DOS can use gets a drive letter, wherever it lies on the disk. If a disk does not tell the driver its full size, only the first 2 TB are used (16 TB where its sectors are 4,096 bytes).
+- **Partitions DOS can use:** FAT12 and FAT16, and on MS-DOS 7.1, 8.0 and FreeDOS also FAT32 up to 2 TB. A FAT partition made with sectors larger than 512 bytes cannot be used.
+- **A partition past the end of the disk** gets no drive letter. This happens when the partition table belongs to another disk, for example after copying a disk to a smaller one. The driver says so when it starts.
 - **Moving a PCI device.** The driver does not move a PCI device or its register window (PCI relocation). A USB controller whose registers the firmware placed above 4 GB is left alone rather than moved ("A USB controller whose registers are above 4 GB", below). What to use instead: turn off the "Above 4G Decoding" setting in the setup program, or use a controller the firmware places below 4 GB.
 - **The computer's other hardware.** The driver serves USB only. The computer's serial and parallel ports, its internal IDE or SATA disks and CD drives, its sound card, its network card and other built-in devices are left to the BIOS, to DOS or Windows, and to the programs and drivers that use them. What to use instead: the same support you used before, as on a computer with no USB at all.
 
@@ -21,7 +23,7 @@ On a PC with 8 MB and without `PLATDRV.SYS`, Windows 3.1 in 386 enhanced mode ma
 
 `PLATDRV.SYS`, needed for built-in devices on I2C, takes about 2.8 MB of extended memory. With it, a PC with 12 MB has USB in Windows 3.1 in 386 enhanced mode only with a small pool: give `/POOL:1536` on the `RDCUDOS.SYS` line. Without sound, cameras and Thunderbolt, and with no USB 3 controller, the pool is that small by itself. A PC with 8 MB does not have USB there with `PLATDRV.SYS`.
 
-On a PC with too little memory, such as 4 MB or 6 MB, the driver says `RDCUDOS: cannot allocate extended memory` and does not load, and DOS and Windows start as without it. Where it loads but Windows does not have enough for USB, Windows starts without USB, and after you leave Windows the driver usually says:
+On a PC with 4 MB, the driver can still load, but Windows 3.1 then does not start in 386 enhanced mode: it says that there is not enough extended memory. Take the driver's line out of `CONFIG.SYS` to use it. Where the driver finds too little memory for itself, it says `RDCUDOS: cannot allocate extended memory` and does not load, and DOS and Windows start as without it. Where it loads but Windows does not have enough for USB, Windows starts without USB, and after you leave Windows the driver usually says:
 
 ```
 USB was not available in Windows: too little extended memory was free. USB is
@@ -49,8 +51,9 @@ In 386 enhanced mode of Windows 3.0, Windows 3.1 and Windows for Workgroups 3.11
 - **Disk caches:** before you leave Windows, let copies finish, close programs that write to the stick, run `SMARTDRV /C` if `SMARTDRV` is loaded, wait a few seconds, and leave the stick plugged in until Windows has ended, or stop it for removal first.
 - **A USB disk the BIOS numbered** keeps its BIOS disk number in Windows.
 - **One Windows version** per `CONFIG.SYS` line: `/WINVXD:30` is for Windows 3.0, `/WINVXD:31` for Windows 3.1 and 3.11.
-- If Windows 3.x in 386 enhanced mode cannot find a driver file named in SYSTEM.INI, it stops at a message and asks you to press a key. A USB keyboard that this driver serves does not work there. Press the key on a PS/2 keyboard, or switch the computer off and on and correct the line in SYSTEM.INI before you start Windows again.
+- **"Press a key to continue" while Windows starts.** Windows 3.1 and 3.11 in 386 enhanced mode show this message when a file named in a `device=` line of `SYSTEM.INI` is missing. A USB keyboard that this driver serves cannot answer it, because the driver has already stopped its USB controllers for Windows. Press the key on a PS/2 keyboard. Without one, switch the computer off and on, and in DOS, where the USB keyboard works, remove the line from `SYSTEM.INI` before you start Windows again.
 - In rare cases the keyboard does not work in DOS after you leave Windows 3.x in 386 enhanced mode. Restart the computer.
+- In some virtual machines, Windows 3.0 in 386 enhanced mode has no USB. Use standard mode (`WIN /S`).
 - **Windows 3.0: a USB disk unplugged while a DOS box writes to it.** Windows may turn the box into an icon after you answer Fail. Switch back to it with Alt+Tab; the command then ends. Windows 3.0 does the same with a floppy disk ejected during a copy.
 - **Windows 3.0: a CD changed while a DOS box is open.** When you take a disc out or put one in, Windows may turn the box into an icon. Switch back to it with Alt+Tab, a second time if Program Manager comes first, and press a key; the box then goes on. The text in the box may look garbled. Windows 3.0 does the same with a CD drive that is not USB.
 - **Windows 3.0 with EMM386 and `DOS=UMB`.** Windows 3.0 in 386 enhanced mode does not start under MS-DOS 6.22's EMM386 when `CONFIG.SYS` has `DOS=UMB`, also without this driver. Take `UMB` out of the `DOS=` line (for example `DOS=HIGH`).
@@ -71,8 +74,12 @@ card. Where its only sound device is USB, WINAUDIO/AUDIOWIN stays loaded only if
 the line of this driver is before it. With a sound card, the two work with
 either line first.
 
-After you leave Windows in 386 enhanced mode, Sound Blaster programs in DOS may have no sound through a USB
-Audio device. Restart the computer to get it back.
+A Sound Blaster program that starts in the first two seconds after you leave
+Windows in 386 enhanced mode may have no sound through a USB Audio device.
+Start the program again.
+
+In a DOS box inside Windows in 386 enhanced mode, a Sound Blaster program can
+stay silent through a USB Audio device.
 
 Do not give WINAUDIO/AUDIOWIN the switch /NOVCPI. With it, USB keyboards, mice
 and drives stop working once WINAUDIO/AUDIOWIN has loaded after this driver, and
@@ -370,6 +377,10 @@ A Thunderbolt or USB4 dock's USB ports are served through the computer's host in
 - **The ASM4242's handover.** The driver checks the computer's ACPI information, and for some boards its SMBIOS information, before asking the firmware to hand over USB4 control. If it cannot find a supported handover, it logs the reason and leaves the handover mailbox untouched. A dock on that host may be unavailable (`thunderbolt.md`).
 - **Windows started from DOS.** When Windows 3.x starts in 386 enhanced mode, or Windows 95, 98 or ME starts, the host interface and the tunnels stay as the driver left them, and Windows has the host interface. In Windows 3.1 and 3.11 386 enhanced mode, the devices on a dock connected before Windows started work; in Windows 95, 98 and ME, no dock device is served. When the DOS driver restarts USB service, it brings the tunnels up again ("Windows started from DOS", above).
 
+## Setup in DOS and a very large WIN.INI
+
+Setup in DOS can stop with `Out of memory` when Windows 3.x has a `WIN.INI` of about 50 KB or more and little DOS memory is free. Start DOS without other resident programs and run it again, or run `SETUP.EXE` in Windows.
+
 ## In the text manual
 
 The package's text manuals, the files of `MANUALS`, are assembled from these blocks (`scripts/rdcu-manual.py`); edit its text here. The text about another driver is in [Installing and removing the DOS driver](dos-driver-install.md#in-the-text-manual).
@@ -448,9 +459,13 @@ enhanced mode only with a small pool: give /POOL:1536 on the RDCUDOS.SYS
 line. Without sound, cameras and Thunderbolt, and with no USB 3
 controller, the pool is that small by itself. A PC with 8 MB does not have
 USB there with PLATDRV.SYS.
-With too little, as with 4 MB or 6 MB, the driver says "RDCUDOS: cannot
-allocate extended memory" and does not load. Where Windows lacks memory
-for USB, it starts without USB and the driver usually says so afterwards.
+On a PC with 4 MB, the driver can still load, but Windows 3.1 then does
+not start in 386 enhanced mode: it says that there is not enough extended
+memory. Take the driver's line out of CONFIG.SYS to use it. Where the
+driver finds too little memory for itself, it says "RDCUDOS: cannot
+allocate extended memory" and does not load, and DOS and Windows start as
+without it. Where Windows lacks memory for USB, it starts without USB and
+the driver usually says so afterwards.
 
 RDCUDOS.SYS does not drive PS/2 or PCI card reader hardware, or an NVMe
 drive inside the computer. With /NVME it serves an NVMe drive behind a
@@ -461,8 +476,15 @@ driver reads the mouse.
 Built-in touch pads, touch screens and keyboards are served by RDCULAP.SYS (see
 DOS.TXT, "Built-in touch pads, touch screens and keyboards").
 
-Disks larger than 2 TB: only partitions that lie in the first 2 TB get a
-drive letter.
+Disks larger than 2 TB: every partition DOS can use gets a drive letter.
+If a disk does not tell the driver its full size, only the first 2 TB are
+used (16 TB where its sectors are 4,096 bytes). DOS can use FAT12 and FAT16,
+and on MS-DOS 7.1, 8.0 and FreeDOS also FAT32 up to 2 TB, with sectors of 512
+bytes.
+
+A partition past the end of the disk gets no drive letter. This happens
+when the partition table belongs to another disk. The driver says so when
+it starts.
 
 FreeDOS: the driver does not fit in upper memory
 
@@ -488,9 +510,12 @@ PC." when DOS next waits for input on a text screen.
 
 WINAUDIO/AUDIOWIN after Windows
 
-After you leave Windows in 386 enhanced mode, Sound Blaster programs in
-DOS may have no sound through a USB Audio device. Restart the computer to
-get it back.
+A Sound Blaster program that starts in the first two seconds after you leave
+Windows in 386 enhanced mode may have no sound through a USB Audio device.
+Start the program again.
+
+In a DOS box inside Windows in 386 enhanced mode, a Sound Blaster program can
+stay silent through a USB Audio device.
 
 A PC without a keyboard controller
 
@@ -597,6 +622,9 @@ Serial touch screens (/SERIAL of RDCULAP.SYS) do not work in Windows 3.x
 Windows 3.x cannot be started in 386 enhanced mode from a USB disk that
 the driver serves. This includes all of Windows for Workgroups 3.11.
 
+In some virtual machines, Windows 3.0 in 386 enhanced mode has no USB. Use
+standard mode (WIN /S).
+
 Windows 3.0: if a USB disk is unplugged while a DOS box writes to it,
 Windows may turn the box into an icon after Fail; switch back with
 Alt+Tab. Windows 3.0 in 386 enhanced mode does not start under MS-DOS
@@ -608,11 +636,12 @@ Alt+Tab, a second time if Program Manager comes first, and press a key; the
 box then goes on. The text in the box may look garbled. Windows 3.0 does the
 same with a CD drive that is not USB.
 
-If Windows 3.x in 386 enhanced mode cannot find a driver file named in
-SYSTEM.INI, it stops at a message and asks you to press a key. A USB
-keyboard that this driver serves does not work there. Press the key on a
-PS/2 keyboard, or switch the computer off and on and correct the line in
-SYSTEM.INI before you start Windows again.
+Windows 3.1 and 3.11 in 386 enhanced mode show "Press a key to continue"
+while they start when a file named in a device= line of SYSTEM.INI is
+missing. A USB keyboard that this driver serves cannot answer it. Press the
+key on a PS/2 keyboard. Without one, switch the computer off and on, and in
+DOS, where the USB keyboard works, remove the line from SYSTEM.INI before
+you start Windows again.
 
 In rare cases the keyboard does not work in DOS after you leave Windows 3.x
 in 386 enhanced mode. Restart the computer.
@@ -664,6 +693,12 @@ Restarting the computer
 
 On FreeDOS with JEMMEX or JEMM386 and this driver loaded, Ctrl+Alt+Del can
 restart the computer although a resident program catches these keys.
+
+Setup in DOS and a very large WIN.INI
+
+Setup in DOS can stop with "Out of memory" when Windows 3.x has a WIN.INI of
+about 50 KB or more and little DOS memory is free. Start DOS without other
+resident programs and run it again, or run SETUP.EXE in Windows.
 
 How many controllers and devices
 

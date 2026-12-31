@@ -38,6 +38,7 @@ import io
 import math
 import multiprocessing
 import os
+import random
 import signal
 import subprocess
 import sys
@@ -48,6 +49,8 @@ import traceback
 sys.dont_write_bytecode = True
 
 DEFAULT_JOBS = 4
+# the places one build's suites share (scripts/later.py): "<count>;<folder>"
+PLACES = "RDCU_COPY_PLACES"
 PROGRAM_TIMEOUT = 600
 COPY_TIMEOUT = 900
 
@@ -99,10 +102,69 @@ def copy_env(cwd, env=None):
     return dict(os.environ if env is None else env, TEMP=folder, TMP=folder, TMPDIR=folder)
 
 
+def _lock_file(handle):
+    if os.name == "nt":
+        import msvcrt
+        msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+    else:
+        import fcntl
+        fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+
+def take_place(places, stopping):
+    """One of the build's places, held until the file returned is closed or its process ends;
+    None once stopping() is true. places is (count, folder)."""
+    count, folder = places
+    while not stopping():
+        for number in random.sample(range(count), count):
+            handle = open(os.path.join(folder, "place-%d" % number), "a+b")
+            try:
+                handle.seek(0)
+                _lock_file(handle)
+                return handle
+            except OSError:
+                handle.close()
+        time.sleep(0.03)
+    return None
+
+
+def _shared_places():
+    text = os.environ.get(PLACES)
+    if not text:
+        return None
+    count, folder = text.split(";", 1)
+    return int(count), folder
+
+
+def placed_env(env=None):
+    """The environment of a program that runs under a place taken here: it takes none itself, or
+    programs that each hold one could wait for each other's for ever."""
+    env = dict(os.environ if env is None else env)
+    env.pop(PLACES, None)
+    return env
+
+
+class shared_place(object):
+    """One of the build's places for a program that is not part of a copy; without a build that
+    shares places, or in a copy, which has its own, nothing."""
+
+    def __init__(self):
+        self.place = None
+
+    def __enter__(self):
+        places = _shared_places()
+        if places and not getattr(_tls, "placed", False):
+            self.place = take_place(places, _stop.is_set)
+
+    def __exit__(self, *_):
+        if self.place:
+            self.place.close()
+
+
 _stop = threading.Event()
 _tls = threading.local()
 # the programs run and call started that are running, and the copies running in threads; _live_lock
-# also orders a start against a stop, so that no program starts after _stop_programs
+# also orders a start against a stop, so that no program runs on after _stop_programs
 _live_lock = threading.Lock()
 _live = {}
 _active = [0]
@@ -169,13 +231,25 @@ def _one(packed):
         if _stop.is_set():
             return None
         _active[0] += 1
-    watchdog = threading.Timer(seconds, _copy_timeout, args=(label, seconds))
-    watchdog.daemon = True
-    watchdog.start()
+    place = watchdog = None
     try:
+        # the wait for a place is not part of the copy's time limit
+        places = _shared_places()
+        if places:
+            place = take_place(places, _stop.is_set)
+            if place is None:
+                return None
+            _tls.placed = True
+        watchdog = threading.Timer(seconds, _copy_timeout, args=(label, seconds))
+        watchdog.daemon = True
+        watchdog.start()
         return _capture(func, item)
     finally:
-        watchdog.cancel()
+        if watchdog:
+            watchdog.cancel()
+        if place:
+            _tls.placed = False
+            place.close()
         with _live_lock:
             _active[0] -= 1
             _idle.notify_all()
@@ -343,21 +417,32 @@ def stop_tree(p, job):
         pass
 
 
-def run(cmd, stdin=None, stdout=None, stderr=None, cwd=None, timeout=PROGRAM_TIMEOUT,
-        check=False, **options):
+def run(cmd, **kw):
+    """run_program with one of the build's places, if it shares places and no copy runs this"""
+    with shared_place():
+        return run_program(cmd, **kw)
+
+
+def run_program(cmd, stdin=None, stdout=None, stderr=None, cwd=None, timeout=PROGRAM_TIMEOUT,
+                check=False, **options):
     """subprocess.run with these arguments (no input): the program is started by
-    start_tree and registered under one lock, so that a stop either finds it or keeps it from
-    starting; at its time-out, an exception or a stop it is stopped with what it started, so
+    start_tree, apart from the lock, since a new program's start can take seconds on Windows and
+    the other copies' programs would wait for it; one that a stop did not find is stopped here as
+    soon as it has started; at its time-out, an exception or a stop it is stopped with what it started, so
     that no program left behind holds its output open"""
     if timeout is not None:
         timeout = scaled_timeout(timeout)
+    options["env"] = placed_env(options.get("env"))
     started = []
     try:
         with _live_lock:
             if _stop.is_set():
                 raise Stopped()
-            started.append(start_tree(cmd, stdin=stdin, stdout=stdout, stderr=stderr, cwd=cwd, **options))
-            p, job = started[0]
+        started.append(start_tree(cmd, stdin=stdin, stdout=stdout, stderr=stderr, cwd=cwd, **options))
+        p, job = started[0]
+        with _live_lock:
+            if _stop.is_set():
+                raise Stopped()
             _live[p] = job
         try:
             out, err = p.communicate(timeout=timeout)

@@ -543,6 +543,8 @@ void rdcu_stor_boot(void)
            (design record 0017, sections 10.4 and 10.5) */
         if (boot_hand != NULL && bd[0].state == BS_SERVED && bd[0].s != NULL) {
             u64 n = secs512(bd[0].s);
+            /* INT 13h's transfers reach 2^32 - 1 sectors (rdcurw.c), so it answers for no more */
+            if (bd[0].s->b.ssize == 512 && hi32(n) != 0) n = 0xFFFFFFFFUL;
             boot_hand->secs_lo = lo32(n);
             boot_hand->secs_hi = hi32(n);
             boot_hand->key = bd[0].key;
@@ -589,6 +591,11 @@ void rdcu_stor_summary(void (*say)(const char *fmt, ...))
         copy_text(lab, u->label, 11);
         say("RDCUDOS: drive %c: a USB disk's partition %u, %lu sectors%s%s\n", 'A' + cb->firstdrive + i, u->part,
             u->sectors, (u->state & US_FOREIGN) ? ", a placeholder: " : "", (u->state & US_FOREIGN) ? lab : "");
+    }
+    for (i = 0; i < (u32)blk_count(); i++) {
+        struct blkdev *d = blk_get((int)i);
+        if (d->past)
+            say("RDCUDOS: the disk %s: %u partition(s) past its end get no drive letter\n", d->model, d->past);
     }
     rdcu_cd_summary(say);
 }

@@ -55,6 +55,13 @@ void outl(u16 port, u32 v) { (void)port; (void)v; }
    the four names are stood in for here, never read (nothing is created). */
 const RDCU_CORE RdcuCoreUhci, RdcuCoreOhci, RdcuCoreEhci, RdcuCoreXhci;
 #include "xhci_adapt_dev.c"
+/* no slot has a context here: a device's address is not known (contract 0.51) */
+ULONG XhciSlotContextOffset(const XHCI_HC_LAYOUT *layout, ULONG slotId, ULONG *offset)
+{
+    (void)layout; (void)slotId; (void)offset;
+    return XHCI_LAYOUT_OK + 1;
+}
+volatile ULONG *XhciCommonAt(PXHCI_EXTENSION ext, ULONG offset) { (void)ext; (void)offset; return NULL; }
 #include "rdcuos.c"
 #include "rdcusvc.c"
 #include "rdcutsv.c"

@@ -261,6 +261,17 @@ void rdcu_stop_watch(void)
 
         if (!row->host || row->clean || row->busy)
             continue;
+        /* The core has called it gone by its registers (UHCI, OHCI, EHCI) while its
+         * place still answers: it alone is cut off from memory and taken out (record 0064).
+         * The disks on the others go on. One whose core keeps its memory and could not
+         * prove that bus mastering went off (the xHCI core says no more) has failed. */
+        if (row->host->gone == RDCU_CANCEL_GONE)
+            row->host->lost = 1;
+        else if (row->host->dma_kept && row->host->bme_off && !row->host->lost) {
+            RdcuSvcReportFailed(row->host, 0, NULL);
+            if (!row->host->lost)
+                return;                 /* USB as a whole stops */
+        }
         if (row->dropping || row->host->lost || rdcu_host_gone(row->host)) {
             int result;
 

@@ -17,6 +17,9 @@ started by Program Manager's File, Run. --case:
   diskfull the disk with --leave KB free, too few even for the copy into C:\\RDCUSB: a new
            installation stops on its last page, Windows goes on, and every start file is as it was
   badkit   the download without its WIN1-3 folder: as diskfull
+  letter   a RAM disk after the driver: the CD letter Setup suggests, from DOS and from
+           Windows; then a removal beside another product's PLATDRV.SYS line
+  upgrade  an earlier download, --old, installed first, then this one over it, then removed
   dosprompt  C:\\DL\\SETUP.EXE /SHOW typed at the prompt: RDCUINS answers, nothing changes
 
 What a run judges is the disk: the two start files line by line, the root's names, C:\\WINDOWS
@@ -60,7 +63,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import hostrun  # noqa: E402
 import instrun  # noqa: E402
 
-CASES = ("full", "cancel", "diskfull", "badkit", "dosprompt", "part")
+CASES = ("full", "cancel", "diskfull", "badkit", "dosprompt", "part", "letter", "upgrade")
 # what the last page holds where a case stops for its own reason
 FAILURES = {"diskfull": rb"Cannot copy C:\\DL\\[!-~]+ to C:\\",
             "badkit": rb"the folder C:\\[!-~]*WIN1-3 is missing"}
@@ -386,11 +389,12 @@ class WinSet(instrun.Inst):
         hostrun.make_disk(a.base, self.disk, a.qemu)
         view, fs = hostrun._overlay_fs(self.disk, False)
         try:
-            for top, _, names in os.walk(a.download):
-                rel = os.path.relpath(top, a.download).replace(os.sep, "/").upper()
+            for whole, at, top, names in [(d, at, top, names) for d, at in ((a.download, "/DL"), (a.old, "/OL")) if d
+                                          for top, _, names in os.walk(d)]:
+                rel = os.path.relpath(top, whole).replace(os.sep, "/").upper()
                 if rel.split("/")[0] == "WIN1-3" and a.case == "badkit":
                     continue
-                dst = "/DL" if rel == "." else "/DL/" + rel
+                dst = at if rel == "." else at + "/" + rel
                 fs.makedirs(dst, recreate=True)
                 for name in names:
                     if re.fullmatch(r"[A-Za-z0-9_$~-]{1,8}(\.[A-Za-z0-9_$~-]{1,3})?", name):
@@ -626,6 +630,12 @@ class WinSet(instrun.Inst):
             written = {p: fs.readbytes(p) for p in list(originals) + ["/RDCUSB/RDCUUNI.EXE"] if fs.exists(p)}
         finally:
             fs.close()
+        # an update in the window goes by size and CRC-32, and RDCUBOOT.BIN, which ends in its own
+        # CRC-32, has the same one in every build of its size: the earlier one stays (a known fault)
+        if label == "upgrade" and wrong == ["RDCUBOOT.BIN"] and self.old_boot == (
+                len(expected["RDCUBOOT.BIN"]), zlib.crc32(expected["RDCUBOOT.BIN"])):
+            self.res["upgrade: the earlier RDCUBOOT.BIN stayed (known)"] = True
+            wrong = []
         extra = sorted(have - set(expected) - OWN - MAY)
         self.res[label + ": C:\\RDCUSB missing or other, and more"] = [wrong, extra]
         self.check(label + ": C:\\RDCUSB holds the download's files and Setup's two, byte for byte",
@@ -674,7 +684,7 @@ class WinSet(instrun.Inst):
             self.check(label + ": %s is in SYSTEM, the download's" % driver,
                        new.get("/WINDOWS/SYSTEM/" + driver) == self.files[driver][1])
         # Windows' temporary swap file, which its own restart leaves until it next runs
-        if label in ("install", "update"):
+        if label in ("install", "update", "upgrade"):
             added = [p for p in added if p != "/WINDOWS/WIN386.SWP"]
         if self.enhanced():
             self.check(label + ": RDCUMOUS.DRV is in SYSTEM, the download's",
@@ -703,7 +713,7 @@ class WinSet(instrun.Inst):
         more = [g for g in named if g not in before]
         self.check(label + ": the groups PROGMAN.INI named are still named",
                    "/WINDOWS/PROGMAN.INI" in new and all(g in named for g in before))
-        if not touched or (label == "install" and not windows_ran):
+        if not touched or not windows_ran:
             self.check(label + ": no group more", not more and not groups)
             return
         made = [group_file(new[p]) for p in groups
@@ -804,6 +814,159 @@ class WinSet(instrun.Inst):
             self.check(label + ": the driver's line is its own again",
                        any("RDCUDOS.SYS" in x for x in on) and not any("RDCUDOX" in x for x in on))
             self.start()
+
+    def edited(self, change):
+        """CONFIG.SYS and AUTOEXEC.BAT given to change and written back, the guest stopped for it"""
+        self.stop()
+        view, fs = hostrun._overlay_fs(self.disk, False)
+        try:
+            old = [fs.readbytes(p) for p in START]
+            for path, data in zip(START, change(*old)):
+                rewrite(fs, path, data)
+        finally:
+            fs.close()
+        view.commit(self.dir)
+        self.start()
+
+    def letter(self):
+        """a RAM disk whose driver loads after RDCUDOS.SYS (design record 0009, section 4.10): the
+        letter Setup suggests for MSCDEX lies past it, from DOS and from Windows, and MSCDEX has it
+        at the next start. Then a line of another product's module that loads PLATDRV.SYS from
+        Setup's folder: the removal keeps the two files that driver reads"""
+        self.must("the prompt", self.idle(240, "boot"))
+        self.must("installed from DOS", self.cmd("C:\\DL\\DOS\\RDCUINS /Y", "RDCUSB is installed", 300, "install"))
+        seen = re.findall(r"File (\d+) of (\d+)", "\n".join("\n".join(v) for v in self.res["screens"].values()))
+        self.res["files named while they are copied"] = seen[:3] + seen[-3:]
+        self.check("Setup shows the file it copies", len(set(seen)) > 2 and len({m for _, m in seen}) == 1)
+        self.must("the prompt after it", self.idle(60, "after the install"))
+
+        # Setup puts the driver's line behind the RAM disk's again, so each part starts from this
+        disk = b"DEVICE=C:\\DOS\\RAMDRIVE.SYS 512 /E\r\n"
+
+        def ram(cfg, aut):
+            cfg = cfg.replace(disk, b"")
+            at = cfg.index(b"DEVICE=C:\\RDCUSB\\RDCUCD.SYS")
+            return cfg[:at] + disk + cfg[at:], re.sub(rb" /L:[A-Z]", b"", aut)
+
+        def suggested(label):
+            aut = self.now()[0][0][START[1]]
+            self.res[label + ": AUTOEXEC.BAT"] = aut.decode("latin-1")
+            self.check(label + ": the letter after the RAM disk's", b"/D:RDCUCD01 /L:G\r\n" in aut)
+
+        self.edited(ram)
+        self.must("the prompt with the RAM disk", self.idle(300, "RAM disk"))
+        text = self.fresh("DIR F:", 60, "DIR of the RAM disk")
+        self.check("the RAM disk is F:, after the driver's D: and E:", "MS-RAMDRIVE" in text.upper())
+        self.must("Setup again from DOS", self.cmd("C:\\DL\\DOS\\RDCUINS /Y", "RDCUSB is installed", 300, "update in DOS"))
+        self.must("the prompt after the update", self.idle(60, "after the update"))
+        suggested("from DOS")
+        self.edited(ram)
+        label = "from Windows"
+        self.windows(label + " Windows")
+        self.setup(label)
+        self.key(label + " parts", "ret")
+        self.key(label + " summary", "ret")
+        self.sound_question(label)
+        # with the driver's line to be moved Setup closes Windows and does the work in DOS
+        self.dos_part(label, COMMAND, "To remove it, run C:\\RDCUSB\\RDCUUNI.EXE.")
+        self.restart(label, "Restart the computer now?", "1")
+        self.must("the prompt after the update from Windows", self.idle(300, "after Windows' update"))
+        suggested("from Windows")
+        text = self.fresh("DIR D:", 60, "DIR of the RAM disk again")
+        self.check("the RAM disk before the driver now: D:", "MS-RAMDRIVE" in text.upper())
+        self.type_dos("CLS\n")
+        time.sleep(1)
+        self.type_dos("DIR G:\n")
+        end, asked = time.time() + 60, 0
+        while time.time() < end and asked < 6:
+            time.sleep(2)
+            last = [x for x in self.shot("DIR of the CD's letter").split("\n") if x.strip()][-1:]
+            if last and re.search(r"Fail\?\s*$", last[0]):
+                asked += 1
+                self.type_dos("F")
+            elif last and last[0].strip().endswith(">"):
+                break
+        self.res["DIR G:"] = self.last_screen.split("\n")[:8]
+        self.check("G: is the CD drive's, which is not there", asked > 0 and "Invalid drive" not in self.last_screen.split("Fail?")[0])
+        self.must("the prompt before the removal", self.idle(60, "before the removal"))
+
+        def theirs(cfg, aut):
+            return cfg + b"DEVICE=C:\\RDCUSB\\PLATDRV.SYS /M:THEIRS\r\n", aut
+
+        self.edited(theirs)
+        # the driver has no module of that name and says so at the start
+        self.must("the prompt with the other product's line", self.idle(300, "other's line"))
+        self.fresh("C:\\RDCUSB\\RDCUUNI /Y", 180, "removal")
+        self.res["the removal's words"] = self.last_screen.split("\n")
+        self.must("the prompt after the removal", self.idle(60, "after the removal"))
+        self.stop()
+        _, fs = hostrun._overlay_fs(self.disk, True)
+        try:
+            left = sorted(n.upper() for n in fs.listdir("/RDCUSB")) if fs.exists("/RDCUSB") else []
+            cfg, aut = fs.readbytes(START[0]), fs.readbytes(START[1])
+        finally:
+            fs.close()
+        self.check("AUTOEXEC.BAT holds no line of ours", b"RDCU" not in aut.upper() and lines(aut) == lines(self.before[0][START[1]]))
+        self.res["left in C:\\RDCUSB"], self.res["CONFIG.SYS after the removal"] = left, cfg.decode("latin-1")
+        self.check("PLATDRV.SYS and the two files it reads are kept",
+                   {"PLATDRV.SYS", "PLATCORE.BIN", "PLAT.386"} <= set(left))
+        self.check("the driver itself is gone", not {"RDCUDOS.SYS", "RDCUCORE.BIN", "RDCUCD.SYS"} & set(left))
+        self.check("the other product's line is kept, ours are gone",
+                   b"PLATDRV.SYS /M:THEIRS" in cfg and b"RDCUDOS" not in cfg and b"RDCUCD" not in cfg)
+
+    def upgrade(self):
+        """an earlier download (--old) installed from DOS, a line of the user's in its settings
+        file, then this one over it, from Windows or, with --from-dos, from DOS; at last removed"""
+        old = re.search(r"rdc-usb-dos-([0-9.]+)$", os.path.basename(os.path.normpath(self.a.old))).group(1)
+        self.must("the prompt", self.idle(240, "boot"))
+        with open(os.path.join(self.a.old, "dos", "RDCUBOOT.BIN"), "rb") as f:
+            boot = f.read()
+        self.old_boot = len(boot), zlib.crc32(boot)
+        self.must("the earlier one installed", self.cmd("C:\\OL\\DOS\\RDCUINS /Y", "RDCUSB is installed", 300, "old install"))
+        self.must("the prompt after it", self.idle(60, "after the old install"))
+        self.stop()
+        view, fs = hostrun._overlay_fs(self.disk, False)
+        try:
+            shipped = fs.readbytes("/RDCUSB/RDCUSBD.INI")
+            rewrite(fs, "/RDCUSB/RDCUSBD.INI", shipped + SEED)
+        finally:
+            fs.close()
+        self.seed = SEED
+        view.commit(self.dir)
+        self.start()
+        self.must("the prompt with the earlier driver", self.idle(300, "old driver"))
+        self.check("the earlier driver loads", hostrun.BANNER4 + old in self.e9text())
+        if self.a.from_dos:
+            self.must("the upgrade from DOS", self.cmd("C:\\DL\\DOS\\RDCUINS /Y", "RDCUSB is installed", 300, "upgrade"))
+            self.must("the prompt after the upgrade", self.idle(60, "after the upgrade"))
+            self.res["Setup's last screen"] = self.last_screen.split("\n")
+            self.stop()
+            self.installed("upgrade", False)
+            self.start()
+            self.must("the prompt with this driver", self.idle(300, "new driver"))
+        else:
+            self.install("upgrade", window=True)
+            self.must("the prompt with this driver", self.idle(300, "new driver"))
+        self.check("this driver loads", hostrun.BANNER4 + self.version in self.e9text())
+        answer = self.fresh("C:\\RDCUSB\\RDCUTRDO /H", 90, "RDCUTRDO back at the prompt")
+        self.check("this driver answers", "RDC USB Driver Status " in answer and "BIOS disks this driver serves" in answer)
+        self.windows("Windows after the upgrade")
+        self.leave_windows("Windows after the upgrade")
+        self.stop()
+        if self.a.from_dos:
+            self.installed("upgrade, after Windows", True)
+        view, fs = hostrun._overlay_fs(self.disk, False)
+        try:
+            rewrite(fs, "/RDCUSB/RDCUSBD.INI", settings_want(self.files["RDCUSBD.INI"][1]))
+            self.seed = b""
+        finally:
+            fs.close()
+        view.commit(self.dir)
+        self.start()
+        self.must("removed", self.cmd("C:\\RDCUSB\\RDCUUNI /Y", "RDCUSB is uninstalled", 300, "removal"))
+        self.must("the prompt after the removal", self.idle(60, "after the removal"))
+        self.stop()
+        self.unchanged("after the removal", removed=True)
 
     @staticmethod
     def groups(tree):
@@ -956,7 +1119,7 @@ class WinSet(instrun.Inst):
             self.prepare()
             self.start()
             {"full": self.full, "cancel": self.cancel, "dosprompt": self.dosprompt,
-             "diskfull": self.failed, "badkit": self.failed, "part": self.part}[self.a.case]()
+             "diskfull": self.failed, "badkit": self.failed, "part": self.part, "letter": self.letter, "upgrade": self.upgrade}[self.a.case]()
         except (Exception, SystemExit) as exc:  # the rig's own faults too: a result is written
             self.check("the case ran to its end", False)
             self.res["stopped"] = str(exc)
@@ -973,6 +1136,8 @@ class WinSet(instrun.Inst):
         print("%s on Windows %s: %d checks, %d failed" % (self.a.case, self.a.windows, len(self.res["checks"]), len(bad)))
         for k in bad:
             print("FAILED:", k)
+        if self.a.case in ("letter", "upgrade"):
+            print(json.dumps({k: v for k, v in self.res.items() if k != "screens"}, indent=1, default=str))
         return 1 if bad else 0
 
 
@@ -985,6 +1150,8 @@ def main():
     ap.add_argument("--winflag", default="")
     ap.add_argument("--gate", default=GATE, help="scripts/enhgate.txt of the download's build")
     ap.add_argument("--case", default="full", choices=CASES)
+    ap.add_argument("--old", default="", help="upgrade: the earlier download's folder")
+    ap.add_argument("--from-dos", action="store_true", help="upgrade: made by RDCUINS at the prompt")
     ap.add_argument("--leave", type=int, default=300, help="diskfull: the KB left free")
     ap.add_argument("--win-wait", type=int, default=240)
     ap.add_argument("--port", type=int, default=4497)

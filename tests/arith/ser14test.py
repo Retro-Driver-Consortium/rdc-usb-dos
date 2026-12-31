@@ -2345,6 +2345,7 @@ e9_dec:
     with open(os.path.join(os.path.dirname(SRC), 'rdcudos.asm')) as f:
         shell = f.read()
     irq0 = shell[shell.index('int08:'):shell.index('; DOS idle:')]
+    irq0 += 'a20_tick: clc\na20_shut: ret\n'     # shellvec.py has them
     stop_body = resident[resident.index('apm_stop_body:'):resident.index('; Only the suspend/standby')]
     with open(os.path.join(os.path.dirname(SRC), 'rdcuarwa.inc')) as f:
         walk = f.read()

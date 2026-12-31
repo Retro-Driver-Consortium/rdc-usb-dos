@@ -70,6 +70,8 @@ static u8 kbflags;                      /* the BIOS's keyboard flags, 0040:0017 
 #define RDCU_BIOS_KBFLAGS kbflags
 static u8 kbflags3;                     /* 0040:0096, bit 1: an E0h held */
 #define RDCU_BIOS_KBFLAGS3 kbflags3
+static u16 biosw[0x42];                 /* the BIOS's data area, by words */
+#define RDCU_BIOS_WORD(off) biosw[(off) / 2]
 #define RDCU_API_V09 1
 #include "../../src/include/rdcuapi.h"
 #include "rdcuptr.h"
@@ -1219,6 +1221,52 @@ static void prefix_cases(void)
 }
 
 
+/* record 0003, change 8: the room of the BIOS's buffer */
+/* a queue that nothing leaves, filled with presses: the releases of sixteen keys of two
+   bytes each still go in (record 0003, section 6.7), a figure written out here and not
+   taken from the driver */
+static void reserve_cases(void)
+{
+    u8 press[1] = { 0x1E }, grey[2] = { 0xE0, 0xCB };
+    u32 full, i, opts = rdcu_opts;
+    rdcu_opts = 0;
+    fresh();
+    st64 = 0x02;
+    full = rdcu_kqst.full;
+    for (i = 0; i < 4 * (WIN_KQLEN + KQ2LEN) && rdcu_kqst.full == full; i++) plat_key(press, 1);
+    check(rdcu_kqst.full == full + 1 && kq_space() == 32, "a press leaves 32 bytes for releases");
+    for (i = 0; i < 16; i++) plat_key(grey, 2);
+    check(rdcu_kqst.full == full + 1 && kq_space() == 0, "the releases of sixteen keys go into a full queue");
+    rdcu_opts = opts;
+}
+
+static void room_cases(void)
+{
+    u32 read;
+    fresh();
+    biosw[0x1A / 2] = biosw[0x1C / 2] = 0x24;
+    biosw[0x80 / 2] = 0x1E;
+    biosw[0x82 / 2] = 0x3E;
+    check(rdcu_kq_room(&read) == 15 && read == 0x24, "room: an empty buffer takes 15");
+    biosw[0x1C / 2] = 0x22;
+    check(rdcu_kq_room(&read) == 0, "room: a full one none");
+    biosw[0x1C / 2] = 0x1E;
+    check(rdcu_kq_room(&read) == 2, "room: around its end");
+    biosw[0x1C / 2] = 0x24;
+    blk.kq_tail = 0;
+    blk.kq_head = 3;
+    check(rdcu_kq_room(&read) == 12, "room: less what is on its way");
+    blk.kq_head = 0;
+    biosw[0x80 / 2] = biosw[0x82 / 2] = 0;
+    check(rdcu_kq_room(&read) == 15, "room: a BIOS that keeps no bounds");
+    biosw[0x80 / 2] = 0x40;
+    biosw[0x82 / 2] = 0x80;
+    biosw[0x1A / 2] = biosw[0x1C / 2] = 0x44;
+    check(rdcu_kq_room(&read) == 31, "room: a larger buffer");
+    biosw[0x1C / 2] = 0x20;
+    check(rdcu_kq_room(&read) == 0, "room: a pointer outside it");
+}
+
 int main(void)
 {
     static const u8 k = 0x1E;
@@ -1329,6 +1377,8 @@ int main(void)
     relay_cases();
     prefix_cases();
     nokbc_cases();
+    reserve_cases();
+    room_cases();
     check(badport == 0, "no other port");
     printf("kqmodel: %u checks, %u failures\n", checks, failures);
     return failures != 0;

@@ -99,12 +99,25 @@ static int OsEventWait(OS_EVENT *e, ULONG ms) { (void)ms; return e->set; }
 static void OsEventSet(OS_EVENT *e) { e->set = 1; }
 typedef struct {
     UCHAR Present, DeviceType, MediaReady, WriteProtect, Lun, DevIndex;
-    ULONG BlockSize, LastLba, Identity, MediaGen;
+    ULONG BlockSize, LastLba, LastLbaLow, LastLbaHigh, Identity, MediaGen;
     UCHAR Inquiry[36];
 } SCSI_SLOT_INFO;
 static SCSI_SLOT_INFO slots[SCSI_MAX_SLOTS];
 static ULONG UsbScsiSlotCount = SCSI_MAX_SLOTS;
-static void UsbScsiGetSlot(int i, SCSI_SLOT_INFO *si) { *si = slots[i]; }
+/* LastLba of FFFFFFFFh: the last block's full address is last48's (rdcumsco.c, SlotSetLast) */
+static struct { ULONG low, high; } last48[SCSI_MAX_SLOTS];
+static void UsbScsiGetSlot(int i, SCSI_SLOT_INFO *si)
+{
+    *si = slots[i];
+    si->LastLbaLow = si->LastLba == 0xFFFFFFFFUL ? last48[i].low : si->LastLba;
+    si->LastLbaHigh = si->LastLba == 0xFFFFFFFFUL ? last48[i].high : 0;
+}
+static void last_is(int i, u64 last)
+{
+    last48[i].low = (ULONG)last;
+    last48[i].high = (ULONG)(last >> 32);
+    slots[i].LastLba = last48[i].high ? 0xFFFFFFFFUL : last48[i].low;
+}
 /* the core's record of a loss (rdcumssl.c), taken once; ctlink has the real one */
 static int core_lost[SCSI_MAX_SLOTS];
 static int RdcuMsSlotUnflushed(int i) { (void)i; return 0; }
@@ -119,12 +132,14 @@ static struct {
     u32 medium;                 /* the medium in the slot now */
     int inj, srb, key, asc;     /* inj responses still to give: srb, or a check condition with key/asc */
     unsigned cmds, served, written;
-    u32 lba, n, op;             /* the last command the medium answered */
+    u32 lba, high, n, op;       /* the last command the medium answered */
 } dev[SCSI_MAX_SLOTS];
 
-static void medium_sector(u32 medium, u32 lba, u8 *b)
+static void medium_sector(u32 medium, u64 at, u8 *b)
 {
+    u32 lba = (u32)at;
     memset(b, 0, 512);
+    b[8] = (u8)(at >> 32);
     b[0] = (u8)medium;
     b[1] = (u8)(medium >> 8);
     b[4] = (u8)lba;
@@ -139,7 +154,13 @@ static int UsbScsiExecute(SCSI_REQ *r)
 {
     int t = r->Target;
     u32 lba = ((u32)r->Cdb[2] << 24) | ((u32)r->Cdb[3] << 16) | ((u32)r->Cdb[4] << 8) | r->Cdb[5];
-    u32 n = ((u32)r->Cdb[7] << 8) | r->Cdb[8], i;
+    u32 n = ((u32)r->Cdb[7] << 8) | r->Cdb[8], i, high = 0;
+    if (r->Cdb[0] == 0x88 || r->Cdb[0] == 0x8A) {       /* SBC-3, 5.13 and 5.36: ten bytes of address, four of count */
+        high = lba;
+        lba = ((u32)r->Cdb[6] << 24) | ((u32)r->Cdb[7] << 16) | ((u32)r->Cdb[8] << 8) | r->Cdb[9];
+        n = ((u32)r->Cdb[10] << 24) | ((u32)r->Cdb[11] << 16) | ((u32)r->Cdb[12] << 8) | r->Cdb[13];
+    }
+    if (r->CdbLength != (r->Cdb[0] & 0x80 ? 16 : 10) || r->DataLength != n * slots[t].BlockSize) n = 0;
     dev[t].cmds++;
     r->Transferred = 0;
     r->ScsiStatus = 0;
@@ -165,10 +186,11 @@ static int UsbScsiExecute(SCSI_REQ *r)
     }
     dev[t].served++;
     dev[t].lba = lba;
+    dev[t].high = high;
     dev[t].n = n;
-    dev[t].op = r->Cdb[0] == 0x2A && r->Direction != SCSI_DIR_OUT ? 0 : r->Cdb[0];
-    if (r->Cdb[0] == 0x28) {
-        for (i = 0; i < n; i++) medium_sector(dev[t].medium, lba + i, (u8 *)r->Data + i * 512);
+    dev[t].op = (r->Cdb[0] & 0x7F) == 0x2A - (r->Cdb[0] >> 7) * 0x20 && r->Direction != SCSI_DIR_OUT ? 0 : r->Cdb[0];
+    if (r->Cdb[0] == 0x28 || r->Cdb[0] == 0x88) {
+        for (i = 0; i < n; i++) medium_sector(dev[t].medium, (((u64)high << 32) | lba) + i, (u8 *)r->Data + i * 512);
     } else {
         dev[t].written++;
     }
@@ -200,7 +222,8 @@ static struct {
 } st;
 static int sd_rw(struct blkdev *d, u64 lba, u32 cnt, void *buf, int wr);
 static struct blkops sd_ops = { sd_rw, NULL, NULL };
-static int size_served(u32 bs) { return bs == 512; }
+static int serve4k;
+static int size_served(u32 bs) { return bs == 512 || (serve4k && bs == 4096); }
 static void copy_text(char *o, const u8 *in, int n) { (void)in; (void)n; o[0] = 0; }
 static void UsbFormat(char *o, unsigned long n, const char *f, ...) { (void)n; (void)f; o[0] = 0; }
 void rdcu_cd_watch(void) { }
@@ -296,6 +319,7 @@ static void machine(void)
     nbd = 0;
     memset(sd, 0, sizeof(sd));
     memset(slots, 0, sizeof(slots));
+    memset(last48, 0, sizeof(last48));
     memset(dev, 0, sizeof(dev));
     memset(&i13cache, 0, sizeof(i13cache));
     memset(cbmem, 0, sizeof(cbmem));
@@ -479,6 +503,7 @@ int main(void)
     {
         static u8 big[32 * 512];
         machine();
+        sd[0].b.sectors = (u64)1 << 32;
         c0 = dev[0].cmds;
         check(blk_read_abs(&sd[0].b, 0xFFFFFFF0UL, 32, big) != 0 && blk_write_abs(&sd[0].b, 0xFFFFFFF0UL, 32, big) != 0 &&
               dev[0].cmds == c0, "7: a transfer across block FFFFFFFFh: refused, nothing sent");
@@ -486,12 +511,82 @@ int main(void)
               "7: a transfer that ends at block FFFFFFFFh is sent");
         machine();
         stick(3, 0xD1, 0x444);
-        slots[3].LastLba = 0xFFFFFFFFUL;
+        last_is(3, 0xFFFFFFFFUL);       /* a disk that refuses READ CAPACITY(16) */
         loglen = 0;
         logbuf[0] = 0;
         rdcu_stor_watch();
-        check(strstr(logbuf, "4294967295 sectors or more of 512 bytes") != NULL && !strstr(logbuf, " 0 sectors"),
-              "7: the log of a disk of 2 TB or more");
+        check(strstr(logbuf, "4294967295 sectors or more of 512 bytes") != NULL && !strstr(logbuf, " 0 sectors") &&
+              sd[3].b.sectors == (u64)1 << 32, "7: a disk of 2 TB or more that does not give its size");
+    }
+
+    /* 9. past 2^32 blocks (design record 0063, section 2.2): READ(16) and WRITE(16) for a
+       command that ends past block FFFFFFFFh alone, the address whole in it, none past the
+       disk's last block, and an outcome not known not sent again */
+    {
+        static u8 big[128 * 512];
+        static const struct { u32 high, low, n; } at[] = {
+            { 0, 0xFFFFFFF0UL, 16 }, { 0, 0xFFFFFFF0UL, 17 }, { 0, 0xFFFFFFFFUL, 2 }, { 1, 0, 1 },
+            { 1, 0, 128 }, { 1, 5, 8 }, { 1, 0x65A0BBFFUL, 1 }, { 1, 0x65A0BB80UL, 128 } };
+        u64 end = 6000000000UI64, lba;
+        u8 b[512];
+        unsigned i;
+        machine();
+        stick(3, 0xD1, 0x444);
+        last_is(3, end - 1);
+        loglen = 0;
+        logbuf[0] = 0;
+        rdcu_stor_watch();
+        check(sd[3].reg && sd[3].b.sectors == end && strstr(logbuf, "165a0bc00h sectors of 512 bytes") != NULL,
+              "9: a disk of 3 TB: its blocks all counted");
+        for (i = 0; i < sizeof(at) / sizeof(at[0]); i++) {
+            int wide;
+            lba = ((u64)at[i].high << 32) | at[i].low;
+            wide = lba + at[i].n > (u64)1 << 32;
+            sprintf(what, "9: %u at %lx%08lx: ", at[i].n, at[i].high, at[i].low);
+            for (wr = 0; wr < 2; wr++) {
+                c0 = dev[3].cmds;
+                memset(big, 0, sizeof(big));
+                check((wr ? blk_write_abs(&sd[3].b, lba, at[i].n, big) : blk_read_abs(&sd[3].b, lba, at[i].n, big)) == 0 &&
+                      dev[3].cmds == c0 + 1 && dev[3].high == at[i].high && dev[3].lba == at[i].low && dev[3].n == at[i].n &&
+                      dev[3].op == (wide ? (wr ? 0x8Au : 0x88u) : (wr ? 0x2Au : 0x28u)), say(what, wr ? "written" : "read"));
+                if (wr) continue;
+                medium_sector(0xD1, lba + at[i].n - 1, b);
+                check(memcmp(big + (at[i].n - 1) * 512, b, 512) == 0, say(what, "the last sector's own bytes"));
+            }
+        }
+        c0 = dev[3].cmds;
+        check(blk_read_abs(&sd[3].b, end, 1, big) != 0 && blk_write_abs(&sd[3].b, end, 1, big) != 0 &&
+              blk_read_abs(&sd[3].b, end - 1, 2, big) != 0 && blk_write_abs(&sd[3].b, end - 1, 2, big) != 0 &&
+              blk_write_abs(&sd[3].b, (u64)1 << 40, 1, big) != 0 && dev[3].cmds == c0,
+              "9: past the disk's last block: refused, nothing sent");
+        dev[3].inj = 1;
+        dev[3].srb = SRBST_TIMEOUT;
+        check(blk_write_abs(&sd[3].b, (u64)1 << 32, 1, big) != 0 && dev[3].cmds == c0 + 1,
+              "9: a write past 2 TB whose outcome is not known: not sent again");
+        dev[3].inj = 1;
+        dev[3].srb = 0;
+        dev[3].key = 3;
+        dev[3].asc = 0x11;
+        check(blk_read_abs(&sd[3].b, (u64)1 << 32, 1, big) == 0 && dev[3].cmds == c0 + 3 && dev[3].high == 1 && dev[3].lba == 0 &&
+              dev[3].op == 0x88, "9: a read past 2 TB that failed: sent again the same");
+        /* 4,096-byte blocks: 20 TB in 5,000,000,000 blocks */
+        stick(4, 0xE1, 0x555);
+        slots[4].BlockSize = 4096;
+        last_is(4, 4999999999UI64);
+        sd[3].b.ssize = 512;
+        serve4k = 1;
+        rdcu_stor_watch();
+        c0 = dev[4].cmds;
+        check(sd[4].reg && sd[4].b.sectors == 5000000000UI64 && blk_write_abs(&sd[4].b, (u64)8 << 32, 8, big) == 0 &&
+              dev[4].cmds == c0 + 1 && dev[4].high == 1 && dev[4].lba == 0 && dev[4].n == 1 && dev[4].op == 0x8A,
+              "9: a disk of 4,096-byte blocks past block FFFFFFFFh");
+        check(blk_write_abs(&sd[4].b, ((u64)1 << 32) + 8, 8, big) == 0 && dev[4].high == 0 && dev[4].lba == 0x20000001UL &&
+              dev[4].op == 0x2A, "9: past 2 TB, its block number still of 32 bits: WRITE(10)");
+        last_is(4, ((u64)0xFFFFFFFFUL << 32) | 0xFFFFFFFFUL);
+        slots[4].MediaGen++;
+        rdcu_stor_watch();
+        check(sd[4].b.sectors == (u64)1 << 37, "9: a disk said to be larger than 512 TB: 512 TB of it");
+        serve4k = 0;
     }
 
     /* 8. a BIOS disk to its own end (record 0051, section 4.4): the last sector and a
@@ -524,6 +619,13 @@ int main(void)
             check(i13(1, size - 1, 0) == 0 && gave(1, 0xB1, size - 1), say(what, "the other disk's last sector its own"));
         }
         size = STICK;
+        /* a number whose disk is larger than 2^32 blocks reaches that far */
+        machine();
+        sd[0].b.sectors = 6000000000UI64;
+        check(i13(0, 0xFFFFFFFEUL, 0) == 0 && q.done == 512 && gave(0, 0xA1, 0xFFFFFFFEUL), "8: past 2 TB: the last sector a number reaches");
+        s0 = dev[0].cmds;
+        check(i13(0, 0xFFFFFFFFUL, 1) == 0x04 && i13n(0, 0xFFFFFFF0UL, 16, 1) == 0x04 && dev[0].cmds == s0,
+              "8: past 2 TB: a write that ends at 2^32 refused whole");
     }
 
     printf("rwmodel: %u checks, %u failed\n", checks, failures);

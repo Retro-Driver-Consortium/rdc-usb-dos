@@ -24,8 +24,13 @@ in the last column.
 | FreeDOS 1.4 | EHCI | isochronous | 57654, 57654 | 5048, 4957 | none |
 | MS-DOS 6.22 | EHCI | bulk | 57654, 57654 | 4966, 5048 | none |
 | FreeDOS 1.4 | EHCI | bulk | 57654, 57654 | 5069, 5013 | none |
-| MS-DOS 6.22 | UHCI | isochronous | not offered | 5058, 5041 | YUY2 twice, the timing line |
-| MS-DOS 6.22 | OHCI | isochronous | not offered | 4966, 5041 | YUY2 twice, the timing line |
+| MS-DOS 6.22 | UHCI | isochronous | 57654, 57654 | 4966, 5058 | none |
+| MS-DOS 6.22 | OHCI | isochronous | 57654, 57654 | 4966, 5041 | none |
+
+The UHCI and OHCI rows are of a later kit: rdc-usb-core at `ab0877b0`,
+rdc-usb-function-drivers at `83db611a`, `RDCUCORE.BIN` `04db5abbe1e97202...`,
+`RDCUDOS.SYS` `35b8dca0f9eed4dc...` and `RDCUTRDO.EXE` `f4ff0e3b6e3861b0...`.
+With the first kit, both YUY2 captures were refused there with the timing line.
 
 The Windows 3.1 readings on these pins are in the next section. The xHCI
 readings are owed (below).
@@ -52,7 +57,7 @@ readings above cover those on the same driver.
 | Windows 3.1 in standard mode: live picture, a photo of `/SNAP` (24-bit BMP, pixels not uniform) | Pass |
 | The installer's camera install and the uninstaller's removal | Pass |
 | EHCI, bulk | MJPEG passes; YUY2 160 x 120 got no frame (it does on the current pins, above) |
-| UHCI, isochronous | The captures were refused on the earlier pins (the planner below now refuses YUY2 only) |
+| UHCI, isochronous | The captures were refused on the earlier pins (the smaller modes are captured now, above) |
 | xHCI, isochronous | MJPEG passes; YUY2 160 x 120 got no frame on core `0b0a0fef` |
 
 ## A defect the first reading found
@@ -75,13 +80,13 @@ there at most (8 transfers of 16 packets on OHCI, 29 of 4 on UHCI, whose core ta
 
 Admission compares the rate a stream needs with what the chosen alternate carries
 (`src/common/rdcucamg.c`, `rate_short`). An uncompressed frame has an exact size (16 bits a pixel for
-YUY2, 12 for NV12), so its frames a second must fit the packets a second. usb-uvc's smallest mode,
-YUY2 160 x 120, is 38,400 bytes a frame at 30 frames a second, 1,152,000 bytes a second, more than the
-endpoint carries; the other YUY2 modes need more (320 x 240 4,608,000, 640 x 480 18,432,000). So the
-listing marks every YUY2 mode (not offered) on a full-speed camera. A capture asked all the same is
-started, since a camera may choose a longer frame interval in the probe, checked again on what it chose,
-and ends with exit code 3, "Camera mode is not offered. See the driver's log for /POOL:n or /RTC.", and the timing line of record 0036, section 11.8, in
-the log. A Motion-JPEG frame's size is a bound, not a rate, so only the camera's own payload a service
+YUY2, 12 for NV12), so its frames a second must fit the packets a second. The driver takes the shortest
+frame interval of the camera's list that fits. usb-uvc's YUY2 160 x 120 is 38,400 bytes a frame: at 30
+frames a second it needs 1,152,000 bytes a second, more than the endpoint carries, and it is captured at
+15 (the log's line gives every 66.6666 ms). No interval of its YUY2 640 x 480 fits, and the listing marks
+that mode (not offered). A capture asked all the same is started, since a camera may choose a longer frame
+interval in the probe, checked again on what it chose, and ends with exit code 3 and the timing line of
+record 0036, section 11.8, in the log. A Motion-JPEG frame's size is a bound, not a rate, so only the camera's own payload a service
 interval is checked, after the probe: a payload larger than every alternate is refused with the same
 line. usb-uvc's payload at full speed fits its 1,023-byte alternate, so the MJPEG modes are offered and
 captured. `camrun.py` expects exactly that on UHCI and OHCI, `--big` modes included; at high speed any

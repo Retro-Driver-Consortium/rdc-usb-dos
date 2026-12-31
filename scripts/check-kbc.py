@@ -176,6 +176,15 @@ BUILTIN_KBC = {
         (("jc .busy", "mov al,0a8h"), "out 64h,al"),
     },
 }
+# A20 put back off at the timer interrupt (design record 0066, section 3): the output port
+# written as HIMEM writes it, each write once and only after the input buffer was seen empty.
+SHELL_KBC = {
+    SHELL: {
+        (("jnz .x", "mov al,0d1h"), "out 64h,al"),
+        (("jnz .x", "mov al,0ddh"), "out 60h,al"),
+        (("jnz .x", "mov al,0ffh"), "out 64h,al"),
+    },
+}
 
 
 def compact(text):
@@ -720,7 +729,7 @@ def asm_instruction(code, indented):
 def scan_asm(path, source):
     constants = {}
     indirect = Counter(ASM_INDIRECT.get(path, ()))
-    named = set(BUILTIN_KBC.get(path, ()))
+    named = set(BUILTIN_KBC.get(path, ())) | SHELL_KBC.get(path, set())
     dx = al = None
     previous = []
     queue_writer_seen = False
@@ -900,6 +909,7 @@ def self_test():
     unresolved = "unresolved port operand"
     store = "unchecked queue store"
     data = "unchecked data write to port 60h"
+    a20 = "jnz .x\nmov al, 0D1h\nout 64h, al\njnz .x\nmov al, 0DDh\nout 60h, al\njnz .x\nmov al, 0FFh\nout 64h, al\n"
     uart = ("static void host_out(void *ctx, unsigned port, unsigned char value) {\n"
             "    (void)ctx;\n    com_out(port, value);\n}\n")
     cases = [
@@ -952,6 +962,12 @@ def self_test():
         (QUEUE, queue.replace("(u8)e);", "e);"), (13, data)),
         (QUEUE, queue.replace("if (i == 10000) return;", "if (i == 9999) return;"), (13, data)),
         (SHELL, shell + "out 60h, al\n", (12, data)),
+        (SHELL, a20, None),
+        (SHELL, a20 + a20, (12, command)),
+        (SHELL, a20.replace("0DDh", "0DCh"), (6, data)),
+        (SHELL, a20.replace("0D1h", "0D0h"), (3, command)),
+        (SHELL, a20.replace("jnz .x", "nop"), (3, command)),
+        (asm_path, a20, (3, command)),
         (SHELL, shell.replace("mov al, ah", "mov al, bh"), (11, data)),
         (SHELL, shell.replace("jnz .x", "nop"), (11, data)),
         (SHELL, "nop\ntimes 1 db 0e6h,64h", (2, "db-encoded OUT opcode")),

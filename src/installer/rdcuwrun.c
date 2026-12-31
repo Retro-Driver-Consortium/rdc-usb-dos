@@ -277,14 +277,42 @@ static int rm_int2f(struct rmregs *m)
     return 0;
 }
 
-int w_drv_info(unsigned char *first, unsigned char *units)
+/* one call of the driver, asked again while it is busy, as the USB Tree does: 1 with its answer in
+   the room after the request, of len bytes */
+static int drv_call(unsigned id, DWORD dos, unsigned fn, unsigned len)
+{
+    struct rmregs m;
+    unsigned char __far *req = (unsigned char __far *)MAKELP(LOWORD(dos), 0);
+    DWORD start;
+    unsigned i;
+
+    for (i = 0; i < 18; i++) {
+        _fmemset(req, 0, RDCU_REQ_BYTES + len);
+        *(unsigned short __far *)(req + RDCU_REQ_FN) = fn;
+        *(unsigned long __far *)(req + RDCU_REQ_BUFLEN) = len;
+        *(unsigned long __far *)(req + RDCU_REQ_BUF) = ((unsigned long)HIWORD(dos) << 16) | RDCU_REQ_BYTES;
+        memset(&m, 0, sizeof(m));
+        m.eax = ((unsigned long)id << 8) | RDCU_AL_CALL;
+        m.es = HIWORD(dos);
+        if (rm_int2f(&m))
+            return 0;
+        if ((unsigned)m.eax != RDCU_E_BUSY)
+            return (unsigned)m.eax == RDCU_E_OK;
+        for (start = GetTickCount(); GetTickCount() - start < 55; )
+            ;
+    }
+    return 0;
+}
+
+int w_drv_info(unsigned char *first, unsigned char *units, int *fixed)
 {
     struct rmregs m;
     struct rdcu_info info;
     unsigned char __far *req, __far *sig;
     unsigned id, sel, i;
-    DWORD dos, start;
-    int ok = 0;
+    DWORD dos;
+    int ok;                     /* 1 answered */
+    struct rdcu_unit __far *u;
 
     for (id = RDCU_MX_FIRST; id <= 0xFF; id++) {
         memset(&m, 0, sizeof(m));
@@ -302,35 +330,23 @@ int w_drv_info(unsigned char *first, unsigned char *units)
     if (id > 0xFF)
         return 0;
     /* the request, then the answer */
-    dos = GlobalDosAlloc(RDCU_REQ_BYTES + sizeof(info));
+    dos = GlobalDosAlloc(RDCU_REQ_BYTES + 26 * sizeof(struct rdcu_unit));     /* the larger answer */
     if (!dos)
-        return 0;
+        return -1;
     req = (unsigned char __far *)MAKELP(LOWORD(dos), 0);
-    /* a busy driver is asked again, as the USB Tree does */
-    for (i = 0; i < 18; i++) {
-        _fmemset(req, 0, RDCU_REQ_BYTES + sizeof(info));
-        *(unsigned short __far *)(req + RDCU_REQ_FN) = RDCU_FN_INFO;
-        *(unsigned long __far *)(req + RDCU_REQ_BUFLEN) = sizeof(info);
-        *(unsigned long __far *)(req + RDCU_REQ_BUF) = ((unsigned long)HIWORD(dos) << 16) | RDCU_REQ_BYTES;
-        memset(&m, 0, sizeof(m));
-        m.eax = ((unsigned long)id << 8) | RDCU_AL_CALL;
-        m.es = HIWORD(dos);
-        if (rm_int2f(&m))
-            break;
-        if ((unsigned)m.eax != RDCU_E_BUSY) {
-            ok = (unsigned)m.eax == RDCU_E_OK && *(unsigned long __far *)(req + RDCU_REQ_RETLEN) > 92;
-            break;
-        }
-        for (start = GetTickCount(); GetTickCount() - start < 55; )
-            ;
-    }
+    ok = drv_call(id, dos, RDCU_FN_INFO, sizeof(info)) && *(unsigned long __far *)(req + RDCU_REQ_RETLEN) > 92;
     if (ok) {
         _fmemcpy(&info, req + RDCU_REQ_BYTES, sizeof(info));
         *first = info.first_drive;
         *units = info.units;
+        u = (struct rdcu_unit __far *)(req + RDCU_REQ_BYTES);
+        if (info.units <= 26 && drv_call(id, dos, RDCU_FN_UNITS, 26 * sizeof(struct rdcu_unit)) &&
+            *(unsigned short __far *)(req + RDCU_REQ_RETLEN) == info.units * sizeof(struct rdcu_unit))
+            for (*fixed = 0, i = 0; i < info.units; i++)
+                *fixed += u[i].type == RDCU_UT_FIXED;
     }
     GlobalDosFree(LOWORD(dos));
-    return ok;
+    return ok ? 1 : -1;
 }
 
 /* FreeDOS's kernel number, from the text its version call (AX=33FFh) points at, or 0 */

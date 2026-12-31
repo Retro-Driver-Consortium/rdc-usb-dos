@@ -176,8 +176,9 @@ static int win_read(struct sdisk *s, u32 *out)
     if (marks_late() || blk_read_abs(&s->b, 0, 1, buf)) return 0;
     c = crc32(c, buf + 0xDA, 6);        /* Windows 3.x keeps nothing there: compared too */
     /* a whole-disk volume is all it is: its code's bytes name no partition */
-    if (!fat_bs(buf, (u32)s->b.sectors)) {
-        if (marks_late() || !dos_volumes(s)) return 0;
+    if (!fat_bs(buf, hi32(s->b.sectors) != 0 ? 0xFFFFFFFFUL : lo32(s->b.sectors))) {
+        /* a disk past 2^32 sectors is not marked: its number is not given back */
+        if (marks_late() || hi32(secs512(s)) != 0 || !dos_volumes(s)) return 0;
         c = crc32(c, dv, ndv * sizeof(dv[0]));     /* where each starts */
         if (!ebr_mark(s, &c)) return 0;
         for (i = 0; i < ndv; i++) {

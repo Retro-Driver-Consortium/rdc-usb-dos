@@ -52,8 +52,9 @@ int w_truename(const char *in, char *out);
 /* the drive after DOS's last block device (List of Lists, byte 20h), or -1 */
 int w_block_units(void);
 /* the driver loaded now, found by its interface (record 0007, sections 3.1 and 3.3): 1 with its
-   first unit's drive and its units, else 0 */
-int w_drv_info(unsigned char *first, unsigned char *units);
+   first unit's drive and its units, -1 where it is there and does not answer, else 0. fixed: its units
+   of disks that are not removable, left as it is where that is not known */
+int w_drv_info(unsigned char *first, unsigned char *units, int *fixed);
 /* the running DOS is one whose start RDCUDOX.SYS is tested with: MS-DOS 6.20 or 6.22, or
    FreeDOS 1.4 (kernel 2043) */
 int w_dos_known(void);

@@ -421,7 +421,8 @@ static void stalls(void)
     stalled_us = 0;
     st = RdcuCtlBiosReturn(h->ctl, &out);
     check(st == RDCU_E_TIMEOUT && out == RDCU_BIOS_RESET_FAILED, "a hand-back whose CNR never clears: late", st);
-    check(stalled_us <= 1000000UL, "its stall within its first wait's 1,000 ms", stalled_us);
+    /* the model's PCI bus holds no device: the fence after it looks twice, 2 ms apart (design record 0064) */
+    check(stalled_us <= 1002000UL, "its stall within its first wait's 1,000 ms", stalled_us);
 
     /* the hand-back, HCRST never clear: 1 ms and the second wait's 1,000 ms */
     memset((void *)st_r, 0, 4096);
@@ -430,7 +431,7 @@ static void stalls(void)
     stalled_us = 0;
     st = RdcuCtlBiosReturn(h->ctl, &out);
     check(st == RDCU_E_TIMEOUT && out == RDCU_BIOS_RESET_FAILED, "a hand-back whose HCRST never clears: late", st);
-    check(stalled_us <= 1001000UL, "its stall within 1 ms and the second wait's 1,000 ms", stalled_us);
+    check(stalled_us <= 1003000UL, "its stall within 1 ms and the second wait's 1,000 ms", stalled_us);
 
     /* the hand-back held to just inside every bound: it completes, its stall
        the sum, 3,001 ms at most */

@@ -259,6 +259,15 @@ void rdcu_stor_bios(void)
             k->nosig ? ", no boot signature" : "");
 }
 
+/* a BIOS whose count of a disk ends at 32 bits, and a disk larger than that: it may be this one, and
+   has to count as a match where another of just that count is there too (design record 0063). Not in
+   the loader, where a match takes the BIOS's disk out of its numbers */
+static int count_cut(u32 lo, u32 hi, struct sdisk *s)
+{
+    return rdcu_mode != RDCU_MODE_BOOT && secs512(s) > rdcu_shl64(1, 32) &&
+           (hi == 0 ? lo == 0xFFFFFFFFUL : hi == 1 && lo == 0);
+}
+
 /* does disk s hold what BIOS disk k held at boot? the sector count, then each sector */
 static int same_disk(struct biosdisk *k, struct sdisk *s)
 {
@@ -267,7 +276,7 @@ static int same_disk(struct biosdisk *k, struct sdisk *s)
     u64 n = secs512(s);
     if (k->bad || k->n == 0) return 0;
     if (k->secs_lo || k->secs_hi) {
-        if (lo32(n) != k->secs_lo || hi32(n) != k->secs_hi) return 0;
+        if (!count_cut(k->secs_lo, k->secs_hi, s) && (lo32(n) != k->secs_lo || hi32(n) != k->secs_hi)) return 0;
     } else if (hi32(n) == 0 && k->chs > lo32(n)) {
         return 0;
     }
@@ -569,7 +578,19 @@ static void match_all(void)
         for (j = 0; j < nbd; j++)
             if (j != k && (cand[j] & cand[k])) tied = 1;
         if (hits == 1 && !tied) {
-            serve_bios(k, &sd[hit]);
+            /* its number is served as far as INT 13h's transfers reach here: the disk whole, or the part
+               of a larger one the BIOS (RDCUBOOT, which DOS may have started from it with) counts */
+            if (count_cut(bd[k].secs_lo, bd[k].secs_hi, &sd[hit]) ? sd[hit].b.ssize == 512 : sd[hit].b.sectors <= rdcu_shl64(1, 32)) {
+                serve_bios(k, &sd[hit]);
+                continue;
+            }
+            /* design record 0063, section 2.2: counted as a match, so that no smaller disk is taken
+               for it, and not served: its volumes get letters here */
+            bd[k].state = BS_AWAY;
+            none |= 1UL << k;           /* it is known: the shell does not ask the BIOS of it and let it go */
+            if (i13map) i13map[k] = (u8)(k + 1);
+            kprintf("BIOS disk %02xh is slot %lu, larger than 2^32 blocks: its INT 13h calls are answered \"not ready\", "
+                    "its partitions get drive letters of their own\n", 0x80 + k, hit);
         } else if (bd[k].nosig) {
             kprintf("BIOS disk %02xh: no boot signature, and %lu disks match it: not matched, "
                     "the disks get drive letters of their own\n", 0x80 + k, hits);
@@ -665,9 +686,9 @@ static int (*walk_late)(void);  /* set: a walk of the tables has a time; 1 once 
 static int dos_volumes(struct sdisk *s)
 {
     u8 *x = bounce + BOUNCE_SIZE;       /* as same_disk */
-    u32 count = lo32(secs512(s)), st, ext = 0, cur, i, n, nvol, next;
+    u32 count = hi32(secs512(s)) != 0 ? 0xFFFFFFFFUL : lo32(secs512(s)), st, ext = 0, cur, i, n, nvol, next;
     ndv = 0;
-    if (s->b.ssize != 512 || hi32(secs512(s)) != 0 || blk_read_abs(&s->b, 0, 1, x)) return 0;
+    if (s->b.ssize != 512 || blk_read_abs(&s->b, 0, 1, x)) return 0;
     if (x[510] != 0x55 || x[511] != 0xAA) return 0;
     for (i = 0; i < 4; i++) {
         u8 *p = x + 446 + i * 16;
@@ -808,6 +829,17 @@ static void bios_gone(struct sdisk *s)
     s->bios = -1;
 }
 
+/* the slot's count of blocks, by the storage core's full last block (design record 0063, section
+   2.2): 2^32 where a disk that large does not give its size, and none past 512 TB, the end of what
+   the units' 40-bit sector numbers reach */
+static u64 slot_sectors(const SCSI_SLOT_INFO *si)
+{
+    u64 last = rdcu_shl64(si->LastLbaHigh, 32) | si->LastLbaLow;
+    u32 f = si->BlockSize / 512;
+    u64 max = rdcu_shl64(256 / (f != 0 && f <= 8 ? f : 1), 32);
+    return last < max ? last + 1 : max;
+}
+
 /* section 4.55: the identity and size of the disk that is in the slot now; with no medium
    read, the size the slot's last disk had, which the watch forgets once it has seen the
    slot with no device. 0: none known, and no mark is made or taken */
@@ -819,7 +851,7 @@ static u64 slot_disk(int slot, u32 *key, u32 *key2, u32 *ssize)
     *key2 = si.Lun;
     if (si.MediaReady && si.LastLba != 0) {
         *ssize = si.BlockSize;
-        return (u64)si.LastLba + 1;
+        return slot_sectors(&si);
     }
     *ssize = sd[slot].b.ssize;
     return sd[slot].b.key == si.Identity && sd[slot].b.key2 == si.Lun ? sd[slot].b.sectors : 0;
@@ -949,7 +981,7 @@ void rdcu_stor_watch(void)
             s->b.priv = s;
             s->b.key = si.Identity;
             s->b.key2 = si.Lun;
-            s->b.sectors = (u64)si.LastLba + 1;
+            s->b.sectors = slot_sectors(&si);
             s->b.ssize = si.BlockSize;
             s->b.maxxfer = BOUNCE_SIZE / si.BlockSize;     /* 64 KB a command, as with 512 */
             s->b.kind = DK_USB;
@@ -962,11 +994,14 @@ void rdcu_stor_watch(void)
             copy_text(v, si.Inquiry + 8, 8);
             copy_text(m, si.Inquiry + 16, 16);
             UsbFormat(s->b.model, sizeof(s->b.model), "%s %s", v, m);
-            /* a last block of FFFFFFFFh: 2 TB or more with blocks of 512 bytes, and one
-                                   more than 32 bits count */
-            kprintf("slot %u: a disk, %s, %lu sectors%s of %lu bytes%s, identity %08lx\n", i, s->b.model,
-                    si.LastLba == 0xFFFFFFFFUL ? si.LastLba : si.LastLba + 1,
-                    si.LastLba == 0xFFFFFFFFUL ? " or more" : "", si.BlockSize, si.WriteProtect ? ", write protected" : "", si.Identity);
+            /* a last block of FFFFFFFFh is one more than 32 bits count, and may be a disk that does not give its size */
+            if (s->b.sectors > rdcu_shl64(1, 32))
+                kprintf("slot %u: a disk, %s, %lx%08lxh sectors of %lu bytes%s, identity %08lx\n", i, s->b.model,
+                        hi32(s->b.sectors), lo32(s->b.sectors), si.BlockSize, si.WriteProtect ? ", write protected" : "", si.Identity);
+            else
+                kprintf("slot %u: a disk, %s, %lu sectors%s of %lu bytes%s, identity %08lx\n", i, s->b.model,
+                        si.LastLba == 0xFFFFFFFFUL ? si.LastLba : si.LastLba + 1,
+                        si.LastLba == 0xFFFFFFFFUL ? " or more" : "", si.BlockSize, si.WriteProtect ? ", write protected" : "", si.Identity);
             s->reg = 1;
             st.registered++;
             blk_register(&s->b);

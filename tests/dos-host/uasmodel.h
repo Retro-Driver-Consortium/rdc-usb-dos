@@ -455,6 +455,8 @@ static void ModelData(unsigned char *b, unsigned n)
     }
 }
 
+static unsigned model_lba_high;             /* the last read's or write's address past 32 bits */
+
 static int ModelHasData(void)
 {
     return model_opcode == 0xA0 || model_opcode == 0x12 ||
@@ -566,6 +568,12 @@ static void ModelPoll(void)
                 model_tag = ((unsigned)b[2] << 8) | b[3];
                 model_lun = b[9];
                 model_opcode = b[16];
+                /* READ(16) and WRITE(16): served as the ten-byte forms, the address's high half apart */
+                if (model_opcode == 0x28 || model_opcode == 0x2A) model_lba_high = 0;
+                if (model_opcode == 0x88 || model_opcode == 0x8A) {
+                    model_opcode -= 0x60;
+                    model_lba_high = b[18] * 0x1000000U + b[19] * 0x10000U + b[20] * 0x100U + b[21];
+                }
                 if (model_opcode == 0x2A) model_write_ius++;
                 if (model_attach_stall && model_opcode == 0x12 && model_commands == 2) {
                     model_stall = model_stall_data = model_timed_poll = model_parkable = 1;
@@ -578,6 +586,8 @@ static void ModelPoll(void)
                 }
                 model_lba = ((unsigned)b[18] << 24) | ((unsigned)b[19] << 16) |
                             ((unsigned)b[20] << 8) | b[21];
+                if (b[16] & 0x80 && model_opcode != b[16])
+                    model_lba = ((unsigned)b[22] << 24) | ((unsigned)b[23] << 16) | ((unsigned)b[24] << 8) | b[25];
                 if (model_opcode == 0x2A) model_writes[model_medium]++;
                 if (model_opcode == 0x35) model_flushes++;
                 /* with streams no READY IU: the data goes on its stream */
@@ -794,6 +804,7 @@ static void ModelSense(unsigned unit, unsigned format)
     disk.b.priv = &disk;
     disk.b.ssize = sizeof(data);
     disk.b.maxxfer = 1;
+    disk.b.sectors = (u64)1 << 40;
     disk.slot = unit;
     disk.gen = slot_gen(unit);
     disk.used = 1;
@@ -1535,6 +1546,7 @@ static void ModelRecovery(struct RdcuHost *host, unsigned type, unsigned scenari
     disk.b.priv = &disk;
     disk.b.ssize = sizeof(data);
     disk.b.maxxfer = 1;
+    disk.b.sectors = (u64)1 << 40;
     disk.slot = unit;
     disk.gen = gen = slot_gen(unit);
     disk.used = 1;
@@ -1980,7 +1992,7 @@ static void ModelLongProbe(struct RdcuHost *host)
     model_parkable = 0;
 }
 
-static void ModelAmbiguousWrite(struct RdcuHost *host, unsigned type, unsigned fault)
+static void ModelAmbiguousWrite(struct RdcuHost *host, unsigned type, unsigned fault, unsigned high)
 {
     struct sdisk disk;
     static struct blkops ops = {sd_rw, NULL, NULL};
@@ -1997,6 +2009,7 @@ static void ModelAmbiguousWrite(struct RdcuHost *host, unsigned type, unsigned f
     disk.b.ops = &ops;
     disk.b.ssize = sizeof(data);
     disk.b.maxxfer = 1;
+    disk.b.sectors = (u64)1 << 40;
     disk.b.present = 1;
     disk.slot = unit;
     disk.gen = slot_gen(unit);
@@ -2009,14 +2022,15 @@ static void ModelAmbiguousWrite(struct RdcuHost *host, unsigned type, unsigned f
     model_timed_poll = model_parkable = model_drop_write_status = 1;
     bounce = block;
     before = model_writes[0];
-    check(blk_write_abs(&disk.b, 0x1234, 1, data) == -1 &&
-          model_writes[0] == before + 1 && model_tmf != 0 && model_responses != 0 &&
+    check(blk_write_abs(&disk.b, ((u64)high << 32) | 0x1234, 1, data) == -1 &&
+          model_writes[0] == before + 1 && model_lba_high == high && model_tmf != 0 && model_responses != 0 &&
           memcmp(model_sector[0], data, sizeof(data)) == 0 &&
           model_resets == (fault == MODEL_FAIL_TMF),
           "ambiguous UAS write fails once after accepting data", type);
     model_timed_poll = model_parkable = 0;
     check(!disk.lost && slot_gen(unit) == disk.gen &&
-          blk_read_abs(&disk.b, 0x1234, 1, back) == 0 && memcmp(back, data, sizeof(back)) == 0,
+          blk_read_abs(&disk.b, ((u64)high << 32) | 0x1234, 1, back) == 0 && model_lba_high == high &&
+          memcmp(back, data, sizeof(back)) == 0,
           "independent read follows the ambiguous write on the same fixed disk", type);
     bounce = saved;
     check(ModelAbsent(host), "ambiguous write fixture detaches", type);
@@ -2149,6 +2163,7 @@ static void ModelCompletedWrite(struct RdcuHost *host, unsigned speed, unsigned 
     disk.b.ops = &ops;
     disk.b.ssize = 512;
     disk.b.maxxfer = 2;
+    disk.b.sectors = (u64)1 << 40;
     disk.b.present = 1;
     disk.slot = unit;
     disk.gen = slot_gen(unit);
@@ -2522,8 +2537,8 @@ static void TestUas(void)
     }
     ModelLongProbe(&host);
     ModelRejectSuperEndpoint(&host);
-    ModelAmbiguousWrite(&host, HCC_EHCI, MODEL_TMF_OK);
-    ModelAmbiguousWrite(&host, HCC_XHCI, MODEL_FAIL_TMF);
+    ModelAmbiguousWrite(&host, HCC_EHCI, MODEL_TMF_OK, 0);
+    ModelAmbiguousWrite(&host, HCC_XHCI, MODEL_FAIL_TMF, 1);
     ModelCase(&host, RDCU_SPEED_HIGH, HCC_EHCI, 0, 0, 0, 0x62);
     ModelCase(&host, RDCU_SPEED_HIGH, HCC_XHCI, 2, 0, 0, 0x62);
     ModelCase(&host, RDCU_SPEED_FULL, HCC_UHCI, 2, 0, 0, 0x50);

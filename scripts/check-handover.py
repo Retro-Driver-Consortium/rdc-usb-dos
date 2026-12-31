@@ -19,7 +19,7 @@ INCLUDE = "src/include/rdcuho.inc"
 RECORD = "src/include/rdcuho.layout"
 C_TYPES = {"RDCU_U8": 1, "RDCU_U16": 2, "RDCU_U32": 4, "RDCU_STATUS": 4}
 RES = {"resb": 1, "resw": 2, "resd": 4}
-SETTING_COUNTS = (8, 12)    # the range rdcuho.h admits for the core's RDCU_SET_COUNT
+SETTING_COUNTS = (8, 13)    # the range rdcuho.h admits for the core's RDCU_SET_COUNT
 
 
 class Refused(Exception):

@@ -108,17 +108,31 @@ void RdcuSvcDmaKeep(RDCU_HOST *host)
 
 /* the PCI Command register's Bus Master Enable (bit 2; PCI Local Bus
    Specification 3.0, section 6.2.2) cleared, the other bits kept, and read
-   back, as the seam's OsPciBusMasterOff did; a function reading all ones
-   is gone from the bus, its mastering ended with it */
+   back, as the seam's OsPciBusMasterOff did, three times where it reads
+   back set. A function the hot plug told gone, and a place where another one
+   or none answers, is not written: what is gone masters nothing. That none
+   answers is not taken from one look: it is looked at again 2 ms later. The core's word that a controller
+   is gone (RDCU_CANCEL_GONE) comes from its registers and is not that: one
+   whose registers alone stopped answering is written (design record 0064) */
 RDCU_STATUS RdcuSvcBusMasterOff(RDCU_HOST *host)
 {
-    u32 cmd;
-    if (host->cancel == RDCU_CANCEL_GONE) return RDCU_OK;
-    cmd = rdcu_pci_found(host->bdf, 4) & 0xFFFF;
-    if (cmd == 0xFFFF) return RDCU_OK;
-    rdcu_pci_put(host->bdf, 4, cmd & ~4UL, 2);
-    cmd = rdcu_pci_found(host->bdf, 4) & 0xFFFF;
-    return cmd == 0xFFFF || !(cmd & 4) ? RDCU_OK : RDCU_E_FAILED;
+    u32 cmd, id, i, wrote = 0, none = 0;
+    if (host->pulled) return RDCU_OK;
+    for (i = 0; i < 8; i++) {
+        id = rdcu_pci_found(host->bdf, 0);
+        if (id != (((u32)host->id.Device << 16) | host->id.Vendor)) {
+            if (id != 0xFFFFFFFFUL || none++) return RDCU_OK;
+            RdcuSvcStall(2000);
+            continue;
+        }
+        none = 0;
+        cmd = rdcu_pci_found(host->bdf, 4) & 0xFFFF;
+        if (cmd == 0xFFFF) continue;            /* its identity answers and this does not: no proof */
+        if (!(cmd & 4)) return RDCU_OK;
+        if (wrote++ == 3) break;
+        rdcu_pci_put(host->bdf, 4, cmd & ~4UL, 2);
+    }
+    return RDCU_E_FAILED;
 }
 
 /* ---- the locks: a depth for each, and their sum, which rdcuos.c's wait reads
@@ -384,8 +398,10 @@ RDCU_STATUS RdcuSvcPciWrite(RDCU_HOST *host, RDCU_U32 offset, const void *buffer
     /* after the fence at a stop's bound, until the start afresh, no write turns
        Bus Master Enable (bit 2 of the Command register's low byte, offset 4)
        on again: a start parked when the fence came ends with its controller
-       cut off from memory (record 0002, section 4.47.1; question 897) */
-    bme = rdcu_hcc_fenced && offset <= 4 && offset + length > 4;
+       cut off from memory (record 0002, section 4.47.1; question 897). Nor for one
+       cut off by itself, or still to be: its core's recovery would (record 0064) */
+    bme = (rdcu_hcc_fenced || host->cut || host->cut_why != RDCU_NULL) && offset <= 4 && offset + length > 4;
+    if (offset <= 4 && offset + length > 4) host->bme_off = !(b[4 - offset] & 4);
     if ((length == 2 || length == 4) && (offset & (length - 1)) == 0) {
         /* aligned: a run that holds offset 4 starts there */
         v = length == 2 ? (u32)b[0] | (u32)b[1] << 8 : (u32)b[0] | (u32)b[1] << 8 | (u32)b[2] << 16 | (u32)b[3] << 24;
@@ -815,6 +831,7 @@ void rdcu_svc_settings(RDCU_SETTING *t)
         RDCU_SET_XHCI_EXTENDED_TBC_DEFAULT,
         RDCU_SET_ISO_QUEUE_MS_DEFAULT,
         RDCU_SET_XHCI_PACKET_ALIGN_DEFAULT, RDCU_SET_XHCI_DOORBELL_READBACK_DEFAULT,
+        RDCU_SET_ISO_BEFORE_INTERRUPT_DEFAULT,
     };
     typedef char rdcu_def_rows[(sizeof def / sizeof def[0] == RDCU_SET_COUNT) ? 1 : -1];
     u32 i;

@@ -630,6 +630,7 @@ u8 plat_kbd_leds(void);
 void plat_mouse(int dx, int dy, int dz, int dw, int buttons);
 void plat_mouse_abs(int x, int y, int dz, int dw, int buttons);   /* x, y 0..65535 */
 u32 rdcu_kq_flags(void);                            /* the shell's CBF_ flags, for the figures */
+u32 rdcu_kq_room(u32 *read);                        /* keys the BIOS's buffer can take, and where it is read (record 0003, change 8) */
 u32 rdcu_kq_wheel(void);                            /* the mouse block's wheel word (record 0007, RDCU_FN_INPUT) */
 u32 rdcu_kq_typematic(u32 *bx);                     /* INT 16h AX=0305h: the count of calls, the last BX (record 0003, section 3.2) */
 

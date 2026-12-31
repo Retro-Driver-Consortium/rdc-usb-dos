@@ -534,8 +534,10 @@ int rdcu_ini_set(const struct rdcu_volrec *in, int n) { (void)in; (void)n; retur
 unsigned long rdcu_ini_path(char *out, unsigned long max) { (void)out; (void)max; return 0; }
 u32 rdcu_kq_flags(void) { return 0; }
 u32 rdcu_kq_wheel(void) { return 0; }
+u32 rdcu_kq_room(u32 *read) { *read = 0; return 15; }
 u64 rdcu_mul64(u64 a, u32 b) { return a * b; }
 u64 rdcu_shr64(u64 a, int n) { return a >> n; }
+u64 rdcu_shl64(u64 a, int n) { return a << n; }
 void *rdcu_memcpy(void *d, const void *s2, u32 n) { return memcpy(d, s2, n); }
 void *rdcu_memset(void *d, int c, u32 n) { return memset(d, c, n); }
 int rdcu_memcmp(const void *a, const void *b, u32 n) { return memcmp(a, b, n); }
@@ -785,6 +787,7 @@ static void route_access(int write)
     psw_routes++;
     if (off == 0xD0 || off == 0xD8) tr(write ? "w" : "r", off);
 }
+static int bme_stuck;                  /* that many clears of Bus Master Enable do not take */
 static int cfg_find(u32 bdf)
 {
     u32 i;
@@ -841,6 +844,10 @@ void outw(u16 port, u16 v)
     if (refuse_legsup && (cf8 & 0xFC) == 0xC0) return;
     if (p && (cf8 & 0xFC) == 4 && (p[0] & 4) && !(v & 4))
         slave_imr_at_bme_off = slave_imr;
+    if (p && (cf8 & 0xFC) == 4 && !(port & 2) && (p[0] & 4) && !(v & 4) && bme_stuck) {
+        bme_stuck--;                    /* the write is made and Bus Master Enable stays set */
+        return;
+    }
     if (p) {
         p[0] = (u8)v;
         p[1] = (u8)(v >> 8);
@@ -861,7 +868,12 @@ u8 inb(u16 port)
     if (port == 0x20 || port == 0xA0) return 0;   /* the request registers: nothing asked */
     return 0xFF;
 }
-u16 inw(u16 port) { (void)port; return 0xFFFF; }
+static int start_keeps;                 /* a start that fails could not prove the halt */
+static u8 *cfg_at_bdf(u32 bdf);
+static u16 uhci_reg = 0;                /* what the UHCI's ports read */
+u16 inw(u16 port) { (void)port; return uhci_reg; }
+
+static u8 *cfg_at_bdf(u32 bdf) { return cfg[cfg_find(bdf)]; }
 
 static void cfg_add(u32 bdf, u32 vid_did, u32 progif, u32 bar0, u32 bar1, u32 bar4)
 {
@@ -990,6 +1002,10 @@ RDCU_STATUS RdcuCtlStart(RDCU_CTL *ctl, const RDCU_START *start, RDCU_STARTED *s
         status = fctls[idx(ctl)].psw_hook(fctls[idx(ctl)].psw_context, RDCU_XHCI_PSW_APPLY);
         if (status != RDCU_OK) return status;
         tr("run", idx(ctl));
+    }
+    if (start_keeps && start_answer[idx(ctl)] != RDCU_OK) {
+        cfg_at_bdf(host_of[idx(ctl)]->bdf)[4] |= 4;
+        RdcuSvcDmaKeep(host_of[idx(ctl)]);
     }
     return start_answer[idx(ctl)];
 }
@@ -1439,8 +1455,30 @@ static void services(void)
           "a bus past the last refused", buf[0]);
     check(RdcuSvcPciReadAt(&h, 0, 3, 0, 0, buf, 4, &moved) == RDCU_OK && buf[0] == 0xFF,
           "a function not there reads all ones", buf[0]);
+    h.id.Vendor = cfg[0][0] | (cfg[0][1] << 8);
+    h.id.Device = cfg[0][2] | (cfg[0][3] << 8);
     check(RdcuSvcBusMasterOff(&h) == RDCU_OK && cfg[0][4] == 0x03 && cfg[0][5] == 0x04,
           "Bus Master Enable cleared alone", cfg[0][4]);
+    /* design record 0064: the core's word that it is gone does not keep it from being cut off while
+       its place answers; the hot plug's does, and so does another function there */
+    cfg[0][4] = 0x07;
+    h.cancel = RDCU_CANCEL_GONE;
+    check(RdcuSvcBusMasterOff(&h) == RDCU_OK && cfg[0][4] == 0x03, "one whose registers are gone cut off", cfg[0][4]);
+    cfg[0][4] = 0x07;
+    h.pulled = 1;
+    check(RdcuSvcBusMasterOff(&h) == RDCU_OK && cfg[0][4] == 0x07, "one the hot plug told gone not written", cfg[0][4]);
+    h.pulled = 0;
+    h.id.Device ^= 1;
+    check(RdcuSvcBusMasterOff(&h) == RDCU_OK && cfg[0][4] == 0x07, "another function at its place not written", cfg[0][4]);
+    h.id.Device ^= 1;
+    bme_stuck = 2;
+    check(RdcuSvcBusMasterOff(&h) == RDCU_OK && cfg[0][4] == 0x03, "a write that does not take made again", bme_stuck);
+    cfg[0][4] = 0x07;
+    bme_stuck = 100;
+    check(RdcuSvcBusMasterOff(&h) == RDCU_E_FAILED && bme_stuck == 97, "one that never takes said so", bme_stuck);
+    bme_stuck = 0;
+    cfg[0][4] = 0x03;
+    h.cancel = RDCU_CANCEL_NONE;
 
     /* the settings */
     rdcu_mode = RDCU_MODE_DOS;
@@ -1467,13 +1505,16 @@ static void services(void)
 #endif
 #ifdef RDCU_SET_XHCI_PACKET_ALIGN
     check(RDCU_SET_XHCI_PACKET_ALIGN == 10 && RDCU_SET_XHCI_DOORBELL_READBACK == 11 &&
-          RDCU_SET_COUNT == 12 && RDCU_SET_TABLE_VERSION == 6,
-          "version 6 has twelve settings with the two xHCI rules at rows 10 and 11", RDCU_SET_COUNT);
+          RDCU_SET_ISO_BEFORE_INTERRUPT == 12 && RDCU_SET_COUNT == 13 && RDCU_SET_TABLE_VERSION == 7,
+          "version 7 has thirteen settings, the two xHCI rules at rows 10 and 11", RDCU_SET_COUNT);
     check(set[RDCU_SET_XHCI_PACKET_ALIGN].State == RDCU_SET_ABSENT &&
           set[RDCU_SET_XHCI_PACKET_ALIGN].Value == RDCU_SET_XHCI_PACKET_ALIGN_DEFAULT &&
           set[RDCU_SET_XHCI_DOORBELL_READBACK].State == RDCU_SET_ABSENT &&
           set[RDCU_SET_XHCI_DOORBELL_READBACK].Value == RDCU_SET_XHCI_DOORBELL_READBACK_DEFAULT,
           "DOS leaves the xHCI packet alignment and doorbell read-back absent without a key or switch", 0);
+    check(set[RDCU_SET_ISO_BEFORE_INTERRUPT].State == RDCU_SET_ABSENT &&
+          set[RDCU_SET_ISO_BEFORE_INTERRUPT].Value == 1,
+          "DOS leaves the recording before an interrupt pipe at the core's default", 0);
 #endif
     check(set[RDCU_SET_OHCI_OUT_PACKETS].State == RDCU_SET_ABSENT &&
           set[RDCU_SET_OHCI_OUT_PACKETS].Value == RDCU_SET_OHCI_OUT_PACKETS_DEFAULT &&
@@ -2425,6 +2466,7 @@ static void apid(void)
     apid_infos[0].Config = cfg_a;
     apid_infos[0].ConfigLength = 9;
     apid_infos[0].Port = 1;
+    apid_infos[0].Address = 37;
     apid_infos[0].Parent = RDCU_NULL;
     apid_infos[0].Serial = ser_a;
     apid_infos[0].SerialLength = 6;
@@ -2482,6 +2524,7 @@ static void apid(void)
           tree[1].vid == 0x1111 && tree[1].pid == 0x2222 && tree[1].iface_count == 1 &&
           tree[1].maxpower == 200 && tree[1].hctype == RDCU_HCT_UHCI &&
           strcmp(tree[1].serial, "S1") == 0, "the first device's node", tree[1].id);
+    check(tree[1].addr == 37 && tree[2].addr == 0, "its address, 0 where the core has none", tree[1].addr);
     check(tree[2].type == RDCU_UN_DEV && tree[2].id == 2 && tree[2].port == 2 &&
           tree[2].parent == RDCU_ID_HC && tree[2].speed == 2 && tree[2].vid == 0x3333,
           "the hub's node", tree[2].id);
@@ -3372,6 +3415,7 @@ static void routing(void)
     check(n == 1 && psw_binds == 1 && rdcu_pci_found(0x00A0, 0xD8) == 0xC3,
           "routing started afresh using the same binding", n);
     before = psw_pci;
+    rdcu_hcc[0].pulled = 1;                     /* the hot plug's word */
     rdcu_hcc_stop_all(1, 0);
     memset(&zero, 0, sizeof(zero));
     check(psw_pci == before && hcc_psw[0].retired &&
@@ -4255,8 +4299,8 @@ static void ini_settings(void)
                   table[RDCU_SET_XHCI_DOORBELL_READBACK].State == RDCU_SET_FOUND &&
                   table[RDCU_SET_XHCI_DOORBELL_READBACK].Value == values[j][1],
                   "the xHCI packet alignment and doorbell read-back reach the core unchanged", j);
-            check(snapshot_settings(&offer, 0, table, RDCU_SET_COUNT) && offer.count == 12 &&
-                  offer.version == 6 &&
+            check(snapshot_settings(&offer, 0, table, RDCU_SET_COUNT) && offer.count == 13 &&
+                  offer.version == 7 &&
                   offer.entries[RDCU_SET_XHCI_PACKET_ALIGN].value == values[j][0] &&
                   offer.entries[RDCU_SET_XHCI_DOORBELL_READBACK].value == values[j][1] &&
                   offer.entries[RDCU_SET_XHCI_PACKET_ALIGN].state == RDHO_SETTING_APPLICABLE &&
@@ -4392,13 +4436,17 @@ static void handover_settings(void)
           "hand-over carries the host-owned ISO queue duration", 0);
 #endif
 #ifdef RDCU_SET_XHCI_PACKET_ALIGN
-    check(sizeof(RDHO_BLOCK) == 168 && RDHO_SIZE == 168 && sizeof(RDHO_TABLES) == 2532 &&
-          RDHO_SETTING_MAX == 12 && RDHO_VERSION == 20,
-          "the twelve-row offer is layout 20: 168 resident bytes, tables of 2532", (unsigned)sizeof(RDHO_TABLES));
+    check(sizeof(RDHO_BLOCK) == 168 && RDHO_SIZE == 168 && sizeof(RDHO_TABLES) == 2544 &&
+          RDHO_SETTING_MAX == 13 && RDHO_VERSION == 21,
+          "the thirteen-row offer is layout 21: 168 resident bytes, tables of 2544", (unsigned)sizeof(RDHO_TABLES));
     for (i = RDCU_SET_XHCI_PACKET_ALIGN; i <= RDCU_SET_XHCI_DOORBELL_READBACK; i++)
         check(ho_tables.settings.entries[i].id == i && ho_tables.settings.entries[i].value == 1 &&
               ho_tables.settings.entries[i].state == RDHO_SETTING_EXCLUDED,
               "hand-over carries the xHCI rules with the xHCI exclusion", i);
+    check(ho_tables.settings.entries[RDCU_SET_ISO_BEFORE_INTERRUPT].value == 1 &&
+          rdho_setting_state(RDCU_SET_ISO_BEFORE_INTERRUPT, RDHO_OPT_NOUHCI >> 2) == RDHO_SETTING_EXCLUDED &&
+          rdho_setting_state(RDCU_SET_ISO_BEFORE_INTERRUPT, RDHO_OPT_NOUHCI >> 3) == RDHO_SETTING_APPLICABLE,
+          "hand-over carries the recording's place with the EHCI exclusion", 0);
 #endif
 
     rdcu_own = rdcu_log_set = rdcu_mspeed = xhci_timeout_ms = 0;
@@ -6754,6 +6802,224 @@ static int ini_fixture(int argc, char **args)
     return 0;
 }
 
+/* design record 0064: a controller that stops answering while its place in configuration space
+   still does, and one whose halt is not proven, lose their access to memory, each type */
+static u32 count_of(const char *s)
+{
+    const char *p = logbuf;
+    u32 n = 0;
+    while ((p = strstr(p, s)) != NULL) n++, p++;
+    return n;
+}
+
+static void dead_machine(void)
+{
+    static volatile u32 alive = 0x01000020UL;
+    u32 i;
+    cfg_n = 0;
+    memset(&rdcu_hide, 0, sizeof(rdcu_hide));
+    cfg_add(0x0008, 0x00011B36UL, 0x30, 0xFEB00004UL, 0, 0);
+    cfg_add(0x0010, 0x00038086UL, 0x10, 0xFEB10000UL, 0, 0);
+    cfg_add(0x0018, 0x24C28086UL, 0x00, 0, 0, 0xC041);
+    cfg_add(0x001A, 0x24CD8086UL, 0x20, 0xFEB20000UL, 0, 0);
+    hide_add(0x0008, 0x30, RDCU_HW_TAKEN);
+    hide_add(0x0010, 0x10, RDCU_HW_TAKEN);
+    hide_add(0x0018, 0x00, RDCU_HW_TAKEN);
+    hide_add(0x001A, 0x20, RDCU_HW_TAKEN);
+    rdcu_opts = 0;
+    rdcu_own = 0;
+    rdcu_hcc_fenced = 0;
+    rdcu_hcc_handover = 0;
+    memset(rdcu_hcc, 0, sizeof(rdcu_hcc));
+    rdcu_hcc_found();
+    uhci_reg = 0;
+    bme_stuck = 0;
+    for (i = 0; i < 8; i++) {
+        start_answer[i] = RDCU_OK;
+        stop_answer[i] = RDCU_TRUE;
+        work_answer[i] = RDCU_WORK_IDLE;
+    }
+    trace[0] = 0;
+    creates = 0;
+    check(rdcu_hcc_start_all() == 4, "dead: four controllers started", rdcu_hcc_started());
+    for (i = 0; i < 4; i++) {
+        if (rdcu_hcc[i].type != HCC_UHCI) rdcu_hcc[i].regs = &alive;
+        cfg[i][4] = 0x07;
+    }
+    logbuf[0] = 0;
+}
+
+static void dead_controllers(void)
+{
+    static volatile u32 ones = 0xFFFFFFFFUL;
+    u32 i, w0;
+    static volatile u32 live = 0x01000020UL;
+    for (i = 0; i < 4; i++) {
+        /* the core's word that it is gone */
+        dead_machine();
+        rdcu_hcc_poll(i, rdcu_ms());
+        check(cfg[i][4] == 0x07 && !logbuf[0], "dead: one that answers left alone", i);
+        rdcu_hcc[i].cancel = RDCU_CANCEL_GONE;
+        rdcu_hcc_poll(i, rdcu_ms());
+        w0 = cfg_writes;
+        rdcu_hcc_poll(i, rdcu_ms());
+        check(cfg[i][4] == 0x03 && cfg_writes == w0 && count_of("it no longer answers: cut off from memory") == 1 &&
+              cfg[(i + 1) & 3][4] == 0x07, "dead: cut off alone, once, and said", i);
+        /* its core failed it and could not prove the halt */
+        dead_machine();
+        RdcuSvcReportFailed(&rdcu_hcc[i], 1, RDCU_NULL);
+        rdcu_hcc_poll(i, rdcu_ms());
+        check(cfg[i][4] == 0x07, "dead: one that failed and answers left to its core", i);
+        RdcuSvcDmaKeep(&rdcu_hcc[i]);
+        if (rdcu_hcc[i].type == HCC_XHCI) {
+            /* the core's fence, made with its own writes and not taken */
+            u32 done = 0;
+            u8 off[2] = { 0x03, 0x00 }, on[2] = { 0x07, 0x00 };
+            rdcu_hcc_poll(i, rdcu_ms());
+            check(cfg[i][4] == 0x07, "dead: an xHCI that keeps one page goes on", i);
+            RdcuSvcPciWrite(&rdcu_hcc[i], 4, off, 2, &done);
+            RdcuSvcPciWrite(&rdcu_hcc[i], 4, on, 2, &done);
+            rdcu_hcc_poll(i, rdcu_ms());
+            check(cfg[i][4] == 0x07, "dead: an xHCI that has recovered goes on", i);
+            RdcuSvcPciWrite(&rdcu_hcc[i], 4, off, 2, &done);
+            cfg[i][4] = 0x07;
+        }
+        rdcu_hcc_poll(i, rdcu_ms());
+        check(cfg[i][4] == 0x03 && count_of("its halt was not proven: cut off from memory") == 1, "dead: an unproven halt cut off while it runs", i);
+        /* pulled: not written, nothing said */
+        dead_machine();
+        rdcu_hcc[i].pulled = 1;
+        rdcu_hcc[i].cancel = RDCU_CANCEL_GONE;
+        rdcu_hcc_poll(i, rdcu_ms());
+        check(cfg[i][4] == 0x07, "dead: a place the hot plug emptied not written", i);
+        dead_machine();
+        cfg[i][0] = cfg[i][1] = cfg[i][2] = cfg[i][3] = 0xFF;
+        rdcu_hcc[i].cancel = RDCU_CANCEL_GONE;
+        w0 = cfg_writes;
+        rdcu_hcc_poll(i, rdcu_ms());
+        check(cfg[i][4] == 0x07 && cfg_writes == w0 && !count_of("cut off"), "dead: gone from the bus: not written, nothing said", i);
+        /* it was all ones for a moment: looked at again */
+        cfg[i][0] = (u8)rdcu_hcc[i].id.Vendor;
+        cfg[i][1] = (u8)(rdcu_hcc[i].id.Vendor >> 8);
+        cfg[i][2] = (u8)rdcu_hcc[i].id.Device;
+        cfg[i][3] = (u8)(rdcu_hcc[i].id.Device >> 8);
+        rdcu_hcc_poll(i, rdcu_ms());
+        check(cfg[i][4] == 0x03 && count_of(": cut off from memory") == 1, "dead: a moment of all ones: cut off once it answers", i);
+        /* the same at its stop: the retry is not lost with the start */
+        dead_machine();
+        stop_answer[idx(rdcu_hcc[i].ctl)] = RDCU_FALSE;
+        cfg[i][0] = cfg[i][1] = cfg[i][2] = cfg[i][3] = 0xFF;
+        works_in_stop = 0;
+        rdcu_hcc_stop_all(0, 0);
+        check(!rdcu_hcc[i].cut && rdcu_hcc[i].cut_why != RDCU_NULL, "dead: nothing answers at the stop: still owed", i);
+        cfg[i][0] = (u8)rdcu_hcc[i].id.Vendor;
+        cfg[i][1] = (u8)(rdcu_hcc[i].id.Vendor >> 8);
+        cfg[i][2] = (u8)rdcu_hcc[i].id.Device;
+        cfg[i][3] = (u8)(rdcu_hcc[i].id.Device >> 8);
+        cfg[i][4] = 0x07;
+        rdcu_hcc_poll(i, rdcu_ms());
+        check(cfg[i][4] == 0x03 && rdcu_hcc[i].cut, "dead: cut off once it answers, after the stop", i);
+        {   /* its core turns it on no more, until a start */
+            u32 done = 0;
+            u8 on[2] = { 0x07, 0x00 };
+            RdcuSvcPciWrite(&rdcu_hcc[i], 4, on, 2, &done);
+            check(cfg[i][4] == 0x03 && done == 2, "dead: a recovery's write leaves bus mastering off", cfg[i][4]);
+        }
+        /* a driver that goes tries what is owed itself, and not for ever */
+        rdcu_hcc[i].cut = 0;
+        cfg[i][4] = 0x07;
+        bme_stuck = 7;
+        rdcu_hcc_cut_owed(250);
+        check(cfg[i][4] == 0x03 && rdcu_hcc[i].cut && !bme_stuck, "dead: what is owed made before the driver goes", bme_stuck);
+        rdcu_hcc[i].cut = 0;
+        cfg[i][4] = 0x07;
+        bme_stuck = 1000000;
+        w0 = rdcu_ms();
+        rdcu_hcc_cut_owed(250);
+        check(!rdcu_hcc[i].cut && rdcu_ms() - w0 >= 250 && rdcu_ms() - w0 < 400, "dead: ... for so long at most", rdcu_ms() - w0);
+        bme_stuck = 0;
+        stop_answer[idx(rdcu_hcc[i].ctl)] = RDCU_TRUE;
+        /* a write that does not take: said once, tried at each poll */
+        dead_machine();
+        rdcu_hcc[i].cancel = RDCU_CANCEL_GONE;
+        bme_stuck = 7;
+        rdcu_hcc_poll(i, rdcu_ms());
+        rdcu_hcc_poll(i, rdcu_ms());
+        check(cfg[i][4] == 0x07 && count_of("NOT cut off from memory") == 1, "dead: not cut off, said once", bme_stuck);
+        rdcu_hcc_poll(i, rdcu_ms());
+        check(cfg[i][4] == 0x03 && rdcu_hcc[i].cut, "dead: tried again until it is", bme_stuck);
+        /* the xHCI's way: failed, its registers all ones for a while */
+        dead_machine();
+        RdcuSvcReportFailed(&rdcu_hcc[i], 5, RDCU_NULL);
+        if (rdcu_hcc[i].type == HCC_UHCI) uhci_reg = 0xFFFF;
+        else rdcu_hcc[i].regs = &ones;
+        rdcu_hcc_poll(i, rdcu_ms());
+        now_us += 4999000;
+        rdcu_hcc_poll(i, rdcu_ms());
+        check(cfg[i][4] == 0x07, "dead: registers all ones for a moment: not yet", i);
+        uhci_reg = 0;
+        if (rdcu_hcc[i].type != HCC_UHCI) rdcu_hcc[i].regs = &live;
+        rdcu_hcc_poll(i, rdcu_ms());
+        now_us += 3000000;
+        if (rdcu_hcc[i].type == HCC_UHCI) uhci_reg = 0xFFFF;
+        else rdcu_hcc[i].regs = &ones;
+        rdcu_hcc_poll(i, rdcu_ms());
+        check(cfg[i][4] == 0x07, "dead: back between: the time begins again", i);
+        now_us += 5000000;
+        rdcu_hcc_poll(i, rdcu_ms());
+        check(cfg[i][4] == 0x03, "dead: all ones for 5 s: cut off", i);
+        uhci_reg = 0;
+        /* a stop whose halt is not proven, its interrupt mask proven */
+        dead_machine();
+        stop_answer[idx(rdcu_hcc[i].ctl)] = RDCU_FALSE;
+        cfg[i][4] = 0x07;
+        works_in_stop = 0;
+        rdcu_hcc_stop_all(0, 0);
+        check(rdcu_hcc[i].state == HCC_STOPPED && rdcu_hcc[i].dma_kept && cfg[i][4] == 0x03 && cfg[(i + 1) & 3][4] == 0x07,
+              "dead: a stop with no proof of a halt leaves no bus mastering on", cfg[i][4]);
+        /* the same, the write not taken at the stop: tried again after it, no core entered */
+        dead_machine();
+        stop_answer[idx(rdcu_hcc[i].ctl)] = RDCU_FALSE;
+        cfg[i][4] = 0x07;
+        works_in_stop = 0;
+        bme_stuck = 3;
+        rdcu_hcc_stop_all(0, 0);
+        check(rdcu_hcc[i].state == HCC_STOPPED && cfg[i][4] == 0x07 && count_of("NOT cut off") == 1, "dead: a stop's write not taken: said", bme_stuck);
+        w0 = rdcu_hcc[i].interrupts;
+        rdcu_hcc_poll(i, rdcu_ms());
+        check(cfg[i][4] == 0x03 && rdcu_hcc[i].cut && rdcu_hcc[i].interrupts == w0, "dead: tried again after the stop", cfg[i][4]);
+        stop_answer[idx(rdcu_hcc[i].ctl)] = RDCU_TRUE;
+        /* the registers gone, then a stop: kept, cut off */
+        dead_machine();
+        rdcu_hcc[i].cancel = RDCU_CANCEL_GONE;
+        works_in_stop = 0;
+        rdcu_hcc_stop_all(0, 0);
+        check(rdcu_hcc[i].dma_kept && cfg[i][4] == 0x03, "dead: a stop of one gone by its registers cuts it off", cfg[i][4]);
+        /* a failed start that keeps its memory */
+        dead_machine();
+        works_in_stop = 0;
+        rdcu_hcc_stop_all(0, 0);
+        cfg[i][4] = 0x07;
+        start_answer[idx(rdcu_hcc[i].ctl)] = RDCU_E_FAILED;
+        start_keeps = 1;
+        rdcu_hcc_start_all();
+        start_keeps = 0;
+        check(rdcu_hcc[i].state == HCC_FAILED && !(cfg[i][4] & 4), "dead: a failed start with no proof of a halt cut off", cfg[i][4]);
+        start_answer[idx(rdcu_hcc[i].ctl)] = RDCU_OK;
+    }
+    /* cut off once is not for good: a start afresh is a new one */
+    dead_machine();
+    rdcu_hcc[0].cut = rdcu_hcc[0].cut_said = 1;
+    works_in_stop = 0;
+    rdcu_hcc_stop_all(0, 0);
+    rdcu_hcc_start_all();
+    check(rdcu_hcc[0].state == HCC_STARTED && !rdcu_hcc[0].cut && !rdcu_hcc[0].cut_said, "dead: a start afresh watched again", rdcu_hcc[0].cut);
+    works_in_stop = 0;
+    rdcu_hcc_stop_all(0, 0);
+    rdcu_hcc_destroy_all();
+    rdcu_hcc_n = 0;
+}
+
 int main(int argc, char **argv)
 {
     if (argc == 6 || argc == 7) return ini_fixture(argc, argv);
@@ -6769,6 +7035,7 @@ int main(int argc, char **argv)
     dma_reclaim();
     controllers();
     devices();
+    dead_controllers();
     second_part();
     apid();
     handover_places();

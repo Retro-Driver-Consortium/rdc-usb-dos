@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """shellvec.py - the host test of routines of RDCUDOS.SYS: A20 opened and put back by
 port 92h, the flags INT 13h's counting hook gives its caller, and the processor tested at
-INIT (design record 0013, sections 3.1 to 3.3); the bound of the boot loop at INIT (design
+INIT (design record 0013, sections 3.1 to 3.3); A20 at the BIOS's timer (record 0066); the bound of the boot loop at INIT (design
 record 0002, sections 4.3 and 4.45); and the resident part's three waits on the BIOS tick,
 the APM stop's bound, the test of a resume after this driver's own suspend and the gate
 after a Ctrl+Alt+Del (design record 0002, sections 4.15 and 4.46; design record 0019).
@@ -79,6 +79,8 @@ t_discard       dw cpu_386
 t_kq_drain      dw kq_drain
 t_kq_head       dw kq_head
 t_kq_stop       dw stop
+t_tick          dw tick
+t_old08         dw old08
 reqptr          dd 0
                 times 3 dd 0            ; the pairs broken into (rdcudos.asm, req_keep)
 old13           dd 0
@@ -279,6 +281,9 @@ def sources():
         "entry": "\n".join(entry),
         "drain": "\n".join(cut(lines, "kq_drain:", "")),
         "a20": "\n".join(cut(lines, "a20_check:                      ; CF clear when A20 is enabled", "        bits 32")),
+        "tick": "\n".join(["tick:"] + cut(
+            lines, "        call a20_tick                   ; record 0066: a BIOS that goes by port 92h's bit alone",
+            ".chained:") + [".chained:", "        iret"]),
         "int13": "\n".join(int13(lines)),
         "inc": inc,
     }
@@ -326,6 +331,7 @@ class CPU:
         self.hook = {}
         self.a20 = True
         self.steps = 0
+        self.limit = 100000
 
     # memory: A20 off folds the second megabyte's first 64 KB onto the first
     def lin(self, seg, off):
@@ -450,7 +456,7 @@ class CPU:
     def step(self):
         at = self.ip
         self.steps += 1
-        if self.steps > 100000:
+        if self.steps > self.limit:
             raise Bad("no end")
         ovr = None
         op = self.fb()
@@ -476,6 +482,8 @@ class CPU:
             v = self.alu(op >> 3, self.get(None, 0, w), self.fw() if w else self.fb(), w)
             if op >> 3 != 7:
                 self.put(None, 0, w, v)
+        elif op == 0x0F and self.fw() == 0xE001:    # SMSW AX
+            r[AX] = 0x0011 if self.kind == "v86" else 0x0010
         elif op in (0x06, 0x0E, 0x16, 0x1E):
             self.push(self.s[op >> 3])
         elif op in (0x07, 0x17, 0x1F):
@@ -685,7 +693,8 @@ class Test:
                 raise First()
 
     def sym(self, n):
-        names = ["strategy", "interrupt", "int13", "enable", "restore", "msg", "at386", "discard", "kq_drain", "kq_head", "kq_stop"]
+        names = ["strategy", "interrupt", "int13", "enable", "restore", "msg", "at386", "discard", "kq_drain", "kq_head", "kq_stop",
+                 "tick", "old08"]
         # after the JMP at offset 0: its length is 2 or 3 bytes
         base = 2 if self.code[0] == 0xEB else 3
         a = base + 2 * names.index(n)
@@ -697,7 +706,7 @@ class Test:
                "apm_noxms": 16, "rq_onstk": 17}
         assert name in names
         # the three kept request pointers stand behind reqptr
-        return (2 if self.code[0] == 0xEB else 3) + 22 + off[name] + (12 if off[name] else 0)
+        return (2 if self.code[0] == 0xEB else 3) + 26 + off[name] + (12 if off[name] else 0)
 
     def cpu(self, kind="386"):
         c = CPU(self.code, kind)
@@ -873,6 +882,115 @@ class Test:
                                  "port 92h first %02X works %s %s: the writes" % (first, works, way))
                     else:
                         self.chk(not c.outs, "port 92h first %02X: written at all" % first)
+
+    # -- record 0066: the BIOS's timer called with A20 off while port 92h says on
+    def a20_timer(self):
+        # joined: a gate either of the two opens; apart: the last write decides (an emulator's)
+        for first in (0x00, 0x02, 0x03, 0x92, 0xFF):
+            for line in (True, False):
+                for works in (True, False):
+                    for kbc in ("ready", "slow", "busy", "stops") if first == 0x02 and not line else ("ready", "busy"):
+                        for mode in ("386", "v86"):
+                            for shuts in (False, True):
+                                self.tick_one(first, line, works, kbc, mode, shuts)
+        # a gate the BIOS keeps in step with the port's bit: the driver writes nothing
+        for first, line in ((0x02, True), (0x00, False), (0x00, True)):
+            c = self.tick_one(first, line, True, "ready", "386", False)
+            self.chk(not c.outs, "tick, port 92h %02X, A20 %s: written" % (first, line))
+
+        # a20_enable and a20_restore in the same state: off again, the port's bit as it was
+        for first in (0x02, 0x92):
+            c = self.cpu()
+            c.a20 = False
+            port = [first]
+
+            def p92(v, c=c, port=port):
+                if v is None:
+                    return port[0]
+                port[0] = v
+                c.a20 = bool(v & 2)
+
+            def p60(v, c=c):
+                c.a20 = bool(v & 2)
+            c.ports.update({0x92: p92, 0x64: lambda v: 0x1C, 0x60: p60})
+            c.m[c.cseg * 16] = 0xF4
+            c.push(0)
+            c.run(self.sym("enable"))
+            self.chk(c.a20 and not c.f & CF, "a20_enable, bit set, A20 off: not on")
+            c.push(0)
+            c.run(self.sym("restore"))
+            self.chk(not c.a20 and port[0] & 2, "a20_restore, bit set, A20 off: left on")
+
+    def tick_one(self, first, line, works, kbc, mode, shuts):
+        w = "tick, port 92h %02X, A20 %s, port works %s, controller %s, %s, BIOS shuts %s" % (
+            first, line, works, kbc, mode, shuts)
+        c = self.cpu(mode)
+        c.limit = 400000
+        c.a20 = line
+        port, last, seen, wait = [first], [None], [], [0]
+
+        def p92(v):
+            if v is None:
+                return port[0]
+            port[0] = v
+            if works:
+                c.a20 = bool(v & 2)
+
+        def p64(v):
+            if v is None:
+                wait[0] -= 1
+                return 0x1E if kbc == "busy" or wait[0] >= 0 else 0x1C
+            self.chk(wait[0] <= 0, w + ": port 64h while busy")
+            last[0] = v
+            wait[0] = {"slow": 9000, "stops": 1 << 20}.get(kbc, 0)
+
+        def p60(v):
+            self.chk(v is not None and last[0] == 0xD1, w + ": port 60h without the command")
+            self.chk(wait[0] <= 0, w + ": port 60h while busy")
+            c.a20 = bool(v & 2)
+            wait[0] = 9000 if kbc == "slow" else 0
+            self.chk(v & 1, w + ": the reset line pulled")
+        c.ports.update({0x92: p92, 0x64: p64, 0x60: p60})
+
+        def bios():
+            seen.append((c.a20, list(c.r), c.f & IF))
+            if shuts:
+                c.a20 = False
+            c.ip, c.s[CS] = c.pop(), c.pop()
+            c.setflags(c.pop())
+        c.hook[0x0200] = bios
+        at = c.cseg * 16 + self.sym("old08")
+        c.m[at:at + 4] = b"\x00\x02\x00\xF0"
+        regs = [0x1111, 0x2222, 0x3333, 0x4545, c.r[SP], 0x5555, 0x6666, 0x7777]
+        c.r = list(regs)
+        c.f = 2 | IF | CF
+        c.push(c.flags())
+        c.push(c.cseg)
+        c.push(0)
+        c.m[c.cseg * 16] = 0xF4
+        c.f &= ~IF
+        word = bytes(c.m[0x500:0x502])
+        c.run(self.sym("tick"))
+        act = mode == "386" and not line and first & 2 and first != 0xFF and works
+        self.chk(len(seen) == 1, w + ": the BIOS called %d times" % len(seen))
+        self.chk(seen[0][0] == (line or bool(act)), w + ": A20 at the BIOS")
+        self.chk(seen[0][1][:SP] + seen[0][1][SP + 1:] == regs[:SP] + regs[SP + 1:] and not seen[0][2],
+                 w + ": registers at the BIOS")
+        self.chk(c.r == regs and c.f & IF and c.f & CF, w + ": registers or flags after")
+        self.chk(bytes(c.m[0x500:0x502]) == word, w + ": the test word")
+        after = False if shuts else (act and kbc in ("busy", "stops")) or line
+        self.chk(c.a20 == bool(after), w + ": A20 after")
+        self.chk(port[0] & 2 == first & 2, w + ": port 92h's bit after")
+        self.chk(all(p != 0x92 or not v & 1 for p, v in c.outs), w + ": bit 0 written")
+        kb = [(p, v) for p, v in c.outs if p != 0x92]
+        want = {"busy": 0, "stops": 1}.get(kbc, 3) if act and not shuts else 0
+        self.chk(kb == [(0x64, 0xD1), (0x60, 0xDD), (0x64, 0xFF)][:want],
+                 w + ": the keyboard controller's writes %r" % kb)
+        if act or mode == "386" and not line and first & 2 and first != 0xFF:
+            self.chk([v for p, v in c.outs if p == 0x92] == [first & 0xFE], w + ": port 92h's writes")
+        else:
+            self.chk(not c.outs, w + ": something written")
+        return c
 
     # -- D2: the caller's own flags, with the older handler's result flags
     def int13(self):
@@ -1491,7 +1609,7 @@ class Test:
             self.chk(self.stop_count(c) == outer, w + ": stop_run not as it came")
 
     def run(self):
-        for f in (self.kq_mixed_timeout, self.kq_timeout, self.a20, self.int13, self.entry, self.usbboot, self.apmstop, self.rstgate,
+        for f in (self.kq_mixed_timeout, self.kq_timeout, self.a20, self.a20_timer, self.int13, self.entry, self.usbboot, self.apmstop, self.rstgate,
                   self.rstrace, self.suspend, self.resume):
             try:
                 f()
@@ -1505,7 +1623,7 @@ def build(parts, nasm, work, name):
     """the routines of record 0013, the boot loop and the resident waits, each assembled
     between its stubs"""
     got = []
-    for n, text in ((name, [STUB, parts["entry"], parts["a20"], parts["int13"], parts["drain"], parts["inc"], ""]),
+    for n, text in ((name, [STUB, parts["entry"], parts["a20"], parts["tick"], parts["int13"], parts["drain"], parts["inc"], ""]),
                     (name + "b", [BOOT_STUB, parts["boot"], parts["ticks"], ""]),
                     (name + "r", [RES_STUB, parts["ticks"], parts["apmstop"], parts["rstgate"],
                                   parts["apm15"], parts["resume"], parts["call15"], parts["suspend_body"], ""])):
@@ -1574,8 +1692,23 @@ def altered(parts):
                ".s:     mov [cs:cb+CB_KQTAIL], al\n        mov al, ah\n        out 60h, al\n")),
         ("92h written back with bit 0 as read, after a failure", alter(parts, "a20", res, "", 0)),
         ("92h written back with bit 0 as read, by a20_restore", alter(parts, "a20", res, "", 1)),
-        ("92h opened with bit 0 as read", alter(parts, "a20", "        and al, 0FEh                    ; never pulse the reset bit\n", "")),
+        ("92h opened with bit 0 as read", alter(parts, "a20", "        and al, 0FEh                    ; never pulse the reset bit\n", "", 0)),
         ("92h written back with A20's bit clear for set", alter(parts, "a20", res, "        and al, 0FCh\n        or al, 2\n", 1)),
+        ("a20_restore as it was: left on where port 92h said on", alter(parts, "a20", "        jnz a20_shut  ", "        jnz .p92w\n.p92w:  ")),
+        ("tick: the BIOS called with A20 as found", alter(parts, "tick", "        call a20_tick ", "        clc ; ")),
+        ("tick: A20 left on", alter(parts, "tick", "        call a20_shut\n", "")),
+        ("tick: the port not asked", alter(parts, "a20", "        test al, 02h\n        jz .no ", "        test al, 02h\n        ; ")),
+        ("tick: a port not there", alter(parts, "a20", "        cmp al, 0FFh\n        je .no\n", "")),
+        ("tick: bit 0 written back", alter(parts, "a20", "        and al, 0FEh                    ; never pulse the reset bit\n", "", 1)),
+        ("tick: V86 mode not asked", alter(parts, "a20", "        jnz .no\n        call a20_check", "        call a20_check")),
+        ("shut: a gate shut meanwhile written again", alter(parts, "a20", "        call a20_check\n        jc .x\n", "")),
+        ("shut: a busy controller written to", alter(parts, "a20", "        jnz .x\n        mov al, 0D1h", "        mov al, 0D1h")),
+        ("shut: the data written unasked", alter(parts, "a20", "        jnz .x\n        mov al, 0DDh", "        mov al, 0DDh")),
+        ("shut: a short wait for the data", alter(parts, "a20", ".taken: xor cx, cx ", ".taken: mov cx, 4000 ; ")),
+        ("shut: the sequence not ended", alter(parts, "a20", "        out 64h, al                     ; controller's", "        ; ")),
+        ("shut: the reset line pulled", alter(parts, "a20", "0DDh", "0DCh")),
+        ("shut: A20 on again", alter(parts, "a20", "0DDh", "0DFh")),
+        ("shut: AX lost", alter(parts, "a20", ".x:     pop cx\n        pop ax\n", ".x:     pop cx\n        pop cx\n")),
         ("int13 by RETF 2, as it was", alter(parts, "int13", d2, "        popf\n        retf 2")),
         ("int13: the result's flags lost", alter(parts, "int13", "        or [bp+8], ax\n", "")),
         ("int13: the caller's arithmetic flags left in", alter(parts, "int13", "        and word [bp+8], 0F72Ah\n", "")),

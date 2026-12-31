@@ -25,9 +25,15 @@ The outputs, against the same build made before record 0005's first commit: 20 o
 
 ### Altered-copy workers
 
-For `scripts/build.ps1 -Target src` and `-Target all`, `DOSJ` sets the
+For `scripts/build.ps1`, `DOSJ` or else `-AlterJobs N` sets how many programs
+and altered copies run at once over all steps, four without either: steps that
+nothing waits for run beside the build and share these places. `-KeepGoing`
+reports every failed step in one build, `-Reuse` leaves out tests that passed
+with the same inputs, for iteration only, and `-Full` runs everything; a
+release's build takes `-Full`. The seconds of each step are in `obj/steps.txt`.
+For a suite run alone, and in the Linux build, `DOSJ` sets the
 maximum number of workers in each altered-copy suite. When `DOSJ` is unset,
-use `-AlterJobs N` in PowerShell, `--alter-jobs N` for the Linux build, or
+use `--alter-jobs N` for the Linux build, or
 `--jobs N` on a standalone Python runner. The `initmodel`, `vxdalter`
 and `ctadapt` suites default to one worker. The other suites default to
 four, including `ldrtest`, `boottest`, `ctalter`, `ctpalter`, `shellvec`,

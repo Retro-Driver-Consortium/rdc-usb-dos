@@ -57,11 +57,12 @@ REFUSALS = {
     "start-boot": "Windows is not started: it would start from the USB disk this driver serves"}
 REFUSED_LOG = {**{name: "shell: " + words for name, words in REFUSALS.items()},
                "start-boot": "shell: Windows not started (CX set): DOS started from BIOS disk 80h, which this driver serves"}
-# contract 0.47's RDCU_SET_*: what start-tables gives them, and what it leaves alone.
+# contract 0.51's RDCU_SET_*: what start-tables gives them, and what it leaves alone.
 SETTINGS = {0: ("RdcUsbXhciCommandTimeoutMs", 7000), 3: ("RdcUsbHubMultiTt", 1), 4: ("RdcUsbUsb3Hubs", 0),
             5: ("RdcUsbVendorConfig", 0), 9: ("RdcUsbIsoQueueMs", 160), 10: ("RdcUsbXhciPacketAlign", 2),
-            11: ("RdcUsbXhciDoorbellReadback", 0)}
+            11: ("RdcUsbXhciDoorbellReadback", 0), 12: ("RdcUsbIsoBeforeInterrupt", 0)}
 SPEED = 150
+HELD_QUEUE_MS = 128                     # RDCU_VXD_ISO_QUEUE_MS: 160 is above it
 DEBUG_LEVEL = 2, 3                      # the entry, and what /D sets
 SETTINGS_AT, SETTINGS_HEAD, ENTRY = 16 + 48 * 16, struct.Struct("<3IH2B2H"), struct.Struct("<3I")     # RDHO_TABLES
 EXCLUDED, RELEASED, LEFT_OFF = range(3)         # RDHO_PCI's disposition
@@ -187,8 +188,14 @@ def expected_dispositions(functions, reading):
     return [dict(row, disposition=EXCLUDED if other(row) else RELEASED) for row in functions]
 
 
-def tables_verdict(dos, copy, cores):
-    """dos: the tables where DOS wrote them, copy: the driver's, cores: the settings its cores get."""
+def held_rows(rows):
+    """What every core but xHCI's is started with: the same with the sound's queue held down."""
+    return [(n, min(value, HELD_QUEUE_MS) if n == 9 else value, 1) for n, value, _ in rows]
+
+
+def tables_verdict(dos, copy, core, xhci):
+    """dos: the tables where DOS wrote them, copy: the driver's, core: the settings its core was started with,
+    xhci: whether that is the xHCI's."""
     names = ("the driver's copy of the offer is DOS's, byte for byte",
              "the offer has the values of the settings file and of the switch",
              "the cores are started with the same values")
@@ -198,12 +205,12 @@ def tables_verdict(dos, copy, cores):
     rows = [ENTRY.unpack_from(dos, SETTINGS_AT + SETTINGS_HEAD.size + ENTRY.size * n) for n in range(count)]
     values = {row[0]: row[1] for row in rows}
     wanted = {**{n: value for n, (_, value) in SETTINGS.items()}, DEBUG_LEVEL[0]: DEBUG_LEVEL[1]}
-    given = [ENTRY.unpack_from(cores, ENTRY.size * n) for n in range(len(cores or b"") // ENTRY.size)]
+    given = [ENTRY.unpack_from(core, ENTRY.size * n) for n in range(len(core or b"") // ENTRY.size)]
     return dict(zip(names, (
         dos == copy,
         [row[0] for row in rows] == list(range(count)) and speed == SPEED and level == DEBUG_LEVEL[1] and
         bool(ownership & 8) and {n: values.get(n) for n in wanted} == wanted,
-        count > max(wanted) and given == [(n, value, 1) for n, value, _ in rows])))
+        count > max(wanted) and given == ([(n, value, 1) for n, value, _ in rows] if xhci else held_rows(rows)))))
 
 
 def quit_verdict(log):
@@ -261,7 +268,7 @@ def read_tables(g, blocks, log):
         g.q.cmd("pmemsave", val=offers[0]["tables"], size=size, filename=str(path))
         dos = path.read_bytes()
         path.unlink()
-        return dos, linear_bytes(g, int(places[0][0], 16), size), linear_bytes(g, int(places[1][0], 16), 12 * ENTRY.size)
+        return dos, linear_bytes(g, int(places[0][0], 16), size), linear_bytes(g, int(places[1][0], 16), 13 * ENTRY.size)
     finally:
         g.q.cmd("cont")
 
@@ -466,7 +473,7 @@ def inside(E, g, reading, mark, during, functions):
         if reading in TWO_CONTROLLERS:
             g.ck["one controller was started in Windows"] = g.log()[mark:].count("USB controller started") == 1
         if reading == "start-tables":
-            g.ck.update(tables_verdict(*read_tables(g, during, log)))
+            g.ck.update(tables_verdict(*read_tables(g, during, log), g.a.hc in ("xhci", "nec")))
         if reading == "start-again":
             g.first_generation = offers[0]["generation"] if offers else None
             g.ck["the driver's route is Windows' while it runs"] = route(g, during) == [2]
@@ -619,32 +626,35 @@ def selfcheck(E):
     steps_selfcheck(E)
 
 
-def tables(changed=None, count=12, speed=SPEED, level=3, ownership=8):
-    raw = bytearray(2288 + 12 * 4)
+def tables(changed=None, count=13, speed=SPEED, level=3, ownership=8):
+    raw = bytearray(2288 + 12 * 5)
     struct.pack_into("<4s", raw, 0, b"RDHT")
-    SETTINGS_HEAD.pack_into(raw, SETTINGS_AT, 0, 0, ownership, speed, level, 0, 6, count)
-    values = {**{n: 0 for n in range(12)}, **{n: value for n, (_, value) in SETTINGS.items()}, 2: 3, **(changed or {})}
-    for n in range(12):
+    SETTINGS_HEAD.pack_into(raw, SETTINGS_AT, 0, 0, ownership, speed, level, 0, 7, count)
+    values = {**{n: 0 for n in range(13)}, **{n: value for n, (_, value) in SETTINGS.items()}, 2: 3, **(changed or {})}
+    for n in range(13):
         ENTRY.pack_into(raw, SETTINGS_AT + SETTINGS_HEAD.size + ENTRY.size * n, n, values[n], 0)
-    return bytes(raw), b"".join(ENTRY.pack(n, values[n], 1) for n in range(12))
+    rows = [(n, values[n], 1) for n in range(13)]
+    return bytes(raw), b"".join(ENTRY.pack(*row) for row in rows), b"".join(ENTRY.pack(*row) for row in held_rows(rows))
 
 
 def verdicts_selfcheck(E):
     only = P.only
-    good, cores = tables()
-    copied, offered, given = tables_verdict(good, good, cores)
-    only(tables_verdict(good, good, cores))
-    only(tables_verdict(good, good[:-1] + b"\1", cores), copied)
-    only(tables_verdict(good, None, cores), copied)
-    for changed in ({0: 5000}, {4: 1}, {2: 2}):         # a default in place of the file's value, and /D lost
-        dos, wrong = tables(changed)
-        only(tables_verdict(dos, dos, wrong), offered)
-        only(tables_verdict(good, good, wrong), given)
-    for other in (dict(speed=100), dict(level=2), dict(ownership=0)):
-        dos, _ = tables(**other)
-        only(tables_verdict(dos, dos, cores), offered)
-    only(tables_verdict(good, good, None), given)
-    only(tables_verdict(None, None, None), copied, offered, given)
+    good, cores, held = tables()
+    copied, offered, given = tables_verdict(good, good, cores, True)
+    for core, other, xhci in ((cores, held, True), (held, cores, False)):
+        only(tables_verdict(good, good, core, xhci))
+        only(tables_verdict(good, good, other, xhci), given)            # the other kind's table
+        only(tables_verdict(good, good[:-1] + b"\1", core, xhci), copied)
+        only(tables_verdict(good, None, core, xhci), copied)
+        for changed in ({0: 5000}, {4: 1}, {2: 2}, {12: 1}):    # a default in place of the file's value, and /D lost
+            dos, *wrong = tables(changed)
+            only(tables_verdict(dos, dos, wrong[not xhci], xhci), offered)
+            only(tables_verdict(good, good, wrong[not xhci], xhci), given)
+        for changed in (dict(speed=100), dict(level=2), dict(ownership=0)):
+            dos = tables(**changed)[0]
+            only(tables_verdict(dos, dos, core, xhci), offered)
+        only(tables_verdict(good, good, None, xhci), given)
+    only(tables_verdict(None, None, None, True), copied, offered, given)
 
     def say(text):
         return ["memory_region_ops_write cpu 0 mr 0x1 addr 0xe9 value 0x%x size 1 name 'isa-debugcon'" % byte
@@ -758,7 +768,7 @@ def steps_selfcheck(E):
         again = session(2, live)
         logs = ["BIOS disk 81h is slot 0\r\nBIOS disk 80h is slot 0\r\n", inside, after, *again]
         shown = [1]
-        guest = Mock(dir="run", ck={}, ob={}, a=SimpleNamespace(reading=reading, version=31, windows="w31", switches=READINGS[reading]))
+        guest = Mock(dir="run", ck={}, ob={}, a=SimpleNamespace(reading=reading, version=31, windows="w31", switches=READINGS[reading], hc="uhci"))
 
         def typed(device, text):
             if "\\WIN" in text and "WINCALL" not in text:
@@ -783,7 +793,7 @@ def steps_selfcheck(E):
         with patch.object(time, "sleep"), patch.object(R, "plug_stick", return_value=(
                 [] if reading == "start-preflight-win" else ["E" if reading == "start-second" else "D"])), \
              patch.object(P, "run"), patch.dict(globals(), settle=Mock(return_value=outcome),
-                                                read_tables=Mock(return_value=(tables()[0], tables()[0], tables()[1]))), \
+                                                read_tables=Mock(return_value=(tables()[0], tables()[0], tables()[2]))), \
              patch.multiple(E, screen=Mock(), capture=Mock(side_effect=guest_blocks), pci_functions=Mock(return_value=functions),
                             wait_prompt=Mock(side_effect=lambda g, pattern, mark, timeout=90: bool(re.search(pattern, g.log()[mark:]))),
                             observe_usb_keyboard=Mock()):

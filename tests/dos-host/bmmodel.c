@@ -126,7 +126,7 @@ typedef unsigned long ULONG;
 typedef struct { int msc; int slot; } SDEV;     /* msc: offered a storage interface */
 typedef struct {
     UCHAR Present, DeviceType, MediaReady, WriteProtect, Lun, DevIndex;
-    ULONG BlockSize, LastLba, Identity, MediaGen;
+    ULONG BlockSize, LastLba, LastLbaLow, LastLbaHigh, Identity, MediaGen;
     UCHAR Inquiry[36];
     int kind, used;
 } SCSI_SLOT_INFO;
@@ -138,7 +138,20 @@ static struct blkops sd_ops;
 static int size_served(u32 bs) { return bs == 512 || bs == 4096; }
 static void copy_text(char *o, const u8 *in, int n) { (void)in; (void)n; o[0] = 0; }
 static void UsbFormat(char *o, unsigned long n, const char *f, ...) { (void)n; (void)f; o[0] = 0; }
-static void UsbScsiGetSlot(int i, SCSI_SLOT_INFO *si) { *si = slots[i]; }
+/* LastLba of FFFFFFFFh: the last block's full address is last48's (rdcumsco.c, SlotSetLast) */
+static struct { ULONG low, high; } last48[SCSI_MAX_SLOTS];
+static void UsbScsiGetSlot(int i, SCSI_SLOT_INFO *si)
+{
+    *si = slots[i];
+    si->LastLbaLow = si->LastLba == 0xFFFFFFFFUL ? last48[i].low : si->LastLba;
+    si->LastLbaHigh = si->LastLba == 0xFFFFFFFFUL ? last48[i].high : 0;
+}
+static void last_is(int i, u64 last)
+{
+    last48[i].low = (ULONG)last;
+    last48[i].high = (ULONG)(last >> 32);
+    slots[i].LastLba = last48[i].high ? 0xFFFFFFFFUL : last48[i].low;
+}
 /* the core's record of losses (rdcumssl.c, RDCUMS_TAKE_LOST): known: told by nobody yet;
    dirty: writes not flushed, a loss once the disk is served no more. ctlink has the real one */
 static u8 core_known[SCSI_MAX_SLOTS], core_dirty[SCSI_MAX_SLOTS];
@@ -195,6 +208,7 @@ u32 rdcu_dev_bdf(u32 id)
 /* the marks' part of a hand-over's tables (rdcuho.h, whose host header is not this model's) */
 #define RDHO_LOST_MAX   8
 #define RDHO_MARK_FLUSHED 0x80000000UL
+#define RDHO_MARK_HIGH  16
 typedef struct { u32 key, key2, last, ssize; } RDHO_MARK;
 typedef struct { u8 word, unnamed[3]; RDHO_MARK marks[RDHO_LOST_MAX]; } RDHO_LOST;
 #include "rdculho.h"
@@ -1711,6 +1725,21 @@ static void table_case(void)
     blk_lost_flush(2, 0, 100, 4096);
     blk_lost_set(3, 0, 100, 512);
     blk_lost_take(3, 0, 100, 512);
+    {   /* design record 0063, section 2.4: disks past 2^32 blocks, whose last blocks agree in their low 32 bits */
+        static const u64 big[4] = { (u64)1 << 32, 6000000000UI64, 6000000000UI64 + ((u64)1 << 32), (u64)1 << 40 };
+        int k, ok = 1;
+        for (k = 0; k < 4; k++) blk_lost_set(4, 0, big[k], k == 3 ? 4096 : 512);
+        blk_lost_flush(4, 0, big[2], 512);
+        for (k = 0; k < 2; k++) {
+            lost_to_tables(&t);
+            blk_lost_reset(0);
+            lost_from_tables(&t);
+        }
+        ok = !blk_lost_has(4, 0, 6000000000UI64 - ((u64)1 << 32), 512) && !blk_lost_flush(4, 0, big[2], 512) &&
+             blk_lost_flush(4, 0, big[1], 512);
+        for (k = 0; k < 4; k++) ok &= blk_lost_take(4, 0, big[k], k == 3 ? 4096 : 512);
+        check(ok, "4.55: the hand-over keeps the marks of disks past 2^32 blocks apart");
+    }
     for (i = 0; i < 2; i++) {
         lost_to_tables(&t);
         blk_lost_reset(0);
@@ -1778,6 +1807,76 @@ static void word_case(void)
     blk_lost_sync = 0;
 }
 
+/* design record 0063, section 2.2: a disk past 2^32 blocks the BIOS numbers with the same count
+   and sectors: not matched, and the BIOS disk "not ready" as before its size was known */
+static void past_case(void)
+{
+    u64 n = 6000000000UI64;
+    int i;
+    machine();
+    bios_disk(1, STICK, STICK, S_MBR, 1, I_USB);
+    bd[1].secs_lo = (u32)n;
+    bd[1].secs_hi = (u32)(n >> 32);
+    arrive(0x7001, STICK, S_MBR);
+    last_is(0, n - 1);
+    rdcu_stor_watch();
+    check(sd[0].reg && sd[0].b.sectors == n, "past 2 TB: registered with all its blocks");
+    match_all();
+    check(bd[1].state != BS_SERVED && sd[0].bios == -1 && sd[0].b.shared == 0, "past 2 TB: serves no BIOS disk");
+    blk_unregister(&sd[0].b);
+    /* a smaller disk with the same first sectors beside it is not taken for the BIOS's: both match */
+    machine();
+    bios_disk(1, 0, STICK, S_MBR, 1, I_USB);
+    arrive(0x7001, STICK, S_MBR);
+    last_is(0, n - 1);
+    arrive(0x7002, STICK, S_MBR);
+    rdcu_stor_watch();
+    match_all();
+    check(bd[1].state != BS_SERVED && sd[1].bios == -1 && i13mem[1] == 2, "past 2 TB: a smaller look-alike does not serve its BIOS disk");
+    blk_unregister(&sd[0].b);
+    blk_unregister(&sd[1].b);
+    /* a BIOS whose count stops at 32 bits, and a disk of just that count beside the larger one */
+    for (i = 0; i < 2; i++) {
+        machine();
+        bios_disk(1, STICK, STICK, S_MBR, 1, I_USB);
+        bd[1].secs_lo = i ? 0xFFFFFFFFUL : 0;
+        bd[1].secs_hi = i ? 0 : 1;
+        arrive(0x7001, STICK, S_MBR);
+        last_is(0, n - 1);
+        arrive(0x7002, STICK, S_MBR);
+        last_is(1, i ? 0xFFFFFFFEUL : 0xFFFFFFFFUL);
+        rdcu_stor_watch();
+        match_all();
+        check(bd[1].state != BS_SERVED && sd[1].bios == -1 && i13mem[1] == 2,
+              "past 2 TB, the BIOS's count cut: a disk of just that count does not serve it");
+        blk_unregister(&sd[0].b);
+        blk_unregister(&sd[1].b);
+    }
+    /* RDCUBOOT, whose count of the larger disk stops there: the disk DOS started from is served */
+    machine();
+    bios_disk(1, STICK, STICK, S_MBR, 1, I_USB);
+    bd[1].secs_lo = 0;
+    bd[1].secs_hi = 1;
+    arrive(0x7001, STICK, S_MBR);
+    last_is(0, n - 1);
+    rdcu_stor_watch();
+    match_all();
+    check(bd[1].state == BS_SERVED && sd[0].bios == 1, "past 2 TB, the count cut: the one disk that matches serves it");
+    blk_unregister(&sd[0].b);
+    /* a BIOS that gives no count: not matched either; and 2^32 blocks exactly, matched as ever */
+    for (i = 0; i < 2; i++) {
+        machine();
+        bios_disk(1, i ? STICK : 0, STICK, S_MBR, 1, I_USB);
+        if (i) bd[1].secs_lo = 0, bd[1].secs_hi = 1;
+        arrive(0x7001, STICK, S_MBR);
+        last_is(0, i ? 0xFFFFFFFFUL : n - 1);
+        rdcu_stor_watch();
+        match_all();
+        check((bd[1].state == BS_SERVED) == i, i ? "2^32 blocks: serves its BIOS disk" : "past 2 TB, the BIOS's count not known: serves no BIOS disk");
+        blk_unregister(&sd[0].b);
+    }
+}
+
 int main(void)
 {
     path_tests();
@@ -1786,6 +1885,7 @@ int main(void)
         for (w = 0; w < 4; w++) moved_case(w);
     }
     size_case();
+    past_case();
     ssize_case();
     reused_case(0);
     reused_case(1);

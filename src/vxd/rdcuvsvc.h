@@ -15,6 +15,7 @@ struct RdcuHost {
     int stop_wait;
     RDCU_U32 fail_reason, kept;
     int dma_kept, kept_done, class_activity;
+    int bme_off;                /* the core's last write of the Command register had bus mastering off */
     RDCU_U32 irq_mode;          /* as started */
     struct rdcu_sync_request *request;
     RDCU_SIZE client_bytes;

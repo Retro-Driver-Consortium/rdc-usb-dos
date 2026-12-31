@@ -24,8 +24,15 @@
 # in that clone's bin folder at the same commit: its size, and, but for the VxDs, whether its
 # bytes are the same (git hash-object against the release blob).
 #
-# -AlterJobs N: override the suite worker defaults (DOSJ takes precedence).
-# See docs/testing/build-checks.md.
+# -AlterJobs N: how many programs and altered copies run at once, over all steps (default 4; DOSJ
+# takes precedence). The steps nothing waits for run beside this script (Later, below).
+# -KeepGoing: a failed test does not stop the build at once, so that one build reports every test
+# that fails; the build fails all the same.
+# -Reuse: tests that passed in a build before are not run again where nothing they can read has
+# changed. Such a build leaves no out\dos\build.ok, and no download can be made from it.
+# -Full: everything is built and run, whatever RDCU_TEST_CACHE says; a release's build takes it.
+# The seconds of each step are in obj\steps.txt, or in the file RDCU_STEP_TIMES names.
+# See docs/testing/build-checks.md and design record 0044.
 #
 # Environment:
 #   WATCOM      Open Watcom 2's installed tree, as WINUSB's build.sh has it (default: tools\watcom of
@@ -181,9 +188,15 @@
 #                     largest pool; no host test runs and nothing after the images is built
 
 param([ValidateSet('candidate', 'src', 'all', 'size')][string]$Target = 'candidate',
-    [string]$CoreDir = '', [string]$ClassDir = '', [int]$AlterJobs = 0)
+    [string]$CoreDir = '', [string]$ClassDir = '', [int]$AlterJobs = 0, [switch]$KeepGoing,
+    [switch]$Reuse, [switch]$Full)
 
 $ErrorActionPreference = 'Stop'
+if ($Full) {
+    if ($Reuse) { throw '-Full runs everything: not with -Reuse' }
+    $env:RDCU_TEST_CACHE = '0'
+    $env:RDCU_REBUILD = '1'
+}
 $Repo = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $Commit = '931b07fed072d1234be0c9c70c0760d43a746722'
 $Cand = Join-Path $Repo 'candidate\winusb'
@@ -201,29 +214,250 @@ $W = $env:WATCOM
 $Nasm = if ($env:NASM) { $env:NASM } else { Join-Path $Repo 'tools\nasm\nasm.exe' }
 if (-not (Test-Path $Nasm)) { throw "NASM not found at $Nasm; set NASM or put nasm.exe in tools\nasm." }
 $Py = if ($env:PYTHON) { $env:PYTHON } else { 'python' }
-if ($Target -ne 'candidate') {
-    . (Join-Path $PSScriptRoot "altpar.ps1")
-    $AlterJobs = Get-AlterJobs $AlterJobs -Default 0
-    $AltJ = @()
-    if ($AlterJobs -gt 0) { $AltJ = @('--jobs', "$AlterJobs") }
-}
+. (Join-Path $PSScriptRoot "altpar.ps1")
+$AlterJobs = Get-AlterJobs $AlterJobs
+$AltJ = @('--jobs', "$AlterJobs")
 $env:PATH = "$W\binnt64;$W\binnt;$env:PATH"
 $env:INCLUDE = "$W\h"
 
-function Say($t) { Write-Host $t; Add-Content -Encoding ASCII $Log $t }
+function Say($t) { Write-Host $t; LogLines $t }
+
+# The log is written in the order of this script, whatever order the steps end in: the lines
+# after a step that is still running (Later) wait in $LogWaits until it has ended.
+$script:LogWaits = New-Object System.Collections.Generic.List[object]
+function LogLines($lines) {
+    if ($null -eq $lines) { return }
+    if ($script:LogWaits.Count -gt 0) { $script:LogWaits.Add(@{ Lines = $lines }) }
+    else { Add-Content -Encoding ASCII $Log $lines }
+}
+
+# Whether this target runs the step. -Target size: the compilers, the assembler, the linker and
+# this repository's scripts alone
+function StepRuns($exe, $a) {
+    $Target -ne 'size' -or $exe -eq 'wcc386' -or $exe -eq 'wlink' -or $exe -eq $Nasm -or
+        ($exe -eq $Py -and ($a -join ' ') -like "*$Repo\scripts\*")
+}
+
+# The seconds, exit code and end of each step, a line a step as they end, in obj\steps.txt (or the
+# file RDCU_STEP_TIMES names), so that what a build's time goes to can be read.
+$script:StepFile = $env:RDCU_STEP_TIMES
+function StepTime($seconds, $rc, $exe, $a) {
+    if ($script:StepFile) {
+        Add-Content -Encoding ASCII $script:StepFile ('{0}|{1}|{2:HH:mm:ss}|{3}' -f
+            ([double]$seconds).ToString('0.00', [Globalization.CultureInfo]::InvariantCulture), $rc, [DateTime]::Now, ("$exe " + ($a -join ' ')))
+    }
+}
 
 function Run($exe) {
     $a = @($args | ForEach-Object { $_ })
-    # -Target size: the compilers, the assembler, the linker and this repository's scripts alone
-    if ($Target -eq 'size' -and $exe -ne 'wcc386' -and $exe -ne 'wlink' -and $exe -ne $Nasm -and
-        -not ($exe -eq $Py -and ($a -join ' ') -like "*$Repo\scripts\*")) { return }
-    Add-Content -Encoding ASCII $Log ("> $exe " + ($a -join ' '))
+    if (-not (StepRuns $exe $a)) { return }
+    Take-Later
+    LogLines ("> $exe " + ($a -join ' '))
+    $since = [Diagnostics.Stopwatch]::StartNew()
     $ErrorActionPreference = 'Continue'
     $o = & $exe @a 2>&1 | ForEach-Object { "$_" }
     $rc = $LASTEXITCODE
     $ErrorActionPreference = 'Stop'
-    if ($o) { Add-Content -Encoding ASCII $Log $o; $o | ForEach-Object { Write-Host "  $_" } }
+    StepTime $since.Elapsed.TotalSeconds $rc $exe $a
+    if ($o) { LogLines $o; $o | ForEach-Object { Write-Host "  $_" } }
     if ($rc -ne 0) { throw "$exe failed ($rc); see $Log" }
+}
+
+# RunTest: as Run, for a test or check that makes nothing a later step reads: with -KeepGoing the
+# build goes on after one that failed, as after a step of Later, and fails at the next WaitLater.
+function RunTest($exe) {
+    $a = @($args | ForEach-Object { $_ })
+    try { Run $exe @a } catch {
+        if (-not $KeepGoing) { throw }
+        Write-Host "FAILED: $_"
+        $script:LaterFailed += "$_"
+    }
+}
+
+# Later: as Run, for a step nothing after it waits for (a host test, its altered copies, a check).
+# scripts\later.py runs it beside this script, up to -AlterJobs programs and copies at once, with
+# the INCLUDE set here at the call. A step that takes --jobs shares those places among its copies.
+# Every file the step reads must be complete at the call and stay as it is until WaitLater, and
+# its work folder must be its own.
+#   LaterFirst  of the steps waiting, these are started first: those that failed most often, and
+#               the longest
+#   LaterMakes  as LaterFirst, for a step that makes a file a LaterThen step reads, or whose work
+#               folder one uses again
+#   LaterThen   as LaterFirst, but started only when the last LaterMakes step has passed
+# A step that failed stops the build at the next step of this script, or, with -KeepGoing, at the
+# next WaitLater, so that one build reports every one of them. WaitLater waits for them all.
+$script:LaterProc = $null
+$script:LaterDir = Join-Path ([IO.Path]::GetTempPath()) ("rdcu-dosbuild-$PID-" + [Guid]::NewGuid().ToString('N').Substring(0, 8))
+$script:LaterCount = 0
+$script:LaterOpen = New-Object System.Collections.Generic.List[object]
+$script:LaterFailed = @()
+$script:LaterReused = 0
+$script:MadeFailed = $false
+
+function LaterSend($o) {
+    $b = [Text.Encoding]::UTF8.GetBytes((ConvertTo-Json -Compress -Depth 4 $o) + "`n")
+    $script:LaterProc.StandardInput.BaseStream.Write($b, 0, $b.Length)
+    $script:LaterProc.StandardInput.BaseStream.Flush()
+}
+
+# This script holds one place while it compiles, and gives it up while it only waits. With one
+# place alone there is nothing beside it: every step runs in its turn, as Run runs it.
+$script:LaterPlace = $null
+function HoldPlace {
+    if ($null -ne $script:LaterPlace) { return }
+    $env:RDCU_COPY_PLACES = "$AlterJobs;$($script:LaterDir)\places"
+    try {
+        New-Item -ItemType Directory -Force "$($script:LaterDir)\places" | Out-Null
+        while ($null -eq ($script:LaterPlace = Open-AltParPlace)) { Start-Sleep -Milliseconds 20 }
+    } finally { Remove-Item Env:RDCU_COPY_PLACES }
+}
+function FreePlace { if ($null -ne $script:LaterPlace) { $script:LaterPlace.Dispose(); $script:LaterPlace = $null } }
+
+function LaterStart {
+    New-Item -ItemType Directory -Force $script:LaterDir | Out-Null
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $psi.FileName = (Get-Command -CommandType Application $Py | Select-Object -First 1).Path
+    $psi.Arguments = "-I -B `"$Repo\scripts\later.py`" --folder `"$($script:LaterDir)`" --jobs $AlterJobs"
+    $psi.WorkingDirectory = (Get-Location).ProviderPath
+    $psi.UseShellExecute = $false
+    $psi.CreateNoWindow = $true
+    $psi.RedirectStandardInput = $true
+    HoldPlace
+    $script:LaterProc = [System.Diagnostics.Process]::Start($psi)
+}
+
+function LaterStep([int]$weight, [int[]]$after, $exe, $a, [switch]$Fresh) {
+    if (-not (StepRuns $exe $a)) { return }
+    if ($AlterJobs -eq 1 -and -not $Reuse) {
+        if ($after.Count -gt 0 -and $script:MadeFailed) {
+            $script:LaterFailed += "not run, a step it needs failed: $exe $($a -join ' ')"
+            return
+        }
+        $before = $script:LaterFailed.Count
+        RunTest $exe @a
+        if ($Fresh) { $script:MadeFailed = $script:LaterFailed.Count -gt $before }
+        return
+    }
+    Take-Later
+    if ($null -eq $script:LaterProc) { LaterStart }
+    $script:LaterCount++
+    $step = @{ Id = $script:LaterCount; Exe = $exe; Args = $a; Lines = $null; Rc = $null }
+    LaterSend @{ id = $step.Id; argv = @("$exe") + @($a | ForEach-Object { "$_" }); include = "$env:INCLUDE"
+        own = ($a -contains '--jobs' -or $a -contains '-AlterJobs'); weight = $weight; after = @($after); fresh = [bool]$Fresh }
+    $script:LaterOpen.Add($step)
+    $script:LogWaits.Add($step)
+}
+function Later($exe) { LaterStep 0 @() $exe @($args | ForEach-Object { $_ }) }
+function LaterFirst($exe) { LaterStep 1 @() $exe @($args | ForEach-Object { $_ }) }
+function LaterMakes($exe) { LaterStep 1 @() $exe @($args | ForEach-Object { $_ }) -Fresh; $script:LaterMade = $script:LaterCount }
+function LaterThen($exe) { LaterStep 1 @($script:LaterMade) $exe @($args | ForEach-Object { $_ }) }
+
+# -Reuse: a step that passed in a build before, with every file it can read the same, is not run
+# again (scripts\later.py has the rule). For iteration only: the build leaves no build.ok.
+function LaterReuse {
+    $trees = @($CoreDir, $ClassDir)
+    foreach ($t in @(@('RDCU_WINHID', 'rdc-winhid'), @('RDCU_PLATFORM', 'rdc-platform-drivers'))) {
+        $d = [Environment]::GetEnvironmentVariable($t[0])
+        if (-not $d) { $d = Join-Path $Repo "tools\$($t[1])" }
+        if (-not (Test-Path -LiteralPath $d)) { $d = Join-Path $Repo "..\$($t[1])" }
+        if (-not (Test-Path -LiteralPath $d)) { throw "no $($t[1]) checkout for -Reuse" }
+        $trees += (Resolve-Path $d).Path
+    }
+    LaterSend @{ reuse = @{ folder = (Join-Path $Repo 'obj\later'); trees = $trees; tools = @($W, $Nasm) } }
+}
+
+# One of the checks before the build: run by $Py for every target, its lines kept for TextLog. It
+# fails also when it writes to its error stream; $warns: only then, or when it could not be started.
+function LaterCheck([string]$name, [bool]$warns, $a) {
+    if ($null -eq $script:LaterProc) { LaterStart }
+    $script:LaterCount++
+    $step = @{ Id = $script:LaterCount; Exe = $Py; Args = $a; Lines = $null; Rc = $null; Name = $name; Warns = $warns }
+    LaterSend @{ id = $step.Id; argv = @("$Py") + $a; own = $false; weight = 0; after = @(); strict = $true }
+    $script:LaterOpen.Add($step)
+    return $step
+}
+
+# The steps that have ended since the last look: their lines printed, and logged in their place.
+function Take-Later([switch]$Quiet) {
+    if ($null -eq $script:LaterProc) { return }
+    foreach ($step in $script:LaterOpen.ToArray()) {
+        $rcFile = Join-Path $script:LaterDir "$($step.Id).rc"
+        if (-not [IO.File]::Exists($rcFile)) { continue }
+        # another program (a virus scanner) can hold a new file for a moment: read at the next look
+        try {
+            $code, $seconds = ([IO.File]::ReadAllText($rcFile)).Trim() -split ' '
+            $o = @([IO.File]::ReadAllLines((Join-Path $script:LaterDir "$($step.Id).out")))
+        } catch [IO.IOException] {
+            $step.Held = 1 + [int]$step.Held
+            if ($step.Held -gt 100) { throw }
+            Start-Sleep -Milliseconds 100
+            continue
+        }
+        $step.Rc = [int]$code
+        if ($o.Count -gt 0 -and $o[0] -like 'reused: *') { $script:LaterReused++ }
+        $step.Lines = @("> $($step.Exe) " + ($step.Args -join ' ')) + $o
+        [void]$script:LaterOpen.Remove($step)
+        StepTime $seconds $step.Rc $step.Exe $step.Args
+        $o | ForEach-Object { Write-Host "  $_" }
+        if ($step.Rc -ne 0 -and $step.Name) {
+            if (-not $step.Warns -or $step.Rc -in 124, 125) { $script:LaterFailed += "$($step.Name) failed ($($step.Rc)); nothing was built" }
+        } elseif ($step.Rc -ne 0) {
+            $script:LaterFailed += "$($step.Exe) failed ($($step.Rc)): $($step.Args -join ' '); see $Log"
+            Write-Host "FAILED ($($step.Rc)): $($step.Exe) $($step.Args -join ' ')"
+        }
+    }
+    while ($script:LogWaits.Count -gt 0 -and $null -ne $script:LogWaits[0].Lines) {
+        Add-Content -Encoding ASCII $Log $script:LogWaits[0].Lines
+        $script:LogWaits.RemoveAt(0)
+    }
+    if ($script:LaterOpen.Count -gt 0 -and $script:LaterProc.HasExited) {
+        throw "scripts\later.py ended ($($script:LaterProc.ExitCode)) with $($script:LaterOpen.Count) steps open"
+    }
+    if (-not $Quiet -and -not $KeepGoing) { LaterVerdict }
+}
+
+function LaterVerdict {
+    if ($script:LaterFailed.Count -eq 0) { return }
+    $f = $script:LaterFailed
+    $script:LaterFailed = @()
+    if ($f.Count -gt 1) { $f += "$($f.Count) steps failed" }
+    throw ($f -join "`n")
+}
+
+function WaitLater {
+    FreePlace
+    while ($script:LaterOpen.Count -gt 0) { Take-Later; if ($script:LaterOpen.Count -gt 0) { Start-Sleep -Milliseconds 100 } }
+    LaterVerdict
+    if ($null -ne $script:LaterProc) { HoldPlace }
+}
+
+# Every way out: the steps still running stopped with all they started, the lines that waited for
+# them written to the log, the folder of their output deleted.
+function LaterEnd {
+    FreePlace
+    if ($null -eq $script:LaterProc) { return }
+    if ($script:LaterOpen.Count -eq 0) { try { LaterSend @{ end = $true } } catch { } }
+    try { $script:LaterProc.StandardInput.Close() } catch { }
+    if (-not $script:LaterProc.WaitForExit(60000)) { $script:LaterProc.Kill(); $script:LaterProc.WaitForExit() }
+    foreach ($w in $script:LogWaits.ToArray()) {
+        if ($null -eq $w.Lines) { $w.Lines = "> $($w.Exe) $($w.Args -join ' ')", 'stopped before its end' }
+        if (Test-Path -LiteralPath (Split-Path $Log)) { Add-Content -Encoding ASCII $Log $w.Lines }
+    }
+    $script:LogWaits.Clear()
+    $script:LaterOpen.Clear()
+    $script:LaterProc = $null
+    Remove-Item -Recurse -Force -LiteralPath $script:LaterDir -ErrorAction SilentlyContinue
+}
+trap {
+    if ($script:LaterProc) {
+        Write-Host "FAILED: $_"
+        # with -KeepGoing the steps already given are let end, so that they are reported too
+        FreePlace
+        if ($KeepGoing) { try { while ($script:LaterOpen.Count -gt 0) { Take-Later -Quiet; Start-Sleep -Milliseconds 100 } } catch { } }
+        $script:LaterFailed | ForEach-Object { Write-Host "also failed: $_" }
+        LaterEnd
+    }
+    break
 }
 
 function Lnk($path, $lines) { $lines | Set-Content -Encoding ASCII $path }
@@ -260,7 +494,7 @@ function RunTestCc($exe) {
         if (Test-TestReuse $c $stamp $cm -Hold) {
             Copy-Item -LiteralPath $c -Destination $fe -Force
             if ($cm -ne '') { Copy-Item -LiteralPath $cm -Destination $fm[0] -Force }
-            Add-Content -Encoding ASCII $Log ("> $exe " + (Split-Path -Leaf $fe) + ': reused (inputs unchanged)')
+            LogLines ("> $exe " + (Split-Path -Leaf $fe) + ': reused (inputs unchanged)')
             return
         }
         $since = [DateTime]::UtcNow
@@ -276,212 +510,70 @@ function RunTestCc($exe) {
     }
 }
 
-# The text check (roadmap task 0.4; design record 0005, section 11), once a build, before any
-# folder is deleted or copied and any tool is run: its self-test, then every file git tracks or
-# would add. A failure stops the build with the outputs of the build before left as they were;
-# its lines go into each target's log once that log is begun (TextLog).
-# Python that cannot be started, or a run that does not end with exit code 0, stops it: the exit
-# code is set to -1 before the call, so that one left from an earlier program is never read; under
-# the script's ErrorActionPreference of Stop a command not found, or a line Python writes to its
-# error stream, is caught as a failure.
-$TextOut = @()
-$global:LASTEXITCODE = -1
-try {
-    $TextOut = @(& $Py -I -B "$Repo\scripts\check-text.py" 2>&1 | ForEach-Object { "$_" })
-    $TextRc = $global:LASTEXITCODE
-} catch {
-    $TextOut += "the text check could not be run: $_"
-    $TextRc = -1
-}
-$TextOut | ForEach-Object { Write-Host "  $_" }
-if ($null -eq $TextRc -or $TextRc -ne 0) { throw "the text check failed ($TextRc); nothing was built" }
-
-# The settings check (roadmap task 0.5; design record 0005, section 12), once a build, after the
-# text check and before any folder is deleted or copied: every switch and setting a driver reads
-# written by the installer and documented in docs\using. Launched as the text check is, and
-# stopping the build the same way; its lines go into each target's log with the text check's.
-$SetOut = @()
-$SetArgs = @()
-if ($ClassDir -and $Target -ne 'candidate') { $SetArgs = @('--class-dir', $ClassDir) }
-$global:LASTEXITCODE = -1
-try {
-    $SetOut = @(& $Py -I -B "$Repo\scripts\check-settings.py" @SetArgs 2>&1 | ForEach-Object { "$_" })
-    $SetRc = $global:LASTEXITCODE
-} catch {
-    $SetOut += "the settings check could not be run: $_"
-    $SetRc = -1
-}
-$SetOut | ForEach-Object { Write-Host "  $_" }
-if ($null -eq $SetRc -or $SetRc -ne 0) { throw "the settings check failed ($SetRc); nothing was built" }
-
-# Check the generated DOS INI files and the pinned core and class settings.
-$IniOut = @()
-if ($Target -ne 'candidate') {
-    $IniArgs = @($SetArgs)
-    if ($CoreDir) { $IniArgs += @('--core', $CoreDir) }
-    $IniOut = @(& $Py -I -B "$Repo\scripts\check-ini-template.py" --shipping-only @IniArgs 2>&1 | ForEach-Object { "$_" })
-    $IniRc = $LASTEXITCODE
-    $IniOut | ForEach-Object { Write-Host "  $_" }
-    if ($IniRc -ne 0) { throw "the DOS INI drift check failed ($IniRc); nothing was built" }
-}
-
-# The switches check (scripts\check-switches.py; roadmap task 12.1), after the settings check and
-# launched as it is: the switches of the installer and uninstaller, the Uninstall item's program,
-# the wheel helper, the DOS tools, the CD device and the loader's RDCUBOOT.CFG, taken from their
-# source, each documented in its program's section of docs\using, and each section held to the
-# switches of its program. A failure stops the build.
-$SwOut = @()
-$global:LASTEXITCODE = -1
-try {
-    $SwOut = @(& $Py -I -B "$Repo\scripts\check-switches.py" 2>&1 | ForEach-Object { "$_" })
-    $SwRc = $global:LASTEXITCODE
-} catch {
-    $SwOut += "the switches check could not be run: $_"
-    $SwRc = -1
-}
-$SwOut | ForEach-Object { Write-Host "  $_" }
-if ($null -eq $SwRc -or $SwRc -ne 0) { throw "the switches check failed ($SwRc); nothing was built" }
-
-# The lists check (scripts\check-lists.py), after the settings check and launched as it is: the
-# roadmap's sentence of ticked tasks agrees with its ticked lines, or the build stops; the status
-# lint follows and only warns.
-$ListOut = @()
-$global:LASTEXITCODE = -1
-try {
-    $ListOut = @(& $Py -I -B "$Repo\scripts\check-lists.py" --check 2>&1 | ForEach-Object { "$_" })
-    $ListRc = $global:LASTEXITCODE
-    $ListOut += @(& $Py -I -B "$Repo\scripts\check-lists.py" --lint 2>&1 | ForEach-Object { "$_" })
-} catch {
-    $ListOut += "the lists check could not be run: $_"
-    $ListRc = -1
-}
-$ListOut | ForEach-Object { Write-Host "  $_" }
-if ($null -eq $ListRc -or $ListRc -ne 0) { throw "the lists check failed ($ListRc); nothing was built" }
-
-# The titles check (scripts\check-titles.py): every program's title is "RDC <program> <version>".
-$TitleOut = @()
-$global:LASTEXITCODE = -1
-try {
-    $TitleOut = @(& $Py -I -B "$Repo\scripts\check-titles.py" 2>&1 | ForEach-Object { "$_" })
-    $TitleRc = $global:LASTEXITCODE
-} catch {
-    $TitleOut += "the titles check could not be run: $_"
-    $TitleRc = -1
-}
-$TitleOut | ForEach-Object { Write-Host "  $_" }
-if ($null -eq $TitleRc -or $TitleRc -ne 0) { throw "the titles check failed ($TitleRc); nothing was built" }
-
-# The kit check (scripts\check-kits.py), after the lists check and launched as it is: every script
-# that reads a kit or a checkout from the environment also looks in tools\ when the variable is not
-# set; its self-test runs first; a failure stops the build.
-$KitOut = @()
-$global:LASTEXITCODE = -1
-try {
-    $KitOut = @(& $Py -I -B "$Repo\scripts\check-kits.py" 2>&1 | ForEach-Object { "$_" })
-    $KitRc = $global:LASTEXITCODE
-} catch {
-    $KitOut += "the kit check could not be run: $_"
-    $KitRc = -1
-}
-$KitOut | ForEach-Object { Write-Host "  $_" }
-if ($null -eq $KitRc -or $KitRc -ne 0) { throw "the kit check failed ($KitRc); nothing was built" }
-# The key log check (scripts/check-keylog.py), with its self-test before the source scan.
-$KeyLogOut = @()
-$global:LASTEXITCODE = -1
-try {
-    $KeyLogArgs = @()
-    if ($Target -eq 'candidate') { $KeyLogArgs = @('--src-only') }
-    elseif ($ClassDir) { $KeyLogArgs = @('--class-dir', $ClassDir) }
-    $KeyLogOut = @(& $Py -I -B "$Repo\scripts\check-keylog.py" @KeyLogArgs 2>&1 | ForEach-Object { "$_" })
-    $KeyLogRc = $global:LASTEXITCODE
-} catch {
-    $KeyLogOut += "the key log check could not be run: $_"
-    $KeyLogRc = -1
-}
-$KeyLogOut | ForEach-Object { Write-Host "  $_" }
-if ($null -eq $KeyLogRc -or $KeyLogRc -ne 0) { throw "the key log check failed ($KeyLogRc); nothing was built" }
-# The keyboard controller command check scans src in every target.
-$KbcOut = @()
-$global:LASTEXITCODE = -1
-try {
-    $KbcOut = @(& $Py -I -B "$Repo\scripts\check-kbc.py" 2>&1 | ForEach-Object { "$_" })
-    $KbcRc = $global:LASTEXITCODE
-} catch {
-    $KbcOut += "the kbc check could not be run: $_"
-    $KbcRc = -1
-}
-$KbcOut | ForEach-Object { Write-Host "  $_" }
-if ($null -eq $KbcRc -or $KbcRc -ne 0) { throw "the kbc check failed ($KbcRc); nothing was built" }
-# The hand-over offer's structure held to its version (design record 0010, section 19).
-$HoOut = @()
-$global:LASTEXITCODE = -1
-try {
-    $HoOut = @(& $Py -I -B "$Repo\scripts\check-handover.py" 2>&1 | ForEach-Object { "$_" })
-    $HoRc = $global:LASTEXITCODE
-} catch {
-    $HoOut += "the hand-over layout check could not be run: $_"
-    $HoRc = -1
-}
-$HoOut | ForEach-Object { Write-Host "  $_" }
-if ($null -eq $HoRc -or $HoRc -ne 0) { throw "the hand-over layout check failed ($HoRc); nothing was built" }
-
-# The download's and the manual's checks (design record 0048, section 10.7): the download's test,
-# the manual's test, the manual held to its assembly and the page check. A check that is not in the tree stops the build
-foreach ($c in @(@('tests\dist\disttest.py'), @('tests\using\usingtest.py'),
-                 @('scripts\rdcu-manual.py', '--check'), @('scripts\check-using.py'),
-                 @('scripts\rdcu-matrix.py', '--check'))) {
-    if (-not (Test-Path -LiteralPath "$Repo\$($c[0])")) { throw "the check $($c[0]) is not in this tree; nothing was built" }
-    $DocOut = @()
-    $global:LASTEXITCODE = -1
-    $rest = @($c | Select-Object -Skip 1)
-    try {
-        $DocOut = @(& $Py -I -B "$Repo\$($c[0])" @rest 2>&1 | ForEach-Object { "$_" })
-        $DocRc = $global:LASTEXITCODE
-    } catch {
-        $DocOut += "the check $($c[0]) could not be run: $_"
-        $DocRc = -1
+# The checks before the build, once a build, before any folder is deleted or copied and any
+# compiler is run. They do not depend on each other and run side by side; one that fails, or cannot
+# be started, stops the build with the outputs of the build before left as they were. Their lines
+# go into each target's log once that log is begun (TextLog).
+#   text      every file git tracks or would add (roadmap task 0.4; design record 0005, section 11)
+#   settings  every switch and setting a driver reads written by the installer and documented in
+#             docs\using (roadmap task 0.5; design record 0005, section 12)
+#   DOS INI   the generated DOS INI files and the pinned core and class settings
+#   switches  those of the installer and uninstaller, the Uninstall item's program, the wheel
+#             helper, the DOS tools, the CD device and the loader's RDCUBOOT.CFG, taken from their
+#             source, each documented in its program's section of docs\using, and each section held
+#             to the switches of its program (roadmap task 12.1)
+#   lists     the roadmap's sentence of ticked tasks agrees with its ticked lines; the status lint
+#             after it only warns
+#   titles    every program's title is "RDC <program> <version>"
+#   kits      every script that reads a kit or a checkout from the environment also looks in tools\
+#             when the variable is not set
+#   key log   scripts\check-keylog.py, with its self-test before the source scan
+#   kbc       the keyboard controller commands of src, in every target
+#   hand-over the hand-over offer's structure held to its version (design record 0010, section 19)
+#   then the manual held to its assembly, the page check and the matrix (design record 0048,
+#   section 10.7), and the timer entry's request and result numbers with every copy of them
+# The download's test and the manual's test (design record 0048, section 10.7) take the longest and
+# judge nothing the images are made from: but for -Target size, which has no steps beside it, they
+# are begun with the build and run beside it (TextLog).
+$ClassArg = @(if ($ClassDir -and $Target -ne 'candidate') { '--class-dir', $ClassDir })
+$FirstChecks = @(
+    @{ Name = 'the text check'; Args = @('scripts\check-text.py') }
+    @{ Name = 'the settings check'; Args = @('scripts\check-settings.py') + $ClassArg }
+    if ($Target -ne 'candidate') {
+        @{ Name = 'the DOS INI drift check'
+            Args = @('scripts\check-ini-template.py', '--shipping-only') + $ClassArg + @(if ($CoreDir) { '--core', $CoreDir }) }
     }
-    $DocOut | ForEach-Object { Write-Host "  $_" }
-    if ($null -eq $DocRc -or $DocRc -ne 0) { throw "the check $($c[0]) failed ($DocRc); nothing was built" }
+    @{ Name = 'the switches check'; Args = @('scripts\check-switches.py') }
+    @{ Name = 'the lists check'; Args = @('scripts\check-lists.py', '--check') }
+    @{ Name = 'the status lint'; Args = @('scripts\check-lists.py', '--lint'); Warns = $true }
+    @{ Name = 'the titles check'; Args = @('scripts\check-titles.py') }
+    @{ Name = 'the kit check'; Args = @('scripts\check-kits.py') }
+    @{ Name = 'the key log check'; Args = @('scripts\check-keylog.py') + $(if ($Target -eq 'candidate') { @('--src-only') } else { $ClassArg }) }
+    @{ Name = 'the kbc check'; Args = @('scripts\check-kbc.py') }
+    @{ Name = 'the hand-over layout check'; Args = @('scripts\check-handover.py') }
+    if ($Target -eq 'size') {
+        @{ Name = 'the download''s test'; Args = @('tests\dist\disttest.py') }
+        @{ Name = 'the manual''s test'; Args = @('tests\using\usingtest.py') }
+    }
+    @{ Name = 'the manual''s check'; Args = @('scripts\rdcu-manual.py', '--check') }
+    @{ Name = 'the page check'; Args = @('scripts\check-using.py') }
+    @{ Name = 'the matrix check'; Args = @('scripts\rdcu-matrix.py', '--check') }
+    @{ Name = 'the timer request check'; Args = @('scripts\check-timer-requests.py') }
+)
+foreach ($c in $FirstChecks) {
+    if (-not (Test-Path -LiteralPath "$Repo\$($c.Args[0])")) { throw "$($c.Name) ($($c.Args[0])) is not in this tree; nothing was built" }
+    $c.Step = LaterCheck $c.Name ([bool]$c.Warns) (@('-I', '-B', "$Repo\$($c.Args[0])") + @($c.Args | Select-Object -Skip 1))
 }
+WaitLater
 
-# The timer entry's request and result numbers: the header's own, and every copy of them
-$TimerOut = @()
-$global:LASTEXITCODE = -1
-try {
-    $TimerOut = @(& $Py -I -B "$Repo\scripts\check-timer-requests.py" 2>&1 | ForEach-Object { "$_" })
-    $TimerRc = $global:LASTEXITCODE
-} catch {
-    $TimerOut += "the timer request check could not be run: $_"
-    $TimerRc = -1
-}
-$TimerOut | ForEach-Object { Write-Host "  $_" }
-if ($null -eq $TimerRc -or $TimerRc -ne 0) { throw "the timer request check failed ($TimerRc); nothing was built" }
+$script:LongDone = $Target -eq 'size'
 function TextLog {
-    Add-Content -Encoding ASCII $Log "> $Py -I -B $Repo\scripts\check-text.py"
-    Add-Content -Encoding ASCII $Log $TextOut
-    Add-Content -Encoding ASCII $Log "> $Py -I -B $Repo\scripts\check-settings.py"
-    Add-Content -Encoding ASCII $Log $SetOut
-    if ($IniOut) {
-        Add-Content -Encoding ASCII $Log "> $Py -I -B $Repo\scripts\check-ini-template.py"
-        Add-Content -Encoding ASCII $Log $IniOut
-    }
-    Add-Content -Encoding ASCII $Log "> $Py -I -B $Repo\scripts\check-switches.py"
-    Add-Content -Encoding ASCII $Log $SwOut
-    Add-Content -Encoding ASCII $Log "> $Py -I -B $Repo\scripts\check-lists.py --check, --lint"
-    Add-Content -Encoding ASCII $Log $ListOut
-    Add-Content -Encoding ASCII $Log "> $Py -I -B $Repo\scripts\check-titles.py"
-    Add-Content -Encoding ASCII $Log $TitleOut
-    Add-Content -Encoding ASCII $Log "> $Py -I -B $Repo\scripts\check-kits.py"
-    Add-Content -Encoding ASCII $Log $KitOut
-    Add-Content -Encoding ASCII $Log "> $Py -I -B $Repo\scripts\check-keylog.py"
-    Add-Content -Encoding ASCII $Log $KeyLogOut
-    Add-Content -Encoding ASCII $Log "> $Py -I -B $Repo\scripts\check-kbc.py"
-    Add-Content -Encoding ASCII $Log $KbcOut
-    Add-Content -Encoding ASCII $Log "> $Py -I -B $Repo\scripts\check-handover.py"
-    Add-Content -Encoding ASCII $Log $HoOut
-    Add-Content -Encoding ASCII $Log "> $Py -I -B $Repo\scripts\check-timer-requests.py"
-    Add-Content -Encoding ASCII $Log $TimerOut
+    foreach ($c in $FirstChecks) { Add-Content -Encoding ASCII $Log $c.Step.Lines }
+    if ($script:LongDone) { return }
+    $script:LongDone = $true
+    Later $Py -I -B "$Repo\scripts\later.py" --self-test
+    Later $Py -I -B "$Repo\tests\dist\disttest.py"
+    Later $Py -I -B "$Repo\tests\using\usingtest.py"
 }
 
 # The host tests of this repository's arithmetic helpers (design record 0005, section 4), run
@@ -506,9 +598,9 @@ function ArithTests {
     $env:INCLUDE = $saved
     NoRuntimeHelpers "$AO\ar32test.map"
     if (-not (Select-String -Quiet -SimpleMatch 'rdcuar32.obj' "$AO\ar32test.map")) { throw "$AO\ar32test.map names no rdcuar32.obj" }
-    Run "$AO\ar32test.exe"
+    RunTest "$AO\ar32test.exe"
     Run $Nasm -f bin -DRDCU_AR_FLAT -o "$AO\rdcuar16.bin" "$Repo\src\sound\rdcuar16.asm"
-    Run $Py -B "$TA\arvec.py" test16 "$AO\rdcuar16.bin"
+    RunTest $Py -B "$TA\arvec.py" test16 "$AO\rdcuar16.bin"
     $script:ArithDone = $true
 }
 
@@ -525,7 +617,7 @@ function NoRuntimeHelpers($map, [switch]$all) {
     }
     $hit = @(Select-String -ErrorAction Stop -Pattern $pat -LiteralPath $map)
     if ($hit.Count -gt 0) { throw "$map links a C runtime library module: $($hit[0].Line.Trim())" }
-    Add-Content -Encoding ASCII $Log "no C runtime library module in $map"
+    LogLines "no C runtime library module in $map"
 }
 
 # ---- the target src: src/dos, the DOS host's third milestone
@@ -544,6 +636,10 @@ if ($Target -ne 'candidate') {
     New-Item -ItemType Directory -Force $DO, $DOut | Out-Null
     $Log = Join-Path $DOut 'build.log'
     "build of src/dos" | Set-Content -Encoding ASCII $Log
+    if (-not $script:StepFile) {
+        $script:StepFile = Join-Path $Repo 'obj\steps.txt'
+        if (Test-Path $script:StepFile) { Remove-Item $script:StepFile }
+    }
     TextLog
     # rdc-usb-core: its checkout, and the commit src\dos\core.commit names
     if ($CoreDir -eq '') { $CoreDir = if ($env:RDCU_CORE) { $env:RDCU_CORE } elseif (Test-Path -LiteralPath (Join-Path $Repo 'tools\rdc-usb-core\src\include\rdcuhost.h')) { Join-Path $Repo 'tools\rdc-usb-core' } else { Join-Path $Repo '..\rdc-usb-core' } }
@@ -569,35 +665,36 @@ if ($Target -ne 'candidate') {
     $cexpected = & $Py -I -B "$Repo\scripts\rdcu-package.py" --verify class --tree "$ClassDir"
     if ($LASTEXITCODE -ne 0) { throw 'Class pin verification failed.' }
     $cexpected | Set-Content -Encoding ASCII (Join-Path $DOut 'class.commit.built')
-    Run $Py -I -B "$Repo\scripts\check-types.py" --class "$ClassDir" --core "$CoreDir"
-    Run powershell -NoProfile -ExecutionPolicy Bypass -File "$Repo\scripts\test-ctadapt.ps1" -Compiler ow -CoreDir "$CoreDir" -ClassDir "$ClassDir" -AlterJobs $AlterJobs -Rebuild
-    Run powershell -NoProfile -ExecutionPolicy Bypass -File "$Repo\scripts\test-ctglue.ps1" -Compiler ow -CoreDir "$CoreDir" -ClassDir "$ClassDir" -AlterJobs $AlterJobs -Rebuild
+    if ($Reuse -and $Target -ne 'size') { LaterReuse }
+    RunTest $Py -I -B "$Repo\scripts\check-types.py" --class "$ClassDir" --core "$CoreDir"
+    Later powershell -NoProfile -ExecutionPolicy Bypass -File "$Repo\scripts\test-ctadapt.ps1" -Compiler ow -CoreDir "$CoreDir" -ClassDir "$ClassDir" -AlterJobs $AlterJobs -Rebuild
+    Later powershell -NoProfile -ExecutionPolicy Bypass -File "$Repo\scripts\test-ctglue.ps1" -Compiler ow -CoreDir "$CoreDir" -ClassDir "$ClassDir" -AlterJobs $AlterJobs -Rebuild
     # the PIT clock's model test on the build host (record 0002, section 4.4)
     $TD = Join-Path $Repo 'tests\dos-host'
     $savedInclude = $env:INCLUDE
     $env:INCLUDE = "$W\h;$W\h\nt"
     RunTestCc wcl386 -q -bt=nt -l=nt -wx -we -DRDCU_PIT_MODEL "-I$TD" "-fo=$DO\" "-fe=$DO\pitmodel.exe" "$TD\pitmodel.c" "$DS\rdcupit.c"
     $env:INCLUDE = $savedInclude
-    Run "$DO\pitmodel.exe"
+    Later "$DO\pitmodel.exe"
     # the real-time clock's cross-check's model test on the build host (record 0002, section 4.22)
     $env:INCLUDE = "$W\h;$W\h\nt"
     RunTestCc wcl386 -q -bt=nt -l=nt -wx -we -DRDCU_PIT_MODEL -DRDCU_RTC_MODEL "-I$TD" "-fo=$DO\" "-fe=$DO\rtcmodel.exe" "$TD\rtcmodel.c" "$DS\rdcupit.c" "$DS\rdcurtc.c"
     $env:INCLUDE = $savedInclude
-    Run "$DO\rtcmodel.exe"
+    Later "$DO\rtcmodel.exe"
     # the counter path's model test on the build host, rdcuplat.c's calibration, clock and wait (record 0002, section 4.43), and its altered copies
     $env:INCLUDE = "$W\h;$W\h\nt"
     RunTestCc wcl386 -q -bt=nt -l=nt -wx -we "-I$DS" "-fo=$DO\" "-fe=$DO\tscmodel.exe" "$TD\tscmodel.c"
-    Run "$DO\tscmodel.exe"
+    Later "$DO\tscmodel.exe"
     # the altered copies built optimised (-ox): each runs the model up to its first failure,
     # some nearly to its end, and unoptimised such a copy takes as long as the model's own run
-    Run $Py -B "$TD\tscalter.py" @AltJ --src "$DS\rdcuplat.c" --work "$DO\tscalter" -- wcl386 -q -bt=nt -l=nt -w0 -ox "-I{inc}" "-I$DS" "-fo={inc}\" "-fe={exe}" "$TD\tscmodel.c"
+    LaterFirst $Py -B "$TD\tscalter.py" @AltJ --src "$DS\rdcuplat.c" --work "$DO\tscalter" -- wcl386 -q -bt=nt -l=nt -w0 -ox "-I{inc}" "-I$DS" "-fo={inc}\" "-fe={exe}" "$TD\tscmodel.c"
     $env:INCLUDE = $savedInclude
     # the interrupt line table's model test on the build host (design record 0004, stage 1)
     $env:INCLUDE = "$W\h;$W\h\nt"
     RunTestCc wcl386 -q -bt=nt -l=nt -wx -we -DRDCU_IRQ_MODEL "-I$TD" "-I$DS" "-fo=$DO\" "-fe=$DO\irqmodel.exe" "$TD\irqmodel.c" "$DS\rdcuirq.c"
-    Run "$DO\irqmodel.exe"
+    Later "$DO\irqmodel.exe"
     # and its altered C and shell copies (record 0004, sections 14.7 and 15.1)
-    Run $Py -B "$TD\irqalter.py" @AltJ --src "$DS\rdcuirq.c" --nasm $Nasm --work "$DO\irqalter" -- wcl386 -q -bt=nt -l=nt -w0 -DRDCU_IRQ_MODEL "-I$TD" "-I$DS" "-fo={dir}\" "-fe={exe}" "$TD\irqmodel.c" "{src}"
+    Later $Py -B "$TD\irqalter.py" @AltJ --src "$DS\rdcuirq.c" --nasm $Nasm --work "$DO\irqalter" -- wcl386 -q -bt=nt -l=nt -w0 -DRDCU_IRQ_MODEL "-I$TD" "-I$DS" "-fo={dir}\" "-fe={exe}" "$TD\irqmodel.c" "{src}"
     $env:INCLUDE = $savedInclude
     # the Thunderbolt and USB4 host interfaces and the hot plug's ports found in the scan (design
     # record 0034, sections 2 and 5, lane D1): rdcutbd.c with rdc-usb-core's src\usb4\tbt_hw.c,
@@ -605,8 +702,8 @@ if ($Target -ne 'candidate') {
     # which tbdmodel.c must fail
     $env:INCLUDE = "$W\h;$W\h\nt"
     RunTestCc wcl386 -q -bt=nt -l=nt -wx -we "-I$CoreDir\src\include" "-I$CoreDir\src\usb4" "-I$DS" "-fo=$DO\" "-fe=$DO\tbdmodel.exe" "$TD\tbdmodel.c" "$DS\rdcutbd.c" "$CoreDir\src\usb4\tbt_hw.c"
-    Run "$DO\tbdmodel.exe"
-    Run $Py -B "$TD\tbdalter.py" @AltJ --src "$DS\rdcutbd.c" --work "$DO\tbdalter" -- wcl386 -q -bt=nt -l=nt -w0 "-I$CoreDir\src\include" "-I$CoreDir\src\usb4" "-I$DS" "-fo={dir}\" "-fe={exe}" "$TD\tbdmodel.c" "{src}" "$CoreDir\src\usb4\tbt_hw.c"
+    Later "$DO\tbdmodel.exe"
+    Later $Py -B "$TD\tbdalter.py" @AltJ --src "$DS\rdcutbd.c" --work "$DO\tbdalter" -- wcl386 -q -bt=nt -l=nt -w0 "-I$CoreDir\src\include" "-I$CoreDir\src\usb4" "-I$DS" "-fo={dir}\" "-fe={exe}" "$TD\tbdmodel.c" "{src}" "$CoreDir\src\usb4\tbt_hw.c"
     $env:INCLUDE = $savedInclude
     # the services of rdc-usb-core's host contract for the handles of its rdcutbt.h, and their
     # work contexts (design record 0034, sections 3.1 and 3.2, lane D2): svcmodel.c over a model
@@ -617,22 +714,22 @@ if ($Target -ne 'candidate') {
     $env:INCLUDE = "$W\h;$W\h\nt"
     Run $Nasm -f obj -o "$DO\swthost.obj" "$DS\rdcuswt.asm"
     RunTestCc wcl386 -q -bt=nt -l=nt -wx -we "-I$CoreDir\src\include" "-fo=$DO\" "-fe=$DO\svcmodel.exe" "$TD\svcmodel.c" "$DS\rdcutsv.c" "$DS\rdcuctx.c" "$DO\swthost.obj"
-    Run "$DO\svcmodel.exe"
+    Later "$DO\svcmodel.exe"
     # and on the contract (question 919): rdcutsv.c's own names behind tsvfwd.c, a model of the
     # host's one service set, which defines every one of the twenty, so that the link is the check
     New-Item -ItemType Directory -Force "$DO\svccon" | Out-Null
     RunTestCc wcl386 -q -bt=nt -l=nt -wx -we -DRDCU_ON_CONTRACT "-I$CoreDir\src\include" "-fo=$DO\svccon\" "-fe=$DO\svccon\svcmodel.exe" "$TD\svcmodel.c" "$TD\tsvfwd.c" "$DS\rdcutsv.c" "$DS\rdcuctx.c" "$DO\swthost.obj"
-    Run "$DO\svccon\svcmodel.exe"
-    Run $Py -B "$TD\svcalter.py" @AltJ --src $DS --work "$DO\svcalter" -- wcl386 -q -bt=nt -l=nt -w0 "-I$CoreDir\src\include" "-fo={dir}\" "-fe={exe}" "$TD\svcmodel.c" "{tsv}" "{ctx}" "$DO\swthost.obj"
+    Later "$DO\svccon\svcmodel.exe"
+    Later $Py -B "$TD\svcalter.py" @AltJ --src $DS --work "$DO\svcalter" -- wcl386 -q -bt=nt -l=nt -w0 "-I$CoreDir\src\include" "-fo={dir}\" "-fe={exe}" "$TD\svcmodel.c" "{tsv}" "{ctx}" "$DO\swthost.obj"
     $fab = @('rdcutbt', 'tbt_u4cm', 'tbt_xdp', 'tbt_hw', 'tbt_icm', 'tbt_ring', 'cm_live', 'cm_vals', 'rdcutbv', 'cm_status' | ForEach-Object { "$CoreDir\src\usb4\$_.c" })
     New-Item -ItemType Directory -Force "$DO\svcfab" | Out-Null
     RunTestCc wcl386 -q -bt=nt -l=nt -w0 "-I$CoreDir\src\include" "-I$CoreDir\src\usb4" "-I$CoreDir\tests\xhci98" "-fo=$DO\svcfab\" "-fe=$DO\svcfab.exe" "$TD\svcfab.c" "$DS\rdcutsv.c" "$DS\rdcuctx.c" "$DO\swthost.obj" @fab "$CoreDir\tests\xhci98\u4_fakefab.c"
-    Run "$DO\svcfab.exe"
+    Later "$DO\svcfab.exe"
     # rdcuplt.h on the DOS host (design record 0034, sections 3.1 and 3.2): tplmodel.c fakes
     # every host call rdcutpl.c makes and holds the wrappers' answers and bounds
     RunTestCc wcl386 -q -bt=nt -l=nt -wx -we "-I$Repo\src\common" "-I$DS" "-I$CoreDir\src\include" "-fo=$DO\" "-fe=$DO\tplmodel.exe" "$TD\tplmodel.c" "$DS\rdcutpl.c"
-    Run "$DO\tplmodel.exe"
-    Run $Py -B "$TD\logmodel.py" --dos "$DS" --work "$DO\logmodel" -- wcl386 -q -bt=nt -l=nt -wx -we "-I$DS" "-I$CoreDir\src\include" "-fo={dir}\" "-fe={exe}" "$TD\logmodel.c" "{src}"
+    Later "$DO\tplmodel.exe"
+    Later $Py -B "$TD\logmodel.py" --dos "$DS" --work "$DO\logmodel" -- wcl386 -q -bt=nt -l=nt -wx -we "-I$DS" "-I$CoreDir\src\include" "-fo={dir}\" "-fe={exe}" "$TD\logmodel.c" "{src}"
     # the connection managers on DOS (design record 0034, section 11.3, lane D3): tbmodel.c,
     # rdcutb.c with rdcutbd.c, rdcutsv.c and rdcuctx.c over the core's adapter, tier A and hot
     # plug on its fake fabric and its firmware model; and tbalter.py's altered copies of
@@ -645,29 +742,29 @@ if ($Target -ne 'candidate') {
     # (rdcuhp.c, the hot plug's side, linked with them: lane D4; src\common\rdcutbn.c, the view's
     # converter: lane D6)
     Run wcl386 -q -bt=nt -l=nt -w0 "-I$CoreDir\src\include" "-I$CoreDir\src\usb4" "-I$CoreDir\tests\xhci98" "-I$Repo\src\include" "-I$Repo\src\common" "-fo=$DO\tbmodel\" "-fe=$DO\tbmodel.exe" "$TD\tbmodel.c" "$DS\rdcutb.c" "$DS\rdcutbo.c" "$DS\rdcutbd.c" "$DS\rdcutsv.c" "$DS\rdcuhp.c" "$DS\rdcuctx.c" "$Repo\src\common\rdcutbn.c" "$DO\swthost.obj" @tbs "$CoreDir\tests\xhci98\u4_fakefab.c"
-    Run "$DO\tbmodel.exe"
+    Later "$DO\tbmodel.exe"
     $tbo = @('tbmodel', 'rdcutbo', 'rdcutbd', 'rdcutsv', 'rdcuhp', 'rdcuctx', 'rdcutbn', 'u4_fakefab' | ForEach-Object { "$DO\tbmodel\$_.obj" }) + @($tbu | ForEach-Object { "$DO\tbmodel\$_.obj" })
-    Run $Py -B "$TD\tbalter.py" @AltJ --src $DS --work "$DO\tbalter" -- wcl386 -q -bt=nt -l=nt -w0 "-I$CoreDir\src\include" "-I$CoreDir\src\usb4" "-I$Repo\src\common" "-fo={dir}\" "-fe={exe}" "{tb}" @tbo "$DO\swthost.obj"
+    Later $Py -B "$TD\tbalter.py" @AltJ --src $DS --work "$DO\tbalter" -- wcl386 -q -bt=nt -l=nt -w0 "-I$CoreDir\src\include" "-I$CoreDir\src\usb4" "-I$Repo\src\common" "-fo={dir}\" "-fe={exe}" "{tb}" @tbo "$DO\swthost.obj"
     # the Thunderbolt and USB4 view's converter (design record 0034, sections 7.1 and 11.6, lane
     # D6): tbnmodel.c, src\common\rdcutbn.c over views built in memory, with rdc-usb-core's
     # rdcutbt.h (its view from contract 0.17; before it, the host node alone); and tbnalter.py's
     # altered copies of rdcutbn.c, each of which tbnmodel.c must fail (those of the view only
     # where the core has it)
     RunTestCc wcl386 -q -bt=nt -l=nt -wx -we "-I$CoreDir\src\include" "-I$Repo\src\include" "-I$Repo\src\common" "-fo=$DO\" "-fe=$DO\tbnmodel.exe" "$TD\tbnmodel.c" "$Repo\src\common\rdcutbn.c"
-    Run "$DO\tbnmodel.exe"
-    Run $Py -B "$TD\tbnalter.py" @AltJ --src "$Repo\src\common\rdcutbn.c" --work "$DO\tbnalter" -- wcl386 -q -bt=nt -l=nt -w0 "-I$CoreDir\src\include" "-I$Repo\src\include" "-I$Repo\src\common" "-fo={dir}\" "-fe={exe}" "$TD\tbnmodel.c" "{src}"
+    Later "$DO\tbnmodel.exe"
+    Later $Py -B "$TD\tbnalter.py" @AltJ --src "$Repo\src\common\rdcutbn.c" --work "$DO\tbnalter" -- wcl386 -q -bt=nt -l=nt -w0 "-I$CoreDir\src\include" "-I$Repo\src\include" "-I$Repo\src\common" "-fo={dir}\" "-fe={exe}" "$TD\tbnmodel.c" "{src}"
     # the second options word's switches to the two settings tables (design record 0034,
     # section 6, lane D5): rdcutbo.c, pure; and its altered copies, each of which
     # tbomodel.c must fail
     $env:INCLUDE = "$W\h;$W\h\nt"
     RunTestCc wcl386 -q -bt=nt -l=nt -wx -we "-I$DS" "-fo=$DO\" "-fe=$DO\tbomodel.exe" "$TD\tbomodel.c" "$DS\rdcutbo.c"
-    Run "$DO\tbomodel.exe"
-    Run $Py -B "$TD\tboalter.py" @AltJ --src "$DS\rdcutbo.c" --work "$DO\tboalter" -- wcl386 -q -bt=nt -l=nt -w0 "-I$DS" "-fo={dir}\" "-fe={exe}" "$TD\tbomodel.c" "{src}"
+    Later "$DO\tbomodel.exe"
+    Later $Py -B "$TD\tboalter.py" @AltJ --src "$DS\rdcutbo.c" --work "$DO\tboalter" -- wcl386 -q -bt=nt -l=nt -w0 "-I$DS" "-fo={dir}\" "-fe={exe}" "$TD\tbomodel.c" "{src}"
     # whether the BIOS uses a USB controller, read at INIT under /WIN (design record 0010, section
     # 19.8): rdcubusb.c over the model's own configuration space and registers, and its altered copies
     RunTestCc wcl386 -q -bt=nt -l=nt -wx -we -DRDCU_BUSB_MODEL "-I$DS" "-fo=$DO\" "-fe=$DO\busbmodel.exe" "$TD\busbmodel.c" "$DS\rdcubusb.c"
-    Run "$DO\busbmodel.exe"
-    Run $Py -B "$TD\busbalter.py" @AltJ --src "$DS\rdcubusb.c" --work "$DO\busbalter" -- wcl386 -q -bt=nt -l=nt -w0 -DRDCU_BUSB_MODEL "-I$DS" "-fo={dir}\" "-fe={exe}" "$TD\busbmodel.c" "{src}"
+    Later "$DO\busbmodel.exe"
+    Later $Py -B "$TD\busbalter.py" @AltJ --src "$DS\rdcubusb.c" --work "$DO\busbalter" -- wcl386 -q -bt=nt -l=nt -w0 -DRDCU_BUSB_MODEL "-I$DS" "-fo={dir}\" "-fe={exe}" "$TD\busbmodel.c" "{src}"
     # PCI Express hot plug on DOS (design record 0034, section 11.4, lane D4): hpmodel.c, rdcuhp.c
     # with rdcutsv.c and rdcuctx.c over the core's hot plug and the configuration space its own
     # host test models (tests\host\test_pcihp.c, its model alone); and hpalter.py's altered
@@ -677,9 +774,9 @@ if ($Target -ne 'candidate') {
     $hps = @($hpu | ForEach-Object { "$CoreDir\src\usb4\$_.c" })
     New-Item -ItemType Directory -Force "$DO\hpmodel" | Out-Null
     Run wcl386 -q -bt=nt -l=nt -w0 "-I$CoreDir\src\include" "-I$CoreDir\src\usb4" "-I$CoreDir\tests\xhci98" "-I$CoreDir\tests\host" "-fo=$DO\hpmodel\" "-fe=$DO\hpmodel.exe" "$TD\hpmodel.c" "$DS\rdcuhp.c" "$DS\rdcutsv.c" "$DS\rdcuctx.c" "$DO\swthost.obj" @hps
-    Run "$DO\hpmodel.exe"
+    Later "$DO\hpmodel.exe"
     $hpo = @('hpmodel', 'rdcutsv', 'rdcuctx' | ForEach-Object { "$DO\hpmodel\$_.obj" }) + @($hpu | ForEach-Object { "$DO\hpmodel\$_.obj" })
-    Run $Py -B "$TD\hpalter.py" @AltJ --src $DS --work "$DO\hpalter" -- wcl386 -q -bt=nt -l=nt -w0 "-I$CoreDir\src\include" "-I$CoreDir\src\usb4" "-fo={dir}\" "-fe={exe}" "{hp}" @hpo "$DO\swthost.obj"
+    LaterFirst $Py -B "$TD\hpalter.py" @AltJ --src $DS --work "$DO\hpalter" -- wcl386 -q -bt=nt -l=nt -w0 "-I$CoreDir\src\include" "-I$CoreDir\src\usb4" "-fo={dir}\" "-fe={exe}" "{hp}" @hpo "$DO\swthost.obj"
     # the NVMe disks (design record 0052, section 15): the command core on the controller model
     # (tests\nvme\nvtest.c, nvmodel.c over src\nvme\rdcunvc.c and rdcunvs.c) and nvalter.py's
     # altered copies of the core; then the DOS host and the block glue (nvdtest.c over
@@ -688,12 +785,12 @@ if ($Target -ne 'candidate') {
     $NvT = "$Repo\tests\nvme"
     New-Item -ItemType Directory -Force "$DO\nvtest", "$DO\nvdtest" | Out-Null
     Run wcl386 -q -bt=nt -l=nt -wx -we "-I$DS" "-I$Repo\src\nvme" "-I$NvT" "-fo=$DO\nvtest\" "-fe=$DO\nvtest.exe" "$NvT\nvtest.c" "$NvT\nvmodel.c" "$Repo\src\nvme\rdcunvc.c" "$Repo\src\nvme\rdcunvs.c"
-    Run "$DO\nvtest.exe"
-    Run $Py -B "$NvT\nvalter.py" @AltJ --src "$Repo\src\nvme" --work "$DO\nvalter" -- wcl386 -q -bt=nt -l=nt -w0 "-I$DS" "-I$Repo\src\nvme" "-I$NvT" "-fo={dir}\" "-fe={exe}" "$NvT\nvtest.c" "$NvT\nvmodel.c" "{s}" "{c}"
+    Later "$DO\nvtest.exe"
+    LaterFirst $Py -B "$NvT\nvalter.py" @AltJ --src "$Repo\src\nvme" --work "$DO\nvalter" -- wcl386 -q -bt=nt -l=nt -w0 "-I$DS" "-I$Repo\src\nvme" "-I$NvT" "-fo={dir}\" "-fe={exe}" "$NvT\nvtest.c" "$NvT\nvmodel.c" "{s}" "{c}"
     Run wcl386 -q -bt=nt -l=nt -wx -we "-I$DS" "-I$Repo\src\nvme" "-I$Repo\src\common" "-I$NvT" "-fo=$DO\nvdtest\" "-fe=$DO\nvdtest.exe" "$NvT\nvdtest.c" "$NvT\nvmodel.c" "$DS\rdcunvd.c" "$Repo\src\nvme\rdcunvb.c" "$Repo\src\nvme\rdcunvc.c" "$Repo\src\nvme\rdcunvs.c" "$DS\rdcuctx.c" "$DO\swthost.obj"
-    Run "$DO\nvdtest.exe"
+    Later "$DO\nvdtest.exe"
     $nvdo = @('nvdtest', 'nvmodel', 'rdcunvc', 'rdcunvs', 'rdcuctx' | ForEach-Object { "$DO\nvdtest\$_.obj" })
-    Run $Py -B "$NvT\nvdalter.py" @AltJ --src $Repo --work "$DO\nvdalter" -- wcl386 -q -bt=nt -l=nt -w0 "-I$DS" "-I$Repo\src\nvme" "-I$Repo\src\common" "-I$NvT" "-fo={dir}\" "-fe={exe}" "{d}" "{b}" @nvdo "$DO\swthost.obj"
+    LaterFirst $Py -B "$NvT\nvdalter.py" @AltJ --src $Repo --work "$DO\nvdalter" -- wcl386 -q -bt=nt -l=nt -w0 "-I$DS" "-I$Repo\src\nvme" "-I$Repo\src\common" "-I$NvT" "-fo={dir}\" "-fe={exe}" "{d}" "{b}" @nvdo "$DO\swthost.obj"
     # the ASM4242's platform handover on DOS (design record 0034, section 11.5, lane D7):
     # oscmodel.c, rdcuosc.c over rdc-usb-core's ACPI half (cm_osc.c, cm_oscc.c) and, where the
     # core holds it, its SMBIOS half (cm_oscs.c, RDCU_OSCS), in the core's qemu flavour, with the
@@ -705,66 +802,66 @@ if ($Target -ne 'candidate') {
     New-Item -ItemType Directory -Force "$DO\oscmodel" | Out-Null
     Run $Py -B "$TD\oscemu.py" --core $CoreDir --out "$DO\oscmodel\oscemu.h"
     Run wcl386 -q -bt=nt -l=nt -w0 @oscd "-I$CoreDir\src\include" "-I$CoreDir\src\usb4" "-I$DO\oscmodel" "-fo=$DO\oscmodel\" "-fe=$DO\oscmodel.exe" "$TD\oscmodel.c" "$DS\rdcuosc.c" @($oscu | ForEach-Object { "$CoreDir\src\usb4\$_.c" })
-    Run "$DO\oscmodel.exe"
+    Later "$DO\oscmodel.exe"
     $osco = @($oscu | ForEach-Object { "$DO\oscmodel\$_.obj" })
-    Run $Py -B "$TD\oscalter.py" @AltJ --src $DS --work "$DO\oscalter" @(if ($OscSm) { '--smbios' }) -- wcl386 -q -bt=nt -l=nt -w0 @oscd "-I$CoreDir\src\include" "-I$CoreDir\src\usb4" "-I$DO\oscmodel" "-fo={dir}\" "-fe={exe}" "$TD\oscmodel.c" "{osc}" @osco
+    Later $Py -B "$TD\oscalter.py" @AltJ --src $DS --work "$DO\oscalter" @(if ($OscSm) { '--smbios' }) -- wcl386 -q -bt=nt -l=nt -w0 @oscd "-I$CoreDir\src\include" "-I$CoreDir\src\usb4" "-I$DO\oscmodel" "-fo={dir}\" "-fe={exe}" "$TD\oscmodel.c" "{osc}" @osco
     $env:INCLUDE = $savedInclude
     # the key translation's model test on the build host (design record 0003, sections 3.1 and 3.2)
     $env:INCLUDE = "$W\h;$W\h\nt"
     RunTestCc wcl386 -q -bt=nt -l=nt -wx -we "-I$Repo\src\common" "-I$DS" "-fo=$DO\" "-fe=$DO\keymodel.exe" "$TD\keymodel.c" "$Repo\src\common\rdcukey.c"
     $env:INCLUDE = $savedInclude
-    Run "$DO\keymodel.exe"
+    Later "$DO\keymodel.exe"
     # the pointer speed's model test on the build host (design record 0003, section 6.2): the
     # percentage's scaling and the remainders it keeps, one for each axis
     $env:INCLUDE = "$W\h;$W\h\nt"
     RunTestCc wcl386 -q -bt=nt -l=nt -wx -we "-I$Repo\src\common" "-I$DS" "-fo=$DO\" "-fe=$DO\spdmodel.exe" "$TD\spdmodel.c" "$Repo\src\common\rdcuspd.c"
     $env:INCLUDE = $savedInclude
-    Run "$DO\spdmodel.exe"
+    Later "$DO\spdmodel.exe"
     # the keyboard controller's queue's drain (record 0003, section 6.10), and its altered copies
     $env:INCLUDE = "$W\h;$W\h\nt"
     RunTestCc wcl386 -q -bt=nt -l=nt -wx -we "-I$Repo\src\common" "-I$DS" "-fo=$DO\" "-fe=$DO\kqmodel.exe" "$TD\kqmodel.c"
-    Run "$DO\kqmodel.exe"
-    Run $Py -B "$TD\kqalter.py" @AltJ --src "$DS\rdcukq.c" --work "$DO\kqalter" -- wcl386 -q -bt=nt -l=nt -w0 "-I{inc}" "-I$Repo\src\common" "-I$DS" "-fo={inc}\" "-fe={exe}" "$TD\kqmodel.c"
+    Later "$DO\kqmodel.exe"
+    Later $Py -B "$TD\kqalter.py" @AltJ --src "$DS\rdcukq.c" --work "$DO\kqalter" -- wcl386 -q -bt=nt -l=nt -w0 "-I{inc}" "-I$Repo\src\common" "-I$DS" "-fo={inc}\" "-fe={exe}" "$TD\kqmodel.c"
     # the HID core's DOS side (design record 0003): the key events' pacing and ring, the lock
     # state's order, the typematic setting and the pointer events' buttons, the core's and the
     # class's calls faked
     RunTestCc wcl386 -q -bt=nt -l=nt -wx -we -DRDCU_ON_CONTRACT "-I$Repo\src\common" "-I$DS" "-I$CoreDir\src\include" "-I$ClassDir\src\include" "-I$ClassDir\src\basic\hid" "-I$Repo\src\adapt" "-I$ClassDir\src\common" "-fo=$DO\" "-fe=$DO\hidhostmodel.exe" "$TD\hidhostmodel.c" "$DS\rdcuhid.c"
-    Run "$DO\hidhostmodel.exe"
-    Run $Py -B "$TD\hidhostalter.py" @AltJ --src "$DS\rdcuhid.c" --work "$DO\hidhostalter" -- wcl386 -q -bt=nt -l=nt -w0 -DRDCU_ON_CONTRACT "-I$Repo\src\common" "-I$DS" "-I$CoreDir\src\include" "-I$ClassDir\src\include" "-I$ClassDir\src\basic\hid" "-I$Repo\src\adapt" "-I$ClassDir\src\common" "-fo={dir}\" "-fe={exe}" "$TD\hidhostmodel.c" "{src}"
-    Run $Py -B "$TD\keylogtest.py"
-    Run $Py -B "$TD\serrun.py" --self-test --work "$DO"
-    Run $Py -B "$TD\nodevrun.py" --self-test
-    Run $Py -B "$TD\toolrun.py" --self-test
-    Run $Py -B "$TD\fnrun.py" --self-test --nasm $Nasm
-    Run $Py -B "$TD\keylogalter.py" @AltJ --work "$DO\keylogalter"
+    Later "$DO\hidhostmodel.exe"
+    Later $Py -B "$TD\hidhostalter.py" @AltJ --src "$DS\rdcuhid.c" --work "$DO\hidhostalter" -- wcl386 -q -bt=nt -l=nt -w0 -DRDCU_ON_CONTRACT "-I$Repo\src\common" "-I$DS" "-I$CoreDir\src\include" "-I$ClassDir\src\include" "-I$ClassDir\src\basic\hid" "-I$Repo\src\adapt" "-I$ClassDir\src\common" "-fo={dir}\" "-fe={exe}" "$TD\hidhostmodel.c" "{src}"
+    Later $Py -B "$TD\keylogtest.py"
+    RunTest $Py -B "$TD\serrun.py" --self-test --work "$DO"
+    Later $Py -B "$TD\nodevrun.py" --self-test
+    Later $Py -B "$TD\toolrun.py" --self-test
+    Later $Py -B "$TD\fnrun.py" --self-test --nasm $Nasm
+    Later $Py -B "$TD\keylogalter.py" @AltJ --work "$DO\keylogalter"
     $env:INCLUDE = $savedInclude
     # the communications driver's queues, flow control, events and notifications (record 0016,
     # section 5.4), and their altered copies
     $env:INCLUDE = "$W\h;$W\h\nt"
     RunTestCc wcl386 -q -bt=nt -l=nt -wx -we "-I$Repo\src\comm" "-fo=$DO\" "-fe=$DO\comqmodel.exe" "$TD\comqmodel.c"
     $env:INCLUDE = $savedInclude
-    Run "$DO\comqmodel.exe"
-    Run $Py -B "$TD\comqalter.py" @AltJ --src "$Repo\src\comm\rdcucomq.c" --work "$DO\comqalter" -- wcl386 -q -bt=nt -l=nt -w0 "-I{inc}" "-I$Repo\src\comm" "-fo={inc}\" "-fe={exe}" "$TD\comqmodel.c"
+    Later "$DO\comqmodel.exe"
+    Later $Py -B "$TD\comqalter.py" @AltJ --src "$Repo\src\comm\rdcucomq.c" --work "$DO\comqalter" -- wcl386 -q -bt=nt -l=nt -w0 "-I{inc}" "-I$Repo\src\comm" "-fo={inc}\" "-fe={exe}" "$TD\comqmodel.c"
     # the UART register model (record 0016, step 7a) and its altered copies
     $env:INCLUDE = "$W\h;$W\h\nt"
     try {
         RunTestCc wcl386 -q -bt=nt -l=nt -wx -we "-I$Repo\src\comm" "-fo=$DO\" "-fe=$DO\comumodel.exe" "$TD\comumodel.c"
-        Run "$DO\comumodel.exe"
-        Run $Py -B "$TD\comualter.py" @AltJ --src "$Repo\src\comm\rdcucomu.c" --work "$DO\comualter" -- wcl386 -q -bt=nt -l=nt -w0 "-I{inc}" "-I$Repo\src\comm" "-fo={inc}\" "-fe={exe}" "$TD\comumodel.c"
+        Later "$DO\comumodel.exe"
+        Later $Py -B "$TD\comualter.py" @AltJ --src "$Repo\src\comm\rdcucomu.c" --work "$DO\comualter" -- wcl386 -q -bt=nt -l=nt -w0 "-I{inc}" "-I$Repo\src\comm" "-fo={inc}\" "-fe={exe}" "$TD\comumodel.c"
     } finally {
         $env:INCLUDE = $savedInclude
     }
     # the fixed UART interrupt entry and vector helpers (record 0016, step 7b)
-    Run $Py -B "$Repo\tests\arith\comisrtest.py" --nasm $Nasm --work "$DO\comisr"
+    Later $Py -B "$Repo\tests\arith\comisrtest.py" --nasm $Nasm --work "$DO\comisr"
     # the portable communications dispatch (record 0016, step 7e)
     $env:INCLUDE = "$W\h;$W\h\nt"
     try {
         RunTestCc wcl386 -q -bt=nt -l=nt -wx -we "-I$Repo\src\comm" "-fo=$DO\" "-fe=$DO\comdmodel.exe" "$TD\comdmodel.c"
-        Run "$DO\comdmodel.exe"
-        Run $Py -B "$TD\comdalter.py" @AltJ --src "$Repo\src\comm\rdcucomd.c" --work "$DO\comdalter" -- wcl386 -q -bt=nt -l=nt -w0 "-I{inc}" "-I$Repo\src\comm" "-fo={inc}\" "-fe={exe}" "$TD\comdmodel.c"
+        Later "$DO\comdmodel.exe"
+        Later $Py -B "$TD\comdalter.py" @AltJ --src "$Repo\src\comm\rdcucomd.c" --work "$DO\comdalter" -- wcl386 -q -bt=nt -l=nt -w0 "-I{inc}" "-I$Repo\src\comm" "-fo={inc}\" "-fe={exe}" "$TD\comdmodel.c"
         RunTestCc wcl386 -q -bt=nt -l=nt -wx -we "-I$Repo\src\comm" "-fo=$DO\" "-fe=$DO\complmodel.exe" "$TD\complmodel.c"
-        Run "$DO\complmodel.exe"
-        Run $Py -B "$TD\complalter.py" @AltJ --src "$Repo\src\comm\rdcucomd.c" --work "$DO\complalter" -- wcl386 -q -bt=nt -l=nt -w0 "-I{inc}" "-I$Repo\src\comm" "-fo={inc}\" "-fe={exe}" "$TD\complmodel.c"
+        Later "$DO\complmodel.exe"
+        Later $Py -B "$TD\complalter.py" @AltJ --src "$Repo\src\comm\rdcucomd.c" --work "$DO\complalter" -- wcl386 -q -bt=nt -l=nt -w0 "-I{inc}" "-I$Repo\src\comm" "-fo={inc}\" "-fe={exe}" "$TD\complmodel.c"
     } finally {
         $env:INCLUDE = $savedInclude
     }
@@ -772,9 +869,9 @@ if ($Target -ne 'candidate') {
     $env:INCLUDE = "$W\h;$W\h\nt"
     RunTestCc wcl386 -q -bt=nt -l=nt -wx -we -DRDCU_ON_CONTRACT "-I$DS" "-I$CoreDir\src\include" "-fo=$DO\" "-fe=$DO\poolmodel.exe" $PoolDef "$TD\poolmodel.c" "$DS\rdcuos.c" "$DS\rdcuirq.c"
     $env:INCLUDE = $savedInclude
-    Run "$DO\poolmodel.exe"
+    Later "$DO\poolmodel.exe"
     $env:INCLUDE = "$W\h;$W\h\nt"
-    Run $Py -B "$TD\bigalter.py" @AltJ --src "$DS\rdcuos.c" --work "$DO\bigalter" -- wcl386 -q -bt=nt -l=nt -w0 -DRDCU_ON_CONTRACT $PoolDef "-I$DS" "-I$CoreDir\src\include" "-fo={dir}\" "-fe={exe}" "$TD\poolmodel.c" "{src}" "$DS\rdcuirq.c"
+    Later $Py -B "$TD\bigalter.py" @AltJ --src "$DS\rdcuos.c" --work "$DO\bigalter" -- wcl386 -q -bt=nt -l=nt -w0 -DRDCU_ON_CONTRACT $PoolDef "-I$DS" "-I$CoreDir\src\include" "-fo={dir}\" "-fe={exe}" "$TD\poolmodel.c" "{src}" "$DS\rdcuirq.c"
     # Serial glue on the real core and class adapter, with a fake USB lower edge.
     $env:INCLUDE = Join-Path $W "h"
     Run $Nasm -f obj -o "$DO\sermodel-swt.obj" "$DS\rdcuswt.asm"
@@ -786,29 +883,29 @@ if ($Target -ne 'candidate') {
     $SerTestModules = $SerModules + @('ark3116/rdcusrar', 'belkin_sa/rdcusrbs', 'f81232/rdcusrfn', 'mct_u232/rdcusrmt', 'moschip/rdcusrmc', 'oti6858/rdcusrot', 'xr_serial/rdcusrxr' | ForEach-Object { "$ClassDir\src\manufacturer\serial\$_.c" })
     $env:INCLUDE = "$W\h;$W\h\nt"
     RunTestCc wcl386 -q -bt=nt -l=nt -w3 -wcd=201 "-I$Ser" "-fo=$DO\" "-fe=$DO\rdcusrtv.exe" "$ClassDir\tests\host\rdcusrtv.c" "$ClassDir\tests\host\rdcusrtm.c" "$Ser\rdcusrac.c" "$Ser\rdcusrch.c" @SerTestModules
-    Run "$DO\rdcusrtv.exe"
+    Later "$DO\rdcusrtv.exe"
     $env:INCLUDE = Join-Path $W "h"
     $SerAdapt = @('rdcuclad', 'rdcuclch', 'rdcuclcb' | ForEach-Object { "$Repo\src\adapt\$_.c" })
-    Run $Py -B "$TD\seralter.py" --nasm "$Nasm" --asm "$DS\rdcui14.inc" --glue "$Repo\src\common\rdcusrg.c" --work "$DO\sermodel" -- wcl386 -q -bt=nt -l=nt -wx -we -DRDCU_ON_CONTRACT -DRDCU_SER_MODEL -DRDCU_API_V09=1 "-I$Repo\src\include" -DRDCU_CL_BIGMEM "-I{dir}" "-I$DS" "-I$Repo\src\common" "-I$Repo\src\adapt" "-I$CoreDir\src\include" "-I$ClassDir\src\include" "-I$ClassDir\src\common" "-I$Ser" "-fo={dir}\" "-fe={exe}" "$TD\sermodel.c" "$TD\apimodel.c" "$Repo\src\common\rdcuapi.c" "$Repo\src\common\rdcuxfer.c" "{glue}" "$DS\rdcuos.c" @SerCore @SerModules @SerAdapt "$ClassDir\src\common\rdcuclut.c" "$DO\sermodel-swt.obj"
+    Later $Py -B "$TD\seralter.py" --nasm "$Nasm" --asm "$DS\rdcui14.inc" --glue "$Repo\src\common\rdcusrg.c" --work "$DO\sermodel" -- wcl386 -q -bt=nt -l=nt -wx -we -DRDCU_ON_CONTRACT -DRDCU_SER_MODEL -DRDCU_API_V09=1 "-I$Repo\src\include" -DRDCU_CL_BIGMEM "-I{dir}" "-I$DS" "-I$Repo\src\common" "-I$Repo\src\adapt" "-I$CoreDir\src\include" "-I$ClassDir\src\include" "-I$ClassDir\src\common" "-I$Ser" "-fo={dir}\" "-fe={exe}" "$TD\sermodel.c" "$TD\apimodel.c" "$Repo\src\common\rdcuapi.c" "$Repo\src\common\rdcuxfer.c" "{glue}" "$DS\rdcuos.c" @SerCore @SerModules @SerAdapt "$ClassDir\src\common\rdcuclut.c" "$DO\sermodel-swt.obj"
     $env:INCLUDE = $savedInclude
     # the split the driver makes of its pool held to the host model of the allocations with
     # the pinned cores' own sizes (design record 0037, step 3; question 999): the default, the
     # loader's pool and /POOL:n's least and most, each with rdcuos.c's share
     $env:INCLUDE = "$W\h;$W\h\nt"
-    Run $Py -B "$TD\poolsplit.py" --repo $Repo --core $CoreDir --class $ClassDir --wcl wcl386 --host nt --work "$DO\poolsplit"
+    LaterFirst $Py -B "$TD\poolsplit.py" --repo $Repo --core $CoreDir --class $ClassDir --wcl wcl386 --host nt --work "$DO\poolsplit"
     # the table of the controllers left to another driver or to the BIOS (design record 0008,
     # section 10): rdcuos.c's parse, plan and answer, with rdcuirq.c as for the pool's
     RunTestCc wcl386 -q -bt=nt -l=nt -wx -we -DRDCU_ON_CONTRACT "-I$DS" "-I$CoreDir\src\include" "-fo=$DO\" "-fe=$DO\hidemodel.exe" "$TD\hidemodel.c" "$DS\rdcuos.c" "$DS\rdcuirq.c"
     $env:INCLUDE = $savedInclude
-    Run "$DO\hidemodel.exe"
+    Later "$DO\hidemodel.exe"
     # and its altered copies of rdcuos.c, each of which hidemodel.c must fail
     # (record 0008, section 10; record 0002, section 4.12's option (b))
     $env:INCLUDE = "$W\h;$W\h\nt"
-    Run $Py -B "$TD\hidealter.py" @AltJ --src "$DS\rdcuos.c" --work "$DO\hidealter" -- wcl386 -q -bt=nt -l=nt -w0 -DRDCU_ON_CONTRACT "-I$DS" "-I$CoreDir\src\include" "-fo={dir}\" "-fe={exe}" "$TD\hidemodel.c" "{src}" "$DS\rdcuirq.c"
+    Later $Py -B "$TD\hidealter.py" @AltJ --src "$DS\rdcuos.c" --work "$DO\hidealter" -- wcl386 -q -bt=nt -l=nt -w0 -DRDCU_ON_CONTRACT "-I$DS" "-I$CoreDir\src\include" "-fo={dir}\" "-fe={exe}" "$TD\hidemodel.c" "{src}" "$DS\rdcuirq.c"
     # The test image's frame clock check (design record 0002, section 4.47.10).
     Run wcl386 -q -bt=nt -l=nt -wx -we -DRDCU_TEST_BUILD "-I$DS" "-I$CoreDir\src\include" "-fo=$DO\" "-fe=$DO\framemodel.exe" "$TD\framemodel.c"
-    Run "$DO\framemodel.exe"
-    Run $Py -B "$TD\framealter.py" @AltJ --src "$DS\rdcufrm.c" --work "$DO\framealter" -- wcl386 -q -bt=nt -l=nt -wx -we -DRDCU_TEST_BUILD "-I{dir}" "-I$DS" "-I$CoreDir\src\include" "-fo={dir}\" "-fe={exe}" "$TD\framemodel.c"
+    Later "$DO\framemodel.exe"
+    Later $Py -B "$TD\framealter.py" @AltJ --src "$DS\rdcufrm.c" --work "$DO\framealter" -- wcl386 -q -bt=nt -l=nt -wx -we -DRDCU_TEST_BUILD "-I{dir}" "-I$DS" "-I$CoreDir\src\include" "-fo={dir}\" "-fe={exe}" "$TD\framemodel.c"
     # the host on rdc-usb-core's contract (record 0002, section 4.47): its services and its
     # controllers against a model of the core's entries, the altered copies of them, each of which
     # ctmodel.c must fail, and its units linked with the core's contract build, which makes and
@@ -865,8 +962,8 @@ if ($Target -ne 'candidate') {
             New-Item -ItemType Directory -Force "$DO\ct-test" | Out-Null
             RunTestCc wcl386 -q -bt=nt -l=nt -wx -we -DRDCU_ON_CONTRACT -DRDCU_TEST_BUILD "-I$TD" "-I$DS" "-I$CoreDir\src\include" "-I$CoreDir\src\common" "-I$Repo\src\common" "-I$Repo\src\include" @CtCl "-fo=$DO\ct-test\" "-fe=$DO\ct-test\ctmodel.exe" "-DRDCU_API_V09=$ApiVersion" "$TD\ctmodel.c" "$DS\rdcuxfd.c" "$CoreDir\src\common\rdcupsw.c" "$Repo\src\common\rdcuapi.c" "$Repo\src\common\rdcuxfer.c" @CtModel "$DS\rdcufrm.c"
         }
-        Run "$CtWork\ctmodel.exe"
-        Run $Py -B "$TD\ctalter.py" @AltJ --api-version "$ApiVersion" --dos "$DS" --work "$CtWork\ctalter" -- wcl386 -q -bt=nt -l=nt -w0 -DRDCU_ON_CONTRACT "-I{dir}" "-I$TD" "-I$DS" "-I$CoreDir\src\include" "-I$CoreDir\src\common" "-I$Repo\src\common" "-I$Repo\src\include" @CtCl "-fo={dir}\" "-fe={exe}" "-DRDCU_API_V09=$ApiVersion" "$TD\ctmodel.c" "$DS\rdcuxfd.c" "$CoreDir\src\common\rdcupsw.c" "$Repo\src\common\rdcuapi.c" "$Repo\src\common\rdcuxfer.c" @CtModel
+        Later "$CtWork\ctmodel.exe"
+        LaterFirst $Py -B "$TD\ctalter.py" @AltJ --api-version "$ApiVersion" --dos "$DS" --work "$CtWork\ctalter" -- wcl386 -q -bt=nt -l=nt -w0 -DRDCU_ON_CONTRACT "-I{dir}" "-I$TD" "-I$DS" "-I$CoreDir\src\include" "-I$CoreDir\src\common" "-I$Repo\src\common" "-I$Repo\src\include" @CtCl "-fo={dir}\" "-fe={exe}" "-DRDCU_API_V09=$ApiVersion" "$TD\ctmodel.c" "$DS\rdcuxfd.c" "$CoreDir\src\common\rdcupsw.c" "$Repo\src\common\rdcuapi.c" "$Repo\src\common\rdcuxfer.c" @CtModel
         $env:INCLUDE = "$W\h;$W\h\nt"
         # The altered copies relink against API 0 objects, which the cache does not keep.
         $CtLinkCc = if ($ApiVersion -eq 0) { 'Run' } else { 'RunTestCc' }
@@ -875,14 +972,14 @@ if ($Target -ne 'candidate') {
         RunTestCc wcl386 -q -bt=nt -l=nt -w0 -DRDCU_ON_CONTRACT $PoolDef $ClBigMem "-DRDCU_API_V09=$ApiVersion" "-I$TD" "-I$DS" "-I$CoreDir\src\include" "-I$CoreDir\src\xhci" "-I$CoreDir\src\common" @CtCl @CtApi "-fo=$CtWork\ctpipes\" "-fe=$CtWork\ctpipes.exe" @CtPipes
         $env:INCLUDE = $savedInclude
         Say "DOS contract link and pipe checks with RDCU_API_V09=$ApiVersion"
-        Run "$CtWork\ctlink.exe"
+        Later "$CtWork\ctlink.exe"
         if ($ApiVersion -eq 0) {
             $env:INCLUDE = "$W\h;$W\h\nt"
-            Run $Py -B "$TD\uasalter.py" --core "$CoreDir" --adapt "$Repo\src\adapt" --objects "$CtWork\ctlink" --work "$CtWork\uasalter" -- wcl386 @CtLinkFlags @AudioInc
+            Later $Py -B "$TD\uasalter.py" --core "$CoreDir" --adapt "$Repo\src\adapt" --objects "$CtWork\ctlink" --work "$CtWork\uasalter" -- wcl386 @CtLinkFlags @AudioInc
             $env:INCLUDE = $savedInclude
         }
-        Run "$CtWork\ctpipes.exe"
-        Run $Py -B "$TD\ctpalter.py" @AltJ --dos "$DS" --work "$CtWork\ctpalter" -- wcl386 -q -bt=nt -l=nt -w0 -DRDCU_ON_CONTRACT $PoolDef $ClBigMem "-DRDCU_API_V09=$ApiVersion" "-I{dir}" "-I$TD" "-I$DS" "-I$CoreDir\src\include" "-I$CoreDir\src\xhci" "-I$CoreDir\src\common" @CtCl @CtApi "-fo={dir}\" "-fe={exe}" @CtPipes
+        Later "$CtWork\ctpipes.exe"
+        Later $Py -B "$TD\ctpalter.py" @AltJ --dos "$DS" --work "$CtWork\ctpalter" -- wcl386 -q -bt=nt -l=nt -w0 -DRDCU_ON_CONTRACT $PoolDef $ClBigMem "-DRDCU_API_V09=$ApiVersion" "-I{dir}" "-I$TD" "-I$DS" "-I$CoreDir\src\include" "-I$CoreDir\src\xhci" "-I$CoreDir\src\common" @CtCl @CtApi "-fo={dir}\" "-fe={exe}" @CtPipes
     }
     # the interface's dispatch's model test on the build host (design record 0007, sections 3.3
     # to 3.5; design record 0011, section 15, step 2)
@@ -891,38 +988,38 @@ if ($Target -ne 'candidate') {
     RunTestCc wcl386 -q -DRDCU_API_V09=0 -bt=nt -l=nt -wx -we "-I$Repo\src\common" "-I$Repo\src\include" "-fo=$DO\" "-fe=$DO\api08.exe" "$TD\apimodel.c" "$Repo\src\common\rdcuapi.c" "$Repo\src\common\rdcuxfer.c"
     $env:INCLUDE = $savedInclude
     RunTestCc wcl386 -q -DRDCU_DOS_AUDIO -DRDCU_API_V09=1 -bt=nt -l=nt -wx -we @AudioInc "-I$Repo\src\common" "-I$Repo\src\include" "-fo=$DO\" "-fe=$DO\audapi.exe" "$TD\apimodel.c" "$Repo\src\common\rdcuapi.c" "$Repo\src\common\rdcuxfer.c"
-    Run "$DO\audapi.exe"
-    Run $Py -B "$TD\apialter.py" @AltJ --audio --src "$Repo\src\common\rdcuapi.c" --work "$DO\audalter" -- wcl386 -q -DRDCU_DOS_AUDIO -DRDCU_API_V09=1 -bt=nt -l=nt -w0 @AudioInc "-I$Repo\src\common" "-I$Repo\src\include" "-fo={dir}\" "-fe={exe}" "$TD\apimodel.c" "{src}" "$Repo\src\common\rdcuxfer.c"
+    Later "$DO\audapi.exe"
+    Later $Py -B "$TD\apialter.py" @AltJ --audio --src "$Repo\src\common\rdcuapi.c" --work "$DO\audalter" -- wcl386 -q -DRDCU_DOS_AUDIO -DRDCU_API_V09=1 -bt=nt -l=nt -w0 @AudioInc "-I$Repo\src\common" "-I$Repo\src\include" "-fo={dir}\" "-fe={exe}" "$TD\apimodel.c" "{src}" "$Repo\src\common\rdcuxfer.c"
     $audInclude = $env:INCLUDE
     $env:INCLUDE = "$W\h;$W\h\nt"
-    Run $Py -B "$TD\audwalter.py" --worker "$DS\rdcuusbc.c" --api "$DS\rdcuapid.c" --class "$ClassDir" --work "$DO\audworker"
-    Run $Py -B "$TD\audring.py" --class "$ClassDir" --work "$DO\audring"
-    Run $Py -B "$TD\vsndmodel.py" --class "$ClassDir" --work "$DO\vsndmodel"
-    Run $Py -B "$TD\prbmodel.py" --work "$DO\prbmodel"
-    Run $Py -B "$TD\audbridge.py" --class "$ClassDir" --work "$DO\audbridge"
-    Run $Py -B "$TD\audclass.py" "$Repo" --class "$ClassDir" --core "$CoreDir" --work "$DO\audclass"
+    Later $Py -B "$TD\audwalter.py" --worker "$DS\rdcuusbc.c" --api "$DS\rdcuapid.c" --class "$ClassDir" --work "$DO\audworker"
+    Later $Py -B "$TD\audring.py" --class "$ClassDir" --work "$DO\audring"
+    Later $Py -B "$TD\vsndmodel.py" --class "$ClassDir" --work "$DO\vsndmodel"
+    Later $Py -B "$TD\prbmodel.py" --work "$DO\prbmodel"
+    Later $Py -B "$TD\audbridge.py" --class "$ClassDir" --work "$DO\audbridge"
+    Later $Py -B "$TD\audclass.py" "$Repo" --class "$ClassDir" --core "$CoreDir" --work "$DO\audclass"
     $env:INCLUDE = $audInclude
-    Run "$DO\apimodel.exe"
-    Run "$DO\api08.exe"
+    Later "$DO\apimodel.exe"
+    Later "$DO\api08.exe"
     # The camera glue's model and its altered copies run on every build.
     $CamVideo = "$ClassDir\src\class\video"
     $CamInc = @($PoolDef, "-I$Repo\src\common", "-I$Repo\src\include", "-I$CamVideo", "-I$ClassDir\src\include", "-I$Repo\src\adapt", "-I$CoreDir\src\include")
     $CamModel = @("$TD\apimodel.c", "$TD\camgmod.c", "$Repo\src\common\rdcuapi.c", "$Repo\src\common\rdcuxfer.c", "$Repo\src\common\rdcucamp.c")
     RunTestCc wcl386 -q -bt=nt -l=nt -wx -we -DRDCU_API_V09=1 -DRDCU_CAM_GLUE @CamInc "-fo=$DO\" "-fe=$DO\camgmod.exe" @CamModel "$Repo\src\common\rdcucamg.c"
-    Run "$DO\camgmod.exe"
-    Run $Py -B "$TD\camgaltr.py" @AltJ --src "$Repo\src\common\rdcucamg.c" --work "$DO\camgaltr" -- wcl386 -q -bt=nt -l=nt -w0 -DRDCU_API_V09=1 -DRDCU_CAM_GLUE @CamInc "-fo={inc}\" "-fe={exe}" @CamModel "{src}"
+    Later "$DO\camgmod.exe"
+    Later $Py -B "$TD\camgaltr.py" @AltJ --src "$Repo\src\common\rdcucamg.c" --work "$DO\camgaltr" -- wcl386 -q -bt=nt -l=nt -w0 -DRDCU_API_V09=1 -DRDCU_CAM_GLUE @CamInc "-fo={inc}\" "-fe={exe}" @CamModel "{src}"
     # the service pass on the real class binding (record 0036)
     RunTestCc wcl386 -q -bt=nt -l=nt -wx -we -DRDCU_ON_CONTRACT -DRDCU_CAM_GLUE @CamInc "-I$ClassDir\src\common" "-fo=$DO\" "-fe=$DO\camsvcmod.exe" "$TD\camsvcmod.c" "$Repo\src\adapt\rdcuclch.c" "$ClassDir\src\common\rdcuclut.c" "$Repo\src\common\rdcucamg.c" "$Repo\src\common\rdcucamp.c"
-    Run "$DO\camsvcmod.exe"
+    Later "$DO\camsvcmod.exe"
     RunTestCc wcl386 -q -bt=nt -l=nt -wx -we @CamInc "-fo=$DO\" "-fe=$DO\camprmod.exe" "$TD\camprmod.c" "$Repo\src\common\rdcucamp.c"
-    Run "$DO\camprmod.exe"
-    Run $Py -B "$TD\camprltr.py" @AltJ --src "$Repo\src\common\rdcucamp.c" --work "$DO\camprltr" -- wcl386 -q -bt=nt -l=nt -w0 @CamInc "-fo={inc}\" "-fe={exe}" "$TD\camprmod.c" "{src}"
-    Run $Py -B "$TD\apialter.py" @AltJ --src "$Repo\src\common\rdcuapi.c" --work "$DO\apialter" -- wcl386 -q -DRDCU_API_V09=1 -bt=nt -l=nt -w0 "-I$Repo\src\common" "-I$Repo\src\include" "-fo={dir}\" "-fe={exe}" "$TD\apimodel.c" "{src}" "$Repo\src\common\rdcuxfer.c"
-    Run $Py -B "$TD\apialter.py" @AltJ --flag-off --src "$Repo\src\common\rdcuapi.c" --work "$DO\api08alter" -- wcl386 -q -DRDCU_API_V09=0 -bt=nt -l=nt -w0 "-I$Repo\src\common" "-I$Repo\src\include" "-fo={dir}\" "-fe={exe}" "$TD\apimodel.c" "{src}" "$Repo\src\common\rdcuxfer.c"
+    Later "$DO\camprmod.exe"
+    Later $Py -B "$TD\camprltr.py" @AltJ --src "$Repo\src\common\rdcucamp.c" --work "$DO\camprltr" -- wcl386 -q -bt=nt -l=nt -w0 @CamInc "-fo={inc}\" "-fe={exe}" "$TD\camprmod.c" "{src}"
+    Later $Py -B "$TD\apialter.py" @AltJ --src "$Repo\src\common\rdcuapi.c" --work "$DO\apialter" -- wcl386 -q -DRDCU_API_V09=1 -bt=nt -l=nt -w0 "-I$Repo\src\common" "-I$Repo\src\include" "-fo={dir}\" "-fe={exe}" "$TD\apimodel.c" "{src}" "$Repo\src\common\rdcuxfer.c"
+    Later $Py -B "$TD\apialter.py" @AltJ --flag-off --src "$Repo\src\common\rdcuapi.c" --work "$DO\api08alter" -- wcl386 -q -DRDCU_API_V09=0 -bt=nt -l=nt -w0 "-I$Repo\src\common" "-I$Repo\src\include" "-fo={dir}\" "-fe={exe}" "$TD\apimodel.c" "{src}" "$Repo\src\common\rdcuxfer.c"
     # Generic ownership, FIFO reads and benchmark on one-active and queued cores (record 0045).
     RunTestCc wcl386 -q -DRDCU_XFER_MODEL -bt=nt -l=nt -wx -we "-I$Repo\src\common" "-I$Repo\src\include" "-fo=$DO\" "-fe=$DO\xfermodel.exe" "$TD\xfermodel.c" "$Repo\src\common\rdcuxfer.c"
-    Run "$DO\xfermodel.exe"
-    Run $Py -B "$TD\xferalter.py" @AltJ --min-copies 120 --src "$Repo\src\common\rdcuxfer.c" --work "$DO\xferalter" -- wcl386 -q -DRDCU_XFER_MODEL -bt=nt -l=nt -w0 "-I$Repo\src\common" "-I$Repo\src\include" "-fo={dir}\" "-fe={exe}" "$TD\xfermodel.c" "{src}"
+    Later "$DO\xfermodel.exe"
+    Later $Py -B "$TD\xferalter.py" @AltJ --min-copies 120 --src "$Repo\src\common\rdcuxfer.c" --work "$DO\xferalter" -- wcl386 -q -DRDCU_XFER_MODEL -bt=nt -l=nt -w0 "-I$Repo\src\common" "-I$Repo\src\include" "-fo={dir}\" "-fe={exe}" "$TD\xfermodel.c" "{src}"
     # Interrupt reads through the pinned UHCI core, the DOS layer and the adapter.
     $UhciDir = "$DO\uhcixfer"
     New-Item -ItemType Directory -Force $UhciDir | Out-Null
@@ -936,58 +1033,58 @@ if ($Target -ne 'candidate') {
         ForEach-Object { "$CoreDir\src\common\$_.c" }
     $env:INCLUDE = "$W\h;$W\h\nt"
     Run wcl386 @UhciFlags "-fo=$UhciDir\" "-fe=$UhciDir\uhcixfer.exe" @UhciSources "$DS\rdcuxfd.c"
-    Run "$UhciDir\uhcixfer.exe"
-    Run $Py -B "$TD\xferalter.py" @AltJ --uhci --src "$DS\rdcuxfd.c" --work "$UhciDir\alter" -- wcl386 @UhciFlags '-fo={dir}\' '-fe={exe}' @UhciSources '{src}'
+    Later "$UhciDir\uhcixfer.exe"
+    Later $Py -B "$TD\xferalter.py" @AltJ --uhci --src "$DS\rdcuxfd.c" --work "$UhciDir\alter" -- wcl386 @UhciFlags '-fo={dir}\' '-fe={exe}' @UhciSources '{src}'
     $env:INCLUDE = $savedInclude
     # the log on rdc-usb-core's text ring and export (record 0007, section 16) on the build
     # host: src\dos\rdculgx.c with the core's usblogx.c and usblogw.c in their seam form
     $env:INCLUDE = "$W\h;$W\h\nt"
     RunTestCc wcl386 -q -bt=nt -l=nt -wx -we "-I$CoreDir\src\include" "-I$CoreDir\src\common" "-I$DS" "-fo=$DO\" "-fe=$DO\lgxmodel.exe" "$TD\lgxmodel.c" "$DS\rdculgx.c" "$CoreDir\src\common\usblogx.c" "$CoreDir\src\common\usblogw.c"
     $env:INCLUDE = $savedInclude
-    Run "$DO\lgxmodel.exe"
+    Later "$DO\lgxmodel.exe"
     # the mixer settings file's parser (record 0035, section 5) on the build host, and its
     # altered copies, each of which the model must fail
     $env:INCLUDE = "$W\h;$W\h\nt"
     RunTestCc wcl386 -q -bt=nt -l=nt -wx -we "-I$Repo\src\common" "-I$Repo\src\include" "-fo=$DO\" "-fe=$DO\inimodel.exe" "$TD\inimodel.c" "$Repo\src\common\rdcuini.c"
     $env:INCLUDE = $savedInclude
-    Run "$DO\inimodel.exe"
+    Later "$DO\inimodel.exe"
     $env:INCLUDE = "$W\h;$W\h\nt"
-    Run $Py -B "$TD\inialter.py" @AltJ --src "$Repo\src\common\rdcuini.c" --work "$DO\inialter" -- wcl386 -q -bt=nt -l=nt -w0 "-I$Repo\src\common" "-I$Repo\src\include" "-I{inc}" "-fo={inc}\" "-fe={exe}" "$TD\inimodel.c" "{src}"
+    Later $Py -B "$TD\inialter.py" @AltJ --src "$Repo\src\common\rdcuini.c" --work "$DO\inialter" -- wcl386 -q -bt=nt -l=nt -w0 "-I$Repo\src\common" "-I$Repo\src\include" "-I{inc}" "-fo={inc}\" "-fe={exe}" "$TD\inimodel.c" "{src}"
     $env:INCLUDE = $savedInclude
     # the CD link's and the MSCDEX half's model test on the build host (design record 0011,
     # section 11): with the CD core and rdc-usb-function-drivers' fake MMC drive, from its checkout
     $env:INCLUDE = "$W\h;$W\h\nt"
     RunTestCc wcl386 -q -bt=nt -l=nt -wx -we -DRDCU_ON_CONTRACT "-I$Repo\src\common" "-I$DS" "-I$ClassDir\src\basic\cdrom" "-I$ClassDir\src\basic\storage" "-I$ClassDir\src\include" "-I$ClassDir\src\common" "-I$Repo\src\adapt" "-I$ClassDir\tests\host" "-I$CoreDir\src\include" "-fo=$DO\" "-fe=$DO\cdmodel.exe" "$TD\cdmodel.c" "$Repo\src\common\rdcucdx.c" "$Repo\src\common\rdcucdl.c" "$ClassDir\src\basic\cdrom\rdcucdco.c" "$ClassDir\src\basic\cdrom\rdcucdmc.c" "$ClassDir\tests\host\rdcucdtf.c"
     $env:INCLUDE = $savedInclude
-    Run "$DO\cdmodel.exe"
+    Later "$DO\cdmodel.exe"
     $env:INCLUDE = "$W\h;$W\h\nt"
-    Run $Py -B "$TD\cdalter.py" @AltJ --src "$Repo\src\common\rdcucdl.c" --work "$DO\cdalter" -- wcl386 -q -bt=nt -l=nt -w0 -DRDCU_ON_CONTRACT "-I$Repo\src\common" "-I$DS" "-I$ClassDir\src\basic\cdrom" "-I$ClassDir\src\basic\storage" "-I$ClassDir\src\include" "-I$ClassDir\src\common" "-I$Repo\src\adapt" "-I$ClassDir\tests\host" "-I$CoreDir\src\include" "-fe={exe}" "$TD\cdmodel.c" "$Repo\src\common\rdcucdx.c" "{src}" "$ClassDir\src\basic\cdrom\rdcucdco.c" "$ClassDir\src\basic\cdrom\rdcucdmc.c" "$ClassDir\tests\host\rdcucdtf.c"
+    Later $Py -B "$TD\cdalter.py" @AltJ --src "$Repo\src\common\rdcucdl.c" --work "$DO\cdalter" -- wcl386 -q -bt=nt -l=nt -w0 -DRDCU_ON_CONTRACT "-I$Repo\src\common" "-I$DS" "-I$ClassDir\src\basic\cdrom" "-I$ClassDir\src\basic\storage" "-I$ClassDir\src\include" "-I$ClassDir\src\common" "-I$Repo\src\adapt" "-I$ClassDir\tests\host" "-I$CoreDir\src\include" "-fe={exe}" "$TD\cdmodel.c" "$Repo\src\common\rdcucdx.c" "{src}" "$ClassDir\src\basic\cdrom\rdcucdco.c" "$ClassDir\src\basic\cdrom\rdcucdmc.c" "$ClassDir\tests\host\rdcucdtf.c"
     $env:INCLUDE = $savedInclude
     # the block layer's model test on the build host (record 0002, section 4.25): blocks of 512
     # and 4,096 bytes, MBR and GPT, volumes above 2 GB and beyond 2 TB
     $env:INCLUDE = "$W\h;$W\h\nt"
     RunTestCc wcl386 -q -bt=nt -l=nt -wx -we "-I$Repo\src\common" "-I$DS" "-fo=$DO\" "-fe=$DO\blkmodel.exe" "$TD\blkmodel.c" "$Repo\src\common\rdcublk.c"
     $env:INCLUDE = $savedInclude
-    Run "$DO\blkmodel.exe"
-    Run $Py -B "$TD\fsalter.py" @AltJ --src "$Repo\src\common\rdcublk.c" --work "$DO\fsalter" -- wcl386 -q -bt=nt -l=nt -w0 "-I$Repo\src\common" "-I$DS" "-fo={inc}\" "-fe={exe}" "$TD\blkmodel.c" "{inc}\rdcublk.c"
+    Later "$DO\blkmodel.exe"
+    Later $Py -B "$TD\fsalter.py" @AltJ --src "$Repo\src\common\rdcublk.c" --work "$DO\fsalter" -- wcl386 -q -bt=nt -l=nt -w0 "-I$Repo\src\common" "-I$DS" "-fo={inc}\" "-fe={exe}" "$TD\blkmodel.c" "{inc}\rdcublk.c"
     # a storage device stopped for its removal, its two passes (record 0002, section 4.25)
     $env:INCLUDE = "$W\h;$W\h\nt"
     RunTestCc wcl386 -q -bt=nt -l=nt -wx -we -DRDCU_ON_CONTRACT "-I$DS" "-I$ClassDir\src\basic\storage" "-I$ClassDir\src\include" "-I$ClassDir\src\common" "-I$Repo\src\adapt" "-I$CoreDir\src\include" "-fo=$DO\" "-fe=$DO\ejmodel.exe" "$TD\ejmodel.c"
     $env:INCLUDE = $savedInclude
-    Run "$DO\ejmodel.exe"
+    Later "$DO\ejmodel.exe"
     $env:INCLUDE = "$W\h;$W\h\nt"
     # the host test of the checks of RDCUCORE.BIN's header and length (record 0002, section 4.38)
     Run $Nasm -f obj "-I$DS\" -o "$DO\loadmdl.obj" "$TD\loadmdl.asm"
     RunTestCc wcl386 -q -bt=nt -l=nt -wx -we "-fo=$DO\" "-fe=$DO\loadmodel.exe" "$TD\loadmodel.c" "$DO\loadmdl.obj"
-    Run "$DO\loadmodel.exe"
+    Later "$DO\loadmodel.exe"
     # the take-over's match of a disk to a BIOS disk, and of one with no boot signature
     # (record 0002, sections 4.5 and 4.34); then altered copies of rdcubm.c, each of which it must fail
     RunTestCc wcl386 -q -bt=nt -l=nt -wx -we "-I$Repo\src\common" "-I$DS" "-I$Repo\src\include" "-fo=$DO\" "-fe=$DO\bmmodel.exe" "$TD\bmmodel.c"
-    Run "$DO\bmmodel.exe"
+    Later "$DO\bmmodel.exe"
     RunTestCc wcl386 -q -bt=nt -l=nt -wx -we "-I$DS" "-fo=$DO\" "-fe=$DO\bsmodel.exe" "$TD\bsmodel.c"
-    Run "$DO\bsmodel.exe"
-    Run $Py -B "$TD\bsalter.py" @AltJ --src "$DS\rdcubscr.c" --work "$DO\bsalter" -- wcl386 -q -bt=nt -l=nt -w0 "-I{dir}" "-I$DS" "-fo={dir}\" "-fe={exe}" "$TD\bsmodel.c"
-    Run $Py -B "$TD\bmalter.py" @AltJ --src "$DS\rdcubm.c" --work "$DO\bmalter" -- wcl386 -q -bt=nt -l=nt -w0 "-I$Repo\src\common" "-I{inc}" "-I$DS" "-I$Repo\src\include" "-fo={inc}\" "-fe={exe}" "$TD\bmmodel.c"
+    Later "$DO\bsmodel.exe"
+    Later $Py -B "$TD\bsalter.py" @AltJ --src "$DS\rdcubscr.c" --work "$DO\bsalter" -- wcl386 -q -bt=nt -l=nt -w0 "-I{dir}" "-I$DS" "-fo={dir}\" "-fe={exe}" "$TD\bsmodel.c"
+    Later $Py -B "$TD\bmalter.py" @AltJ --src "$DS\rdcubm.c" --work "$DO\bmalter" -- wcl386 -q -bt=nt -l=nt -w0 "-I$Repo\src\common" "-I{inc}" "-I$DS" "-I$Repo\src\include" "-fo={inc}\" "-fe={exe}" "$TD\bmmodel.c"
     # the USB Tree in enhanced mode (record 0010, section 24): the list of devices stopped for
     # their removal, the walk of DOS's file tables and the VxD's device ids; then altered copies
     # of each, each of which its model must fail
@@ -996,8 +1093,8 @@ if ($Target -ne 'candidate') {
                      @{n="id"; d="$Repo\src\vxd"; f="rdcuvids.c"; i=@()})) {
         $inc = @($m.i)
         RunTestCc wcl386 -q -bt=nt -l=nt -wx -we @inc "-I$($m.d)" "-fo=$DO\" "-fe=$DO\$($m.n)model.exe" "$TD\$($m.n)model.c"
-        Run "$DO\$($m.n)model.exe"
-        Run $Py -B "$TD\treealter.py" @AltJ --model $m.n --src "$($m.d)\$($m.f)" --work "$DO\$($m.n)alter" -- wcl386 -q -bt=nt -l=nt -w0 @inc "-I{inc}" "-I$($m.d)" "-fo={inc}\" "-fe={exe}" "$TD\$($m.n)model.c"
+        Later "$DO\$($m.n)model.exe"
+        Later $Py -B "$TD\treealter.py" @AltJ --model $m.n --src "$($m.d)\$($m.f)" --work "$DO\$($m.n)alter" -- wcl386 -q -bt=nt -l=nt -w0 @inc "-I{inc}" "-I$($m.d)" "-fo={inc}\" "-fe={exe}" "$TD\$($m.n)model.c"
     }
     # safe removal of a device of two storage interfaces (record 0010, section 24.4), over the
     # VxD's own units; then altered copies, each of which the model must fail
@@ -1006,22 +1103,22 @@ if ($Target -ne 'candidate') {
         "-I$CoreDir\src\include", "-I$CoreDir\hostlib\vxd", "-I$ClassDir\src\include", "-I$ClassDir\src\common",
         "-I$ClassDir\src\basic\hid", "-I$ClassDir\src\basic\storage", "-I$ClassDir\src\basic\cdrom")
     RunTestCc wcl386 -q -bt=nt -l=nt @VapiArgs "-fo=$DO\" "-fe=$DO\vapimodel.exe" "$TD\vapimodel.c"
-    Run "$DO\vapimodel.exe"
+    Later "$DO\vapimodel.exe"
     foreach ($m in @(@{n="vapiej"; f="$DS\rdcuej.c"}, @{n="vapiids"; f="$Repo\src\vxd\rdcuvids.c"}, @{n="vapi"; f="$Repo\src\vxd\rdcuvapi.c"})) {
-        Run $Py -B "$TD\treealter.py" @AltJ --model $m.n --src $m.f --work "$DO\$($m.n)alter" -- wcl386 -q -bt=nt -l=nt -w0 "-I{inc}" @VapiArgs "-fo={inc}\" "-fe={exe}" "$TD\vapimodel.c"
+        Later $Py -B "$TD\treealter.py" @AltJ --model $m.n --src $m.f --work "$DO\$($m.n)alter" -- wcl386 -q -bt=nt -l=nt -w0 "-I{inc}" @VapiArgs "-fo={inc}\" "-fe={exe}" "$TD\vapimodel.c"
     }
     # INIT's proof lines worded by the image (record 0002, section 4.50), and its altered copies
     RunTestCc wcl386 -q -bt=nt -l=nt -wx -we "-I$Repo\src\common" "-I$DS" "-fo=$DO\" "-fe=$DO\rptmodel.exe" "$TD\rptmodel.c"
-    Run "$DO\rptmodel.exe"
-    Run $Py -B "$TD\rptalter.py" @AltJ --src "$DS\rdcurpt.c" --work "$DO\rptalter" -- wcl386 -q -bt=nt -l=nt -w0 "-I$Repo\src\common" "-I{inc}" "-I$DS" "-fo={inc}\" "-fe={exe}" "$TD\rptmodel.c"
+    Later "$DO\rptmodel.exe"
+    Later $Py -B "$TD\rptalter.py" @AltJ --src "$DS\rdcurpt.c" --work "$DO\rptalter" -- wcl386 -q -bt=nt -l=nt -w0 "-I$Repo\src\common" "-I{inc}" "-I$DS" "-fo={inc}\" "-fe={exe}" "$TD\rptmodel.c"
     # a departure a served disk's own command meets, through its reads and writes, its INT 13h
     # transfers and the block layer (record 0015); then altered copies of rdcurw.c and rdcubm.c
     RunTestCc wcl386 -q -bt=nt -l=nt -wx -we "-I$Repo\src\common" "-I$ClassDir\src\common" "-I$DS" "-fo=$DO\" "-fe=$DO\rwmodel.exe" "$TD\rwmodel.c" "$Repo\src\common\rdcublk.c" "$ClassDir\src\common\rdcuscmd.c"
-    Run "$DO\rwmodel.exe"
-    Run $Py -B "$TD\rwalter.py" @AltJ --src "$DS" --work "$DO\rwalter" -- wcl386 -q -bt=nt -l=nt -w0 "-I$Repo\src\common" "-I$ClassDir\src\common" "-I{inc}" "-I$DS" "-fo={inc}\" "-fe={exe}" "$TD\rwmodel.c" "$Repo\src\common\rdcublk.c" "$ClassDir\src\common\rdcuscmd.c"
+    Later "$DO\rwmodel.exe"
+    Later $Py -B "$TD\rwalter.py" @AltJ --src "$DS" --work "$DO\rwalter" -- wcl386 -q -bt=nt -l=nt -w0 "-I$Repo\src\common" "-I$ClassDir\src\common" "-I{inc}" "-I$DS" "-fo={inc}\" "-fe={exe}" "$TD\rwmodel.c" "$Repo\src\common\rdcublk.c" "$ClassDir\src\common\rdcuscmd.c"
     # the disks held across an APM suspend, with the slots' watch (record 0002, section 4.42)
     RunTestCc wcl386 -q -bt=nt -l=nt -wx -we "-I$Repo\src\common" "-I$DS" "-fo=$DO\" "-fe=$DO\holdmodel.exe" "$TD\holdmodel.c"
-    Run "$DO\holdmodel.exe"
+    Later "$DO\holdmodel.exe"
     $env:INCLUDE = $savedInclude
     # the core contract's version (design record 0002, section 4.14): from the core's
     # src/include/rdcuhost.h, into the image's header and the shell's check at loading
@@ -1044,24 +1141,24 @@ if ($Target -ne 'candidate') {
     ArithTests
     # the interface's two headers, src\include\rdcuapi.h and rdcuapi.inc, held to one list
     # (design record 0007, section 3.6)
-    Run $Py -B "$Repo\scripts\check-api.py" --self-test
-    Run $Py -B "$Repo\scripts\check-api.py"
+    Later $Py -B "$Repo\scripts\check-api.py" --self-test
+    Later $Py -B "$Repo\scripts\check-api.py"
     # the programmer's guide held to the header, and its examples compiled in every combination it names
-    Run $Py -B "$Repo\scripts\check-devguide.py" --self-test
-    Run $Py -B "$Repo\scripts\check-devguide.py" --nasm "$Nasm" --work "$DO\devguide"
+    Later $Py -B "$Repo\scripts\check-devguide.py" --self-test
+    Later $Py -B "$Repo\scripts\check-devguide.py" --nasm "$Nasm" --work "$DO\devguide"
     # the link block of the hand-over to the Windows 9x boot VxD: its C text, its mirror and the
     # function drivers' text held to one layout (design record 0051, section 6.1)
     $BhlCc = @('wcl386', '-q', '-bt=nt', '-l=nt', '-wx', '-we', '-I{inc}', '-I{fd}', '{def}', '-fo={dir}\', '-fe={exe}', '{src}')
-    Run $Py -B "$Repo\scripts\check-bhl.py" --self-test --nasm $Nasm --class "$ClassDir" --work "$DO\bhlself" -- @BhlCc
-    Run $Py -B "$Repo\scripts\check-bhl.py" --nasm $Nasm --class "$ClassDir" --work "$DO\bhl" -- @BhlCc
-    Run $Py -B "$Repo\scripts\check-ptr.py" --self-test
-    Run $Py -B "$Repo\scripts\check-ptr.py"
+    Later $Py -B "$Repo\scripts\check-bhl.py" --self-test --nasm $Nasm --class "$ClassDir" --work "$DO\bhlself" -- @BhlCc
+    Later $Py -B "$Repo\scripts\check-bhl.py" --nasm $Nasm --class "$ClassDir" --work "$DO\bhl" -- @BhlCc
+    Later $Py -B "$Repo\scripts\check-ptr.py" --self-test
+    Later $Py -B "$Repo\scripts\check-ptr.py"
     # the commits the image is built from, for RDCU_FN_INFO (design record 0007, section 3.4)
     $hexb = { param($c) (0..19 | ForEach-Object { '0x' + $c.Substring($_ * 2, 2) }) -join ', ' }
     Lnk "$DO\rdcupins.h" @('/* written by scripts\build.ps1 -Target src: the commits src\dos\core.commit and class.commit name */',
         "#define RDCU_CORE_COMMIT $(& $hexb $expected)", "#define RDCU_CLASS_COMMIT $(& $hexb $cexpected)",
         "#define RDCU_CAM_POOL_MAX $PoolMaxKb")
-    Run $Py -I -B "$TD\pkgmodel.py" --script "$Repo\scripts\rdcu-package.py" --work "$DO\pkgmodel"
+    Later $Py -I -B "$TD\pkgmodel.py" --script "$Repo\scripts\rdcu-package.py" --work "$DO\pkgmodel"
     Run $Py -I -B "$Repo\scripts\rdcu-package.py" --out "$DO"
     Run $Nasm -f bin "-I$DS\" "-I$Repo\src\include\" "-I$DO\" $ContractDef $OfferCountDef @ApiDef --before "[map symbols $DO\rdcudos.map]" -o "$DOut\RDCUDOS.SYS" "$DS\rdcudos.asm"
     # the symbol map, for Setup's memory figure (design record 0048, section 10.6), leaves the
@@ -1081,67 +1178,67 @@ if ($Target -ne 'candidate') {
     Run $Py -I -B "$Repo\scripts\rdcu-package.py" --locator "$DO" --nasm "$Nasm" --contract $ContractHex --settings-count $OfferCount
     # its A20, INT 13h return and processor test, the driver's own lines run on an interpreter
     # (design record 0013, sections 3.1 to 3.3)
-    Run $Py -B "$Repo\tests\dos-host\shellvec.py" @AltJ --nasm $Nasm --work "$DO\shellvec"
+    Later $Py -B "$Repo\tests\dos-host\shellvec.py" @AltJ --nasm $Nasm --work "$DO\shellvec"
     # the handlers' pointers put back at INT 19h (design record 0019)
-    Run $Py -B "$TD\rstunhook.py" --nasm $Nasm --work "$DO\rstunhook"
-    Run $Py -B "$TD\shellapi.py" --nasm $Nasm --work "$DO\shellapi" --obj $DO --contract ('0x{0:X8}' -f $Contract) --api-version $ApiVersion --built "$DOut\RDCUDOS.SYS" --settings-count $OfferCount
+    Later $Py -B "$TD\rstunhook.py" --nasm $Nasm --work "$DO\rstunhook"
+    Later $Py -B "$TD\shellapi.py" --nasm $Nasm --work "$DO\shellapi" --obj $DO --contract ('0x{0:X8}' -f $Contract) --api-version $ApiVersion --built "$DOut\RDCUDOS.SYS" --settings-count $OfferCount
     # the CD device's requests, to the image and to the VxD (design record 0010, section 21.1)
-    Run $Py -B "$TD\cdstub.py" @AltJ --nasm $Nasm --work "$DO\cdstub" --obj $DO --contract ('0x{0:X8}' -f $Contract) --settings-count $OfferCount
-    Run $Py -B "$TD\mousrdr.py" --nasm $Nasm --work "$DO\mousrdr"
-    Run $Py -B "$TD\kbcmodel.py" --nasm $Nasm --work "$DO\kbcmodel"
-    Run $Py -B "$Repo\tests\dos-host\initroom.py" --nasm $Nasm --src $DS --include "$Repo\src\include" --obj $DO --contract ('0x{0:X8}' -f $Contract) --api-version $ApiVersion --settings-count $OfferCount
+    Later $Py -B "$TD\cdstub.py" @AltJ --nasm $Nasm --work "$DO\cdstub" --obj $DO --contract ('0x{0:X8}' -f $Contract) --settings-count $OfferCount
+    Later $Py -B "$TD\mousrdr.py" --nasm $Nasm --work "$DO\mousrdr"
+    Later $Py -B "$TD\kbcmodel.py" --nasm $Nasm --work "$DO\kbcmodel"
+    Later $Py -B "$Repo\tests\dos-host\initroom.py" --nasm $Nasm --src $DS --include "$Repo\src\include" --obj $DO --contract ('0x{0:X8}' -f $Contract) --api-version $ApiVersion --settings-count $OfferCount
     # the driver in an upper memory block smaller than its file (record 0002, section 4.56)
-    Run $Py -B "$TD\initfits.py" --nasm $Nasm --src $DS --include "$Repo\src\include" --obj $DO --contract ('0x{0:X8}' -f $Contract) --api-version $ApiVersion --settings-count $OfferCount
-    Run $Py -B "$TD\stagroom.py" --nasm $Nasm --work "$DO\stagroom" --obj $DO --contract ('0x{0:X8}' -f $Contract) --settings-count $OfferCount
-    Run $Py -B "$TD\earlyroom.py" --nasm $Nasm --src $DS --include "$Repo\src\include" --obj $DO --contract ('0x{0:X8}' -f $Contract) --api-version $ApiVersion --settings-count $OfferCount
-    Run $Py -B "$TD\pinread.py"
-    Run $Py -B "$TD\irqshmodel.py" --nasm $Nasm --work "$DO\irqshmodel"
+    Later $Py -B "$TD\initfits.py" --nasm $Nasm --src $DS --include "$Repo\src\include" --obj $DO --contract ('0x{0:X8}' -f $Contract) --api-version $ApiVersion --settings-count $OfferCount
+    Later $Py -B "$TD\stagroom.py" --nasm $Nasm --work "$DO\stagroom" --obj $DO --contract ('0x{0:X8}' -f $Contract) --settings-count $OfferCount
+    Later $Py -B "$TD\earlyroom.py" --nasm $Nasm --src $DS --include "$Repo\src\include" --obj $DO --contract ('0x{0:X8}' -f $Contract) --api-version $ApiVersion --settings-count $OfferCount
+    Later $Py -B "$TD\pinread.py"
+    Later $Py -B "$TD\irqshmodel.py" --nasm $Nasm --work "$DO\irqshmodel"
     # the faster poll taken and released by itself (design record 0004, section 18.4)
-    Run $Py -B "$TD\rtcauto.py" --nasm $Nasm --work "$DO\rtcauto"
-    Run $Py -B "$TD\pend16.py" --nasm $Nasm --work "$DO\pend16"
+    Later $Py -B "$TD\rtcauto.py" --nasm $Nasm --work "$DO\rtcauto"
+    Later $Py -B "$TD\pend16.py" --nasm $Nasm --work "$DO\pend16"
     # INT 14h of the USB serial ports, not yet in the driver, on the 8086 machine of
     # tests\arith\i86.py over a fake request loop, with its altered copies (design record 0016,
     # section 8, step 3)
-    Run $Py -B "$Repo\tests\arith\ser14test.py" --nasm $Nasm --work "$DO\ser14"
+    Later $Py -B "$Repo\tests\arith\ser14test.py" --nasm $Nasm --work "$DO\ser14"
     # RDCUDOS.SYS's INIT half of the hand-over from RDCUBOOT.BIN (ldr_ask, ldr_stop, ldr_check,
     # ldr_drvstop, ldr_bootmore, ldr_back and rdcu_fail), the driver's own lines run on the 386
     # interpreter, with its altered copies (design record 0017, section 10.5, step 5)
     # The INIT model also runs the streamed RDCUSBD.INI parser and its altered copies.
     RunTestCc wcl386 -q -bt=nt -l=nt -wx -we "-I$DS" "-fo=$DO\" "-fe=$DO\iniimage.exe" "$TD\iniimage.c" "$DS\rdcuini3.c"
     RunTestCc wcl386 -q -bt=nt -l=nt -wx -we -DRDCU_TEST_BUILD "-I$DS" "-fo=$DO\" "-fe=$DO\iniimage-test.exe" "$TD\iniimage.c" "$DS\rdcuini3.c"
-    Run $Py -B "$Repo\tests\win386\vxdalter.py" --snapshot-model --wcl wcl386 --host nt --nasm $Nasm --work "$DO\ini-vxd" --core "$CoreDir\src\include" --package $DO
-    Run $Py -B "$Repo\tests\dos-host\initmodel.py" @AltJ --nasm $Nasm --work "$DO\initmodel" --contract ('0x{0:X8}' -f $Contract) --host-header "$CoreDir\src\include\rdcuhost.h" --ini-parsers "$DO\iniimage.exe" "$DO\iniimage-test.exe" --ini-models "$DO\ct-v1\ctmodel.exe" "$DO\ct-test\ctmodel.exe" "$DO\ini-vxd\vxdmodel.exe"
-    Run $Py -B "$TD\biosread.py" @AltJ --nasm $Nasm --work "$DO\biosread"
-    Run $Py -B "$TD\boundrig.py" self-test
+    LaterMakes $Py -B "$Repo\tests\win386\vxdalter.py" @AltJ --snapshot-model --wcl wcl386 --host nt --nasm $Nasm --work "$DO\ini-vxd" --core "$CoreDir\src\include" --package $DO
+    LaterThen $Py -B "$Repo\tests\dos-host\initmodel.py" @AltJ --nasm $Nasm --work "$DO\initmodel" --contract ('0x{0:X8}' -f $Contract) --host-header "$CoreDir\src\include\rdcuhost.h" --ini-parsers "$DO\iniimage.exe" "$DO\iniimage-test.exe" --ini-models "$DO\ct-v1\ctmodel.exe" "$DO\ct-test\ctmodel.exe" "$DO\ini-vxd\vxdmodel.exe"
+    Later $Py -B "$TD\biosread.py" @AltJ --nasm $Nasm --work "$DO\biosread"
+    Later $Py -B "$TD\boundrig.py" self-test
     # RDCUDOS.SYS's check of the disk DOS started from (rdcu_bootdisk and bd_bootusb), the driver's
     # own lines run on the 386 interpreter, with its altered copies (design record 0002, section
     # 4.12's option (b); record 0008, section 10.10)
-    Run $Py -B "$Repo\tests\dos-host\bootdmodel.py" @AltJ --nasm $Nasm --work "$DO\bootdmodel"
+    Later $Py -B "$Repo\tests\dos-host\bootdmodel.py" @AltJ --nasm $Nasm --work "$DO\bootdmodel"
     # the shell's request for INIT's proof lines and their print (record 0002, section 4.50)
-    Run $Py -B "$Repo\tests\dos-host\rptext.py" @AltJ --nasm $Nasm --work "$DO\rptext"
+    Later $Py -B "$Repo\tests\dos-host\rptext.py" @AltJ --nasm $Nasm --work "$DO\rptext"
     # the service of the BIOS's USB boot disk: the hold, the ORIG13 entry, the CHS checks and
     # INIT's half (design record 0051, section 4)
-    Run $Py -B "$Repo\tests\dos-host\bhmodel.py" @AltJ --nasm $Nasm --work "$DO\bhmodel"
+    Later $Py -B "$Repo\tests\dos-host\bhmodel.py" @AltJ --nasm $Nasm --work "$DO\bhmodel"
     # the DOS side of the link to the Windows 9x boot VxD (design record 0051, section 6): its rules
     # (src\dos\rdcuwbl.c) on the build host, with their altered copies, and the shell's part
     # (rdcuwbsh.inc and the boot gate of rdcuwin.inc) on the 386 interpreter, with its own
     RunTestCc wcl386 -q -bt=nt -l=nt -wx -we "-I$DS" "-I$Repo\src\include" "-I$ClassDir\src\include" "-fo=$DO\" "-fe=$DO\wbmodel.exe" "$TD\wbmodel.c"
-    Run "$DO\wbmodel.exe"
-    Run $Py -B "$TD\wbalter.py" @AltJ --src "$DS\rdcuwbl.c" --work "$DO\wbalter" -- wcl386 -q -bt=nt -l=nt -w0 "-I{dir}" "-I$Repo\src\include" "-I$ClassDir\src\include" "-fo={dir}\" "-fe={exe}" "$TD\wbmodel.c"
-    Run $Py -B "$TD\wbshmodel.py" @AltJ --nasm $Nasm --work "$DO\wbshmodel"
-    Run $Py -B "$TD\backmodel.py" --nasm $Nasm --work "$DO\backmodel"
+    Later "$DO\wbmodel.exe"
+    Later $Py -B "$TD\wbalter.py" @AltJ --src "$DS\rdcuwbl.c" --work "$DO\wbalter" -- wcl386 -q -bt=nt -l=nt -w0 "-I{dir}" "-I$Repo\src\include" "-I$ClassDir\src\include" "-fo={dir}\" "-fe={exe}" "$TD\wbmodel.c"
+    Later $Py -B "$TD\wbshmodel.py" @AltJ --nasm $Nasm --work "$DO\wbshmodel"
+    Later $Py -B "$TD\backmodel.py" --nasm $Nasm --work "$DO\backmodel"
     RunTestCc wcl386 -q -bt=nt -l=nt -wx -we "-I$DS" "-fo=$DO\" "-fe=$DO\backmodel.exe" "$TD\backmodel.c"
-    Run "$DO\backmodel.exe"
+    Later "$DO\backmodel.exe"
     # the take-back after Windows 3.x from the USB disk (record 0051, section 5.5), not yet linked
     RunTestCc wcl386 -q -bt=nt -l=nt -wx -we "-I$DS" "-fo=$DO\" "-fe=$DO\wbvmodel.exe" "$TD\wbvmodel.c"
-    Run "$DO\wbvmodel.exe"
-    Run $Py -B "$TD\wbvalter.py" @AltJ --src "$DS\rdcuwbv.c" --work "$DO\wbvalter" -- wcl386 -q -bt=nt -l=nt -w0 "-I{dir}" "-fo={dir}\" "-fe={exe}" "$TD\wbvmodel.c"
+    Later "$DO\wbvmodel.exe"
+    Later $Py -B "$TD\wbvalter.py" @AltJ --src "$DS\rdcuwbv.c" --work "$DO\wbvalter" -- wcl386 -q -bt=nt -l=nt -w0 "-I{dir}" "-fo={dir}\" "-fe={exe}" "$TD\wbvmodel.c"
     # the CD device for MSCDEX (design record 0011, section 5)
     Run $Nasm -f bin "-I$Repo\src\include\" -o "$DOut\RDCUCD.SYS" "$Repo\src\cdrom\rdcucd.asm"
     # WINUSB's programming interface on INT 2Fh D4h for this driver (design record 0007, section
     # 14): the program's own bytes run on an interpreter with models of DOS and the driver, and
     # altered copies of its source, each of which must fail; then the program
-    Run $Py -B "$Repo\tests\dos-host\wapitest.py" --nasm $Nasm --work "$DO\wapitest"
+    Later $Py -B "$Repo\tests\dos-host\wapitest.py" --nasm $Nasm --work "$DO\wapitest"
     Run $Nasm -f bin "-I$Repo\src\include\" -o "$DOut\RDCUWAPI.COM" "$Repo\src\dostools\rdcuwapi.asm"
     # WINUSB's options for its core image (its build.sh), stack checking off (-s), and each
     # function in a segment of its own (-zm), so that the link leaves out what nothing calls
@@ -1166,8 +1263,8 @@ if ($Target -ne 'candidate') {
     $PartCc = @('-q', '-bt=nt', '-l=nt', '-wx', '-we', '-wcd=202', '-DRDCU_ON_CONTRACT', '-DRDCU_DOS_AUDIO', '-DRDCU_CL_BIGMEM', '-DRDCU_API_V09=1', '-DRDCU_CAM_GLUE') + $PartInc
     New-Item -ItemType Directory -Force "$DO\partmodel" | Out-Null
     RunTestCc wcl386 @PartCc "-fo=$DO\partmodel\" "-fe=$DO\partmodel\partmodel.exe" "$TD\partmodel.c" "$DS\rdcusndbb.c" "$DS\rdcucambb.c"
-    Run "$DO\partmodel\partmodel.exe"
-    Run $Py -B "$TD\partalter.py" --src "$DS" --work "$DO\partmodel\alt" -- wcl386 @PartCc "-fo={dir}\" "-fe={exe}" "$TD\partmodel.c" "{src1}" "{src2}"
+    Later "$DO\partmodel\partmodel.exe"
+    Later $Py -B "$TD\partalter.py" --src "$DS" --work "$DO\partmodel\alt" -- wcl386 @PartCc "-fo={dir}\" "-fe={exe}" "$TD\partmodel.c" "{src1}" "{src2}"
     $env:INCLUDE = $savedInclude
     # The image, on rdc-usb-core's host contract (record 0002, sections 4.47 to 4.47.5; rdc-usb-core
     # record 0056, step 10): this host's units; rdc-usb-core's contract build, src\common (every
@@ -1344,9 +1441,9 @@ if ($Target -ne 'candidate') {
         Run wlink "@$DO\$($v[4]).lnk"
         NoRuntimeHelpers "$DO\$($v[4]).map" -all
         # the parts a load can leave out, held on the link (design record 0055, section 6.4)
-        Run $Py -I -B "$Repo\scripts\check-parts.py" --lnk "$DO\$($v[4]).lnk" --map "$DO\$($v[4]).map" --image "$DOut$($v[0])\RDCUCORE.BIN"
+        RunTest $Py -I -B "$Repo\scripts\check-parts.py" --lnk "$DO\$($v[4]).lnk" --map "$DO\$($v[4]).map" --image "$DOut$($v[0])\RDCUCORE.BIN"
         # every class row the image registers has its place in the table (rdcuclcb.h)
-        Run $Py -I -B "$Repo\scripts\check-class-rows.py" --wdis "$W\binnt64\wdis.exe" --image "$DOut$($v[0])\RDCUCORE.BIN" --lnk "$DO\$($v[4]).lnk"
+        RunTest $Py -I -B "$Repo\scripts\check-class-rows.py" --wdis "$W\binnt64\wdis.exe" --image "$DOut$($v[0])\RDCUCORE.BIN" --lnk "$DO\$($v[4]).lnk"
     }
     # each image's header carries the version the shell checks (record 0002, section 4.14)
     foreach ($t in "$DOut\RDCUCORE.BIN", "$DOut\test\RDCUCORE.BIN") {
@@ -1401,7 +1498,7 @@ if ($Target -ne 'candidate') {
         if ($tables + $poolDefault -gt $window) { throw "${t}: with the default pool it does not fit the core window" }
         if ($tables + $most -gt $window) { throw "${t}: with $mostName it does not fit the core window" }
     }
-    if ($Target -eq 'size') { Say 'size check only: both images fit'; exit 0 }
+    if ($Target -eq 'size') { WaitLater; Say 'size check only: both images fit'; LaterEnd; exit 0 }
     Run $Nasm -f bin "-I$DS\" "-I$Repo\src\include\" "-I$DO\" $ContractDef $OfferCountDef @ApiDef -DRDCU_TEST_BUILD "-DRDCU_TEST_POOL_MOST=$TestPoolMost" -o "$DOut\test\RDCUDOS.SYS" "$DS\rdcudos.asm"
     # the hand-over's undo read in a guest (design record 0017, section 10.5): a driver whose INIT
     # fails after RDCUBOOT's stop, assembled with RDCU_TEST_INITFAIL into out\dos\test alone; the
@@ -1425,22 +1522,19 @@ if ($Target -ne 'candidate') {
     Run $Py -I -B "$Repo\scripts\build-builtin.py" --watcom "$W" --nasm "$Nasm" --obj "$WO\builtin" --out "$DOut"
     Run $Py -I -B "$Repo\scripts\build-builtin-386.py" --watcom "$W" --nasm "$Nasm" --obj "$WO\builtin386" --out "$DOut"
     # that driver and RDCUDOS.SYS together, on the interpreter, and altered copies of either
-    Run $Py -I -B "$Repo\tests\builtin-dos\together.py" --nasm "$Nasm" --core "$CoreDir" --gen "$DO" --work "$WO\together"
-    Run $Py -I -B "$Repo\tests\builtin-dos\together.py" --nasm "$Nasm" --core "$CoreDir" --gen "$DO" --work "$WO\together" --alter
-    Run $Py -I -B "$Repo\tests\builtin-dos\keys.py" --nasm "$Nasm" --core "$CoreDir" --gen "$DO" --work "$WO\keys"
-    Run $Py -I -B "$Repo\tests\builtin-dos\keys.py" --nasm "$Nasm" --core "$CoreDir" --gen "$DO" --work "$WO\keys" --alter
+    LaterMakes $Py -I -B "$Repo\tests\builtin-dos\together.py" --nasm "$Nasm" --core "$CoreDir" --gen "$DO" --work "$WO\together"
+    LaterThen $Py -I -B "$Repo\tests\builtin-dos\together.py" --nasm "$Nasm" --core "$CoreDir" --gen "$DO" --work "$WO\together" --alter
+    LaterMakes $Py -I -B "$Repo\tests\builtin-dos\keys.py" --nasm "$Nasm" --core "$CoreDir" --gen "$DO" --work "$WO\keys"
+    LaterThen $Py -I -B "$Repo\tests\builtin-dos\keys.py" --nasm "$Nasm" --core "$CoreDir" --gen "$DO" --work "$WO\keys" --alter
     Run $Py -I -B "$Repo\scripts\rdcu-package.py" --dos "$DOut" --contract $ContractHex --package "$DO" --settings-count $OfferCount
-    Run $Py -I -B "$Repo\tests\win386\locator.py" --contract $ContractHex --nasm "$Nasm" --work "$WO\locator" --settings-count $OfferCount
-    Run $Py -I -B "$Repo\tests\win386\rdcupkg.py" --work "$WO\package-check" --core "$CoreDir" --classes "$ClassDir"
+    Later $Py -I -B "$Repo\tests\win386\locator.py" --contract $ContractHex --nasm "$Nasm" --work "$WO\locator" --settings-count $OfferCount
+    Later $Py -I -B "$Repo\tests\win386\rdcupkg.py" --work "$WO\package-check" --core "$CoreDir" --classes "$ClassDir"
     # The serial part's layout is interface 0.9's: not in a 0.8 comparison image.
     $SerPart = if ($env:RDCU_API_V09 -eq '0') { @() } else { @('--part', 'serial') }
-    Run $Py -I -B "$Repo\scripts\build-win386.py" @AltJ --core-dir "$CoreDir" --class-dir "$ClassDir" --watcom "$W" --nasm "$Nasm" --obj "$WO\win386" --out "$WOut" --package-dir "$DO" --part sound --part camera @SerPart
+    LaterFirst $Py -I -B "$Repo\scripts\build-win386.py" @AltJ --core-dir "$CoreDir" --class-dir "$ClassDir" --watcom "$W" --nasm "$Nasm" --obj "$WO\win386" --out "$WOut" --package-dir "$DO" --part sound --part camera @SerPart
     # the second pair of enhanced mode images, with the bridge for a separately installed Bluetooth
     # stack, and its VxD (record 0054): beside the plain pair under names of their own
-    Run $Py -I -B "$Repo\scripts\build-win386.py" @AltJ --bt --core-dir "$CoreDir" --class-dir "$ClassDir" --watcom "$W" --nasm "$Nasm" --obj "$WO\win386bt" --out "$WO\bt" --package-dir "$DO" --part sound --part camera @SerPart
-    Copy-Item "$WO\bt\RDCUENH.386" "$WOut\RDCUENHB.386"
-    Copy-Item "$WO\bt\RDCUW30.386" "$WOut\RDCUW30B.386"
-    Copy-Item "$WO\bt\RDCUBTB.386" "$WOut\RDCUBTB.386"
+    LaterFirst $Py -I -B "$Repo\scripts\build-win386.py" @AltJ --bt --core-dir "$CoreDir" --class-dir "$ClassDir" --watcom "$W" --nasm "$Nasm" --obj "$WO\win386bt" --out "$WO\bt" --package-dir "$DO" --part sound --part camera @SerPart
     Run $Nasm -f obj "-I$Repo\src\include\" -o "$WO\rdcumous.obj" "$Repo\src\mouse\rdcumous.asm"
     Lnk "$WO\rdcumous.lnk" @(
         'format windows dll', "name $WOut\RDCUMOUS.DRV", 'option modname=MOUSE',
@@ -1479,7 +1573,7 @@ if ($Target -ne 'candidate') {
     # a program of its own held to its host test, then the window with the installer's own modules
     # and the file of choices
     Run $Nasm -w+all -f bin -o "$WO\rdcustub.exe" "$Repo\src\installer\rdcustub.asm"
-    Run $Py -B "$Repo\tests\installer\stubtest.py" "$WO\rdcustub.exe"
+    RunTest $Py -B "$Repo\tests\installer\stubtest.py" "$WO\rdcustub.exe"
     # the enhanced mode admission gate as the installer's programs are compiled with it
     $GateD = @(& $Py -I -B "$Repo\scripts\rdcu-package.py" --gate-defines)
     if ($LASTEXITCODE -ne 0) { throw 'the enhanced mode gate could not be read' }
@@ -1505,7 +1599,7 @@ if ($Target -ne 'candidate') {
         "file $WO\s_rdcuwrun.obj", "file $WO\s_rdcuheld.obj", "file $WO\s_rdcuhdos.obj",
         "file $WO\s_rdcudox.obj", "file $WO\s_rdcudoxp.obj", "file $WO\s_rdcuunin.obj", "file $WO\rdcurmh.obj")
     Run wlink "@$WO\setup.lnk"
-    Run $Py -I -B "$Repo\scripts\check-dgroup.py" "$WO\setup.map"
+    RunTest $Py -I -B "$Repo\scripts\check-dgroup.py" "$WO\setup.map"
     # the Windows 3.0 sound driver of real and standard mode (design record 0035, section 6,
     # step S6), from WINUSB 1.4-pre's src/win/winbeep.c by scripts\arrival\sound-ranges.json:
     # its pure parts' host test first, built for the build host and run, then their altered
@@ -1515,8 +1609,8 @@ if ($Target -ne 'candidate') {
     $TS = Join-Path $Repo 'tests\sound'
     $env:INCLUDE = "$W\h;$W\h\nt"
     RunTestCc wcl386 -q -bt=nt -l=nt -wx -we "-I$Repo\src\sound" "-fo=$WO\" "-fe=$WO\beepmodel.exe" "$TS\beepmodel.c" "$Repo\src\sound\rdcubep.c"
-    Run "$WO\beepmodel.exe"
-    Run $Py -B "$TS\bepalter.py" @AltJ --src "$Repo\src\sound\rdcubep.c" --work "$WO\bepalter" -- wcl386 -q -bt=nt -l=nt -w0 "-I$Repo\src\sound" "-fo={inc}\" "-fe={exe}" "$TS\beepmodel.c" "{src}"
+    Later "$WO\beepmodel.exe"
+    Later $Py -B "$TS\bepalter.py" @AltJ --src "$Repo\src\sound\rdcubep.c" --work "$WO\bepalter" -- wcl386 -q -bt=nt -l=nt -w0 "-I$Repo\src\sound" "-fo={inc}\" "-fe={exe}" "$TS\beepmodel.c" "{src}"
     $env:INCLUDE = "$W\h"
     Run $Nasm -f obj -o "$WO\rdcuar16.obj" "$Repo\src\sound\rdcuar16.asm"
     Run $Nasm -f obj "-I$Repo\src\include\" -o "$WO\rdcusndl.obj" "$Repo\src\sound\rdcusndl.asm"
@@ -1545,10 +1639,10 @@ if ($Target -ne 'candidate') {
     # library's (roadmap question 15)
     $env:INCLUDE = "$W\h;$W\h\nt"
     RunTestCc wcl386 -q -bt=nt -l=nt -wx -we "-I$Repo\src\sound" "-fo=$WO\" "-fe=$WO\sndmodel.exe" "$TS\sndmodel.c" "$Repo\src\sound\rdcusndd.c"
-    Run "$WO\sndmodel.exe"
-    Run $Py -B "$TS\inialter.py" --work "$WO\inialter"
-    Run $Py -B "$TS\sndalter.py" @AltJ --src "$Repo\src\sound\rdcusndd.c" --work "$WO\sndalter" -- wcl386 -q -bt=nt -l=nt -w0 "-I$Repo\src\sound" "-fo={inc}\" "-fe={exe}" "$TS\sndmodel.c" "{src}"
-    Run $Py -B "$Repo\tests\dos-host\irqkeep.py" --root "$Repo"
+    Later "$WO\sndmodel.exe"
+    Later $Py -B "$TS\inialter.py" --work "$WO\inialter"
+    Later $Py -B "$TS\sndalter.py" @AltJ --src "$Repo\src\sound\rdcusndd.c" --work "$WO\sndalter" -- wcl386 -q -bt=nt -l=nt -w0 "-I$Repo\src\sound" "-fo={inc}\" "-fe={exe}" "$TS\sndmodel.c" "{src}"
+    Later $Py -B "$Repo\tests\dos-host\irqkeep.py" --root "$Repo"
     $env:INCLUDE = "$W\h"
     Run wcc -q -ml -zu -s -bt=windows -ox -wx -zl "-I$W\h\win" "-I$Repo\src\include" "-I$Repo\src\sound" "-fo=$WO\rdcusnd.obj" "$Repo\src\sound\rdcusnd.c"
     Run wcc -q -ml -zu -s -bt=windows -ox -wx -zl "-I$W\h\win" "-I$Repo\src\include" "-I$Repo\src\sound" "-fo=$WO\rdcusndd.obj" "$Repo\src\sound\rdcusndd.c"
@@ -1586,7 +1680,7 @@ if ($Target -ne 'candidate') {
         'segment type CODE preload moveable', 'segment class CODE preload fixed',
         "option resource=$WO\rdcucsv.res", "file $WO\rdcucsv.obj")
     Run wlink "@$WO\rdcucsv.lnk"
-    Run $Py -B "$TD\commexp.py" "$WOut\RDCUCOMM.DRV" --map "$WO\rdcucomm.map" --helper "$WOut\RDCUCSV.EXE" --helper-map "$WO\rdcucsv.map"
+    RunTest $Py -B "$TD\commexp.py" "$WOut\RDCUCOMM.DRV" --map "$WO\rdcucomm.map" --helper "$WOut\RDCUCSV.EXE" --helper-map "$WO\rdcucsv.map"
     # Design record 0016, step 7f. The probe runs in the guest, the comparer here.
     Run wcc -q -ml -zw -bt=windows -ox -s -wx "-I$W\h\win" "-fo=$WO\rdcucmt.obj" "$Repo\src\wintools\rdcucmt.c"
     Lnk "$WO\rdcucmt.lnk" @(
@@ -1605,11 +1699,11 @@ if ($Target -ne 'candidate') {
     Run wcc -q -ms -bt=dos -ox -s -wx -we "-I$Repo\src\include" "-fo=$WO\rdcupt17.obj" "$Repo\src\dostools\rdcupt17.c"
     Lnk "$WO\rdcupt17.lnk" @('system dos', "name $DOut\RDCUPT17.EXE", "option quiet, stack=4096, map=$WO\rdcupt17.map", "file $WO\rdcupt17.obj")
     Run wlink "@$WO\rdcupt17.lnk"
-    Run $Py -B "$TD\timsum.py" --self-test
-    Run $Py -B "$TD\commcmp.py" --self-test
+    Later $Py -B "$TD\timsum.py" --self-test
+    Later $Py -B "$TD\commcmp.py" --self-test
     $WinBins = @("$WOut\RDCUMOUS.DRV", "$WOut\RDCUWHL.EXE", "$WOut\RDCUGRP.EXE", "$WOut\SETUP.EXE", "$WOut\RDCUBEEP.DRV", "$WOut\RDCUSND.DRV", "$WOut\RDCUCOMM.DRV", "$WOut\RDCUCSV.EXE", "$WOut\RDCUCMT.EXE", "$WOut\RDCUTIM.EXE")
-    Run $Py -B "$Repo\scripts\check-imports.py" --self-test --work "$WO\importtest" @WinBins
-    Run $Py -B "$Repo\scripts\check-imports.py" @WinBins
+    Later $Py -B "$Repo\scripts\check-imports.py" --self-test --work "$WO\importtest" @WinBins
+    RunTest $Py -B "$Repo\scripts\check-imports.py" @WinBins
     # Windows Setup's file for the mouse driver (design record 0006, section 11), as it is
     Copy-Item "$Repo\src\installer\OEMSETUP.INF" "$WOut\OEMSETUP.INF"
     # the installer and the uninstaller (design record 0009), 16-bit DOS programs in the large
@@ -1626,41 +1720,41 @@ if ($Target -ne 'candidate') {
     RunTestCc wcl386 -q -bt=nt -l=nt -wx -we "-I$SI" "-fo=$IO\" "-fe=$IO\guardtest.exe" "$TI\guardtest.c" "$SI\rdcuedit.c" "$SI\rdcupkg.c" "$SI\rdcuwins.c" "$SI\rdcuchs.c"
     New-Item -ItemType Directory -Force "$IO\guard" | Out-Null
     Push-Location "$IO\guard"
-    try { Run "$IO\guardtest.exe" } finally { Pop-Location }
+    try { RunTest "$IO\guardtest.exe" } finally { Pop-Location }
     RunTestCc wcl386 -q -bt=nt -l=nt -wx -we "-I$SI" "-fo=$IO\" "-fe=$IO\insttest.exe" "$TI\insttest.c" "$SI\rdcuedit.c" "$SI\rdcupkg.c" "$SI\rdcuwins.c" "$SI\rdcuchs.c"
     $env:INCLUDE = "$W\h"
     $InstMap = @()
     if ($env:DOSJ_ALTER_FULL -ne '1') { $InstMap = @('--map', "$IO\checks.map") }
-    Run "$IO\insttest.exe" "$TI\fixtures" "$IO\run" @InstMap
-    Run $Py -B "$Repo\tests\dos-host\initmodel.py" @AltJ --nasm $Nasm --work "$DO\initmodel-setup" --contract ('0x{0:X8}' -f $Contract) --host-header "$CoreDir\src\include\rdcuhost.h" --ini-parsers "$DO\iniimage.exe" "$DO\iniimage-test.exe" --setup-fixtures "$IO\run"
+    LaterMakes "$IO\insttest.exe" "$TI\fixtures" "$IO\run" @InstMap
+    LaterThen $Py -B "$Repo\tests\dos-host\initmodel.py" @AltJ --nasm $Nasm --work "$DO\initmodel-setup" --contract ('0x{0:X8}' -f $Contract) --host-header "$CoreDir\src\include\rdcuhost.h" --ini-parsers "$DO\iniimage.exe" "$DO\iniimage-test.exe" --setup-fixtures "$IO\run"
     $env:INCLUDE = "$W\h;$W\h\nt"
-    Run $Py -B "$TI\instalter.py" @AltJ --src "$SI\rdcuedit.c" --fixtures "$TI\fixtures" --work "$IO\alter" @InstMap -- wcl386 -q -bt=nt -l=nt -w0 "-I$SI" "-fe={exe}" "$TI\insttest.c" "{src}" "$SI\rdcupkg.c" "$SI\rdcuwins.c" "$SI\rdcuchs.c"
+    LaterThen $Py -B "$TI\instalter.py" @AltJ --src "$SI\rdcuedit.c" --fixtures "$TI\fixtures" --work "$IO\alter" @InstMap -- wcl386 -q -bt=nt -l=nt -w0 "-I$SI" "-fe={exe}" "$TI\insttest.c" "{src}" "$SI\rdcupkg.c" "$SI\rdcuwins.c" "$SI\rdcuchs.c"
     # the release set, the selector, the other packages and the memory figure as Setup reads
     # them (design record 0048, sections 10.4 to 10.6): rdcupkg.c's host test, then its
     # altered copies
     RunTestCc wcl386 -q -bt=nt -l=nt -wx -we "-I$SI" "-fo=$IO\" "-fe=$IO\pkgtest.exe" "$TI\pkgtest.c" "$SI\rdcupkg.c"
     New-Item -ItemType Directory -Force "$IO\pkgrun" | Out-Null
-    Run "$IO\pkgtest.exe" "$IO\pkgrun"
-    Run $Py -B "$TI\pkgalter.py" @AltJ --src "$SI\rdcupkg.c" --fixtures "$IO\pkgrun" --work "$IO\pkgalter" -- wcl386 -q -bt=nt -l=nt -w0 "-I$SI" "-fe={exe}" "$TI\pkgtest.c" "{src}"
+    RunTest "$IO\pkgtest.exe" "$IO\pkgrun"
+    Later $Py -B "$TI\pkgalter.py" @AltJ --src "$SI\rdcupkg.c" --fixtures "$IO\pkgrun" --work "$IO\pkgalter" -- wcl386 -q -bt=nt -l=nt -w0 "-I$SI" "-fe={exe}" "$TI\pkgtest.c" "{src}"
     # the Windows installations' decision (design record 0009, sections 4.7 and 4.8): its host
     # test on the fixture folders first, then its altered copies
     RunTestCc wcl386 -q -bt=nt -l=nt -wx -we "-I$SI" "-fo=$IO\" "-fe=$IO\winstest.exe" "$TI\winstest.c" "$SI\rdcuwins.c"
     $env:INCLUDE = "$W\h"
-    Run "$IO\winstest.exe" "$TI\fixtures"
+    RunTest "$IO\winstest.exe" "$TI\fixtures"
     $env:INCLUDE = "$W\h;$W\h\nt"
-    Run $Py -B "$TI\winsalter.py" @AltJ --src "$SI\rdcuwins.c" --fixtures "$TI\fixtures" --work "$IO\winalter" -- wcl386 -q -bt=nt -l=nt -w0 "-I$SI" "-fe={exe}" "$TI\winstest.c" "{src}"
+    Later $Py -B "$TI\winsalter.py" @AltJ --src "$SI\rdcuwins.c" --fixtures "$TI\fixtures" --work "$IO\winalter" -- wcl386 -q -bt=nt -l=nt -w0 "-I$SI" "-fe={exe}" "$TI\winstest.c" "{src}"
     $env:INCLUDE = "$W\h"
     # the file of choices between SETUP.EXE and Setup (design record 0053, section 3)
     $env:INCLUDE = "$W\h;$W\h\nt"
     RunTestCc wcl386 -q -bt=nt -l=nt -wx -we "-I$SI" "-fo=$IO\" "-fe=$IO\chstest.exe" "$TI\chstest.c" "$SI\rdcuchs.c" "$SI\rdcupkg.c"
-    Run "$IO\chstest.exe"
-    Run $Py -B "$TI\chsalter.py" @AltJ --src "$SI\rdcuchs.c" --work "$IO\chsalter" -- wcl386 -q -bt=nt -l=nt -w0 "-I$SI" "-fe={exe}" "$TI\chstest.c" "{src}" "$SI\rdcupkg.c"
+    Later "$IO\chstest.exe"
+    Later $Py -B "$TI\chsalter.py" @AltJ --src "$SI\rdcuchs.c" --work "$IO\chsalter" -- wcl386 -q -bt=nt -l=nt -w0 "-I$SI" "-fe={exe}" "$TI\chstest.c" "{src}" "$SI\rdcupkg.c"
     # RDCUDOX.SYS, which finishes at the next start what the Windows 3.x window prepared (design
     # record 0053, section 12): its steps and Setup's part before them on a model of a disk, cut
     # and failed at every write, and their altered copies; then the program, a flat 16-bit image
     RunTestCc wcl386 -q -bt=nt -l=nt -wx -we "-I$SI" "-fo=$IO\" "-fe=$IO\doxtest.exe" "$TI\doxtest.c" "$SI\rdcudox.c" "$SI\rdcuheld.c" "$SI\rdcudoxp.c" "$SI\rdcuedit.c" "$SI\rdcupkg.c" "$SI\rdcuwins.c"
-    Run "$IO\doxtest.exe"
-    Run $Py -B "$TI\doxalter.py" @AltJ --src "$SI\rdcudox.c" --held "$SI\rdcuheld.c" --work "$IO\doxalter" -- wcl386 -q -bt=nt -l=nt -w0 "-I$SI" "-fe={exe}" "$TI\doxtest.c" "{src}" "{held}" "$SI\rdcudoxp.c" "$SI\rdcuedit.c" "$SI\rdcupkg.c" "$SI\rdcuwins.c"
+    Later "$IO\doxtest.exe"
+    Later $Py -B "$TI\doxalter.py" @AltJ --src "$SI\rdcudox.c" --held "$SI\rdcuheld.c" --work "$IO\doxalter" -- wcl386 -q -bt=nt -l=nt -w0 "-I$SI" "-fe={exe}" "$TI\doxtest.c" "{src}" "{held}" "$SI\rdcudoxp.c" "$SI\rdcuedit.c" "$SI\rdcupkg.c" "$SI\rdcuwins.c"
     $env:INCLUDE = "$W\h"
     foreach ($f in 'rdcudox', 'rdcudoxd') { Run wcc -q -bt=dos -ms -3 -zl -zls -s -os -wx -we "-I$SI" "-fo=$IO\x_$f.obj" "$SI\$f.c" }
     Run $Nasm -w+all -w-reloc-abs-word -w-reloc-rel-word -f obj -o "$IO\rdcudoxa.obj" "$SI\rdcudoxa.asm"
@@ -1668,23 +1762,25 @@ if ($Target -ne 'candidate') {
         'disable 1014, 1023', "file $IO\rdcudoxa.obj", "file $IO\x_rdcudox.obj",
         "file $IO\x_rdcudoxd.obj") | Set-Content -Encoding ascii "$IO\rdcudox.lnk"
     Run wlink "@$IO\rdcudox.lnk"
-    Run $Py -B "$TI\doximg.py" "$IO\RDCUDOX.SYS" "$IO\rdcudox.map" "$SI\rdcudox.h"
+    RunTest $Py -B "$TI\doximg.py" "$IO\RDCUDOX.SYS" "$IO\rdcudox.map" "$SI\rdcudox.h"
     Copy-Item "$IO\RDCUDOX.SYS" "$DOut\RDCUDOX.SYS"
     $env:INCLUDE = "$W\h;$W\h\nt"
     # what Setup asks a PC about its built-in pad: the ACPI walk and INT 15h C2h (record 0058)
     RunTestCc wcl386 -q -bt=nt -l=nt -wx -we "-I$SI" "-fo=$IO\" "-fe=$IO\lapftest.exe" "$TI\lapftest.c"
-    Run "$IO\lapftest.exe"
-    Run $Py -B "$TI\lapfalter.py" --src "$SI\rdculapf.h" --work "$IO\lapfalter" -- wcl386 -q -bt=nt -l=nt -w0 "-I{inc}" "-I$SI" "-fe={exe}" "$TI\lapftest.c"
+    Later "$IO\lapftest.exe"
+    Later $Py -B "$TI\lapfalter.py" --src "$SI\rdculapf.h" --work "$IO\lapfalter" -- wcl386 -q -bt=nt -l=nt -w0 "-I{inc}" "-I$SI" "-fe={exe}" "$TI\lapftest.c"
     # the full screens' restart question and exit text (design record 0056)
     RunTestCc wcl386 -q -bt=nt -l=nt -wx -we "-I$SI" "-fo=$IO\" "-fe=$IO\scrtest.exe" "$TI\scrtest.c" "$SI\rdcscr.c"
-    Run "$IO\scrtest.exe"
+    Later "$IO\scrtest.exe"
     $env:INCLUDE = "$W\h"
     # -zt=256: arrays of 256 bytes or more go to far segments, which keeps DGROUP under 64 KB
     $GateD = @(& $Py -I -B "$Repo\scripts\rdcu-package.py" --gate-defines)
     if ($LASTEXITCODE -ne 0) { throw 'the enhanced mode gate could not be read' }
-    $IC = @('-q', '-ml', '-bt=dos', '-zt=256', '-ox', '-s', '-wx', '-we', "-I$SI", '-DRDC_SCREENS') + $GateD
-    # -zm: a segment a function; the module is past what one 64 KB code segment holds
-    Run wcc @IC -zm "-fo=$IO\rdcuedit.obj" "$SI\rdcuedit.c"
+    # -zm and the linker's eliminate: a segment a function, and those nobody calls left out; with
+    # -os this keeps the memory the full screens need (design record 0056)
+    $IC = @('-q', '-ml', '-bt=dos', '-zt=256', '-ox', '-os', '-zm', '-s', '-wx', '-we', "-I$SI", '-DRDC_SCREENS') + $GateD
+    # -zm above also lets this module pass what one 64 KB code segment holds
+    Run wcc @IC "-fo=$IO\rdcuedit.obj" "$SI\rdcuedit.c"
     Run wcc @IC "-fo=$IO\rdcuwins.obj" "$SI\rdcuwins.c"
     Run wcc @IC "-fo=$IO\rdcupkg.obj" "$SI\rdcupkg.c"
     Run wcc @IC "-fo=$IO\rdcuchs.obj" "$SI\rdcuchs.c"
@@ -1702,13 +1798,17 @@ if ($Target -ne 'candidate') {
     foreach ($p in @(@('rdcuins', 'RDCUINS.EXE'), @('rdcuuni', 'RDCUUNI.EXE'))) {
         # the screens' DOS side: the installer alone
         $Scrd = if ($p[0] -eq 'rdcuins') { "file $IO\rdcscrd.obj" }
-        Lnk "$IO\$($p[0]).lnk" (@('system dos', "name $DOut\$($p[1])", "option quiet, stack=12288, map=$IO\$($p[0]).map",
+        Lnk "$IO\$($p[0]).lnk" (@('system dos', "name $DOut\$($p[1])", "option quiet, eliminate, packcode=57344, stack=12288, map=$IO\$($p[0]).map",
             "file $IO\$($p[0]).obj", "file $IO\rdcuedit.obj", "file $IO\rdcuwins.obj", "file $IO\rdcupkg.obj",
             "file $IO\rdcuscan.obj", "file $IO\rdcuchs.obj", "file $IO\rdcscr.obj", "file $IO\rdcuheld.obj",
             "file $IO\rdcuhdos.obj", "file $IO\rdcudox.obj", "file $IO\rdcudoxp.obj") + @($Scrd | Where-Object { $_ }))
         Run wlink "@$IO\$($p[0]).lnk"
-        Run $Py -I -B "$Repo\scripts\check-dgroup.py" "$IO\$($p[0]).map"
+        RunTest $Py -I -B "$Repo\scripts\check-dgroup.py" "$IO\$($p[0]).map"
+        RunTest $Py -I -B "$Repo\scripts\check-codeseg.py" "$IO\$($p[0]).map"
     }
+    RunTest $Py -I -B "$Repo\scripts\check-codeseg.py" --self-test
+    RunTest $Py -I -B "$Repo\scripts\check-setupmem.py" --self-test
+    RunTest $Py -I -B "$Repo\scripts\check-setupmem.py" "$DOut\RDCUINS.EXE" "$IO\rdcuins.map" "$SI\rdcscrd.c"
     # /COMM takes both files from the directory beside RDCUINS.EXE.
     Copy-Item -LiteralPath "$WOut\RDCUCOMM.DRV", "$WOut\RDCUCSV.EXE" -Destination $DOut
     # the DOS tool (design record 0012, section 12): its formatting's host test first, built for
@@ -1727,7 +1827,7 @@ if ($Target -ne 'candidate') {
     Run wcl386 -q -bt=nt -l=nt -wx -we "-I$SInc" "-I$SD" "-I$TD2" "-fo=$TO\" "-fe=$TO\tooltest.exe" "$TD2\tooltest.c" `
         "$TD2\trvec.c" "$SD\rdcufmt.c" "$SD\rdcufs.c" "$SD\rdcudesc.c" "$SD\rdcucall.c" "$SD\rdculxf.c"
     $env:INCLUDE = "$W\h"
-    Run "$TO\tooltest.exe" "$TD2\expected" "$TO\run"
+    RunTest "$TO\tooltest.exe" "$TD2\expected" "$TO\run"
     $TC = '-q', '-ml', '-bt=dos', '-zt=1024', '-wx', '-we', "-I$SInc", "-I$SD", "-I$TD2"
     $tobjs = @()
     foreach ($f in @("$TD2\tooltest.c", "$TD2\trvec.c", "$SD\rdcufmt.c", "$SD\rdcufs.c", "$SD\rdcudesc.c", "$SD\rdcucall.c", "$SD\rdculxf.c")) {
@@ -1747,27 +1847,27 @@ if ($Target -ne 'candidate') {
     }
     Lnk "$TO\rdcuinfo.lnk" (@('system dos', "name $DOut\RDCUTRDO.EXE", "option quiet, stack=8192, map=$TO\rdcuinfo.map") + $dobjs)
     Run wlink "@$TO\rdcuinfo.lnk"
-    Run $Py -I -B "$Repo\scripts\check-dos-tool.py" --self-test
-    Run $Py -I -B "$Repo\scripts\check-dos-tool.py" --test-allocation "$SD\rdcuinfo.c" "$TO\rdcuinfo.lnk"
-    Run $Py -I -B "$Repo\scripts\check-dos-tool.py" "$DOut\RDCUTRDO.EXE" "$TO\rdcuinfo.map"
+    RunTest $Py -I -B "$Repo\scripts\check-dos-tool.py" --self-test
+    RunTest $Py -I -B "$Repo\scripts\check-dos-tool.py" --test-allocation "$SD\rdcuinfo.c" "$TO\rdcuinfo.lnk"
+    RunTest $Py -I -B "$Repo\scripts\check-dos-tool.py" "$DOut\RDCUTRDO.EXE" "$TO\rdcuinfo.map"
     # the disk read benchmark (design record 0020, section 7): its run's host test first, built
     # for the build host and run (a failure stops the build); the same test as a 16-bit DOS
     # program for the guest; then RDCUBNCH.EXE by the tool's flags with a stack of 8,192 bytes
     $env:INCLUDE = "$W\h;$W\h\nt"
     Run wcl386 -q -bt=nt -l=nt -wx -we "-I$SD" "-fo=$TO\" "-fe=$TO\bnchtest.exe" "$TD2\bnchtest.c" "$SD\rdcubrun.c"
     $env:INCLUDE = "$W\h"
-    Run "$TO\bnchtest.exe"
+    Later "$TO\bnchtest.exe"
     # the DOS camera tool's frame files (roadmap Phase 9, task 9.3): the host test over its
     # vectors first, then its altered copies of src\dostools\rdcucamf.c, each of which must
     # fail (a failure stops the build)
     $env:INCLUDE = "$W\h;$W\h\nt"
     Run wcl386 -q -bt=nt -l=nt -wx -we "-I$SD" "-fo=$TO\" "-fe=$TO\camftest.exe" "$TD2\camftest.c" "$SD\rdcucamf.c"
-    Run "$TO\camftest.exe"
-    Run $Py -B "$TD2\camfalter.py" @AltJ --src "$SD\rdcucamf.c" --work "$TO\alter" -- wcl386 -q -bt=nt -l=nt -w0 "-I$SD" "-fo={inc}\" "-fe={exe}" "$TD2\camftest.c" "{src}"
+    Later "$TO\camftest.exe"
+    Later $Py -B "$TD2\camfalter.py" @AltJ --src "$SD\rdcucamf.c" --work "$TO\alter" -- wcl386 -q -bt=nt -l=nt -w0 "-I$SD" "-fo={inc}\" "-fe={exe}" "$TD2\camftest.c" "{src}"
     Run wcl386 -q -bt=nt -l=nt -wx -we "-I$SInc" "-I$SD" "-fo=$TO\" "-fe=$TO\camttest.exe" "$TD2\camttest.c" "$SD\rdcucamt.c" "$SD\rdcucamf.c"
-    Run "$TO\camttest.exe" "$TO\camtest.jpg"
-    Run $Py -B "$TD2\camtalter.py" @AltJ --src "$SD\rdcucamt.c" --work "$TO\camalter" -- wcl386 -q -bt=nt -l=nt -w0 "-I$SInc" "-I$SD" "-fo={inc}\" "-fe={exe}" "$TD2\camttest.c" "{src}" "$SD\rdcucamf.c"
-    Run $Py -I -B "$TD2\infotest.py" --src "$SD\rdcuinfo.c" --driver "$Repo\src\common\rdcuapi.c" --work "$TO\infotest" -- wcl386 -q -bt=nt -l=nt -wx -we "-I$SInc" "-I$SD" "-fo={inc}\" "-fe={exe}" "{src}" "$SD\rdcudesc.c" "$SD\rdcufmt.c" "$SD\rdcucamt.c" "$SD\rdcucamf.c"
+    RunTest "$TO\camttest.exe" "$TO\camtest.jpg"
+    Later $Py -B "$TD2\camtalter.py" @AltJ --src "$SD\rdcucamt.c" --work "$TO\camalter" -- wcl386 -q -bt=nt -l=nt -w0 "-I$SInc" "-I$SD" "-fo={inc}\" "-fe={exe}" "$TD2\camttest.c" "{src}" "$SD\rdcucamf.c"
+    Later $Py -I -B "$TD2\infotest.py" --src "$SD\rdcuinfo.c" --driver "$Repo\src\common\rdcuapi.c" --work "$TO\infotest" -- wcl386 -q -bt=nt -l=nt -wx -we "-I$SInc" "-I$SD" "-fo={inc}\" "-fe={exe}" "{src}" "$SD\rdcudesc.c" "$SD\rdcufmt.c" "$SD\rdcucamt.c" "$SD\rdcucamf.c"
     $env:INCLUDE = "$W\h"
     $bobjs = @()
     foreach ($f in @("$TD2\bnchtest.c", "$SD\rdcubrun.c")) {
@@ -1790,8 +1890,8 @@ if ($Target -ne 'candidate') {
     New-Item -ItemType Directory -Force $XF | Out-Null
     $env:INCLUDE = "$W\h;$W\h\nt"
     Run wcl386 -q -bt=nt -l=nt -wx -we "-I$SInc" "-I$SD" "-fo=$XF\" "-fe=$XF\xfertest.exe" "$TD2\xfertest.c" "$SD\rdcuxfr.c"
-    Run "$XF\xfertest.exe"
-    Run $Py -B "$TD2\xfalter.py" @AltJ --src "$SD\rdcuxfr.c" --work "$XF\alter" -- wcl386 -q -bt=nt -l=nt -w0 "-I$SInc" "-I$SD" "-fo={inc}\" "-fe={exe}" "$TD2\xfertest.c" "{src}"
+    Later "$XF\xfertest.exe"
+    Later $Py -B "$TD2\xfalter.py" @AltJ --src "$SD\rdcuxfr.c" --work "$XF\alter" -- wcl386 -q -bt=nt -l=nt -w0 "-I$SInc" "-I$SD" "-fo={inc}\" "-fe={exe}" "$TD2\xfertest.c" "{src}"
     $env:INCLUDE = "$W\h"
     $xobjs = @()
     foreach ($b in 'rdcuxfer', 'rdcuxfr', 'rdcucall') {
@@ -1806,15 +1906,15 @@ if ($Target -ne 'candidate') {
     New-Item -ItemType Directory -Force $SP | Out-Null
     $env:INCLUDE = "$W\h;$W\h\nt"
     Run wcl386 -q -bt=nt -l=nt -wx -we -DRDCU_SERP_MODEL "-I$SInc" "-I$SD" "-fo=$SP\" "-fe=$SP\serptest.exe" "$TD2\serptest.c" "$SD\rdcuserp.c" "$SD\rdcucall.c"
-    Run "$SP\serptest.exe" "$SP\stdout.txt" "$SP\stderr.txt"
-    Run $Py -B "$TD2\serpalter.py" @AltJ --src "$SD\rdcuserp.c" --work "$SP\alter" -- wcl386 -q -bt=nt -l=nt -w0 -DRDCU_SERP_MODEL "-I$SInc" "-I$SD" "-fo={dir}\" "-fe={exe}" "$TD2\serptest.c" "{src}" "$SD\rdcucall.c"
+    RunTest "$SP\serptest.exe" "$SP\stdout.txt" "$SP\stderr.txt"
+    Later $Py -B "$TD2\serpalter.py" @AltJ --src "$SD\rdcuserp.c" --work "$SP\alter" -- wcl386 -q -bt=nt -l=nt -w0 -DRDCU_SERP_MODEL "-I$SInc" "-I$SD" "-fo={dir}\" "-fe={exe}" "$TD2\serptest.c" "{src}" "$SD\rdcucall.c"
     $env:INCLUDE = "$W\h"
     foreach ($b in 'rdcuserp', 'rdcucall') {
         Run wcc -q -ms -bt=dos -ox -os -s -wx -we "-I$SInc" "-I$SD" "-fo=$SP\$b.obj" "$SD\$b.c"
     }
     Lnk "$SP\rdcuserp.lnk" @('system dos', "name $DOut\RDCUSERP.EXE", "option quiet, stack=4096, map=$SP\rdcuserp.map", "file $SP\rdcuserp.obj", "file $SP\rdcucall.obj")
     Run wlink "@$SP\rdcuserp.lnk"
-    Run $Py -I -B "$Repo\scripts\check-serp-size.py" "$DOut\RDCUSERP.EXE" "$SP\rdcuserp.map"
+    RunTest $Py -I -B "$Repo\scripts\check-serp-size.py" "$DOut\RDCUSERP.EXE" "$SP\rdcuserp.map"
 
     # the sound test program's parts that do not depend on the interface (roadmap task 8.7;
     # questions 858 to 860): the WAV reader and writer, the test tone and the mixer settings
@@ -1825,9 +1925,9 @@ if ($Target -ne 'candidate') {
     New-Item -ItemType Directory -Force $AU, "$AU\t16" | Out-Null
     $env:INCLUDE = "$W\h;$W\h\nt"
     Run wcl386 -q -bt=nt -l=nt -wx -we "-I$SD" "-I$TD2" "-fo=$AU\" "-fe=$AU\audtest.exe" "$TD2\audtest.c" "$SD\rdcuawav.c" "$SD\rdcuacfg.c"
-    Run "$AU\audtest.exe" $AU
-    Run $Py -B "$TD2\audalter.py" @AltJ --src "$SD\rdcuawav.c" --work "$AU\alterw" -- wcl386 -q -bt=nt -l=nt -w0 "-I$SD" "-fo={inc}\" "-fe={exe}" "$TD2\audtest.c" "{src}" "$SD\rdcuacfg.c"
-    Run $Py -B "$TD2\audalter.py" @AltJ --src "$SD\rdcuacfg.c" --work "$AU\alterc" -- wcl386 -q -bt=nt -l=nt -w0 "-I$SD" "-fo={inc}\" "-fe={exe}" "$TD2\audtest.c" "$SD\rdcuawav.c" "{src}"
+    RunTest "$AU\audtest.exe" $AU
+    Later $Py -B "$TD2\audalter.py" @AltJ --src "$SD\rdcuawav.c" --work "$AU\alterw" -- wcl386 -q -bt=nt -l=nt -w0 "-I$SD" "-fo={inc}\" "-fe={exe}" "$TD2\audtest.c" "{src}" "$SD\rdcuacfg.c"
+    Later $Py -B "$TD2\audalter.py" @AltJ --src "$SD\rdcuacfg.c" --work "$AU\alterc" -- wcl386 -q -bt=nt -l=nt -w0 "-I$SD" "-fo={inc}\" "-fe={exe}" "$TD2\audtest.c" "$SD\rdcuawav.c" "{src}"
     $env:INCLUDE = "$W\h"
     $aobjs = @()
     foreach ($f in @("$TD2\audtest.c", "$SD\rdcuawav.c", "$SD\rdcuacfg.c")) {
@@ -1841,8 +1941,8 @@ if ($Target -ne 'candidate') {
     # RDCUATST.EXE (record 0035, step S4b): host test, altered copies and DOS program.
     $env:INCLUDE = "$W\h;$W\h\nt"
     Run wcl386 -q -bt=nt -l=nt -wx -we "-I$SInc" "-I$SD" "-fo=$AU\" "-fe=$AU\atsttest.exe" "$TD2\atsttest.c" "$SD\rdcuatc.c" "$SD\rdcucall.c" "$SD\rdcuawav.c"
-    Run $Py -B "$TD2\atstalter.py" --run "$AU\atsttest.exe" --work "$AU"
-    Run $Py -B "$TD2\atstalter.py" @AltJ --src "$SD\rdcuatc.c" --work "$AU\altert" -- wcl386 -q -bt=nt -l=nt -w0 "-I$SInc" "-I{inc}" "-I$SD" "-fo={inc}\" "-fe={exe}" "$TD2\atsttest.c" "{src}" "$SD\rdcucall.c" "$SD\rdcuawav.c"
+    Later $Py -B "$TD2\atstalter.py" --run "$AU\atsttest.exe" --work "$AU"
+    Later $Py -B "$TD2\atstalter.py" @AltJ --src "$SD\rdcuatc.c" --work "$AU\altert" -- wcl386 -q -bt=nt -l=nt -w0 "-I$SInc" "-I{inc}" "-I$SD" "-fo={inc}\" "-fe={exe}" "$TD2\atsttest.c" "{src}" "$SD\rdcucall.c" "$SD\rdcuawav.c"
     $env:INCLUDE = "$W\h"
     $atobjs = @()
     foreach ($b in 'rdcuatst', 'rdcuatc', 'rdcuawav', 'rdcuacfg', 'rdcucall') {
@@ -1864,17 +1964,17 @@ if ($Target -ne 'candidate') {
     $env:INCLUDE = "$W\h;$W\h\nt"
     Run wcl386 -q -bt=nt -l=nt -wx -we "-I$SInc" "-I$SD" "-I$SW" "-fo=$TO\" "-fe=$TO\treetest.exe" "$TW\treetest.c" @TrSrc
     $env:INCLUDE = "$W\h"
-    Run "$TO\treetest.exe" $TO
+    RunTest "$TO\treetest.exe" $TO
     $env:INCLUDE = "$W\h;$W\h\nt"
     Run wcl386 -q -bt=nt -l=nt -wx -we "-I$SInc" "-I$SD" "-I$SW" "-fo=$TO\" "-fe=$TO\tvtest.exe" "$TW\tvtest.c" "$SW\rdcutrvw.c" @TrSrc
-    Run "$TO\tvtest.exe" $TO
+    RunTest "$TO\tvtest.exe" $TO
     Run wcl386 -q -bt=nt -l=nt -wx -we "-I$SD" "-fo=$TO\" "-fe=$TO\tuitest.exe" "$Repo\tests\dostool\tuitest.c" "$SD\rdcutrui.c"
-    Run "$TO\tuitest.exe"
+    Later "$TO\tuitest.exe"
     $env:INCLUDE = "$W\h"
     # the camera program's baseline JPEG decoder (roadmap Phase 9, task 9.2): the host test
     # over the baseline frames of tests\wintools\jpegvec.inc (a failure stops the build)
     Run wcl386 -q -bt=nt -l=nt -wx -we "-I$SW" "-I$TW" "-fo=$TO\" "-fe=$TO\jpegtest.exe" "$TW\jpegtest.c" "$SW\rdcujpeg.c"
-    Run "$TO\jpegtest.exe"
+    Later "$TO\jpegtest.exe"
     # the wheel helper's saved pointer speed (design record 0024, question 803): the host test
     # of src\wintools\rdcuwspd.h on a model of the driver's INT 2Fh, which also reads the one
     # line of rdcuwhl.c that makes the program call it, built for the build host and run, then
@@ -1883,8 +1983,8 @@ if ($Target -ne 'candidate') {
     New-Item -ItemType Directory -Force $WH | Out-Null
     $env:INCLUDE = "$W\h;$W\h\nt"
     Run wcl386 -q -bt=nt -l=nt -wx -we "-I$SInc" "-I$SW" "-fo=$WH\" "-fe=$WH\whltest.exe" "$TW\whltest.c"
-    Run "$WH\whltest.exe" "$SW\rdcuwhl.c"
-    Run $Py -B "$TW\whlalter.py" @AltJ --header "$SW\rdcuwspd.h" --source "$SW\rdcuwhl.c" --work "$WH\alter" -- wcl386 -q -bt=nt -l=nt -w0 "-I{hdr}" "-I$SInc" "-I$SW" "-fo={hdr}\" "-fe={exe}" "$TW\whltest.c"
+    RunTest "$WH\whltest.exe" "$SW\rdcuwhl.c"
+    Later $Py -B "$TW\whlalter.py" @AltJ --header "$SW\rdcuwspd.h" --source "$SW\rdcuwhl.c" --work "$WH\alter" -- wcl386 -q -bt=nt -l=nt -w0 "-I{hdr}" "-I$SInc" "-I$SW" "-fo={hdr}\" "-fe={exe}" "$TW\whltest.c"
     $env:INCLUDE = "$W\h"
     $tobjs = @()
     foreach ($f in @("$TW\treetest.c") + $TrSrc) {
@@ -1908,10 +2008,10 @@ if ($Target -ne 'candidate') {
     Run wlink "@$TWO\rdcutree.lnk"
     $treeSize = (Get-Item "$WOut\RDCUTR16.EXE").Length
     if ($treeSize -gt 98304) { throw "RDCUTR16.EXE is $treeSize bytes, past the budget of 98,304 (design record 0024, section 2)." }
-    Run $Py -B "$Repo\scripts\check-imports.py" "$WOut\RDCUTR16.EXE"
+    RunTest $Py -B "$Repo\scripts\check-imports.py" "$WOut\RDCUTR16.EXE"
     # The Windows 1/2 and DOS Trees share the views and text layout (record 0043).
     $Neo = "$Repo\scripts\neoldwin.py"
-    Run $Py -B $Neo --self-test
+    RunTest $Py -B $Neo --self-test
     $UiSrc = @("$SD\rdcutrui.c", "$SD\rdcucall.c")
     foreach ($f in @("$SW\rdcutr12.c") + $UiSrc) {
         $b = [IO.Path]::GetFileNameWithoutExtension($f)
@@ -1925,10 +2025,10 @@ if ($Target -ne 'candidate') {
         "option description 'RDCUTR12 USB Tree for Windows 1.0x and 2.x (RDC)'", "option resource=$TWO\rdcutree.res") + $tobjs + "file $WO\rdcurmh.obj")
     Run wlink "@$TWO\rdcutr12.lnk"
     Run $Py -B $Neo "$WOut\RDCUTR12.EXE" --expver 0x0201
-    Run $Py -B $Neo "$WOut\RDCUTR12.EXE" --show --expver 0x0201
+    RunTest $Py -B $Neo "$WOut\RDCUTR12.EXE" --show --expver 0x0201
     $tree12Size = (Get-Item "$WOut\RDCUTR12.EXE").Length
     if ($tree12Size -gt 98304) { throw "RDCUTR12.EXE is $tree12Size bytes, past the budget of 98,304 (design record 0043, section 3.2)." }
-    Run $Py -B "$Repo\scripts\check-imports.py" "$WOut\RDCUTR12.EXE"
+    RunTest $Py -B "$Repo\scripts\check-imports.py" "$WOut\RDCUTR12.EXE"
 
     $tobjs = @()
     foreach ($f in @("$SD\rdcutrfs.c", "$SW\rdcutrvw.c") + $UiSrc + $TrSrc) {
@@ -1952,8 +2052,8 @@ if ($Target -ne 'candidate') {
     $env:INCLUDE = "$W\h;$W\h\nt"
     Run wcl386 -q -bt=nt -l=nt -wx -we "-I$SInc" "-I$Repo\src\common" "-I$SD" "-I$SW" "-fo=$MX\" "-fe=$MX\mixtest.exe" "$TW\mixtest.c" @MxSrc
     $env:INCLUDE = "$W\h"
-    Run "$MX\mixtest.exe"
-    Run $Py -B "$TW\mixalter.py" @AltJ --cfg "$SD\rdcusvol.c" --mixc "$SW\rdcumixc.c" --work "$MX\alter" -- wcl386 -q -bt=nt -l=nt -w0 "-I$SInc" "-I$Repo\src\common" "-I$SD" "-I$SW" "-fo={inc}\" "-fe={exe}" "$TW\mixtest.c" "{cfg}" "{mixc}" "$Repo\src\common\rdcuini.c"
+    Later "$MX\mixtest.exe"
+    Later $Py -B "$TW\mixalter.py" @AltJ --cfg "$SD\rdcusvol.c" --mixc "$SW\rdcumixc.c" --work "$MX\alter" -- wcl386 -q -bt=nt -l=nt -w0 "-I$SInc" "-I$Repo\src\common" "-I$SD" "-I$SW" "-fo={inc}\" "-fe={exe}" "$TW\mixtest.c" "{cfg}" "{mixc}" "$Repo\src\common\rdcuini.c"
     $mxobjs = @()
     foreach ($f in @("$TW\mixtest.c") + $MxSrc) {
         $b = [IO.Path]::GetFileNameWithoutExtension($f)
@@ -1974,7 +2074,7 @@ if ($Target -ne 'candidate') {
         "option quiet, heapsize=4096, stack=8192, map=$MX\rdcumix.map",
         "option description 'RDCUMIX USB sound mixer for Windows 3.x (RDC)'", "option resource=$MX\rdcumix.res") + $mxobjs + "file $WO\rdcurmh.obj")
     Run wlink "@$MX\rdcumix.lnk"
-    Run $Py -B "$Repo\scripts\check-imports.py" "$WOut\RDCUMIX.EXE"
+    RunTest $Py -B "$Repo\scripts\check-imports.py" "$WOut\RDCUMIX.EXE"
     # the camera program (design record 0036, section 6; its step C5): its pure parts' host
     # test first, built for the build host and run (a failure stops the build), then the
     # altered copies of src\wintools\rdcucamc.c, each of which must fail; then RDCUCAM.EXE
@@ -1984,8 +2084,8 @@ if ($Target -ne 'candidate') {
     $env:INCLUDE = "$W\h;$W\h\nt"
     Run wcl386 -q -bt=nt -l=nt -wx -we "-I$SInc" "-I$SW" "-fo=$CM\" "-fe=$CM\camtest.exe" "$TW\camtest.c" "$SW\rdcucamc.c"
     $env:INCLUDE = "$W\h"
-    Run "$CM\camtest.exe"
-    Run $Py -B "$TW\camalter.py" @AltJ --camc "$SW\rdcucamc.c" --work "$CM\alter" -- wcl386 -q -bt=nt -l=nt -w0 "-I$SInc" "-I$SW" "-fo={inc}\" "-fe={exe}" "$TW\camtest.c" "{camc}"
+    Later "$CM\camtest.exe"
+    Later $Py -B "$TW\camalter.py" @AltJ --camc "$SW\rdcucamc.c" --work "$CM\alter" -- wcl386 -q -bt=nt -l=nt -w0 "-I$SInc" "-I$SW" "-fo={inc}\" "-fe={exe}" "$TW\camtest.c" "{camc}"
     $camobjs = @()
     foreach ($f in @("$SW\rdcucam.c", "$SW\rdcucamc.c", "$SW\rdcujpeg.c")) {
         $b = [IO.Path]::GetFileNameWithoutExtension($f)
@@ -1997,10 +2097,7 @@ if ($Target -ne 'candidate') {
         "option quiet, heapsize=4096, stack=8192, map=$CM\rdcucam.map",
         "option description 'RDCUCAM USB camera for Windows 3.x (RDC)'", "option resource=$CM\rdcucam.res") + $camobjs + "file $WO\rdcurmh.obj")
     Run wlink "@$CM\rdcucam.lnk"
-    Run $Py -B "$Repo\scripts\check-imports.py" "$WOut\RDCUCAM.EXE"
-    # no program here links the far heap without keeping it in place in real mode
-    Run $Py -I -B "$Repo\scripts\check-realheap.py" --self-test
-    Run $Py -I -B "$Repo\scripts\check-realheap.py" --images $WOut $WO
+    RunTest $Py -B "$Repo\scripts\check-imports.py" "$WOut\RDCUCAM.EXE"
     # the loader's boot sector and FAT reader (design record 0017, section 10.1): the sector by
     # NASM into out\dos\test (RDCUMKB.EXE carries it: below), the
     # reader in its harness; boottest.py runs both on its 386 interpreter over the file systems
@@ -2012,8 +2109,8 @@ if ($Target -ne 'candidate') {
     New-Item -ItemType Directory -Force $BO | Out-Null
     Run $Nasm -f bin -o "$DOut\test\RDCUBS.BIN" "$Repo\src\boot\rdcubs.asm"
     Run $Nasm -f bin "-I$Repo\src\boot\" -o "$BO\FATTEST.BIN" "$TB\fattest.asm"
-    Run $Py -B "$TB\boottest.py" run "$DOut\test\RDCUBS.BIN" "$BO\FATTEST.BIN"
-    Run $Py -B "$TB\boottest.py" alter @AltJ --nasm $Nasm --repo $Repo --work "$BO\alter"
+    Later $Py -B "$TB\boottest.py" run "$DOut\test\RDCUBS.BIN" "$BO\FATTEST.BIN"
+    Later $Py -B "$TB\boottest.py" alter @AltJ --nasm $Nasm --repo $Repo --work "$BO\alter"
     # the loader (record 0017, section 10.2): RDCUBOOT.BIN by NASM into out\dos\test (copied
     # into out\dos below, for the maker), its CRC-32 written by bootcrc.py;
     # ldrtest.py runs it from the sector above and alone over the memory maps it gives, then
@@ -2021,11 +2118,11 @@ if ($Target -ne 'candidate') {
     # (section 10.3): the contract's version given, NASM's map of the symbols for ldrtest.py
     Run $Nasm -f bin "-I$Repo\src\boot\" "-I$Repo\src\dos\" $ContractDef --before "[map symbols $BO\RDCUBOOT.MAP]" -o "$DOut\test\RDCUBOOT.BIN" "$Repo\src\boot\rdcuboot.asm"
     Run $Py -B "$Repo\scripts\bootcrc.py" "$DOut\test\RDCUBOOT.BIN"
-    Run $Py -B "$TB\ldrtest.py" run "$DOut\test\RDCUBS.BIN" "$DOut\test\RDCUBOOT.BIN" --map "$BO\RDCUBOOT.MAP" --contract $ContractHex --image-entry "$DOut\RDCUCORE.BIN" --image-entry "$DOut\test\RDCUCORE.BIN"
+    Later $Py -B "$TB\ldrtest.py" run "$DOut\test\RDCUBS.BIN" "$DOut\test\RDCUBOOT.BIN" --map "$BO\RDCUBOOT.MAP" --contract $ContractHex --image-entry "$DOut\RDCUCORE.BIN" --image-entry "$DOut\test\RDCUCORE.BIN"
     # A boot rebuild removes $BO while a separate loader suite may still be running.
     $LA = Join-Path $Repo 'obj\boot-alter\loader'
-    Run $Py -B "$TB\ldrworktest.py" "$BO" "$LA"
-    Run $Py -B "$TB\ldrtest.py" alter @AltJ --nasm $Nasm --repo $Repo --work "$LA" --contract $ContractHex
+    RunTest $Py -B "$TB\ldrworktest.py" "$BO" "$LA"
+    Later $Py -B "$TB\ldrtest.py" alter @AltJ --nasm $Nasm --repo $Repo --work "$LA" --contract $ContractHex
     $env:INCLUDE = $savedInclude
     # the maker of the start floppy or partition (record 0017, section 10.7): the host test of
     # its sector and order of writes, built for the build host and run over a stand-in sector and
@@ -2037,8 +2134,8 @@ if ($Target -ne 'candidate') {
     New-Item -ItemType Directory -Force $MO, "$MO\t16" | Out-Null
     $env:INCLUDE = "$W\h;$W\h\nt"
     Run wcl386 -q -bt=nt -l=nt -wx -we "-I$SD" "-fo=$MO\" "-fe=$MO\mkbtest.exe" "$TD2\mkbtest.c" "$SD\rdcumkbs.c"
-    Run "$MO\mkbtest.exe" "$DOut\test\RDCUBS.BIN"
-    Run $Py -B "$TD2\mkbalter.py" @AltJ --src "$SD\rdcumkbs.c" --work "$MO\alter" -- wcl386 -q -bt=nt -l=nt -w0 "-I$SD" "-fo={inc}\" "-fe={exe}" "$TD2\mkbtest.c" "{src}"
+    RunTest "$MO\mkbtest.exe" "$DOut\test\RDCUBS.BIN"
+    Later $Py -B "$TD2\mkbalter.py" @AltJ --src "$SD\rdcumkbs.c" --work "$MO\alter" -- wcl386 -q -bt=nt -l=nt -w0 "-I$SD" "-fo={inc}\" "-fe={exe}" "$TD2\mkbtest.c" "{src}"
     $env:INCLUDE = "$W\h"
     $mobjs = @()
     foreach ($f in @("$TD2\mkbtest.c", "$SD\rdcumkbs.c")) {
@@ -2058,6 +2155,15 @@ if ($Target -ne 'candidate') {
     Run wlink "@$MO\rdcumkb.lnk"
     Copy-Item -Force "$DOut\test\RDCUBOOT.BIN" "$DOut\RDCUBOOT.BIN"
     $env:INCLUDE = $savedInclude
+    # every step given to Later has passed from here on: what follows reads whole folders
+    WaitLater
+    Copy-Item "$WO\bt\RDCUENH.386" "$WOut\RDCUENHB.386"
+    Copy-Item "$WO\bt\RDCUW30.386" "$WOut\RDCUW30B.386"
+    Copy-Item "$WO\bt\RDCUBTB.386" "$WOut\RDCUBTB.386"
+    # no program here links the far heap without keeping it in place in real mode
+    RunTest $Py -I -B "$Repo\scripts\check-realheap.py" --self-test
+    RunTest $Py -I -B "$Repo\scripts\check-realheap.py" --images $WOut $WO
+    LaterVerdict        # with -KeepGoing too: nothing past here follows a failed step
     # the enhanced-mode admission gate (design record 0010, section 20.9): the gate against the
     # roadmap, the out folder as built against the gate (paired identities and markers, no diagnostic
     # hook in a normal image, Setup and the settings file naming no closed image), then the
@@ -2089,8 +2195,9 @@ if ($Target -ne 'candidate') {
     Say "rdc-usb-core built at $expected; rdc-usb-function-drivers at $cexpected"
     # the mark of a finished build, which scripts\rdcu-dist.py asks for (out\dos is new each run)
     $Ver = [regex]::Match((Get-Content -Raw "$Repo\src\installer\rdcuver.h"), 'RDCU_PKG_VERSION\s+"([0-9.]+)"').Groups[1].Value
-    $Ver | Set-Content -Encoding ASCII (Join-Path $DOut 'build.ok')
-    if ($Target -eq 'src') { exit 0 }
+    if ($script:LaterReused) { Say "$($script:LaterReused) steps reused from a build before (-Reuse): no mark of a finished build, so no download can be made from it" }
+    else { $Ver | Set-Content -Encoding ASCII (Join-Path $DOut 'build.ok') }
+    if ($Target -eq 'src') { LaterEnd; exit 0 }
     $Log = Join-Path $Out 'build.log'
 }
 
@@ -2350,4 +2457,6 @@ foreach ($t in $Built) {
     }
     Say $line
 }
+WaitLater
 Say ("{0} targets built into out\winusb" -f $Built.Count)
+LaterEnd

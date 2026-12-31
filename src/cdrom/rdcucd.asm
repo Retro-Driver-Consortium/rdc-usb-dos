@@ -311,7 +311,7 @@ print:  push ax
         ret
 
 cdcount         db 0                    ; the CD drives the driver found
-msg_banner      db 'RDC USB CD/DVD Driver 0.1.1.0', 13, 10, '$'
+msg_banner      db 'RDC USB CD/DVD Driver 0.1.2.0', 13, 10, '$'
 msg_found       db CDSYS, ': '
 msg_f           db '0 USB CD/DVD drive(s) now', 13, 10, '$'
 msg_ok          db CDSYS, ': device ', DEVNAME, ', '

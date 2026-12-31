@@ -97,10 +97,13 @@ static void dev_fill(struct rdcu_usbnode *o, u32 id, const RDCU_DEV_INFO *di, u3
     o->proto = dd[6];
     if (di->Config != RDCU_NULL && di->ConfigLength >= 9) {
         o->iface_count = di->Config[4];
-        /* the configuration's value. The device's address stays 0: the core's contract gives none */
+        /* the configuration's value */
         o->config = di->Config[5];
         o->maxpower = (u16)(di->Config[8] * (di->Speed >= RDCU_SPEED_SUPER ? 8 : 2));
     }
+#if RDCU_CONTRACT_MINOR >= 51
+    o->addr = (u8)di->Address;          /* 0: the core does not know it */
+#endif
     o->hctype = hctype_of(hctype);
     o->portstatus = RDCU_PS_CONNECT | RDCU_PS_ENABLE | RDCU_PS_POWER |
                     ((u32)RDCU_PST_ACTIVE << RDCU_PS_STATE_SHIFT);

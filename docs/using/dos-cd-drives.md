@@ -72,7 +72,7 @@ with a number already loads `RDCUCD.SYS`.
 - `DEVICE=...\RDCUCD.SYS` right after the line of `RDCUDOS.SYS`, keeping the `/N:n` of an earlier line of it.
 - `LASTDRIVE=Z` before the first menu block, where `CONFIG.SYS` has no `LASTDRIVE` line. A `LASTDRIVE` line that is there is kept; the installer warns where it is too low for the CD's letter.
 - In `AUTOEXEC.BAT`, the installer adds `/D:RDCUCD01` to the first MSCDEX line. If none exists, it adds one before `SMARTDRV` or Windows' start. If there is no MSCDEX line and Setup cannot find `MSCDEX.EXE` in the boot drive's `DOS` directory or on the `PATH`, it warns and skips that edit.
-- The installer adds `/L:` if a letter is available after the USB disk reservation, based on the drives DOS has during Setup or the driver's own letters if it is loaded. If the reservation reaches `Z:`, Setup warns and adds no `/L:`. It keeps an existing `/L:` and warns if that letter belongs to the USB disk reservation.
+- The installer adds `/L:` if a letter is available after the USB disk reservation, based on the drives DOS has during Setup, the driver's own letters if it is loaded, and the drives of disk drivers loaded after it. If these reach `Z:`, Setup warns and adds no `/L:`. It keeps an existing `/L:` and warns if that letter belongs to the USB disk reservation or to such a drive.
 
 For MS-DOS mode with Windows 95 or 98 installed:
 

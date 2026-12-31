@@ -152,6 +152,8 @@ struct blkdev {
     u8 index;
     u16 owner;
     u8 cdrom;
+    u8 past;                        /* not WINUSB's: partitions of its table past its end, given no letter
+                                       (design record 0063, section 2.1), as last scanned */
     char model[41];
     char serial[21];
     u32 errors;

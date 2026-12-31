@@ -11,10 +11,10 @@ FAKE = MODEL.with_name("stopfake.h")
 UNITS = ("rdcuvexe.c", "rdcuvstp.c", "rdcuvirq.c", "rdcuvsvc.c", "rdcuvsyn.c", "rdcuvrun.c", "rdcuvpol.c")
 CLASS_HOST = "rdcuclch.c"
 SCENARIOS = ("clean", "early-exit", "exit-in-start", "no-tsc", "timer-held", "parked", "stuck",
-             "suspended-start", "core-fails", "start-fails", "kept", "halt-unproved", "unfenced",
+             "suspended-start", "core-fails", "core-gone", "core-keeps", "core-keeps-page", "start-fails", "kept", "halt-unproved", "unfenced",
              "fatal", "late", "waits", "changed", "bind-refused", "sync", "sync-refused", "sync-timeout",
              "sync-at-exit", "moved",
-             "dock-clean", "dock-pulled", "dock-moved", "planar-pulled", "dock-core-fails", "dock-gone-before-start",
+             "dock-clean", "dock-pulled", "dock-moved", "planar-pulled", "dock-core-fails", "dock-core-gone", "dock-gone-before-start",
              "dock-pulled-in-start", "dock-start-fails", "dock-pulled-in-stop", "dock-pulled-at-exit",
              "dock-pulled-unflushed", "stick-pulled-unflushed", "dock-pulled-other-unflushed", "nvme-only", "dock-silent", "dock-start-unfenced", "dock-no-memory", "xhci", "route-owed", "bios-owned", "swapped", "hurry", "unflushed", "caught-up", "timed-work")
 # /IRQ is Windows 3.1x's alone.
@@ -49,6 +49,14 @@ ALTERATIONS = {
                                            "block.result.phase == RDHO_RUNNING", "dock-core-fails"),
     "no-look-before-the-pass": ("rdcuvstp.c", "            result = drop(row);", "            result = 1;",
                                 "ordered == 1 && order[0] == 1", "dock-pulled"),
+    "one-that-keeps-its-memory-left-on": ("rdcuvstp.c", "row->host->dma_kept && row->host->bme_off && ", "0 && ",
+                                          "block.result.phase == RDHO_EXIT", "core-keeps"),
+    "one-that-keeps-a-page-taken-out": ("rdcuvstp.c", "row->host->dma_kept && row->host->bme_off && ", "row->host->dma_kept && ",
+                                        "block.result.phase == RDHO_RUNNING", "core-keeps-page"),
+    "one-gone-by-its-registers-left-on": ("rdcuvstp.c", "        if (row->host->gone == RDCU_CANCEL_GONE)", "        if (0)",
+                                          "ordered == 1 && order[0] == 1", "core-gone"),
+    "a-dock-gone-by-its-registers-left-on": ("rdcuvstp.c", "        if (row->host->gone == RDCU_CANCEL_GONE)", "        if (0)",
+                                             "ordered == 1 && order[0] == 1", "dock-core-gone"),
     "a-moved-window-not-looked-at": ("rdcuvsvc.c", "    return rdcu_row_gone(&rdcu_offered.pci[host->row]);",
                                      "    return !rdcu_row_present(&rdcu_offered.pci[host->row]);",
                                      "ordered == 1 && order[0] == 1", "dock-moved"),
@@ -57,7 +65,7 @@ ALTERATIONS = {
     "a-failed-dock-start-not-fenced": ("rdcuvsvc.c", "        if (RdcuSvcBusMasterOff(host) == RDCU_OK) {\n",
                                        "        if (1) {\n", "block.result.terminal == RDHO_EXIT_RETAIN",
                                        "dock-start-unfenced"),
-    "all-ones-with-the-slot-full-taken-as-gone": ("rdcuvsvc.c", "rdcu_row_absent(row) && rdcu_row_slot_full(row)", "0",
+    "all-ones-with-the-slot-full-taken-as-gone": ("rdcuvsvc.c", "rdcu_row_slot_full(row) ? RDCU_E_FAILED : RDCU_OK", "RDCU_OK",
                                                   "block.result.terminal == RDHO_EXIT_RETAIN && !transfer_done",
                                                   "dock-silent"),
     "nvme-only-never-run": ("rdcuvrun.c", "(!slot_count && !nvme_taken)", "!slot_count",

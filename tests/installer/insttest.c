@@ -6856,16 +6856,49 @@ static void setup_dos_cases(void)
 
     /* SETUP.EXE in Windows: the loaded driver's nine units are block devices of DOS's already */
     reserve_drives = 0;
-    check(setup_cd_from(0, 0, 0, 2, &last) == 'E' && last == 'D',
+    check(setup_cd_from(0, 0, 0, 0, 2, &last) == 'E' && last == 'D',
           "in the window, a new installation: the letters after DOS's block devices", "Setup DOS");
-    check(setup_cd_from(1, 2, 3, 5, &last) == 'F' && last == 'E',
+    check(setup_cd_from(1, 2, 3, 0, 5, &last) == 'F' && last == 'E',
           "in the window, an update: the loaded driver's own units are counted once", "Setup DOS");
-    check(!setup_cd_from(0, 0, 0, -1, &last), "in the window, block devices not known: no letter", "Setup DOS");
+    check(setup_cd_from(1, 3, 2, 0, 7, &last) == 'H' && last == 'G',
+          "an update: the units of a disk driver loaded after the driver are counted", "Setup DOS");
+    check(setup_cd_from(1, 3, 2, 0, 5, &last) == 'F' && last == 'E',
+          "an update: no driver after it, no unit more", "Setup DOS");
+    check(setup_cd_from(1, 3, 2, 0, 2, &last) == 'F', "an update, fewer block devices than the driver's: from its own", "Setup DOS");
+    check(!setup_cd_from(1, 3, 2, 0, -1, &last) && last == 'E', "an update, block devices not known: no letter", "Setup DOS");
+    reserve_drives = 2;
+    check(!setup_cd_from(1, 3, 4, 2, -1, &last) && last == 'G', "... and the units of fixed disks among those taken", "Setup DOS");
+    reserve_drives = 0;
+    check(setup_cd_from(-1, 0, 0, 0, 5, &last) == 'G' && last == 'F',
+          "a driver that is there and does not answer: its units are counted once", "Setup DOS");
+    check(!setup_cd_from(-1, 0, 0, 0, -1, &last), "neither known: no letter", "Setup DOS");
+    reserve_drives = 4;
+    check(setup_cd_from(1, 3, 2, 0, 7, &last) == 'J' && last == 'I',
+          "an update that reserves more: those after the driver on top", "Setup DOS");
+    check(setup_cd_from(-1, 0, 0, 0, 5, &last) == 'I' && last == 'H',
+          "no answer, and a number set: past both, and an /L: before it is told of", "Setup DOS");
+    reserve_drives = 2;
+    check(setup_cd_from(1, 3, 2, 1, 6, &last) == 'H' && last == 'G',
+          "an update that reserves more beside a fixed disk's unit and a later driver's", "Setup DOS");
+    check(setup_cd_from(1, 3, 4, 2, 8, &last) == 'I' && last == 'H',
+          "an update: the units of disks that are not removable are kept beside the number set", "Setup DOS");
+    check(setup_cd_from(1, 3, 4, -1, 8, &last) == 'J' && last == 'I',
+          "an update, those units not known: all but one may be", "Setup DOS");
+    check(setup_cd_from(1, 3, 0, -1, 3, &last) == 'F' && last == 'E',
+          "an update, a driver with no unit now: the number set", "Setup DOS");
+    reserve_drives = 10;
+    check(setup_cd_from(1, 3, 12, 10, 15, &last) == 'T' && setup_cd_from(1, 3, 12, -1, 15, &last) == 'T' && last == 'S',
+          "an update: the driver has sixteen units at most", "Setup DOS");
+    reserve_drives = 1;
+    check(setup_cd_from(-1, 0, 0, 0, 4, &last) == 'E' && last == 'D',
+          "no answer, and one unit set: not a letter that is taken", "Setup DOS");
+    reserve_drives = 0;
+    check(!setup_cd_from(0, 0, 0, 0, -1, &last), "in the window, block devices not known: no letter", "Setup DOS");
     {
         static const char *const other[] = { "C:\\DOS\\MSCDEX.EXE /D:MSCD001 /L:F", NULL };
         aut = text_of(other);
     }
-    setup_cd_from(1, 2, 3, 5, &last);
+    setup_cd_from(1, 2, 3, 0, 5, &last);
     check(!aut_add(aut, "C:\\DOS\\MSCDEX.EXE", 'F', &i) && i == 'F' && i > last,
           "in the window, an update with another CD drive's line: its /L:F is no reserved letter", "Setup DOS");
     t_free(aut);
@@ -7480,7 +7513,7 @@ static void st_version_cases(void)
     check(st_vcmp(b, b) == 0, "a version is the same as itself", what);
     st_vtext(t, a);
     check(!strcmp(t, "0.10.0.0"), "a version written as it is read", what);
-    check(!strcmp(RDCU_PKG_VERSION, "0.1.1.0") && !st_vparse(RDCU_PKG_VERSION, a) &&
+    check(!strcmp(RDCU_PKG_VERSION, "0.1.2.0") && !st_vparse(RDCU_PKG_VERSION, a) &&
           a[0] == RDCU_PKG_V1 && a[1] == RDCU_PKG_V2 && a[2] == RDCU_PKG_V3 && a[3] == RDCU_PKG_V4,
           "the package version's text and its four numbers agree", what);
     st_vparse("0.1.0.0", b);
@@ -7868,13 +7901,17 @@ static void st_check_cases(void)
     rc = st_captured(st_check_run, out, sizeof(out));
     check(rc == 0 && !st_legacy && strstr(out, "Upgrading version 0.1.0.0") != NULL,
           "0.1.0.0 is upgraded", what);
+    st_put(STFILE, "[RdcUsbSetup]\r\nRdcUsbSetupVersion=0.1.1.0\r\n");
+    rc = st_captured(st_check_run, out, sizeof(out));
+    check(rc == 0 && !st_legacy && strstr(out, "Upgrading version 0.1.1.0") != NULL,
+          "0.1.1.0 is upgraded", what);
     st_put(STFILE, "[RdcUsbSetup]\r\nRdcUsbSetupVersion=" RDCU_PKG_VERSION "\r\n");
     rc = st_captured(st_check_run, out, sizeof(out));
     check(rc == 0, "the same version goes ahead: a rerun completes an upgrade cut short", what);
-    st_put(STFILE, "[RdcUsbSetup]\r\nRdcUsbSetupVersion=0.1.1.1\r\n");
+    st_put(STFILE, "[RdcUsbSetup]\r\nRdcUsbSetupVersion=0.1.2.1\r\n");
     rc = st_captured(st_check_run, out, sizeof(out));
     check(rc == SETUP_DOWNGRADE && ST_REFUSE_NEWER == SETUP_DOWNGRADE &&
-          strstr(out, "Version 0.1.1.1 is installed") != NULL && strstr(out, "nothing changed") != NULL,
+          strstr(out, "Version 0.1.2.1 is installed") != NULL && strstr(out, "nothing changed") != NULL,
           "a newer version refuses with 6", what);
     st_put(STFILE, "[RdcUsbSetup]\r\nRdcUsbSetupVersion=0.1\r\n");
     rc = st_captured(st_check_run, out, sizeof(out));
@@ -9417,6 +9454,46 @@ static void un_count_cases(void)
     }
 }
 
+/* the platform's files stay together where a line for another product's module still loads its
+   driver, and go together where none does */
+static void un_platform_cases(void)
+{
+    static const char *const names[] = { "PLATDRV.SYS", "PLATCORE.BIN", "PLAT.386", "RDCULAP.386", NULL };
+    char cust[260], path[PMAX], jn[260];
+    TEXT *t;
+    int k, i, n, left;
+
+    wpath(cust, "PLATKEEP");
+    wpath(jn, "RDCUTX.LOG");
+    for (k = 0; k < 2; k++) {
+        MKDIR(cust);
+        for (i = 0; names[i]; i++) {
+            path_join(path, cust, names[i]);
+            wfile_path(path, "FILE");
+        }
+        un_reset();
+        un_watch(names);
+        wfile("PLAT.CFG", k ? "DEVICE=C:\\DOS\\HIMEM.SYS\r\n" : "DEVICE=C:\\RDCUSB\\PLATDRV.SYS /M:THEIRS\r\n");
+        wpath(path, "PLAT.CFG");
+        t = t_new();
+        un_plan = 1;
+        check(!t_load(t, path) && !un_file(jn, t, path, 0), "the startup file is read", "uninstall");
+        un_plan = 0;
+        t_free(t);
+        for (n = left = i = 0; names[i]; i++) {
+            check(!un_file_remove(cust, names[i], &n), "the file is looked at", names[i]);
+            path_join(path, cust, names[i]);
+            left += f_there(path) << i;
+        }
+        check(left == (k ? 0 : 7) && n == (k ? 4 : 1),
+              k ? "the platform's files go where no line names its driver" :
+                  "the platform's three files stay where a line still names its driver", "uninstall");
+    }
+    un_watch(NULL);
+    un_reset();
+    wremove("PLAT.CFG");
+}
+
 /* no line of the driver anywhere, and RDCUUNI run from the folder of the package */
 #ifdef __LINUX__
 #define COUNTED_3 " files to be deleted"    /* the model's C:\CUSTOM is not one the count can join */
@@ -10070,6 +10147,7 @@ static void state_cases(void)
     st_batch_cases();
     st_own_folder_cases();
     un_count_cases();
+    un_platform_cases();
 }
 
 #ifndef __LINUX__
@@ -12395,6 +12473,8 @@ static void setup_folder_cases(void)
     argv[1] = r3;
 }
 
+#define RUNDIR_MAX 99u
+
 int main(int argc, char **argv)
 {
     const char *only = NULL;
@@ -12419,6 +12499,15 @@ int main(int argc, char **argv)
     }
     if (only && !select_sections(only, selected))
         goto bad_usage;
+    /* Setup's path buffers hold PMAX (128) characters: under a longer folder checks fail that say
+       nothing of the path. on Windows a whole run passed every check at 99 characters, not at 100 */
+#ifdef __NT__
+    if (!only && (!_fullpath(run_root, outdir ? outdir : ".", sizeof(run_root)) || strlen(run_root) > RUNDIR_MAX)) {
+        printf("insttest: the run folder's path is too long: at most %u characters: %s\n",
+               RUNDIR_MAX, outdir ? outdir : ".");
+        return 2;
+    }
+#endif
     strcpy(wd, outdir ? outdir : ".");
     for (i = 0; i < SECTION_COUNT; i++) {
         if (!only || selected[i]) {

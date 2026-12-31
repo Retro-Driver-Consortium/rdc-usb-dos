@@ -98,6 +98,7 @@ def contract_range(core, values, identifier, stem):
         "RDCU_SET_DEBUG_LEVEL": (0, 4),
         "RDCU_SET_HUB_MULTI_TT": (0, 1),
         "RDCU_SET_USB3_HUBS": (0, 1),
+        "RDCU_SET_ISO_BEFORE_INTERRUPT": (0, 1),
         "RDCU_SET_VENDOR_CONFIG": (0, 1),
         "RDCU_SET_OHCI_OUT_PACKETS": (0, 0xffffffff),
         "RDCU_SET_ISO_QUEUE_MS": (0, 0xffffffff),

@@ -5992,8 +5992,11 @@ int snd_restored, beep_restored, comm_restored;
 
 int drv_named(const char *file)
 {
-    /* the driver loads its core image: kept where a line still names the driver */
-    return un_ref(file) || (!stricmp(file, "RDCUCORE.BIN") && un_ref("RDCUDOS.SYS")) || ((drv_names & 1) && !stricmp(file, "RDCUMOUS.DRV")) || ((drv_names & 2) && !stricmp(file, "RDCUSND.DRV")) ||
+    /* the driver loads its core image: kept where a line still names the driver. The platform's
+       driver loads its own, and offers its Windows part, from its folder, for another product's
+       module too */
+    return un_ref(file) || (!stricmp(file, "RDCUCORE.BIN") && un_ref("RDCUDOS.SYS")) ||
+           ((!stricmp(file, "PLATCORE.BIN") || !stricmp(file, "PLAT.386")) && un_ref("PLATDRV.SYS")) || ((drv_names & 1) && !stricmp(file, "RDCUMOUS.DRV")) || ((drv_names & 2) && !stricmp(file, "RDCUSND.DRV")) ||
            ((drv_names & 4) && !stricmp(file, "RDCUBEEP.DRV"));
 }
 

@@ -3,13 +3,17 @@
    memory, the BIOS keyboard, and the Ctrl+C vector. No instruction above
    the 8086. */
 #include <stdlib.h>
+#include <malloc.h>
 #include <dos.h>
 #include <bios.h>
 #include <i86.h>
 #include "rdcscrd.h"
 
 #define LOG_BYTES   16384
-#define SPARE_PARAS 0x2000              /* 128 KB free, or the run stays plain */
+/* The paragraphs free once Setup is loaded and its heap given back, or the run stays plain:
+   104 KB, for this log and what the run takes after it (record 0056). The build holds the
+   program's size to it (scripts/check-setupmem.py). */
+#define SPARE_PARAS 0x1A00
 
 static int up, mode_was, mode_set, page, colmono;
 static unsigned cursor_shape;
@@ -220,7 +224,8 @@ int scrd_start(const char *title)
 {
     union REGS r;
     int cols, m;
-    if (!console(0) || !console(1) || free_paras() < SPARE_PARAS + LOG_BYTES / 16)
+    _heapshrink();                      /* what was read before this and given back is free too */
+    if (!console(0) || !console(1) || free_paras() < SPARE_PARAS)
         return 0;
     logbuf = malloc(LOG_BYTES);
     if (!logbuf)

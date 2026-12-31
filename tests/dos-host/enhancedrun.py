@@ -111,8 +111,8 @@ import hostrun as H
 PACKAGE = runpy.run_path(str(Path(__file__).resolve().parents[2] / "scripts/rdcu-package.py"))
 
 
-OFFER_VERSION = PACKAGE["read_layout"](12)["RDHO_VERSION"]
-OFFER_SIZES = {PACKAGE["read_layout"](12)["RDHO_SIZE"]}
+OFFER_VERSION = PACKAGE["read_layout"](13)["RDHO_VERSION"]
+OFFER_SIZES = {PACKAGE["read_layout"](13)["RDHO_SIZE"]}
 
 
 def offer_offsets(data):

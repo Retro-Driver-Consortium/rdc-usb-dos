@@ -49,8 +49,10 @@ static struct {
     u32 held, back, gone, waits;    /* the figures */
 } hold;
 
+static u64 slot_sectors(const SCSI_SLOT_INFO *si);      /* rdcubm.c */
+
 /* sector 0 and the first sector of each unit of the disk, their CRC-32 in turn;
-   -1 a sector not read, or a unit starting past 2 TB */
+   -1 a sector not read */
 static int hold_crc(struct sdisk *s, u32 *out)
 {
     u8 *buf = bounce + BOUNCE_SIZE;     /* blk.c's 8 KB past its bounce: free while no request runs */
@@ -60,7 +62,7 @@ static int hold_crc(struct sdisk *s, u32 *out)
     for (k = 0; k < cb->nunits; k++) {
         struct winunit *u = &cb->units[k];
         if (u->disk != s->b.index || !(u->state & US_PRESENT)) continue;
-        if (u->lba_hi || blk_read_abs(&s->b, (u64)u->lba, 1, buf)) return -1;
+        if (blk_read_abs(&s->b, u->lba | rdcu_shl64(u->lba_hi, 32), 1, buf)) return -1;
         c = crc32(c, buf, 512);
     }
     *out = c;
@@ -209,7 +211,7 @@ static int hold_slot(struct sdisk *s, const SCSI_SLOT_INFO *si)
     if (!s->held) return 0;
     if (hold_over()) return hold_out(s, si);
     if (!si->Present || si->DeviceType != 0 || !si->MediaReady || si->LastLba == 0) return 1;
-    if (si->Identity != s->b.key || si->Lun != s->b.key2 || (u64)si->LastLba + 1 != s->b.sectors ||
+    if (si->Identity != s->b.key || si->Lun != s->b.key2 || slot_sectors(si) != s->b.sectors ||
         si->BlockSize != s->b.ssize || si->WriteProtect != s->b.wprot)
         return hold_gone(s, si, "another medium, or another size");
     s->gen = si->MediaGen;              /* the disk's commands go to the medium now there */

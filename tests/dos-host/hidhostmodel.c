@@ -67,6 +67,9 @@ int rdcu_typematic(u32 bx, u32 *delay_ms, u32 *rate)
     return 1;
 }
 
+static u32 bios_free = 15, bios_at = 0x1E;
+u32 rdcu_kq_room(u32 *read) { *read = bios_at; return bios_free; }
+
 static u8 leds_value;
 u8 plat_kbd_leds(void) { return leds_value; }
 static unsigned led_calls;
@@ -117,21 +120,207 @@ void plat_mouse_abs(int x, int y, int dz, int dw, int buttons)
 }
 
 static unsigned key_n;
-static u16 key_usage[256];
-static u16 key_brk[256];
+static u16 key_usage[1024];
+static u16 key_brk[1024];
 void rdcu_key_event(u32 usage, int brk)
 {
-    if (key_n < 256) {
+    if (key_n < 1024) {
         key_usage[key_n] = (u16)usage;
         key_brk[key_n] = (u16)(brk != 0);
     }
     key_n++;
 }
 
+/* a scanner: keys at so many events a ms-distance, a timer call each call_ms, a program that takes
+   a key from the BIOS's 15 each read_ms (0: never). The keys that found the 15 full */
+static unsigned lost, bios_n;
+static int batched;             /* the reports come with the timer's calls, those since the last one together */
+static u32 run_scanner(int events, u32 every_ms, u32 call_ms, u32 read_ms, u32 spare_ms)
+{
+    USB_KEY_EVENT ev;
+    u32 t0 = now, next_in = now, next_read = now + read_ms;
+    unsigned seen = 0;
+    int in = 0;
+    key_n = 0;
+    lost = bios_n = 0;
+    while (in < events || now - t0 < (u32)events * every_ms + spare_ms) {
+        now++;
+        while (in < events && (s32)(now - next_in) >= 0 && (!batched || (now - t0) % call_ms == 0)) {
+            ev.Usage = (USHORT)(0x1000 + in / 2);
+            ev.Flags = in & 1 ? UKEY_BREAK : UKEY_MAKE;
+            OsKbdInput(&ev, 1);
+            in++;
+            next_in += every_ms;
+        }
+        if ((now - t0) % call_ms == 0) {
+            bios_free = 15 - bios_n;
+            rdcu_hid_timer();
+        }
+        for (; seen < key_n; seen++)
+            if (!key_brk[seen]) {
+                if (bios_n == 15) lost++;
+                else bios_n++;
+            }
+        if (read_ms && (s32)(now - next_read) >= 0) {
+            next_read = now + read_ms;
+            if (bios_n) bios_n--, bios_at = bios_at >= 0x3C ? 0x1E : bios_at + 2;
+        }
+    }
+    return key_n;
+}
+
+static int in_order(int events)
+{
+    int i;
+    for (i = 0; i < events; i++)
+        if (key_usage[i] != (u16)(0x1000 + i / 2) || key_brk[i] != (u16)(i & 1)) return 0;
+    return 1;
+}
+
+static void burst_cases(void)
+{
+    static const u32 calls[3] = { 8, 1, 55 };
+    USB_KEY_EVENT ev;
+    unsigned n;
+    int i;
+    /* 100 and 40 keys at 60 a second, by the clock poll, a timer call each ms and the tick alone */
+    for (i = 0; i < 3; i++) {
+        n = run_scanner(200, 8, calls[i], 5, 2000);
+        check(n == 200 && lost == 0 && in_order(200), "a hundred keys at 60 a second all arrive, in order");
+        n = run_scanner(80, 8, calls[i], 5, 2000);
+        check(n == 80 && lost == 0 && in_order(80), "a code of forty all arrives");
+        batched = 1;
+        n = run_scanner(200, 8, calls[i], 5, 2000);
+        check(n == 200 && lost == 0 && in_order(200), "... its reports taken in the timer's calls");
+        batched = 0;
+    }
+    /* keys much faster than the gap (a buffered code at 250 keys a second), and a program that reads at half their speed: what waits is kept,
+       none is written past the 15 */
+    n = run_scanner(200, 2, 8, 30, 6000);
+    check(n == 200 && lost == 0 && in_order(200), "a slow program loses none");
+    /* a hand's chord beside it all is as it was: one event a gap */
+    now += 100;
+    key_n = 0;
+    for (i = 0; i < 15; i++) {
+        ev.Usage = (USHORT)(0x20 + i);
+        ev.Flags = UKEY_MAKE;
+        OsKbdInput(&ev, 1);
+    }
+    check(key_n == 1, "fourteen wait");
+    now += 7;
+    rdcu_hid_timer();
+    check(key_n == 1, "fourteen: none before the gap");
+    now += 48;
+    rdcu_hid_timer();
+    check(key_n == 2, "fourteen: one a call, however late it is");
+    for (i = 0; i < 40; i++) {
+        now += 8;
+        rdcu_hid_timer();
+    }
+    check(key_n == 15, "fourteen: all, one a gap");
+    /* a program that does not read: held for half a second, then as a hand's, so that
+       a key behind the burst comes */
+    now += 100;
+    bios_n = 15;
+    bios_free = 0;
+    key_n = 0;
+    for (i = 0; i < 40; i++) {
+        ev.Usage = (USHORT)(0x20 + i);
+        OsKbdInput(&ev, 1);
+    }
+    rdcu_hid_timer();
+    for (i = 0; i < 60; i++) {
+        now += 8;
+        rdcu_hid_timer();
+    }
+    check(key_n == 1, "nobody reads: held at first");
+    for (i = 0; i < 60; i++) {
+        now += 8;
+        rdcu_hid_timer();
+    }
+    check(key_n == 40, "nobody reads: then handed on at the gap");
+    bios_free = 15;
+    /* a burst's last fifteen keep to the room as well */
+    now += 100;
+    key_n = 0;
+    for (i = 0; i < 40; i++) {
+        ev.Usage = (USHORT)(0x20 + i);
+        OsKbdInput(&ev, 1);
+    }
+    for (i = 0; i < 50 && key_n < 27; i++) {
+        now += 8;
+        rdcu_hid_timer();
+    }
+    bios_free = 2;
+    for (i = 0; i < 20; i++) {
+        now += 8;
+        rdcu_hid_timer();
+    }
+    check(key_n == 27, "a burst's end waits for room");
+    bios_free = 15;
+    for (i = 0; i < 20; i++) {
+        now += 8;
+        rdcu_hid_timer();
+    }
+    check(key_n == 40, "a burst's end follows");
+    /* what comes next is a hand's: its release waits for the gap alone, whatever the room */
+    now += 8;
+    ev.Usage = 0x04;
+    OsKbdInput(&ev, 1);
+    ev.Flags = UKEY_BREAK;
+    OsKbdInput(&ev, 1);
+    bios_free = 2;
+    now += 8;
+    rdcu_hid_timer();
+    check(key_n == 42, "after a burst: a key's release not held for room");
+    bios_free = 15;
+    /* a burst held for room: a release at its front goes all the same */
+    now += 100;
+    key_n = 0;
+    for (i = 0; i < 30; i++) {
+        ev.Usage = (USHORT)(0x20 + i);
+        ev.Flags = i == 1 || i == 2 ? UKEY_BREAK : UKEY_MAKE;
+        OsKbdInput(&ev, 1);
+    }
+    bios_free = 2;
+    for (i = 0; i < 10; i++) {
+        now += 8;
+        rdcu_hid_timer();
+    }
+    check(key_n == 3, "a full buffer: the releases go, the next key waits");
+    bios_free = 15;
+    for (i = 0; i < 40; i++) {
+        now += 8;
+        rdcu_hid_timer();
+    }
+    check(key_n == 30, "a full buffer: the rest follows");
+    ev.Flags = UKEY_MAKE;
+    /* a ring filled while nobody read, its program reading again: with events still coming, and one
+       handed on for each, it empties at the burst's pace beside them */
+    now += 100;
+    key_n = 0;
+    ev.Usage = 0x30;
+    bios_free = 0;
+    for (i = 0; i < 300; i++) OsKbdInput(&ev, 1);
+    check(key_n == 45, "a full ring: one for one");
+    bios_free = 15;
+    for (i = 1; i <= 4000; i++) {
+        now++;
+        if (i % 5 == 0) OsKbdInput(&ev, 1);
+        if (i % 8 == 0) rdcu_hid_timer();
+    }
+    check(key_n >= 1000, "a full ring empties while events come");
+    for (i = 0; i < 400; i++) {
+        now += 8;
+        rdcu_hid_timer();
+    }
+    check(key_n == 1100, "a full ring: all of them");
+}
+
 int main(void)
 {
     struct rdcu_params p;
-    USB_KEY_EVENT ev, evs[65];
+    USB_KEY_EVENT ev, evs[300];
     USB_MOUSE_EVENT me;
     int i;
 
@@ -294,21 +483,27 @@ int main(void)
     check(key_n == 5 && key_usage[4] == 0x08 && key_brk[4] == 1, "a release at once");
     check(usb_log_calls == 1, "later key events are silent");
 
-    /* the ring full: 63 events wait, the 64th hands the whole ring on in order
-       with itself, nothing dropped */
+    /* the ring full: 255 events wait, and each further one hands on the oldest, in order,
+       nothing dropped */
     now += 8;
     key_n = 0;
-    for (i = 0; i < 65; i++) {
+    for (i = 0; i < 300; i++) {
         evs[i].Usage = (USHORT)(0x10 + i);
         evs[i].Flags = UKEY_MAKE;
     }
-    OsKbdInput(evs, 65);
-    check(key_n == 65, "the ring full hands on every event");
-    for (i = 0; i < 65; i++)
+    OsKbdInput(evs, 256);
+    check(key_n == 1, "the ring holds 255");
+    OsKbdInput(evs + 256, 44);
+    check(key_n == 45, "the ring full hands on one for one");
+    for (i = 0; i < 1000; i++) {
+        now += 8;
+        rdcu_hid_timer();
+    }
+    check(key_n == 300, "the rest follows");
+    for (i = 0; i < 300; i++)
         if (key_usage[i] != (u16)(0x10 + i)) break;
-    check(i == 65, "the ring full keeps the order");
-    rdcu_hid_timer();
-    check(key_n == 65, "nothing left after the ring full");
+    check(i == 300, "the ring full keeps the order");
+    burst_cases();
 
     /* the pointer: the buttons' bits, the wheel only with its flag, the pan, and
        the absolute path */

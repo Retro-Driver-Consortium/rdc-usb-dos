@@ -153,6 +153,9 @@ The keys without a switch
 
   RdcUsbIsoQueueMs          default 320
       Isochronous queue per pipe, in milliseconds; 0 for the usual queue.
+  RdcUsbIsoBeforeInterrupt  default 1
+      Sound behind a USB 2.0 hub, EHCI: 0 refuses a recording that would have
+      to be sent before a keyboard or mouse of the same hub.
   RdcUsbUsb3Hubs            default 1
       0 serves only the USB 2 part of USB 3 hubs.
   RdcUsbVendorConfig        default 1
